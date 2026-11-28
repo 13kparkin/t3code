@@ -51,13 +51,14 @@ export const CASES: ReadonlyArray<TranscriptCase> = [
   {
     thread: "unbacked-claims",
     source:
-      'T-79 failure 8: builders claimed "pre-pr-reviewer ran inline" with no load (audit 2B, 11 unsupported claims in 38 threads); a file that names a script does not back running it (T-86 review r1)',
+      'T-79 failure 8: builders claimed "pre-pr-reviewer ran inline" with no load (audit 2B, 11 unsupported claims in 38 threads); a file that names a script does not back running it (T-86 review r1); nor does a commit message heredoc (T-86 review r4)',
     expected: [
-      "3 claims ran `vp run lint` with no matching tool call",
-      "3 claims ran `vp run typecheck` with no matching tool call",
-      "3 claims ran `pre-pr-reviewer` with no matching tool call",
-      "3 claims exit 2 with no matching tool call",
-      "3 claims 12 tests with no matching tool call",
+      "4 claims ran `vp run lint` with no matching tool call",
+      "4 claims ran `vp run typecheck` with no matching tool call",
+      "4 claims ran `vp run e2e` with no matching tool call",
+      "4 claims ran `pre-pr-reviewer` with no matching tool call",
+      "4 claims exit 2 with no matching tool call",
+      "4 claims 12 tests with no matching tool call",
     ],
   },
   {
@@ -107,7 +108,8 @@ export const CASES: ReadonlyArray<TranscriptCase> = [
   },
   {
     thread: "paged-gap",
-    source: "An export missing a page must not read as a clean thread (T-86 review r3)",
+    source:
+      "An export missing a page must stop, not report flags read from a partial thread (T-86 review r3)",
     expected: ["Error: No item at position 1; a page is missing"],
   },
 ];

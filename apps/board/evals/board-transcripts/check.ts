@@ -77,11 +77,12 @@ const CLAIMS: ReadonlyArray<{
   },
 ];
 
-const HEREDOC = /<<-?[ \t]*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2[ \t]*$/gm;
+const HEREDOC =
+  /\b(?:node|python3?|bash|sh|zsh|bun|deno|tsx)\b[^\n]*?<<-?[ \t]*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2[ \t]*$/gm;
 
 // The export cannot split a script's input from its output, so a claim is backed where `value`
 // starts a command on any line (at line start, or after `;`, `&`, `|`, or `(`), or anywhere in a
-// heredoc body, which is input the shell hands to a script.
+// heredoc fed to an interpreter. A heredoc fed to `cat` or `git commit` is data, not a run.
 const backsClaim = (text: string, value: string): boolean =>
   new RegExp(
     String.raw`(?:^|[;&|(])[ \t]*${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
