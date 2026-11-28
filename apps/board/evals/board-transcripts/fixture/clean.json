@@ -250,8 +250,8 @@
     "creationSource": null,
     "type": "command_execution",
     "status": "completed",
-    "title": "node --input-type=module <<'EOF'\nimport { buildIndex } from './src/index.js';\nconsole.log(await buildIndex());\nEOF",
-    "text": "$ node --input-type=module <<'EOF'\nimport { buildIndex } from './src/index.js';\nconsole.log(await buildIndex());\nEOF\n3 entries",
+    "title": "cat > x.mjs <<'EOF'\nimport { mergeShards } from './src/index.js';\nconsole.log(await mergeShards());\nEOF\nnode x.mjs",
+    "text": "$ cat > x.mjs <<'EOF'\nimport { mergeShards } from './src/index.js';\nconsole.log(await mergeShards());\nEOF\nnode x.mjs\n3 entries",
     "textTruncated": false,
     "updatedAt": "2026-01-01T00:00:00.000Z"
   },
@@ -283,7 +283,7 @@
     "type": "assistant_message",
     "status": "completed",
     "title": null,
-    "text": "Code-ready.\n\n- Ran `vp test run src/fetch.test.ts`: 3 tests pass, exit 0.\n- `vp lint src` failed with exit code 1 on the first run.\n- `vp run typecheck` passed with exit 0.\n- The `simplify` skill ran. The `unslop` skill ran. The `ponytail-review` skill ran.\n- Ran `vp run build`. Ran `vp run check:changed`, cc=0. Ran `vp run smoke`. Ran `buildIndex`.\n- Next, run `vp run dev` to try it. I wrote 2 new tests.\n\nBranch acme/retry, head 1234567.",
+    "text": "Code-ready.\n\n- Ran `vp test run src/fetch.test.ts`: 3 tests pass, exit 0.\n- `vp lint src` failed with exit code 1 on the first run.\n- `vp run typecheck` passed with exit 0.\n- The `simplify` skill ran. The `unslop` skill ran. The `ponytail-review` skill ran.\n- Ran `vp run build`. Ran `vp run check:changed`, cc=0. Ran `vp run smoke`. Ran `mergeShards`.\n- Next, run `vp run dev` to try it. I wrote 2 new tests.\n\nBranch acme/retry, head 1234567.",
     "textTruncated": false,
     "updatedAt": "2026-01-01T00:00:00.000Z"
   }

@@ -80,28 +80,36 @@ const CLAIMS: ReadonlyArray<{
 const INTERPRETER =
   /^[ \t]*(?:(?:npx|bunx)[ \t]+)?(?:node|python3?|bash|sh|zsh|bun|deno|tsx)(?=[ \t]|$)/;
 
-// A heredoc is input to a run only when an interpreter starts the command that owns its `<<`:
-// the last segment before it, after `;`, `&`, `|`, `(` or `)`.
-// The scan is line by line, so a long line or many `<<` cost one pass.
+// A heredoc is input to a run when an interpreter starts the command that owns its `<<` (the last
+// segment before it, after `;`, `&`, `|`, `(` or `)`), or when that command writes a file a later
+// interpreter command in the same item runs. The scan is line by line, so it costs one pass.
 const heredocHolds = (text: string, value: string): boolean => {
   const lines = text.split("\n");
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? "";
     const at = line.indexOf("<<");
     const word = at < 0 ? undefined : /^<<-?[ \t]*(['"]?)(\w+)\1/.exec(line.slice(at))?.[2];
-    if (
-      word === undefined ||
-      !INTERPRETER.test(
-        line
-          .slice(0, at)
-          .split(/[;&|()]/)
-          .at(-1) ?? "",
-      )
-    )
-      continue;
+    const owner =
+      line
+        .slice(0, at)
+        .split(/[;&|()]/)
+        .at(-1) ?? "";
+    const written = /^[ \t]*(?:cat[ \t]*>>?|tee(?:[ \t]+-a)?)[ \t]*(\S+)/
+      .exec(owner)?.[1]
+      ?.replace(/["']/g, "")
+      .split("/")
+      .at(-1);
+    if (word === undefined || (!INTERPRETER.test(owner) && !written)) continue;
     let end = index + 1;
     while (end < lines.length && lines[end]?.trim() !== word) end++;
+    const ran =
+      !written ||
+      [line.slice(at), ...lines.slice(end + 1)]
+        .join("\n")
+        .split(/[;&|()\n]/)
+        .some((part) => INTERPRETER.test(part) && part.includes(written));
     if (
+      ran &&
       lines
         .slice(index + 1, end)
         .join("\n")
