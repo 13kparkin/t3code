@@ -15,7 +15,7 @@ From `apps/board`, run `vp test run evals`. A no-model eval needs no keys, costs
 ## The shape of an eval
 
 - `evals/<eval>/README.md` says what the eval measures, how to run it, how to add a case, and what a run costs.
-- Cases are data in `cases.ts`. Each case has a name the test shows (an `id`, or the fixture `ticket` it reads), a `source` that names where it came from (a decisions line, an audit, a ticket), and its expected result.
+- Cases are data in `cases.ts`. Each case has a name the test shows (an `id`, the fixture `ticket` it reads, or the `thread` export), a `source` that names where it came from (a decisions line, an audit, a ticket), and its expected result.
 - The eval imports the code under test from source. Never copy the brief, a role file, or a gate's file name into an eval, so it always tests the current text.
 - `run.test.ts` runs the cases and asserts each against its literal expected result.
 
