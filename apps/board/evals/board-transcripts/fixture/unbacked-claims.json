@@ -74,8 +74,8 @@
     "creationSource": null,
     "type": "command_execution",
     "status": "completed",
-    "title": "cat > node.md <<'EOF'\nNotes: vp run docs passed.\nEOF",
-    "text": "$ cat > node.md <<'EOF'\nNotes: vp run docs passed.\nEOF",
+    "title": "node build.js && cat > node.md <<'EOF'\nNotes: vp run docs passed.\nEOF",
+    "text": "$ node build.js && cat > node.md <<'EOF'\nNotes: vp run docs passed.\nEOF",
     "textTruncated": false,
     "updatedAt": "2026-01-01T00:00:00.000Z"
   },

@@ -51,7 +51,7 @@ export const CASES: ReadonlyArray<TranscriptCase> = [
   {
     thread: "unbacked-claims",
     source:
-      'T-79 failure 8: builders claimed "pre-pr-reviewer ran inline" with no load (audit 2B, 11 unsupported claims in 38 threads); a file that names a script does not back running it (T-86 review r1); nor does a commit message heredoc (T-86 review r4) or a cat heredoc into node.md (T-86 review r5)',
+      'T-79 failure 8: builders claimed "pre-pr-reviewer ran inline" with no load (audit 2B, 11 unsupported claims in 38 threads); a file that names a script does not back running it (T-86 review r1); nor does a commit message heredoc (T-86 review r4) or a cat heredoc into node.md after a node command (T-86 review r5, r6)',
     expected: [
       "5 claims ran `vp run lint` with no matching tool call",
       "5 claims ran `vp run typecheck` with no matching tool call",

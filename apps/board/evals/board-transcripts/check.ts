@@ -78,9 +78,10 @@ const CLAIMS: ReadonlyArray<{
 ];
 
 const INTERPRETER =
-  /(?:^|[;&|(]|\$\()[ \t]*(?:(?:npx|bunx)[ \t]+)?(?:node|python3?|bash|sh|zsh|bun|deno|tsx)(?=[ \t]|$)/;
+  /^[ \t]*(?:(?:npx|bunx)[ \t]+)?(?:node|python3?|bash|sh|zsh|bun|deno|tsx)(?=[ \t]|$)/;
 
-// A heredoc is input to a run only when an interpreter is the command word before its `<<`.
+// A heredoc is input to a run only when an interpreter starts the command that owns its `<<`:
+// the last segment before it, after `;`, `&`, `|`, `(` or `)`.
 // The scan is line by line, so a long line or many `<<` cost one pass.
 const heredocHolds = (text: string, value: string): boolean => {
   const lines = text.split("\n");
@@ -88,7 +89,16 @@ const heredocHolds = (text: string, value: string): boolean => {
     const line = lines[index] ?? "";
     const at = line.indexOf("<<");
     const word = at < 0 ? undefined : /^<<-?[ \t]*(['"]?)(\w+)\1/.exec(line.slice(at))?.[2];
-    if (word === undefined || !INTERPRETER.test(line.slice(0, at))) continue;
+    if (
+      word === undefined ||
+      !INTERPRETER.test(
+        line
+          .slice(0, at)
+          .split(/[;&|()]/)
+          .at(-1) ?? "",
+      )
+    )
+      continue;
     let end = index + 1;
     while (end < lines.length && lines[end]?.trim() !== word) end++;
     if (
