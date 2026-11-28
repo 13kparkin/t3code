@@ -29,9 +29,9 @@ It costs nothing and runs in CI with the rest of `vp test run`. A case passes wh
 
 An export is the engine's own `t3_thread_read` output: a directory with one JSON file per page, each holding that page's `items` array. The check joins the pages in file-name order, and a continuation page adds the next slice of an item's text.
 
-1. Call `t3_thread_read` with the `threadId`, `view: "activity"`, `afterPosition: -1`, `limit: 100`, and `maxCharsPerItem: 20000`. Save its `items` as `fixture/local/<name>/1.json` with your file tool.
+1. Call `t3_thread_read` with the `threadId`, `view: "activity"`, `afterPosition: -1`, `limit: 100`, and `maxCharsPerItem: 20000`. Save its `items` as `fixture/local/<name>/1.json`, written from the tool result as it came (see below).
 2. While `hasMore` is true, call it again with `afterPosition` set to the page's `nextPosition`, and save each page as the next number.
-3. For each item with `textTruncated: true`, call it with `itemId` and `textOffset: nextTextOffset` and save that page too, until `nextTextOffset` is null. A cut test run loses the summary line its count claim needs.
+3. For each item with `textTruncated: true`, call it with `itemId`, `textOffset: nextTextOffset`, and `maxCharsPerItem: 20000`, and save that page too, until `nextTextOffset` is null. A cut test run loses the summary line its count claim needs.
 
 A page holds about 30 KB, so check `itemCount` first with `limit: 1, maxCharsPerItem: 1` and pick a thread of a few hundred items or fewer. Retyping a page by hand costs as many tokens as the page and can change its bytes, so save pages with a script that writes each tool result as it came, where your harness keeps them. Read each position range once: pages that overlap repeat an item, and the check then doubles its text. A missing page between two saved pages stops the check with `No item at position N`. A missing last page is not caught, because a page does not say how many items the thread has. Compare the item count with `itemCount`.
 
