@@ -10,7 +10,7 @@ export const CASES: ReadonlyArray<TranscriptCase> = [
   {
     thread: "clean",
     source:
-      "Control: every claim backed (a multi-line command, a plugin skill), the report last, a kill by captured PID, token names and env references with no value, sleep with no duration, and phrasings that are not claims (T-86 review r0); claims run on a script's third line and inside a heredoc body (T-86 review r2), a function in a script cat writes and node then runs (T-86 verify r2, r3), and a function in a node heredoc (T-86 review r8)",
+      "Control: every claim backed (a multi-line command, a plugin skill), the report last, a kill by captured PID, token names and env references with no value, sleep with no duration, and phrasings that are not claims (T-86 review r0); claims run on a script's third line and inside a heredoc body (T-86 review r2), a function in a script cat writes and node then runs (T-86 verify r2, r3), a function in a node heredoc (T-86 review r8), and a script run on the heredoc's own opener line (T-86 review r9)",
     expected: [],
   },
   {

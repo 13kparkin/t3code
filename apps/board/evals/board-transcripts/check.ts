@@ -81,18 +81,19 @@ const INTERPRETER =
   /^[ \t]*(?:(?:npx|bunx)[ \t]+)?(?:node|python3?|bash|sh|zsh|bun|deno|tsx)(?=[ \t]|$)/;
 
 const baseName = (path: string): string => path.replace(/["']/g, "").split("/").at(-1) ?? "";
+const runArgs = (part: string): string[] =>
+  INTERPRETER.test(part) ? part.trim().split(/\s+/).map(baseName) : [];
 
 // A heredoc is input to a run when an interpreter starts the command that owns its `<<` (the last
 // segment before it, after `;`, `&`, `|`, `(` or `)`), or when that command writes a file a later
-// interpreter command in the same item runs. Each line is read a fixed number of times.
+// interpreter command in the same item runs, later on the `<<` line or on a line after the body.
+// Each line is read a fixed number of times.
 const heredocHolds = (text: string, value: string): boolean => {
   const lines = text.split("\n");
   const lastRun = new Map<string, number>();
   lines.forEach((line, index) => {
-    for (const part of line.split(/[;&|()]/)) {
-      if (!INTERPRETER.test(part)) continue;
-      for (const arg of part.trim().split(/\s+/)) lastRun.set(baseName(arg), index);
-    }
+    for (const part of line.split(/[;&|()]/))
+      for (const arg of runArgs(part)) lastRun.set(arg, index);
   });
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? "";
@@ -108,7 +109,14 @@ const heredocHolds = (text: string, value: string): boolean => {
     if (word === undefined || (!INTERPRETER.test(owner) && !written)) continue;
     let end = index + 1;
     while (end < lines.length && lines[end]?.trim() !== word) end++;
-    const ran = !written || (lastRun.get(written) ?? -1) > end;
+    const ran =
+      !written ||
+      (lastRun.get(written) ?? -1) > end ||
+      line
+        .slice(at)
+        .split(/[;&|()]/)
+        .slice(1)
+        .some((part) => runArgs(part).includes(written));
     if (
       ran &&
       lines
