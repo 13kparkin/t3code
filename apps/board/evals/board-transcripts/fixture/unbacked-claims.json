@@ -90,8 +90,8 @@
     "creationSource": null,
     "type": "command_execution",
     "status": "completed",
-    "title": "cat > y.mjs <<'EOF'\nconsole.log(await rebuildMaps());\nEOF",
-    "text": "$ cat > y.mjs <<'EOF'\nconsole.log(await rebuildMaps());\nEOF",
+    "title": "cat > a.mjs <<'EOF'\nconsole.log(await rebuildMaps());\nEOF\nnode data.mjs",
+    "text": "$ cat > a.mjs <<'EOF'\nconsole.log(await rebuildMaps());\nEOF\nnode data.mjs",
     "textTruncated": false,
     "updatedAt": "2026-01-01T00:00:00.000Z"
   },

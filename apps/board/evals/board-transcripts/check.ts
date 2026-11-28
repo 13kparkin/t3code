@@ -80,11 +80,20 @@ const CLAIMS: ReadonlyArray<{
 const INTERPRETER =
   /^[ \t]*(?:(?:npx|bunx)[ \t]+)?(?:node|python3?|bash|sh|zsh|bun|deno|tsx)(?=[ \t]|$)/;
 
+const baseName = (path: string): string => path.replace(/["']/g, "").split("/").at(-1) ?? "";
+
 // A heredoc is input to a run when an interpreter starts the command that owns its `<<` (the last
 // segment before it, after `;`, `&`, `|`, `(` or `)`), or when that command writes a file a later
-// interpreter command in the same item runs. The scan is line by line, so it costs one pass.
+// interpreter command in the same item runs. Each line is read a fixed number of times.
 const heredocHolds = (text: string, value: string): boolean => {
   const lines = text.split("\n");
+  const lastRun = new Map<string, number>();
+  lines.forEach((line, index) => {
+    for (const part of line.split(/[;&|()]/)) {
+      if (!INTERPRETER.test(part)) continue;
+      for (const arg of part.trim().split(/\s+/)) lastRun.set(baseName(arg), index);
+    }
+  });
   for (let index = 0; index < lines.length; index++) {
     const line = lines[index] ?? "";
     const at = line.indexOf("<<");
@@ -94,20 +103,12 @@ const heredocHolds = (text: string, value: string): boolean => {
         .slice(0, at)
         .split(/[;&|()]/)
         .at(-1) ?? "";
-    const written = /^[ \t]*(?:cat[ \t]*>>?|tee(?:[ \t]+-a)?)[ \t]*(\S+)/
-      .exec(owner)?.[1]
-      ?.replace(/["']/g, "")
-      .split("/")
-      .at(-1);
+    const file = /^[ \t]*(?:cat[ \t]*>>?|tee(?:[ \t]+-a)?)[ \t]*(\S+)/.exec(owner)?.[1];
+    const written = file === undefined ? undefined : baseName(file);
     if (word === undefined || (!INTERPRETER.test(owner) && !written)) continue;
     let end = index + 1;
     while (end < lines.length && lines[end]?.trim() !== word) end++;
-    const ran =
-      !written ||
-      [line.slice(at), ...lines.slice(end + 1)]
-        .join("\n")
-        .split(/[;&|()\n]/)
-        .some((part) => INTERPRETER.test(part) && part.includes(written));
+    const ran = !written || (lastRun.get(written) ?? -1) > end;
     if (
       ran &&
       lines

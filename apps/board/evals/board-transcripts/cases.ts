@@ -10,7 +10,7 @@ export const CASES: ReadonlyArray<TranscriptCase> = [
   {
     thread: "clean",
     source:
-      "Control: every claim backed (a multi-line command, a plugin skill), the report last, a kill by captured PID, token names and env references with no value, sleep with no duration, and phrasings that are not claims (T-86 review r0); claims run on a script's third line and inside a heredoc body (T-86 review r2), and a function in a script cat writes and node then runs (T-86 verify r2, r3)",
+      "Control: every claim backed (a multi-line command, a plugin skill), the report last, a kill by captured PID, token names and env references with no value, sleep with no duration, and phrasings that are not claims (T-86 review r0); claims run on a script's third line and inside a heredoc body (T-86 review r2), a function in a script cat writes and node then runs (T-86 verify r2, r3), and a function in a node heredoc (T-86 review r8)",
     expected: [],
   },
   {
@@ -51,7 +51,7 @@ export const CASES: ReadonlyArray<TranscriptCase> = [
   {
     thread: "unbacked-claims",
     source:
-      'T-79 failure 8: builders claimed "pre-pr-reviewer ran inline" with no load (audit 2B, 11 unsupported claims in 38 threads); a file that names a script does not back running it (T-86 review r1); nor does a commit message heredoc (T-86 review r4) or a cat heredoc into node.md after a node command (T-86 review r5, r6), or a script cat writes but no interpreter runs (T-86 verify r3)',
+      'T-79 failure 8: builders claimed "pre-pr-reviewer ran inline" with no load (audit 2B, 11 unsupported claims in 38 threads); a file that names a script does not back running it (T-86 review r1); nor does a commit message heredoc (T-86 review r4) or a cat heredoc into node.md after a node command (T-86 review r5, r6), or a script cat writes when the interpreter runs another file (T-86 verify r3, review r8)',
     expected: [
       "6 claims ran `vp run lint` with no matching tool call",
       "6 claims ran `vp run typecheck` with no matching tool call",
