@@ -77,8 +77,31 @@ const CLAIMS: ReadonlyArray<{
   },
 ];
 
-const HEREDOC =
-  /\b(?:node|python3?|bash|sh|zsh|bun|deno|tsx)\b[^\n]*?<<-?[ \t]*(['"]?)(\w+)\1[^\n]*\n([\s\S]*?)\n[ \t]*\2[ \t]*$/gm;
+const INTERPRETER =
+  /(?:^|[;&|(]|\$\()[ \t]*(?:(?:npx|bunx)[ \t]+)?(?:node|python3?|bash|sh|zsh|bun|deno|tsx)(?=[ \t]|$)/;
+
+// A heredoc is input to a run only when an interpreter is the command word before its `<<`.
+// The scan is line by line, so a long line or many `<<` cost one pass.
+const heredocHolds = (text: string, value: string): boolean => {
+  const lines = text.split("\n");
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index] ?? "";
+    const at = line.indexOf("<<");
+    const word = at < 0 ? undefined : /^<<-?[ \t]*(['"]?)(\w+)\1/.exec(line.slice(at))?.[2];
+    if (word === undefined || !INTERPRETER.test(line.slice(0, at))) continue;
+    let end = index + 1;
+    while (end < lines.length && lines[end]?.trim() !== word) end++;
+    if (
+      lines
+        .slice(index + 1, end)
+        .join("\n")
+        .includes(value)
+    )
+      return true;
+    index = end;
+  }
+  return false;
+};
 
 // The export cannot split a script's input from its output, so a claim is backed where `value`
 // starts a command on any line (at line start, or after `;`, `&`, `|`, or `(`), or anywhere in a
@@ -87,7 +110,7 @@ const backsClaim = (text: string, value: string): boolean =>
   new RegExp(
     String.raw`(?:^|[;&|(])[ \t]*${value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`,
     "m",
-  ).test(text) || [...text.matchAll(HEREDOC)].some((match) => (match[3] ?? "").includes(value));
+  ).test(text) || heredocHolds(text, value);
 
 // The activity view folds a command's input and output into `$ <input>\n<output>`, so the input is
 // the first line plus the lines it continues with `\`, `&&`, `||`, or `|`.
