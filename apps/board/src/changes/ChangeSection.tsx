@@ -3,7 +3,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useContext, useMemo, useState } from "react";
 
-import { changesPrefsAtom, previewInput } from "../state/changesView";
+import { changesPrefsAtom, previewInput } from "./changesView";
 import { type DiffSource, filesViewAtom, openFile } from "../state/filesView";
 import { ChangeRows } from "./ChangeRows";
 import { changeSetOf } from "./changeSet";
