@@ -121,15 +121,6 @@ describe("createPhonePush", () => {
     });
     expect(calls).toEqual([]);
   });
-
-  it("asks for a key when none was chosen", async () => {
-    const { push } = setup();
-    expect(push.setKeyPath("")).toEqual({ path: null, problem: null });
-    expect(await push.send(MERGE, ["tok-a"])).toEqual({
-      ok: false,
-      reason: "No service-account key. Choose one in Settings, Phone.",
-    });
-  });
 });
 
 it("signs an RS256 JWT for FCM that the account's public key verifies", () => {

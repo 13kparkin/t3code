@@ -148,4 +148,17 @@ describe("phoneEvents", () => {
     const gone = phoneEvents(shown.memory, [board([])]);
     expect(phoneEvents(gone.memory, [board([item("q1", "question")])]).events).toEqual([]);
   });
+
+  it("keeps apart two projects that hold the same board id, so a new card sends once", () => {
+    const copied = (cards: ReadonlyArray<ForYouCard>) => ({
+      ...board(cards),
+      projectId: "p2",
+      workspaceRoot: "/home/me/copy",
+    });
+    const boards = (cards: ReadonlyArray<ForYouCard>) => [copied(cards), board([])];
+    const first = phoneEvents(NO_PHONE_MEMORY, boards([]));
+    const added = phoneEvents(first.memory, boards([item("q1", "question")]));
+    const again = phoneEvents(added.memory, boards([item("q1", "question")]));
+    expect([added.events.length, again.events.length]).toEqual([1, 0]);
+  });
 });

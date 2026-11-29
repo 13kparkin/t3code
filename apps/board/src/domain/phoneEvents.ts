@@ -86,7 +86,9 @@ export function phoneEvents(previous: PhoneMemory, boards: ReadonlyArray<PhoneBo
   };
   for (const board of boards) {
     if (!board.loaded) continue;
-    const known = previous.get(board.boardId);
+    // A board.json copied into a second project keeps its id, so the project is part of the key.
+    const key = `${board.projectId}/${board.boardId}`;
+    const known = previous.get(key);
     if (known !== undefined) {
       for (const item of board.open) {
         if (!known.seen.has(item.id)) {
@@ -100,7 +102,7 @@ export function phoneEvents(previous: PhoneMemory, boards: ReadonlyArray<PhoneBo
         }
       }
     }
-    memory.set(board.boardId, {
+    memory.set(key, {
       seen: new Set([...(known?.seen ?? []), ...board.open.map((item) => item.id)]),
       working: new Set(board.agents.filter(isThreadWorking).map((agent) => agent.id)),
     });
