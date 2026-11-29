@@ -27,7 +27,7 @@ import { issuePullAtom } from "../issues/issuePull";
 import { keptWorktreesAtom } from "../worktrees/mergeCleanupAtoms";
 import type { ValidBoard } from "../store/boardFiles";
 import { openAgentPanel } from "./agentPanel";
-import { deleteAudio, recordNewCall, recorderAtom, splitHere } from "../state/recorder";
+import { deleteAudio, recordNewCall, recorderAtom, splitHere } from "../calls/callAtoms";
 import {
   deleteCall,
   moveFreeAgent,

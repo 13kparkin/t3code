@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 
 import type { RecorderState } from "../connection/engineState";
-import { secondAtom, stopRecording } from "../state/recorder";
+import { secondAtom, stopRecording } from "./callAtoms";
 import { CopyConsentLine } from "./CopyConsentLine";
 import { elapsed } from "./recorder";
 

@@ -23,12 +23,12 @@ const mocks = vi.hoisted(() => {
   });
   return { start, listeners, saveCall: vi.fn(() => Promise.resolve(null)) };
 });
-vi.mock("./boardCards", () => ({
+vi.mock("../state/boardCards", () => ({
   saveCall: mocks.saveCall,
   deleteCall: vi.fn(),
   markRecorded: vi.fn(),
 }));
-vi.mock("./boards", () => ({
+vi.mock("../state/boards", () => ({
   localState: { read: () => Promise.resolve({ recordingConsent: true }) },
   newId: (() => {
     let n = 0;
@@ -38,7 +38,7 @@ vi.mock("./boards", () => ({
   projectBoardsAtom: vi.fn(),
 }));
 
-import { recordNewCall } from "./recorder";
+import { recordNewCall } from "./callAtoms";
 
 describe("Record a call pressed twice", () => {
   it("Given presses before main says starting, then one call is saved", async () => {
