@@ -1,8 +1,16 @@
 import { MessageId, ThreadId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
+import type { RootContent } from "mdast";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { chatStream, codeSpans, shouldRetryHistory, userTurn } from "./chat";
+import {
+  chatStream,
+  isWebLink,
+  parseMarkdown,
+  shouldRetryHistory,
+  sourceOf,
+  userTurn,
+} from "./chat";
 
 describe("userTurn", () => {
   it("sends the literal text in the thread's own modes", () => {
@@ -68,27 +76,79 @@ describe("shouldRetryHistory", () => {
   });
 });
 
-describe("codeSpans", () => {
+describe("parseMarkdown", () => {
+  const withoutPositions = (nodes: ReadonlyArray<RootContent>) =>
+    JSON.parse(JSON.stringify(nodes, (key, field) => (key === "position" ? undefined : field)));
+
+  it("reads bold, a list, a link and a fenced block as the desktop does", () => {
+    const text =
+      "The run **failed**:\n\n- one\n- [docs](https://example.com)\n\n```ts\nconst a = 1;\n```";
+    expect(withoutPositions(parseMarkdown(text).children)).toEqual([
+      {
+        type: "paragraph",
+        children: [
+          { type: "text", value: "The run " },
+          { type: "strong", children: [{ type: "text", value: "failed" }] },
+          { type: "text", value: ":" },
+        ],
+      },
+      {
+        type: "list",
+        ordered: false,
+        start: null,
+        spread: false,
+        children: [
+          {
+            type: "listItem",
+            spread: false,
+            checked: null,
+            children: [{ type: "paragraph", children: [{ type: "text", value: "one" }] }],
+          },
+          {
+            type: "listItem",
+            spread: false,
+            checked: null,
+            children: [
+              {
+                type: "paragraph",
+                children: [
+                  {
+                    type: "link",
+                    title: null,
+                    url: "https://example.com",
+                    children: [{ type: "text", value: "docs" }],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      { type: "code", lang: "ts", meta: null, value: "const a = 1;" },
+    ]);
+  });
+
+  it("draws a fence still streaming as code up to the end", () => {
+    expect(withoutPositions(parseMarkdown("```ts\nconst a").children)).toEqual([
+      { type: "code", lang: "ts", meta: null, value: "const a" },
+    ]);
+  });
+
+  it("keeps a table as its written text", () => {
+    const text = "| a | b |\n| - | - |\n| 1 | 2 |";
+    const [table] = parseMarkdown(text).children;
+    expect(table?.type).toBe("table");
+    expect(table && sourceOf(table, text)).toBe(text);
+  });
+});
+
+describe("isWebLink", () => {
   it.each([
-    ["plain", [{ code: false, text: "plain" }]],
-    [
-      "run `vp test` now",
-      [
-        { code: false, text: "run " },
-        { code: true, text: "vp test" },
-        { code: false, text: " now" },
-      ],
-    ],
-    [
-      "see:\n```ts\nconst a = 1;\n```\ndone",
-      [
-        { code: false, text: "see:\n" },
-        { code: true, text: "const a = 1;" },
-        { code: false, text: "\ndone" },
-      ],
-    ],
-    ["streaming ```ts\nconst a", [{ code: false, text: "streaming ```ts\nconst a" }]],
-  ])("cuts %j", (text, spans) => {
-    expect(codeSpans(text)).toEqual(spans);
+    ["https://github.com/a/b/pull/1", true],
+    ["HTTP://example.com", true],
+    ["/home/kyle/notes.md", false],
+    ["#heading", false],
+  ])("%s opens: %s", (url, opens) => {
+    expect(isWebLink(url)).toBe(opens);
   });
 });
