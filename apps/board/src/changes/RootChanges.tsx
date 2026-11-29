@@ -5,7 +5,7 @@ import { useState } from "react";
 
 import { EmptyFiles } from "../files/EmptyFiles";
 import type { FilesRoot } from "../files/target";
-import { vcsEnvironment } from "../state/vcs";
+import { vcsEnvironment } from "../worktrees/vcsAtoms";
 import { ChangeSection } from "./ChangeSection";
 import { ChangesHeader } from "./ChangesHeader";
 import { CommitBox } from "./CommitBox";

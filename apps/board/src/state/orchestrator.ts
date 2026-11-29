@@ -33,7 +33,7 @@ import { defaultSetupPatch } from "../settings/settingsModel";
 import type { ValidBoard } from "../store/boardFiles";
 import { readingsFor } from "../usage/usageNotice";
 import { boardEngine, localState, newId, projectBoardsAtom } from "./boards";
-import { runMergeCleanup } from "./mergeCleanup";
+import { runMergeCleanup } from "../worktrees/mergeCleanupAtoms";
 import { runRoleTargetRequests } from "./roleTargets";
 import { engineConnectionAtom, engineEnvironmentIdAtom, environmentProjects } from "./projects";
 import { engineProvidersAtom, engineSettingsAtom, serverEnvironment } from "./server";
