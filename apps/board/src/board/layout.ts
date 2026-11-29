@@ -1,7 +1,8 @@
-import type { Addition } from "../domain/additions";
+import type { Addition, CanvasAddition } from "../domain/additions";
 import type { CardView } from "../domain/forYou";
 import { TICKET_STAGES, type TicketStage } from "../domain/ticket";
 import type { BoardModel } from "../state/boardModel";
+import type { FileBox } from "../store/localState";
 import { isWorking } from "./ticketStatus";
 import type { Rect } from "./viewport";
 
@@ -60,18 +61,15 @@ export const laneTickets = (
     )
     .toSorted((a, b) => b.position - a.position);
 export const additionLaneId = (id: string) => `add:${id}`;
-/** The saved-box key of a canvas note the user dragged. */
 export const noteBoxKey = (id: string) => `note:${id}`;
 /** The orchestrator's place for a note, kept with a drag so a new place from the orchestrator wins over it. */
-export const agentPlace = (frame: { readonly x?: number; readonly y?: number } = {}) =>
-  frame.x === undefined ? "" : `${frame.x},${frame.y}`;
+export const agentPlace = (frame: CanvasAddition["frame"]) =>
+  frame?.x === undefined ? "" : `${frame.x},${frame.y}`;
 
 /** The additions with each canvas note moved to where the user dragged it, unless the orchestrator has placed it since. */
 export function draggedNotes(
   additions: ReadonlyArray<Addition>,
-  saved: Readonly<
-    Record<string, { readonly x: number; readonly y: number; readonly from?: string }>
-  >,
+  saved: Readonly<Record<string, FileBox>>,
 ): ReadonlyArray<Addition> {
   return additions.map((item) => {
     if (item.place !== "canvas") return item;
