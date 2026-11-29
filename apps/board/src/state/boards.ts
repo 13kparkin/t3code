@@ -40,9 +40,6 @@ import {
   projectEnvironment,
 } from "./projects";
 
-// shortcut: re-exported for state/recorder.ts only; drop it when T-140 points that file at store/localState.
-export { localState } from "../store/localState";
-
 const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "board:project:list-entries",
   tag: WS_METHODS.projectsListEntries,

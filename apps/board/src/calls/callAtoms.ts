@@ -18,7 +18,8 @@ import { messageOrchestrator } from "../foryou/actions";
 import type { RecordingFile } from "../domain/recording";
 import { readBoard, type ValidBoard } from "../store/boardFiles";
 import { deleteCall, markRecorded, saveCall } from "../state/boardCards";
-import { boardEngine, localState, newId, projectBoardsAtom } from "../state/boards";
+import { localState } from "../store/localState";
+import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
 import { environmentProjects } from "../state/projects";
 import { errorText, modelInstalled, readSpeechStatus, runSpeech, speechStatusAtom } from "./speech";
 
