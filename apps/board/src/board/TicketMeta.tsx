@@ -3,7 +3,7 @@ import { GitBranch } from "lucide-react";
 import { IssueChip } from "../issues/IssueChip";
 import type { TicketView } from "../state/boardModel";
 import { usePrContext } from "../state/prStatus";
-import { keptLabel } from "../store/mergeCleanup";
+import { keptLabel } from "../worktrees/mergeCleanup";
 import { PrChip } from "./PrChip";
 import { RemoveWorktree } from "./RemoveWorktree";
 import { ReviewChanges } from "./ReviewChanges";

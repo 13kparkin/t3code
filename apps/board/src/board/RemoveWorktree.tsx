@@ -7,8 +7,8 @@ import { DeleteWorktreeConfirm } from "../settings/cleanup/DeleteWorktreeConfirm
 import type { TicketView } from "../state/boardModel";
 import { usePrContext } from "../state/prStatus";
 import { serverEnvironment } from "../state/server";
-import { deleteWorktree, worktreesOnDiskAtom } from "../state/vcs";
-import { keptLabel } from "../store/mergeCleanup";
+import { deleteWorktree, worktreesOnDiskAtom } from "../worktrees/vcsAtoms";
+import { keptLabel } from "../worktrees/mergeCleanup";
 import { worktreeBytes, worktreeKeptReason } from "./worktreeRow";
 
 export function RemoveWorktree({ view }: { view: TicketView }) {

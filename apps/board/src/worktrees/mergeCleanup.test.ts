@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Ticket } from "../domain/ticket";
-import type { ProjectFiles } from "./boardFiles";
+import type { ProjectFiles } from "../store/boardFiles";
 import {
   type CleanupPorts,
   cleanupMerged,

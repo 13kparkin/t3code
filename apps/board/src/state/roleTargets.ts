@@ -5,7 +5,7 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 import type { RoleOverride } from "../domain/board";
 import { baseInstanceId } from "../orchestrator/orchestratorInstance";
 import { defaultPick, type PickableInstance, pickableInstances } from "../providers/providers";
-import { runOnePerKey } from "../store/mergeCleanup";
+import { runOnePerKey } from "../worktrees/mergeCleanup";
 import { applyRoleTargetRequests, setRoleTarget } from "../store/roleTargets";
 import { boardEngine, projectBoardsAtom } from "./boards";
 import { environmentProjects, environmentSnapshotAtom } from "./projects";

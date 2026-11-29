@@ -4,7 +4,7 @@ import * as Result from "effect/Result";
 import { BOARDS_DIR } from "../domain/board";
 import { parseTickets, type Ticket } from "../domain/ticket";
 import { trimSlashes } from "../files/target";
-import type { ProjectFiles } from "./boardFiles";
+import type { ProjectFiles } from "../store/boardFiles";
 
 type KeepReason =
   | "store-unreadable"

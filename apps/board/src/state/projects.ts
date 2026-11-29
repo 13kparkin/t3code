@@ -14,7 +14,7 @@ import {
 import { AsyncResult, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { type ProjectWorktree, worktreesByProject } from "./projectWorktrees";
+import { type ProjectWorktree, worktreesByProject } from "../worktrees/projectWorktrees";
 
 export const environmentCatalog = createEnvironmentCatalogAtoms(connectionAtomRuntime);
 export const environmentShell = createEnvironmentShellAtoms(connectionAtomRuntime);

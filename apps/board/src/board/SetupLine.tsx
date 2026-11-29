@@ -2,8 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useState } from "react";
 
-import { lastSetupSnapshotAtom } from "../state/vcs";
-import { type SetupLine, setupLine } from "../state/worktreeSetup";
+import { lastSetupSnapshotAtom } from "../worktrees/vcsAtoms";
+import { type SetupLine, setupLine } from "../worktrees/worktreeSetup";
 import { SetupTerminal } from "./SetupTerminal";
 
 /** T3's setup stream for an agent's thread, as the card line it renders. */

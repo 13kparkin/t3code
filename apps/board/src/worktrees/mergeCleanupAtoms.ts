@@ -13,11 +13,11 @@ import {
   readBoardTickets,
   runOnePerKey,
   ticketWorktrees,
-} from "../store/mergeCleanup";
-import { boardEngine, familyThread } from "./boards";
+} from "./mergeCleanup";
+import { boardEngine, familyThread } from "../state/boards";
 import { parseWorktreeList } from "./gitWorktrees";
-import { environmentSnapshotAtom } from "./projects";
-import { deleteWorktree, vcsEnvironment } from "./vcs";
+import { environmentSnapshotAtom } from "../state/projects";
+import { deleteWorktree, vcsEnvironment } from "./vcsAtoms";
 
 type CleanupProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
 

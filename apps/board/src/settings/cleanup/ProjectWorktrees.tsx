@@ -4,7 +4,7 @@ import { useContext, useState } from "react";
 
 import { SettingsRow } from "../SettingsRow";
 import { projectWorktreesAtom } from "../../state/projects";
-import { deleteWorktree, worktreesOnDiskAtom } from "../../state/vcs";
+import { deleteWorktree, worktreesOnDiskAtom } from "../../worktrees/vcsAtoms";
 import { DeleteWorktreeConfirm } from "./DeleteWorktreeConfirm";
 
 export function ProjectWorktrees({

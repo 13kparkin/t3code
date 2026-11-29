@@ -25,7 +25,7 @@ import { Select } from "../settings/controls/Select";
 import { failureText } from "../settings/failureText";
 import { defaultOrchestratorAtom } from "../state/defaultOrchestrator";
 import { engineProvidersAtom, serverEnvironment } from "../state/server";
-import { vcsEnvironment } from "../state/vcs";
+import { vcsEnvironment } from "../worktrees/vcsAtoms";
 import {
   type AutomationDraft,
   EMPTY_DRAFT,
