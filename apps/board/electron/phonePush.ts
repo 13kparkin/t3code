@@ -14,6 +14,8 @@ import type {
 const TOKEN_URL = "https://oauth2.googleapis.com/token";
 // firebase-admin refreshes 5 minutes before expiry, so a send never carries a token that lapses in flight.
 const REFRESH_EARLY_MS = 5 * 60_000;
+// Phones are sent one after another, so one stalled connection must not hold up the rest or Send test.
+const FETCH_TIMEOUT_MS = 10_000;
 
 const Account = Schema.Struct({
   project_id: Schema.String,
@@ -120,6 +122,7 @@ export function createPhonePush(options: {
     }
     const response = await options.fetch(TOKEN_URL, {
       method: "POST",
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
       body: new URLSearchParams({
         grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
         assertion: assertion(account, Math.floor(options.now() / 1000)),
@@ -158,6 +161,7 @@ export function createPhonePush(options: {
       try {
         const response = await options.fetch(url, {
           method: "POST",
+          signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
           headers: { authorization, "content-type": "application/json" },
           body: JSON.stringify(message(token, push)),
         });
