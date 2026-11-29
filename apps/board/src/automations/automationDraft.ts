@@ -78,11 +78,18 @@ export function scheduleFromDraft(
     if (toDateTimeLocalValue(runAt) !== draft.runAt)
       return { problem: "That time does not exist in your time zone." };
     const saved = draft.savedRunAt ? new Date(draft.savedRunAt) : null;
+    if (saved !== null && toDateTimeLocalValue(saved) === draft.runAt)
+      return { type: "once", runAt: draft.savedRunAt };
+    // In an hour that repeats when clocks go back, keep the saved time's offset.
+    const withSavedOffset =
+      saved === null
+        ? null
+        : new Date(Date.parse(`${draft.runAt}Z`) + saved.getTimezoneOffset() * 60_000);
     return {
       type: "once",
       runAt:
-        saved !== null && toDateTimeLocalValue(saved) === draft.runAt
-          ? draft.savedRunAt
+        withSavedOffset !== null && toDateTimeLocalValue(withSavedOffset) === draft.runAt
+          ? withSavedOffset.toISOString()
           : runAt.toISOString(),
     };
   }

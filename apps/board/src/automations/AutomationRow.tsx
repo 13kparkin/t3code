@@ -156,7 +156,7 @@ export function AutomationRow({
                 void run(serverEnvironment.deleteScheduledTask, {
                   environmentId,
                   input: { id: task.id },
-                }).then(() => setConfirming(false))
+                }).then((deleted) => deleted && setConfirming(false))
               }
               className="rounded-md bg-red-500 px-2.5 py-1 font-medium text-white hover:bg-red-400"
             >

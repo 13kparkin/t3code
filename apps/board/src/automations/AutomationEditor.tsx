@@ -1,12 +1,13 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadLaunchWorkspaceStrategy,
-  ProjectId,
-  ScheduledTask,
-  ScheduledTaskUpsertInput,
+import {
+  clampManagedRuntimeMode,
+  type EnvironmentId,
+  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
+  type ProjectId,
+  type ScheduledTask,
+  type ScheduledTaskUpsertInput,
 } from "@t3tools/contracts";
 import { useContext, useState } from "react";
 
@@ -63,14 +64,15 @@ export function AutomationEditor({
 }) {
   const registry = useContext(RegistryContext);
   const instances = pickableInstances(useAtomValue(engineProvidersAtom));
+  const policy = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.managedPolicy;
   const preset = orchestratorPreset(instances, useAtomValue(defaultOrchestratorAtom));
   const [draft, setDraft] = useState(
     () => (task === null ? null : taskToDraft(task)) ?? EMPTY_DRAFT,
   );
-  const [pick, setPick] = useState<PickerValue>(
-    task === null ? preset.value : pickOf(instances, task.modelSelection),
-  );
-  const [projectId, setProjectId] = useState(task?.projectId ?? projects[0]?.id ?? "");
+  // Null until the user picks, so an edit keeps the stored selection and its options.
+  const [pick, setPick] = useState<PickerValue | null>(null);
+  const shownPick = pick ?? (task === null ? preset.value : pickOf(instances, task.modelSelection));
+  const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
   const [workspace, setWorkspace] = useState<Workspace>("worktree");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -117,9 +119,9 @@ export function AutomationEditor({
         workspaceStrategy: workspaceStrategy.strategy,
         // One thread for every run, started by the first, so each run links to it.
         threadMode: "continue",
-        runtimeMode: "full-access",
+        // The engine refuses an enabled task above the policy ceiling.
+        runtimeMode: clampManagedRuntimeMode(policy, "full-access") ?? "full-access",
         interactionMode: "default",
-        creationSource: "web",
       },
     };
   };
@@ -127,7 +129,8 @@ export function AutomationEditor({
   const save = async () => {
     const schedule = scheduleFromDraft(draft);
     if ("problem" in schedule) return setProblem(schedule.problem);
-    const modelSelection = modelSelectionOf(instances, pick) ?? task?.modelSelection ?? null;
+    const modelSelection =
+      pick === null && task !== null ? task.modelSelection : modelSelectionOf(instances, shownPick);
     if (modelSelection === null) return setProblem("Pick a model.");
     const shared = {
       title: draft.title.trim(),
@@ -290,7 +293,7 @@ export function AutomationEditor({
         <ModelPicker
           dropDown
           instances={instances}
-          value={pick}
+          value={shownPick}
           onChange={setPick}
           switchBlocked={null}
           open={pickerOpen}
