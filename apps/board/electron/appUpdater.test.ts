@@ -216,3 +216,17 @@ describe("turning test releases off", () => {
     expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
   });
 });
+
+describe("when a check is asked for", () => {
+  it("Given a running check, when Check now is asked, then it waits for that check and GitHub is asked once", async () => {
+    const answer = Promise.withResolvers<{ isUpdateAvailable: boolean }>();
+    const { updates, fetches } = setup({ checkForUpdates: () => answer.promise });
+    const running = updates.check();
+    const asked = updates.check();
+    answer.resolve({ isUpdateAvailable: true });
+    await asked;
+    expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
+    expect(fetches()).toBe(1);
+    await running;
+  });
+});
