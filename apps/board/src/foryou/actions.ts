@@ -16,6 +16,7 @@ import {
   type ChatAttachment,
   type EnvironmentId,
   MessageId,
+  type OrchestrationV2ThreadProjection,
   RuntimeRequestId,
   ThreadId,
 } from "@t3tools/contracts";
@@ -77,6 +78,34 @@ const setSent = (target: ForYouTarget, card: ForYouCard, choice: string, remove:
   target.registry.set(forYouSentAtom, { ...all, [target.boardId]: board });
 };
 
+// A thread's state streams only while something subscribes to it, which a board's card does only
+// while it is on screen. A send to any other board holds its own subscription until it loads.
+const THREAD_LOAD_MS = 15_000;
+
+function loadThread(
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+) {
+  let release = () => {};
+  const projection = new Promise<OrchestrationV2ThreadProjection | null>((resolve) => {
+    const timer = setTimeout(() => resolve(null), THREAD_LOAD_MS);
+    release = registry.subscribe(
+      environmentThreads.stateAtom(environmentId, threadId),
+      (state) => {
+        const loaded = Option.getOrNull(
+          AsyncResult.getOrElse(state, () => EMPTY_ENVIRONMENT_THREAD_STATE).data,
+        );
+        if (loaded === null) return;
+        clearTimeout(timer);
+        resolve(loaded);
+      },
+      { immediate: true },
+    );
+  });
+  return { projection, release: () => release() };
+}
+
 /**
  * Sends `text` to an orchestrator as the user, with the orchestrator's own runtime mode. Resolves
  * to the failure text, or null once sent. `beforeSend` runs once the thread has loaded, so a
@@ -92,33 +121,34 @@ export async function messageOrchestrator(
 ): Promise<string | null> {
   if (orchestratorThreadId === null) return "Start this board's orchestrator before answering.";
   const threadId = ThreadId.make(orchestratorThreadId);
-  const { data } = AsyncResult.getOrElse(
-    registry.get(environmentThreads.stateAtom(environmentId, threadId)),
-    () => EMPTY_ENVIRONMENT_THREAD_STATE,
-  );
-  const projection = Option.getOrNull(data);
-  if (projection === null) return "The orchestrator has not loaded yet. Try again in a moment.";
-  beforeSend();
-  const result = await runAtomCommand(
-    registry,
-    startTurn,
-    {
-      environmentId,
-      input: {
-        threadId,
-        message: {
-          messageId: MessageId.make(newId()),
-          role: "user",
-          text: await text(),
-          attachments,
+  const thread = loadThread(registry, environmentId, threadId);
+  try {
+    const projection = await thread.projection;
+    if (projection === null) return "The orchestrator has not loaded yet. Try again in a moment.";
+    beforeSend();
+    const result = await runAtomCommand(
+      registry,
+      startTurn,
+      {
+        environmentId,
+        input: {
+          threadId,
+          message: {
+            messageId: MessageId.make(newId()),
+            role: "user",
+            text: await text(),
+            attachments,
+          },
+          runtimeMode: projection.thread.runtimeMode,
+          interactionMode: projection.thread.interactionMode,
         },
-        runtimeMode: projection.thread.runtimeMode,
-        interactionMode: projection.thread.interactionMode,
       },
-    },
-    { reportFailure: false },
-  );
-  return result._tag === "Success" ? null : failureText(result);
+      { reportFailure: false },
+    );
+    return result._tag === "Success" ? null : failureText(result);
+  } finally {
+    thread.release();
+  }
 }
 
 /**

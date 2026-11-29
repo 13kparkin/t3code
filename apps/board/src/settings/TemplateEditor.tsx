@@ -58,7 +58,10 @@ export function TemplateEditor({
       onSave({
         name: trimmed,
         authorChecks: picked("check"),
-        lanes: picked("lane").map((skill) => ({ skill, runsWhen: EVERY_TICKET })),
+        lanes: picked("lane").map(
+          (skill) =>
+            start?.lanes.find((lane) => lane.skill === skill) ?? { skill, runsWhen: EVERY_TICKET },
+        ),
       });
     }
   };

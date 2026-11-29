@@ -39,7 +39,10 @@ export function ReviewsPage({ environmentId }: { environmentId: EnvironmentId })
   const [problem, setProblem] = useState<string | null>(null);
   const replaces = editing?.inPlace ? (editing.start?.name ?? null) : null;
   const save = (template: ReviewTemplate) => {
+    const unchanged = JSON.stringify(template) === JSON.stringify(editing?.start);
     setEditing(null);
+    // Each notice is a paid orchestrator turn, so a save that changes nothing sends none.
+    if (replaces !== null && unchanged) return;
     setProblem(null);
     if (replaces === null) void saveReviewTemplates(registry, withTemplate(custom, null, template));
     else void editReviewTemplate(registry, replaces, template).then(setProblem);

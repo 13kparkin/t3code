@@ -78,8 +78,8 @@ function announceTemplate(
 
 /**
  * Saves `next` in place of the custom template named `editing`, moves every board in every project
- * that picked the old name, and tells each of their running orchestrators. Resolves to the failure
- * text, or null once all are saved and sent.
+ * that picked the old name, and tells the orchestrator of each one not archived. Resolves to the
+ * failure text, one line per failed board, or null once all are saved and sent.
  */
 export async function editReviewTemplate(
   registry: AtomRegistry.AtomRegistry,
@@ -103,15 +103,17 @@ export async function editReviewTemplate(
         editing,
         next.name,
       );
+      // Archived boards keep their pick, so a restore keeps it, but their stopped orchestrators get no turn.
+      if (project.archivedAt != null) continue;
       for (const { board } of boards) {
-        if (board.orchestratorThreadId === null) continue;
+        if (board.orchestratorThreadId === null || board.archived) continue;
         const failure = await announceTemplate(
           registry,
           project.environmentId,
           board.orchestratorThreadId,
           next,
         );
-        if (failure !== null) failures.push(failure);
+        if (failure !== null) failures.push(`${project.title} / ${board.name}: ${failure}`);
       }
     } catch (failure) {
       failures.push(
@@ -121,7 +123,8 @@ export async function editReviewTemplate(
       registry.refresh(projectBoardsAtom(project.id));
     }
   }
-  return failures.join("\n") || null;
+  if (failures.length === 0) return null;
+  return [...failures, "To resend to one board, pick its template again on that board."].join("\n");
 }
 
 /**
