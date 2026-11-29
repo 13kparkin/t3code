@@ -31,26 +31,26 @@ const NOT_ON_SCREEN = Atom.make<void>(undefined).pipe(Atom.withLabel("phone-on-s
 export function useOnScreen(kind: NotificationRoute["kind"], id: string) {
   const shown = useAtomValue(shownBoardAtom);
   useAtomValue(
-    shown === null
-      ? NOT_ON_SCREEN
-      : onScreenAtom(routeText({ kind, board: shown.listed.folder, id })),
+    shown === null ? NOT_ON_SCREEN : onScreenAtom(routeText({ kind, board: shown.key, id })),
   );
 }
 
 export function useRoutedId(choice: BoardChoice, kind: NotificationRoute["kind"]) {
   const route = useAtomValue(notificationRouteAtom);
-  return route?.kind === kind && route.board === choice.listed.folder ? route.id : null;
+  return route?.kind === kind && route.board === choice.key ? route.id : null;
 }
 
 export const clearRoute = (registry: AtomRegistry.AtomRegistry) =>
   registry.set(notificationRouteAtom, null);
 
-const decodeRouteData = Schema.decodeUnknownOption(Schema.Struct({ route: Schema.String }));
+const decodeRouteData = Schema.decodeUnknownOption(
+  Schema.Struct({ route: Schema.String, project: Schema.String }),
+);
 
 // A message sent straight from FCM carries its data payload in content.data, for a tap too.
 const routeOf = (notification: Notifications.Notification) => {
   const data = decodeRouteData(notification.request.content.data);
-  return Option.isSome(data) ? parseRoute(data.value.route) : null;
+  return Option.isSome(data) ? parseRoute(data.value) : null;
 };
 
 const SHOW = {
@@ -98,6 +98,6 @@ export const routedBoardAtom = Atom.make((get) => {
   const route = get(notificationRouteAtom);
   const list = get(boardListAtom);
   if (route === null || list === null || list instanceof Error) return;
-  const choice = list.boards.find((board) => board.listed.folder === route.board);
+  const choice = list.boards.find((board) => board.key === route.board);
   if (choice !== undefined) get.set(pickedBoardAtom, choice.key);
 }).pipe(Atom.withLabel("phone-routed-board"));

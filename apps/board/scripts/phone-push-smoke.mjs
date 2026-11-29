@@ -2,7 +2,7 @@
 // Sends one test notification to every phone in a project's .agentboard/phones.json, through FCM HTTP v1.
 // The service-account JSON is the operator's secret: this reads it and never prints it or a push token.
 // Usage: node apps/board/scripts/phone-push-smoke.mjs <service-account.json> <project dir> [route]
-// A route such as foryou/<board>/<item id> makes a tap open that item.
+// A route such as foryou/<board folder>/<item id> makes a tap open that item in this project.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -29,12 +29,13 @@ export function assertion(account, issuedAt) {
   return `${header}.${claims}.${signature}`;
 }
 
-export function message(token, route) {
+/** `project` is the workspace root, so the phone can tell two projects' boards with the same folder apart. */
+export function message(token, route, project) {
   return {
     message: {
       token,
       notification: { title: "Agent Board test", body: "Notifications reach this phone." },
-      data: route ? { route } : {},
+      data: route ? { route, project } : {},
       android: { priority: "HIGH", notification: { channel_id: "board-alerts" } },
     },
   };
@@ -48,6 +49,16 @@ export const outcome = (status, body) =>
       ? "unregistered"
       : `failed (${status} ${body?.error?.status ?? ""})`.trim();
 
+// JSON.parse's message quotes the start of the file, which holds a private key or push tokens.
+function readJson(path, problem) {
+  try {
+    return JSON.parse(NodeFS.readFileSync(path, "utf8"));
+  } catch {
+    console.error(problem);
+    process.exit(1);
+  }
+}
+
 async function main() {
   const [accountPath, projectDir, route] = process.argv.slice(2);
   if (!accountPath || !projectDir) {
@@ -56,17 +67,10 @@ async function main() {
     );
     process.exit(1);
   }
-  let account;
-  try {
-    account = JSON.parse(NodeFS.readFileSync(accountPath, "utf8"));
-  } catch {
-    // JSON.parse's message quotes the start of the file, which here is a private key.
-    console.error("The service-account file could not be read as JSON.");
-    process.exit(1);
-  }
+  const account = readJson(accountPath, "The service-account file could not be read as JSON.");
   const phonesPath = NodePath.join(projectDir, ".agentboard", "phones.json");
   const phones = NodeFS.existsSync(phonesPath)
-    ? JSON.parse(NodeFS.readFileSync(phonesPath, "utf8"))
+    ? readJson(phonesPath, `${phonesPath} could not be read as JSON.`)
     : [];
   if (!Array.isArray(phones) || phones.length === 0) {
     console.error("No phone is registered. Turn notifications on in the phone's Settings tab.");
@@ -90,7 +94,7 @@ async function main() {
     const response = await fetch(url, {
       method: "POST",
       headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
-      body: JSON.stringify(message(phone.token, route)),
+      body: JSON.stringify(message(phone.token, route, NodePath.resolve(projectDir))),
     });
     const result = outcome(
       response.status,

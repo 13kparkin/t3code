@@ -106,7 +106,7 @@ The phone reads the board's files every 3 seconds while the Running or For you t
 
 The phone gets notifications through Firebase Cloud Messaging from your own Firebase project. Create a Firebase project with an Android app for the package `dev.agentboard.phone` (and `dev.agentboard.phone.dev` for the dev build), download its `google-services.json`, and build with `AGENT_BOARD_PHONE_GOOGLE_SERVICES_FILE` set to that file's path. Keep the file out of the repo. A build without it runs with notifications off, and **Settings** says why.
 
-In **Settings**, tap **Turn on**. Android 13 and later ask for the notification permission. The phone then writes a row with its device id, push token, model name and time into `.agentboard/phones.json` in every board project. Git ignores the `.agentboard` folder. **Turn off** takes the row out. If you deny the permission, Settings says so and the phone writes no row. When the token changes, or you clear the app's data and turn notifications on again, the phone replaces its row, so each phone has one. A notification names a For you item, a ticket or an agent, and tapping it opens that item, even when the app was closed. While the app is open, the phone hides a notification for the item already on screen.
+In **Settings**, tap **Turn on**. Android 13 and later ask for the notification permission. The phone then writes a row with its device id, push token, model name and time into `.agentboard/phones.json` in every board project. Git ignores the `.agentboard` folder. **Turn off** takes the row out, and the phone keeps it out until you turn notifications on again. If you deny the permission, Settings says so and the phone writes no row. When the token changes, or you clear the app's data and turn notifications on again, the phone replaces its row, so each phone has one. A notification names a For you item, a ticket or an agent, and tapping it opens that item, even when the app was closed. While the app is open, the phone hides a notification for the item already on screen.
 
 To check delivery, download a service-account key for the Firebase project (Project settings, Service accounts) and keep it outside the repo. It can send to your phones, so treat it as a secret.
 
@@ -114,7 +114,7 @@ To check delivery, download a service-account key for the Firebase project (Proj
 node apps/board/scripts/phone-push-smoke.mjs <service-account.json> <project dir> [route]
 ```
 
-It sends one test notification to each phone in the project's `phones.json` and prints each phone's name and whether FCM took it. A route such as `foryou/<board folder>/<item id>`, `ticket/<board folder>/<key>` or `agent/<board folder>/<thread id>` makes the tap open that item. The desktop board does not send notifications for board events yet.
+It sends one test notification to each phone in the project's `phones.json` and prints each phone's name and whether FCM took it. A route such as `foryou/<board folder>/<item id>`, `ticket/<board folder>/<key>` or `agent/<board folder>/<thread id>` makes the tap open that item on that project's board. The notification also carries the project's folder, so two projects with the same board folder stay apart. The desktop board does not send notifications for board events yet.
 
 The phone keeps its session in Android's secure store and turns off Android backup, so the session never leaves the phone. A local network engine serves plain http, so pairing and the session travel unencrypted on that network, as they do for T3's own mobile app. A Tailscale address is encrypted end to end.
 

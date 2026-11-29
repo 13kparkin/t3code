@@ -1,4 +1,15 @@
-/** A notification's `data.route`: `foryou/<board>/<id>`, `ticket/<board>/<key>` or `agent/<board>/<threadId>`. */
+import { boardKey } from "../board/boardAtoms";
+
+/**
+ * A notification's data: `route` is `foryou/<board folder>/<id>`, `ticket/<board folder>/<key>` or
+ * `agent/<board folder>/<threadId>`, and `project` is the project's workspace root on the PC.
+ */
+export interface RouteData {
+  readonly route: string;
+  readonly project: string;
+}
+
+/** `board` is the board's key, so two projects with the same board folder stay apart. */
 export interface NotificationRoute {
   readonly kind: keyof typeof ROUTE_TAB;
   readonly board: string;
@@ -14,10 +25,12 @@ export const ROUTE_TAB = {
 const isRouteKind = (kind: string): kind is NotificationRoute["kind"] =>
   Object.hasOwn(ROUTE_TAB, kind);
 
-export function parseRoute(route: string): NotificationRoute | null {
-  const [kind = "", board = "", ...rest] = route.split("/");
+export function parseRoute({ route, project }: RouteData): NotificationRoute | null {
+  const [kind = "", folder = "", ...rest] = route.split("/");
   const id = rest.join("/");
-  return isRouteKind(kind) && board !== "" && id !== "" ? { kind, board, id } : null;
+  return isRouteKind(kind) && project !== "" && folder !== "" && id !== ""
+    ? { kind, board: boardKey(project, folder), id }
+    : null;
 }
 
 export const routeText = ({ kind, board, id }: NotificationRoute) => `${kind}/${board}/${id}`;

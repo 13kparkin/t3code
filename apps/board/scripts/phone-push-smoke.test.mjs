@@ -31,16 +31,16 @@ NodeTest.test(
   },
 );
 
-NodeTest.test("the message carries the route on the board-alerts channel", () => {
-  NodeAssert.deepEqual(message("tok", "foryou/t3-board/q-1"), {
+NodeTest.test("the message carries the route and project on the board-alerts channel", () => {
+  NodeAssert.deepEqual(message("tok", "foryou/t3-board/q-1", "/home/me/repo"), {
     message: {
       token: "tok",
       notification: { title: "Agent Board test", body: "Notifications reach this phone." },
-      data: { route: "foryou/t3-board/q-1" },
+      data: { route: "foryou/t3-board/q-1", project: "/home/me/repo" },
       android: { priority: "HIGH", notification: { channel_id: "board-alerts" } },
     },
   });
-  NodeAssert.deepEqual(message("tok", undefined).message.data, {});
+  NodeAssert.deepEqual(message("tok", undefined, "/home/me/repo").message.data, {});
 });
 
 NodeTest.test("FCM's answer reads as sent, unregistered or failed", () => {
