@@ -218,6 +218,27 @@ export const updateBoard = (
     return reviewTemplate === undefined ? rest : { ...rest, reviewTemplate };
   });
 
+/** Moves every board in the project that picked template `from` to `to`, and resolves to those boards as saved. */
+export async function retargetReviewTemplate(
+  files: ProjectFiles,
+  cwd: string,
+  from: string,
+  to: string,
+): Promise<ReadonlyArray<ValidBoard>> {
+  const picked = (await listBoards(files, cwd, false)).filter(
+    (listed): listed is ValidBoard => listed.ok && listed.board.reviewTemplate === from,
+  );
+  if (from === to) return picked;
+  const moved: ValidBoard[] = [];
+  for (const listed of picked) {
+    moved.push({
+      ...listed,
+      board: await updateBoard(files, cwd, listed.folder, { reviewTemplate: to }),
+    });
+  }
+  return moved;
+}
+
 /** Sets one card's state; null puts it back on the canvas. */
 export const changeCardState = (
   files: ProjectFiles,

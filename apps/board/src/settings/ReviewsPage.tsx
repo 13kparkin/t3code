@@ -3,8 +3,13 @@ import { getProviderSkillsForSlashMenu } from "@t3tools/client-runtime/providerS
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useContext, useState } from "react";
 
-import { type ReviewTemplate, SYSTEM_TEMPLATE } from "../domain/reviewTemplate";
-import { reviewTemplatesAtom, saveReviewTemplates } from "../state/reviews";
+import {
+  type ReviewTemplate,
+  SYSTEM_TEMPLATE,
+  takenNames,
+  withTemplate,
+} from "../domain/reviewTemplate";
+import { editReviewTemplate, reviewTemplatesAtom, saveReviewTemplates } from "../state/reviews";
 import { serverEnvironment } from "../state/server";
 import { buttonClass } from "./controls/buttonClass";
 import { SettingsRow } from "./SettingsRow";
@@ -27,10 +32,17 @@ export function ReviewsPage({ environmentId }: { environmentId: EnvironmentId })
   )
     .map((skill) => skill.name)
     .toSorted();
-  const [editing, setEditing] = useState<{ readonly start: ReviewTemplate | null } | null>(null);
+  const [editing, setEditing] = useState<{
+    readonly start: ReviewTemplate | null;
+    readonly inPlace: boolean;
+  } | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const replaces = editing?.inPlace ? (editing.start?.name ?? null) : null;
   const save = (template: ReviewTemplate) => {
-    void saveReviewTemplates(registry, [...custom, template]);
     setEditing(null);
+    setProblem(null);
+    if (replaces === null) void saveReviewTemplates(registry, withTemplate(custom, null, template));
+    else void editReviewTemplate(registry, replaces, template).then(setProblem);
   };
 
   return (
@@ -47,10 +59,20 @@ export function ReviewsPage({ environmentId }: { environmentId: EnvironmentId })
             control={
               <span className="flex items-center gap-2">
                 {template === SYSTEM_TEMPLATE && <span className="text-xs text-faint">System</span>}
+                {template !== SYSTEM_TEMPLATE && (
+                  <button
+                    type="button"
+                    aria-label={`Edit ${template.name}`}
+                    onClick={() => setEditing({ start: template, inPlace: true })}
+                    className={buttonClass}
+                  >
+                    Edit
+                  </button>
+                )}
                 <button
                   type="button"
                   aria-label={`Duplicate ${template.name}`}
-                  onClick={() => setEditing({ start: template })}
+                  onClick={() => setEditing({ start: template, inPlace: false })}
                   className={buttonClass}
                 >
                   Duplicate
@@ -78,7 +100,7 @@ export function ReviewsPage({ environmentId }: { environmentId: EnvironmentId })
           <div className="px-3 py-2.5">
             <button
               type="button"
-              onClick={() => setEditing({ start: null })}
+              onClick={() => setEditing({ start: null, inPlace: false })}
               className={buttonClass}
             >
               New template
@@ -86,13 +108,19 @@ export function ReviewsPage({ environmentId }: { environmentId: EnvironmentId })
           </div>
         ) : (
           <TemplateEditor
-            key={editing.start?.name ?? ""}
+            key={`${editing.start?.name ?? ""}:${editing.inPlace}`}
             start={editing.start}
-            taken={[SYSTEM_TEMPLATE, ...custom].map((template) => template.name)}
+            inPlace={editing.inPlace}
+            taken={takenNames(custom, replaces)}
             skills={skills}
             onSave={save}
             onCancel={() => setEditing(null)}
           />
+        )}
+        {problem !== null && (
+          <p role="alert" className="px-3 py-2 text-xs text-red-400">
+            {problem}
+          </p>
         )}
       </SettingsSection>
     </div>
