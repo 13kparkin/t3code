@@ -1,11 +1,13 @@
 import * as NodeAssert from "node:assert/strict";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTest from "node:test";
 import * as NodeURL from "node:url";
 
 import {
+  conflictsOf,
   fixKind,
   mirrorChanges,
   parseLog,
@@ -46,6 +48,7 @@ NodeTest.test("a fix's kind comes from its scope, its paths or its subject, in t
     ["fix(cli): print the pairing URL", [], "cli"],
     ["fix(web): the CLI install hint links the docs", [], "cli"],
     ["fix(web): the sidebar scrolls", ["apps/web/src/Sidebar.tsx"], undefined],
+    ["fix(web): the terminal cursor keeps its column", [], undefined],
     ["feat(codex): add plan mode", ["apps/server/src/provider/x.ts"], undefined],
     ["Merge branch main", [], undefined],
   ];
@@ -131,10 +134,13 @@ NodeTest.test(
     NodeAssert.equal(resolution({ merged: "m", board: "b", upstream: "u" }), "combined");
     NodeAssert.equal(resolution({ merged: undefined, board: "b", upstream: "u" }), "deleted");
     const message =
-      "Merge upstream/main\n\nAGENTS.md: took upstream's section, kept the board's smoke-test line\nNote: unrelated\n";
+      "Merge upstream/main\n\nAGENTS.md: took upstream's section\n- apps/board/package.json: moved to the catalog\nNo note here\n";
     NodeAssert.deepEqual(
-      [...resolutionNotes(message, ["AGENTS.md", "pnpm-lock.yaml"])],
-      [["AGENTS.md", "took upstream's section, kept the board's smoke-test line"]],
+      [...resolutionNotes(message)],
+      [
+        ["AGENTS.md", "took upstream's section"],
+        ["apps/board/package.json", "moved to the catalog"],
+      ],
     );
   },
 );
@@ -237,5 +243,52 @@ NodeTest.test(
       .filter(Boolean);
     for (const file of marked)
       NodeAssert.ok(listed.includes(file), `${file} is in upstream-mirrors.json`);
+  },
+);
+
+NodeTest.test(
+  "the conflicts list a conflicted path and a clean path fixed by hand, each with its note",
+  () => {
+    const repo = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "upstream-sync-"));
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+    const git = (...args) =>
+      NodeChildProcess.execFileSync(
+        "git",
+        ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args],
+        { cwd: repo, env, encoding: "utf8" },
+      ).trim();
+    const write = (path, text) => NodeFS.writeFileSync(NodePath.join(repo, path), text);
+    const commitAll = (message) => {
+      git("add", "-A");
+      git("commit", "-q", "-m", message);
+      return git("rev-parse", "HEAD");
+    };
+    const cwd = process.cwd();
+    try {
+      git("init", "-q", "-b", "main");
+      write("AGENTS.md", "base\n");
+      write("package.json", "{}\n");
+      commitAll("base");
+      git("switch", "-q", "-c", "upstream");
+      write("AGENTS.md", "upstream\n");
+      const upstream = commitAll("upstream");
+      git("switch", "-q", "main");
+      write("AGENTS.md", "board\n");
+      const board = commitAll("board");
+      NodeChildProcess.spawnSync("git", ["merge", "-q", "--no-commit", "upstream"], { cwd: repo });
+      write("AGENTS.md", "both\n");
+      write("package.json", '{ "fixed": true }\n');
+      const merge = commitAll(
+        "Merge upstream\n\nAGENTS.md: kept both lines\npackage.json: pinned the fixed tarball\nNote: unrelated",
+      );
+      process.chdir(repo);
+      NodeAssert.deepEqual(conflictsOf({ merge, board, upstream }), [
+        { path: "AGENTS.md", resolution: "combined", note: "kept both lines" },
+        { path: "package.json", resolution: "combined", note: "pinned the fixed tarball" },
+      ]);
+    } finally {
+      process.chdir(cwd);
+      NodeFS.rmSync(repo, { recursive: true, force: true });
+    }
   },
 );

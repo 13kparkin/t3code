@@ -31,7 +31,8 @@ const FIX_KINDS = [
       "providers",
     ],
     paths: ["apps/server/src/provider/", "apps/server/src/orchestration-v2/Adapters/"],
-    subject: new RegExp(`\\b(${PROVIDERS.join("|")}|provider)s?\\b`, "i"),
+    // Capitalised, so the text cursor and similar words do not count as providers.
+    subject: /\b(?:Codex|Claude|Cursor|Grok|OpenCode|Antigravity|Kiro|[Pp]roviders?)\b/,
   },
   { kind: "model", scopes: ["model", "models"], paths: [], subject: /\bmodels?\b/i },
   { kind: "cli", scopes: ["cli"], paths: ["apps/server/src/cli/"], subject: /\bCLI\b/ },
@@ -97,12 +98,11 @@ export function resolution({ merged, board, upstream }) {
   return "combined";
 }
 
-export function resolutionNotes(message, paths) {
+export function resolutionNotes(message) {
   const notes = new Map();
   for (const line of message.split("\n")) {
-    const at = line.indexOf(": ");
-    const path = line.slice(0, at).trim();
-    if (at > 0 && paths.includes(path)) notes.set(path, line.slice(at + 2).trim());
+    const note = /^(?:- )?(\S+): (.+)$/.exec(line.trim());
+    if (note) notes.set(note[1], note[2]);
   }
   return notes;
 }
@@ -210,12 +210,14 @@ function merge(branch, from) {
   git("fetch", "--no-tags", "upstream", "main");
   if (tryGit("rev-parse", "--verify", `refs/heads/${branch}`))
     fail(`The branch ${branch} already exists.`);
+  if (git("rev-list", "--count", `${from}..${UPSTREAM}`) === "0")
+    fail(`${from} already holds ${UPSTREAM}.`);
   git("switch", "--no-track", "-c", branch, from);
   run("git", ["merge", "--no-ff", "--no-commit", UPSTREAM]);
   // A text-merged lockfile can parse yet disagree with the merged package.json files.
   git("checkout", UPSTREAM, "--", "pnpm-lock.yaml");
   // Upstream's new import cycles become known, so the deps gate keeps failing only on the board's.
-  run("apps/board/node_modules/.bin/depcruise-baseline", [
+  const baselineCode = run("apps/board/node_modules/.bin/depcruise-baseline", [
     "--config",
     "standards/.dependency-cruiser.cjs",
     "--output-to",
@@ -223,6 +225,8 @@ function merge(branch, from) {
     "apps",
     "packages",
   ]);
+  if (baselineCode !== 0)
+    fail(`depcruise-baseline exited ${baselineCode}. Run vp install, then retry.`);
   const baseline = upstreamViolations(JSON.parse(NodeFS.readFileSync(BASELINE_FILE, "utf8")));
   NodeFS.writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, null, 2)}\n`);
   git("add", BASELINE_FILE);
@@ -250,15 +254,21 @@ function syncMerge() {
   return fail(`HEAD holds no merge of ${UPSTREAM} since origin/main. Run merge first.`);
 }
 
-function conflictsOf({ merge: sha, board, upstream }) {
+export function conflictsOf({ merge: sha, board, upstream }) {
   const result = NodeChildProcess.spawnSync(
     "git",
     ["merge-tree", "--write-tree", "--name-only", "--no-messages", board, upstream],
     { encoding: "utf8" },
   );
-  const paths = result.status === 1 ? result.stdout.trim().split("\n").slice(1) : [];
-  const notes = resolutionNotes(git("log", "-1", "--format=%B", sha), paths);
+  if (result.status !== 0 && result.status !== 1) fail(`git merge-tree failed: ${result.stderr}`);
+  const conflicted = result.status === 1 ? result.stdout.trim().split("\n").slice(1) : [];
+  const notes = resolutionNotes(git("log", "-1", "--format=%B", sha));
   const blob = (rev, path) => tryGit("rev-parse", `${rev}:${path}`);
+  // Fixes vp install forced on clean paths are noted too, so they are listed beside the conflicts.
+  const noted = [...notes.keys()].filter((path) =>
+    [sha, board, upstream].some((rev) => blob(rev, path) !== undefined),
+  );
+  const paths = [...new Set([...conflicted, ...noted])];
   return paths.map((path) => ({
     path,
     resolution: resolution({
