@@ -26,8 +26,8 @@ export function CanvasNote({
     press.current = null;
     if (offset.dx === 0 && offset.dy === 0) return;
     const place = {
-      x: Math.round(box.x + offset.dx),
-      y: Math.round(box.y + offset.dy),
+      x: Math.max(0, Math.round(box.x + offset.dx)),
+      y: Math.max(0, Math.round(box.y + offset.dy)),
       from: agentPlace(item.frame),
     };
     void changeFileBox(registry, boardId, noteBoxKey(item.id), place, () => place);

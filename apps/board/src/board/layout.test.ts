@@ -316,19 +316,25 @@ describe("laying out additions", () => {
     ]);
   });
 
-  it("Given a note framed by the orchestrator and one not, when laid out, then the framed one keeps its frame, the other takes the column after the lanes, and the canvas covers both", () => {
+  it("Given a note framed by the orchestrator and one not, when laid out, then the framed one keeps its frame, the other takes the column after the lanes, the canvas covers both, and a free card between them stays", () => {
     const framed: Addition = {
       ...wait,
       id: "framed",
       frame: { x: 2400, y: 40, width: 400, maxHeight: 500 },
     };
     const layout = layoutBoard(model, {}, 0, new Set(), [framed, wait]);
-    expect([layout.additionLanes, layout.content.width]).toEqual([
+    const clear = { x: 1900, y: 600 };
+    expect([
+      layout.additionLanes,
+      layout.content.width,
+      besideLanes(clear, { width: 320, height: 380 }, layout),
+    ]).toEqual([
       [
         { key: "framed", x: 2400, y: 40, width: 400, height: 500 },
         { key: "wait", x: 1560, y: 390, width: 288, height: 314 },
       ],
       2840,
+      clear,
     ]);
   });
 

@@ -322,7 +322,7 @@ export function withCards(
   return { x, y, width: right - x, height: bottom - y };
 }
 
-/** A free card's place, moved to just below the lanes when the card would cover one. */
+/** A free card's place, moved to just below the lanes and notes when the card would cover one. */
 export function besideLanes(
   at: { readonly x: number; readonly y: number },
   size: { readonly width: number; readonly height: number },
@@ -330,12 +330,14 @@ export function besideLanes(
 ): { x: number; y: number } {
   const boxes = [...layout.lanes, ...layout.additionLanes];
   if (boxes.length === 0) return at;
-  const left = Math.min(...boxes.map((box) => box.x));
-  const right = Math.max(...boxes.map((box) => box.x + box.width));
-  const top = Math.min(...boxes.map((box) => box.y));
+  const covers = boxes.some(
+    (box) =>
+      at.x < box.x + box.width &&
+      at.x + size.width > box.x &&
+      at.y < box.y + box.height &&
+      at.y + size.height > box.y,
+  );
   const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-  const covers =
-    at.x < right && at.x + size.width > left && at.y < bottom && at.y + size.height > top;
   return covers ? { x: at.x, y: bottom + LEFT } : { x: at.x, y: at.y };
 }
 
