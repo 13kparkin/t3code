@@ -260,16 +260,21 @@ describe("when a check is asked for", () => {
     }
   });
 
-  it("Given an offer on screen, when a later check gets electron-updater's answer for another release, then the offer stays", async () => {
+  it("Given an offer on screen, when a later check gets electron-updater's answer for another release, then the offer stays and Download does not fetch that release", async () => {
+    const downloadUpdate = vi.fn<Updater["downloadUpdate"]>(() => Promise.resolve([]));
     const { updates } = setup({
+      downloadUpdate,
       checkForUpdates: vi
         .fn<Updater["checkForUpdates"]>()
         .mockResolvedValueOnce(answer("0.3.0"))
-        .mockResolvedValueOnce(answer("0.4.0-test")),
+        .mockResolvedValueOnce(answer("0.4.0-test"))
+        .mockResolvedValueOnce(answer("0.3.0")),
     });
     await updates.check();
     await updates.check();
     expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
+    await updates.download();
+    expect(downloadUpdate).not.toHaveBeenCalled();
   });
 
   it("Given an offer on screen and a timed-out check that later answers for a newer release, when Download is asked, then the newer release is offered, not downloaded", async () => {
