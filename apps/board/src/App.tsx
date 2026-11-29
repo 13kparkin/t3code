@@ -13,7 +13,6 @@ import { EngineStatus } from "./sidebar/EngineStatus";
 import { EngineVersion } from "./sidebar/EngineVersion";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import type { SettingsPage } from "./settings/SettingsNav";
-import { checkOnOpenAtom } from "./settings/updates/updateCheck";
 import { ForYouToasts } from "./sidebar/ForYouToasts";
 import { Sidebar } from "./sidebar/Sidebar";
 import { SidebarRail } from "./sidebar/SidebarRail";
@@ -23,7 +22,7 @@ import { connectionWatchAtom } from "./state/engine";
 import { agentPanelAtom } from "./state/agentPanel";
 import { autoTranscribeAtom, callSweepAtom, recorderAtom } from "./state/recorder";
 import { settingsPageAtom } from "./state/settingsPage";
-import { updateWatcherAtom } from "./state/updatesAtoms";
+import { checkOnOpenAtom, updateWatcherAtom } from "./state/updatesAtoms";
 import { UsageBar } from "./usage/UsageBar";
 
 export function App() {

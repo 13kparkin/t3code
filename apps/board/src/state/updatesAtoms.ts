@@ -10,10 +10,12 @@ import {
   engineUpdateOfferAtom,
   engineUpdateStateAtom,
   engineVersionAtom,
+  latestEngineReleaseAtom,
   updateEngine,
 } from "./engineUpdateAtoms";
 import { engineEnvironmentIdAtom, environmentSnapshotAtom } from "./projects";
 import { engineProvidersAtom, serverEnvironment } from "./server";
+import { settingsPageAtom } from "./settingsPage";
 import {
   type ActiveRuns,
   appItem,
@@ -75,6 +77,21 @@ export function installAppUpdate(registry: AtomRegistry.AtomRegistry) {
   if (step === "restart") appUpdateHost.restart(0);
 }
 
+/** Looks for a new app and engine release now. Each answer shows in its row on the Updates page. */
+export function checkForUpdates(registry: AtomRegistry.AtomRegistry) {
+  appUpdateHost?.check();
+  const environmentId = registry.get(engineEnvironmentIdAtom);
+  if (environmentId !== null) registry.refresh(latestEngineReleaseAtom(environmentId));
+}
+
+/** The app mounts this, so each opening of Settings > Updates runs one check. */
+export const checkOnOpenAtom = Atom.make((get) => {
+  if (get(settingsPageAtom) !== "updates") return;
+  const registry = get.registry;
+  // A refresh writes the registry, so it waits for this read to end, as in updateWatcherAtom.
+  queueMicrotask(() => checkForUpdates(registry));
+}).pipe(Atom.withLabel("check-on-open"));
+
 export function changeUpdatePrefs(
   registry: AtomRegistry.AtomRegistry,
   change: (prefs: UpdatePrefs) => UpdatePrefs,
@@ -118,10 +135,7 @@ export const appRestartRunsAtom = Atom.make((get): number | null => {
 export const engineReleaseAtom = Atom.make((get): string | null => {
   const environmentId = get(engineEnvironmentIdAtom);
   if (environmentId === null) return null;
-  const release = AsyncResult.getOrElse(
-    get(serverEnvironment.npmRelease({ environmentId, input: { spec: "latest" } })),
-    () => null,
-  );
+  const release = AsyncResult.getOrElse(get(latestEngineReleaseAtom(environmentId)), () => null);
   return release?.version ?? null;
 }).pipe(Atom.withLabel("engine-release"));
 

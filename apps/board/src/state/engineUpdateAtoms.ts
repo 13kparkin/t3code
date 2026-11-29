@@ -50,6 +50,10 @@ export interface EngineUpdateOffer {
   readonly method: "boot-service" | "respawn";
 }
 
+/** The engine's newest npm release. Every reader and refresh uses this one query. */
+export const latestEngineReleaseAtom = (environmentId: EnvironmentId) =>
+  serverEnvironment.npmRelease({ environmentId, input: { spec: "latest" } });
+
 /** Reads the release only for an engine the app can update, so other engines pay no lookup. */
 export const engineUpdateOfferAtom = Atom.make((get): EngineUpdateOffer | null => {
   const environmentId = get(engineEnvironmentIdAtom);
@@ -64,10 +68,7 @@ export const engineUpdateOfferAtom = Atom.make((get): EngineUpdateOffer | null =
   ) {
     return null;
   }
-  const release = AsyncResult.getOrElse(
-    get(serverEnvironment.npmRelease({ environmentId, input: { spec: "latest" } })),
-    () => null,
-  );
+  const release = AsyncResult.getOrElse(get(latestEngineReleaseAtom(environmentId)), () => null);
   const targetVersion = offeredRelease(environment.serverVersion, release?.version ?? null);
   return targetVersion === null ? null : { targetVersion, method };
 }).pipe(Atom.withLabel("engine-update-offer"));

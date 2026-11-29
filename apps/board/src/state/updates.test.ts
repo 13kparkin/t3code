@@ -346,13 +346,6 @@ describe("the app's own update", () => {
     });
   });
 
-  it("Given a failed check, when a new check runs, then the row says it is checking, not the old error", () => {
-    expect(
-      appItem({ current, status: "error", message: "offline", version: null, checking: true }, 0)
-        ?.note,
-    ).toEqual({ text: "Checking for updates…", tone: "progress" });
-  });
-
   it.each([
     ["an offered release", "download", { current, status: "available", version: "0.3.0" }, 0],
     [

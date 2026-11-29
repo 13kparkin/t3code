@@ -7,6 +7,7 @@ import {
   appRestartRunsAtom,
   appUpdateStateAtom,
   changeUpdatePrefs,
+  checkForUpdates,
   engineReleaseAtom,
   installAppUpdate,
   runUpdates,
@@ -20,7 +21,6 @@ import { Switch } from "./controls/Switch";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { saveProviderUpdateChecks, type SettingsInput } from "./settingsModel";
-import { checkForUpdates } from "./updates/updateCheck";
 import { UpdateItemRow } from "./updates/UpdateItemRow";
 
 function everythingText(queue: ReadonlyArray<UpdateRow>): string {

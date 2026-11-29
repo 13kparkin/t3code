@@ -11,6 +11,7 @@ const REPOSITORY = "13kparkin/t3code";
 const TAG_PREFIX = "board-v";
 const FIRST_CHECK_MS = 15_000;
 const CHECK_EVERY_MS = 30 * 60 * 1000;
+const CHECK_TIMEOUT_MS = 15_000;
 
 const Releases = Schema.Array(
   Schema.Struct({ tag_name: Schema.String, draft: Schema.Boolean, prerelease: Schema.Boolean }),
@@ -74,22 +75,35 @@ export function createAppUpdater(deps: {
     }
   });
 
+  const ask = async (): Promise<AppUpdateState> => {
+    const version = newerRelease(await deps.fetchReleases(), current, prereleases);
+    if (version === null) return { current, status: "current" };
+    updater.setFeedURL({
+      provider: "generic",
+      url: `https://github.com/${REPOSITORY}/releases/download/${TAG_PREFIX}${version}`,
+    });
+    const result = await updater.checkForUpdates();
+    return result?.isUpdateAvailable === true
+      ? { current, status: "available", version }
+      : { current, status: "current" };
+  };
+
   const lookUp = async (): Promise<AppUpdateState> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`No answer within ${CHECK_TIMEOUT_MS / 1000} seconds.`)),
+        CHECK_TIMEOUT_MS,
+      );
+    });
     try {
-      const version = newerRelease(await deps.fetchReleases(), current, prereleases);
-      if (version === null) return { current, status: "current" };
-      updater.setFeedURL({
-        provider: "generic",
-        url: `https://github.com/${REPOSITORY}/releases/download/${TAG_PREFIX}${version}`,
-      });
-      const result = await updater.checkForUpdates();
-      return result?.isUpdateAvailable === true
-        ? { current, status: "available", version }
-        : { current, status: "current" };
+      return await Promise.race([ask(), timeout]);
     } catch (error) {
       return appUpdateStep(state, 0) === "download"
         ? state
         : { current, status: "error", message: String(error), version: null };
+    } finally {
+      clearTimeout(timer);
     }
   };
 
@@ -176,7 +190,7 @@ export function registerAppUpdater() {
         `https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`,
         {
           headers: { accept: "application/vnd.github+json" },
-          signal: AbortSignal.timeout(15_000),
+          signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
         },
       );
       if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
