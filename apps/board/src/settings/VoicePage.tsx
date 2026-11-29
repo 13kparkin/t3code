@@ -8,7 +8,7 @@ import {
   speechCheckAtom,
   speechInstallAtom,
   speechStatusAtom,
-} from "../state/speech";
+} from "../calls/speech";
 import { buttonClass } from "./controls/buttonClass";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";

@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { useContext } from "react";
 
-import { transcribeCall } from "../state/recorder";
+import { transcribeCall } from "./callAtoms";
 import { settingsPageAtom } from "../settings/settingsPage";
 import type { Transcription } from "./recorder";
 

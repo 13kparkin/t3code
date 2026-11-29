@@ -20,7 +20,7 @@ import {
   recorderAtom,
   transcriptionsAtom,
   transcriptPath,
-} from "../state/recorder";
+} from "../calls/callAtoms";
 import type { Artifact } from "../store/artifacts";
 import type { ValidBoard } from "../store/boardFiles";
 import { ContextMenu } from "../ui/ContextMenu";
