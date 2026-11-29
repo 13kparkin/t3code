@@ -122,7 +122,7 @@ export function AutomationRow({
         <p className="text-xs text-faint">
           {scheduledTaskThreadMode(task) === "new_thread"
             ? "Each run starts its own thread."
-            : threadOpen
+            : task.lastRunStatus === "running"
               ? "Starting its thread."
               : "Its thread starts on the first run."}
         </p>

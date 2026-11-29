@@ -54,6 +54,14 @@ describe("automation drafts", () => {
       type: "fixed_time",
       timeOfDay: "09:00",
     });
+    expect(
+      scheduleFromDraft({
+        ...EMPTY_DRAFT,
+        title: "t",
+        prompt: "p",
+        weekdays: new Set([0, 1, 2, 3, 4, 5, 6]),
+      }),
+    ).toEqual({ type: "fixed_time", timeOfDay: "09:00" });
   });
 
   it("keeps a once task's stored instant when its field was not edited", () => {
@@ -67,9 +75,9 @@ describe("automation drafts", () => {
     expect(scheduleFromDraft({ ...base, title: " " })).toEqual({
       problem: "Add a name and a prompt.",
     });
-    expect(
-      scheduleFromDraft({ ...base, scheduleMode: "interval", intervalMinutes: "0.5" }),
-    ).toEqual({ problem: "Enter an interval of at least one minute." });
+    expect(scheduleFromDraft({ ...base, scheduleMode: "interval", intervalMinutes: "" })).toEqual({
+      problem: "Enter an interval of at least one minute.",
+    });
     expect(scheduleFromDraft({ ...base, scheduleMode: "once", runAt: "" })).toEqual({
       problem: "Pick a date and time.",
     });
