@@ -22,7 +22,7 @@ import { connectionWatchAtom } from "./state/engine";
 import { agentPanelAtom } from "./board/agentPanel";
 import { autoTranscribeAtom, callSweepAtom, recorderAtom } from "./state/recorder";
 import { settingsPageAtom } from "./settings/settingsPage";
-import { checkOnOpenAtom, updateWatcherAtom } from "./state/updatesAtoms";
+import { checkOnOpenAtom, updateWatcherAtom } from "./updates/updatesAtoms";
 import { UsageBar } from "./usage/UsageBar";
 
 export function App() {

@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { X } from "lucide-react";
 import { useCallback, useContext, useSyncExternalStore } from "react";
 
-import { dismissUpdateToast, type UpdateToast } from "../state/updatesAtoms";
+import { dismissUpdateToast, type UpdateToast } from "../updates/updatesAtoms";
 
 const TOAST_MS = 10_000;
 const TONE = {

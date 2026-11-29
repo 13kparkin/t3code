@@ -14,11 +14,11 @@ const mocks = vi.hoisted(() => {
   return counts;
 });
 
-vi.mock("./projects", async () => {
+vi.mock("../state/projects", async () => {
   const { Atom } = await import("effect/reactivity");
   return { engineEnvironmentIdAtom: Atom.make("engine") };
 });
-vi.mock("./server", async () => {
+vi.mock("../state/server", async () => {
   const { Atom } = await import("effect/reactivity");
   const queries = new Map<string, Atom.Atom<null>>();
   const npmRelease = (target: { environmentId: string; input: { spec: string } }) => {

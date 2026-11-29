@@ -3,7 +3,7 @@ import { FolderClosed, type LucideIcon, PanelLeftOpen, Settings } from "lucide-r
 import { useContext } from "react";
 
 import { sidebarModeAtom } from "../browser/panel";
-import { updateNoticeAtom } from "../state/updatesAtoms";
+import { updateNoticeAtom } from "../updates/updatesAtoms";
 import { Tooltip } from "../ui/Tooltip";
 import { useNavItems } from "./navItems";
 

@@ -2,7 +2,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { ServerSettings } from "@t3tools/contracts";
 import { useContext, useState } from "react";
 
-import { offeredRelease } from "../state/engineUpdate";
+import { offeredRelease } from "../updates/engineUpdate";
 import {
   appRestartRunsAtom,
   appUpdateStateAtom,
@@ -14,8 +14,13 @@ import {
   type UpdatePrefs,
   updatePrefsAtom,
   updateRowsAtom,
-} from "../state/updatesAtoms";
-import { appUpdateStep, ENGINE_KEY, updateEverythingQueue, type UpdateRow } from "../state/updates";
+} from "../updates/updatesAtoms";
+import {
+  appUpdateStep,
+  ENGINE_KEY,
+  updateEverythingQueue,
+  type UpdateRow,
+} from "../updates/updates";
 import { buttonClass } from "./controls/buttonClass";
 import { Switch } from "./controls/Switch";
 import { SettingsRow } from "./SettingsRow";
