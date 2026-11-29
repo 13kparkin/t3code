@@ -1,20 +1,26 @@
+import { isWebLink } from "@agent-board/app/browser/tabs";
 import type { ListItem, PhrasingContent, RootContent } from "mdast";
 import { Fragment, memo, type ReactNode } from "react";
 import { Linking, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { styles } from "../styles";
-import { isWebLink, keyOf, parseMarkdown, sourceOf } from "./chat";
+import { keyOf, parseMarkdown, sourceOf } from "./chat";
 
 /** One block of a reply. It parses again only when its own text changes. */
 export const MarkdownBlock = memo(function MarkdownBlock({ text }: { text: string }) {
-  return blocks(parseMarkdown(text).children, text);
+  const root = parseMarkdown(text);
+  return root === null ? <AppText selectable>{text}</AppText> : blocks(root.children, text, 0);
 });
 
-const blocks = (nodes: ReadonlyArray<RootContent>, text: string) =>
-  nodes.map((node) => <Fragment key={keyOf(node)}>{block(node, text)}</Fragment>);
+// Agent text can nest quotes and lists without limit; past this, a nested block shows as written.
+const MAX_DEPTH = 16;
 
-function block(node: RootContent, text: string): ReactNode {
+const blocks = (nodes: ReadonlyArray<RootContent>, text: string, depth: number) =>
+  nodes.map((node) => <Fragment key={keyOf(node)}>{block(node, text, depth)}</Fragment>);
+
+function block(node: RootContent, text: string, depth: number): ReactNode {
+  if (depth > MAX_DEPTH) return <AppText selectable>{sourceOf(node, text)}</AppText>;
   switch (node.type) {
     case "paragraph":
       return <AppText selectable>{inline(node.children, text)}</AppText>;
@@ -29,7 +35,7 @@ function block(node: RootContent, text: string): ReactNode {
         <View style={styles.markdown}>
           {node.children.map((item, index) => (
             <Fragment key={keyOf(item)}>
-              {listRow(item, node.ordered ? `${(node.start ?? 1) + index}.` : "•", text)}
+              {listRow(item, node.ordered ? `${(node.start ?? 1) + index}.` : "•", text, depth)}
             </Fragment>
           ))}
         </View>
@@ -44,7 +50,11 @@ function block(node: RootContent, text: string): ReactNode {
         </View>
       );
     case "blockquote":
-      return <View style={[styles.markdown, styles.quote]}>{blocks(node.children, text)}</View>;
+      return (
+        <View style={[styles.markdown, styles.quote]}>
+          {blocks(node.children, text, depth + 1)}
+        </View>
+      );
     case "thematicBreak":
       return <View style={styles.rule} />;
     default:
@@ -52,12 +62,12 @@ function block(node: RootContent, text: string): ReactNode {
   }
 }
 
-function listRow(item: ListItem, marker: string, text: string) {
+function listRow(item: ListItem, marker: string, text: string, depth: number) {
   const glyph = item.checked == null ? marker : item.checked ? "☑" : "☐";
   return (
     <View style={styles.listRow}>
       <AppText style={styles.muted}>{glyph}</AppText>
-      <View style={[styles.markdown, styles.fill]}>{blocks(item.children, text)}</View>
+      <View style={[styles.markdown, styles.fill]}>{blocks(item.children, text, depth + 1)}</View>
     </View>
   );
 }

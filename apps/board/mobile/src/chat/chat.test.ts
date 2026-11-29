@@ -2,14 +2,7 @@ import { MessageId, ThreadId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import {
-  chatStream,
-  isWebLink,
-  parseMarkdown,
-  shouldRetryHistory,
-  sourceOf,
-  userTurn,
-} from "./chat";
+import { chatStream, parseMarkdown, shouldRetryHistory, sourceOf, userTurn } from "./chat";
 
 describe("userTurn", () => {
   it("sends the literal text in the thread's own modes", () => {
@@ -79,7 +72,7 @@ describe("parseMarkdown", () => {
   it("reads bold, a list, a link and a fenced block as the desktop does", () => {
     const text =
       "The run **failed**:\n\n- one\n- [docs](https://example.com)\n\n```ts\nconst a = 1;\n```";
-    expect(parseMarkdown(text).children).toMatchObject([
+    expect(parseMarkdown(text)?.children).toMatchObject([
       { type: "paragraph", children: [{}, { type: "strong" }, {}] },
       {
         type: "list",
@@ -94,25 +87,19 @@ describe("parseMarkdown", () => {
   });
 
   it("draws a fence still streaming as code up to the end", () => {
-    expect(parseMarkdown("```ts\nconst a").children).toMatchObject([
+    expect(parseMarkdown("```ts\nconst a")?.children).toMatchObject([
       { type: "code", lang: "ts", value: "const a" },
     ]);
   });
 
+  it("returns null when nesting runs the parser out of stack, so the reply shows as text", () => {
+    expect(parseMarkdown(`${">".repeat(20_000)} x`)).toBeNull();
+  });
+
   it("keeps a table as its written text", () => {
     const text = "| a | b |\n| - | - |\n| 1 | 2 |";
-    const [table] = parseMarkdown(text).children;
+    const [table] = parseMarkdown(text)?.children ?? [];
     expect(table?.type).toBe("table");
     expect(table && sourceOf(table, text)).toBe(text);
-  });
-});
-
-describe("isWebLink", () => {
-  it.each([
-    ["https://github.com/a/b/pull/1", true],
-    ["/home/kyle/notes.md", false],
-    ["#heading", false],
-  ])("%s opens: %s", (url, opens) => {
-    expect(isWebLink(url)).toBe(opens);
   });
 });

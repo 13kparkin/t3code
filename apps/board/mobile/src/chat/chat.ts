@@ -8,8 +8,15 @@ import { unified } from "unified";
 
 const parser = unified().use(remarkParse).use(remarkGfm);
 
-/** Reply text read by the parser under the desktop's react-markdown, with GitHub's syntax as both apps use it. */
-export const parseMarkdown = (text: string): Root => parser.parse(text);
+/** Reply text read by the parser under the desktop's react-markdown, or null when deep nesting overflows its stack. */
+export function parseMarkdown(text: string): Root | null {
+  try {
+    return parser.parse(text);
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
 
 /** A node's own text, for syntax the phone draws as written. */
 export const sourceOf = (node: Node, text: string): string =>
@@ -17,9 +24,6 @@ export const sourceOf = (node: Node, text: string): string =>
 
 /** Siblings never share a start, so it keys them without the array index. */
 export const keyOf = (node: Node): number => node.position?.start.offset ?? 0;
-
-/** Only a web page opens from the phone; a file path names something on the engine's machine. */
-export const isWebLink = (url: string): boolean => /^https?:\/\//i.test(url);
 
 const NOT_STREAMING = Atom.make(null).pipe(Atom.withLabel("phone-chat-not-streaming"));
 
