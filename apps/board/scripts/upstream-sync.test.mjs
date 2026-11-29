@@ -153,6 +153,7 @@ NodeTest.test(
       date: "2026-11-29",
       branch: "t3/upstream-sync",
       head: sha("4"),
+      merge: sha("7"),
       board: sha("1"),
       upstream: sha("2"),
       base: sha("3"),
@@ -181,7 +182,7 @@ NodeTest.test(
       `# Upstream sync 2026-11-29
 
 - Branch \`t3/upstream-sync\` at \`4444444444\`.
-- Board parent \`1111111111\`, upstream parent \`2222222222\`, merge base \`3333333333\`.
+- Sync merge \`7777777777\`, board parent \`1111111111\`, upstream parent \`2222222222\`, merge base \`3333333333\`.
 - 2 upstream commits merged.
 - 1 provider fixes.
 - 0 model fixes.
