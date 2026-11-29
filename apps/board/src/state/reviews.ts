@@ -3,6 +3,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import * as Option from "effect/Option";
 
+import { isArchivedBoard } from "../domain/board";
 import {
   pickTemplate,
   type ReviewTemplate,
@@ -104,9 +105,9 @@ export async function editReviewTemplate(
         next.name,
       );
       // Archived boards keep their pick, so a restore keeps it, but their stopped orchestrators get no turn.
-      if (project.archivedAt != null) continue;
-      for (const { board } of boards) {
-        if (board.orchestratorThreadId === null || board.archived) continue;
+      for (const listed of boards) {
+        const { board } = listed;
+        if (board.orchestratorThreadId === null || isArchivedBoard(project, listed)) continue;
         const failure = await announceTemplate(
           registry,
           project.environmentId,

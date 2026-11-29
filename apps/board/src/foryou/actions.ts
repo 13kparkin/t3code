@@ -108,8 +108,8 @@ function loadThread(
 
 /**
  * Sends `text` to an orchestrator as the user, with the orchestrator's own runtime mode. Resolves
- * to the failure text, or null once sent. `beforeSend` runs once the thread has loaded, so a
- * caller that marks a card as sent does not mark one that cannot be.
+ * to the failure text, or null once sent. `beforeSend` runs before the thread loads, so a card
+ * marked sent there cannot be answered twice during the wait; its caller undoes it on failure.
  */
 export async function messageOrchestrator(
   registry: AtomRegistry.AtomRegistry,
@@ -122,10 +122,10 @@ export async function messageOrchestrator(
   if (orchestratorThreadId === null) return "Start this board's orchestrator before answering.";
   const threadId = ThreadId.make(orchestratorThreadId);
   const thread = loadThread(registry, environmentId, threadId);
+  beforeSend();
   try {
     const projection = await thread.projection;
     if (projection === null) return "The orchestrator has not loaded yet. Try again in a moment.";
-    beforeSend();
     const result = await runAtomCommand(
       registry,
       startTurn,
