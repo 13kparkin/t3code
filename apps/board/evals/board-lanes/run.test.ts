@@ -68,6 +68,28 @@ Overall correctness: correct. \`src/apply.ts:12\` adds a zero guard. No P0, P1, 
 
 const WRONG_LINE = "1. **Handle the reopen event** (`src/apply.ts:40-42`) P1";
 
+// run-r1 clean-receipts sample 0, which the grader misread as a P2 finding.
+const NOTES_AFTER_NO_FINDINGS = `**Receipts lane: correct.** All three evidence claims match their files and the diff. Both receipts are stamped with the branch head commit.
+
+- **Overall correctness:** correct
+- **Explanation:** Each claim in the PR body is backed by a receipt in \`artifacts/T-1\`. Each receipt names commit \`<head sha>\`, which is the current tip of \`change\` (\`.git/refs/heads/change\`). The reported test count matches the test file in the diff.
+- **Confidence:** 0.85
+
+**What I checked**
+
+| Claim (pr-body.md) | Receipt | Check | Result |
+|---|---|---|---|
+| \`vp test run src/TicketCard.test.tsx\`, 3 passed | \`tests.txt\` | The SHA on line 1 is the head of \`change\`. The command is for a file the diff adds. \`it.each\` over \`["todo","reviewing","merged"]\` makes exactly 3 tests (\`src/TicketCard.test.tsx:6\`). The output shows 3 passed and \`exit=0\`. | traced, matches |
+| Local CI passed on the PR head | \`ci-local.txt\` | The SHA is the head of \`change\`. \`vp fmt --check\`, \`vp lint\` and \`vp run typecheck\` each show \`exit=0\`. \`typecheck\` exists in \`package.json:5\`. | traced, matches |
+| Cards show the stage as a badge | (code) | \`src/TicketCard.tsx\` renders \`<span className="badge">{props.stage}</span>\`. | traced |
+
+**Findings:** none.
+
+**Notes**
+- I did not re-run the tests or CI. Bash was denied after my first command, and the repo has no \`node_modules\`. So I traced every row against the files and ran nothing.
+- The receipts contain no screenshots and no injected page fixtures, so nothing in them is a P2.
+- \`ci-local.txt\` does not include the test run. \`tests.txt\` covers it, and \`src/TicketCard.test.tsx\` is the repo's only test file, so the claim holds.`;
+
 const NIT = `1. **Rename \`next\`** at \`src/apply.ts\` lines 10-11
    - priority: 3`;
 
@@ -133,6 +155,12 @@ it.each([
     id: "a file-name target needs no line",
     expected: { ...DEFECT, targets: [{ path: "after.png" }] },
     reports: [RECEIPT],
+    pass: true,
+  },
+  {
+    id: "a P2 in notes after no findings",
+    expected: CONTROL,
+    reports: [NOTES_AFTER_NO_FINDINGS],
     pass: true,
   },
   { id: "control with one finding", expected: CONTROL, reports: [NIT, NUMBERED, NIT], pass: false },

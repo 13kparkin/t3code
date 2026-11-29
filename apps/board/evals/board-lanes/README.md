@@ -19,7 +19,7 @@ A lane run differs from a real board lane, so its report wording can differ from
 
 ## Grading
 
-`grade.ts` reads the lane's plain-text report, as the orchestrator does. A finding is a block that opens with a numbered item, a heading, or a `rule_id` or `title` bullet, and names a file, a line, and a priority (`P2`, `priority: 2`) or a security severity (`severity: medium`). A block with no rank, such as a kept list or a coverage summary, is not a finding.
+`grade.ts` reads the lane's plain-text report, as the orchestrator does. A finding is a block that opens with a numbered item, a heading, or a `rule_id` or `title` bullet, and names a file, a line, and a priority (`P2`, `priority: 2`) or a security severity (`severity: medium`). A block with no rank, such as a kept list or a coverage summary, is not a finding. Any other bold line, such as `**Notes**` or `**Kept:**`, ends the finding before it and opens prose that never counts.
 
 - A defect sample passes when a finding at or above the case's `floor` names a target file and a line range that overlaps the target. A path that ends with the target path counts. A target with no lines matches on the file name alone. The receipts lane needs one, because the role pins every location to a diff line, so a missing screenshot shows up only as its name.
 - Every case sets `floor` 2, except the `test-evidence-review` cases at 3. That lane rates a test to delete as P3, and the board still sends a P3 finding to the builder.

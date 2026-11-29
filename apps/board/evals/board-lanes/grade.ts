@@ -23,11 +23,11 @@ const SEVERITY = new Map([
   ["informational", 4],
 ]);
 
-// A finding opens with a top-level numbered item, a heading, or a `rule_id` or `title` bullet. A
-// bold line such as `**Kept:**` closes it, so the locations a lane lists after its findings do not
-// join the last one.
-const BOUNDARY =
-  /^ {0,3}(?:\d+[.)]\s|#{1,4}\s|\*\*[^*]+\*\*:?\s*$|[-*]\s+[*`]*(?:rule_id|title)\b)/;
+// A finding opens with a top-level numbered item, a heading, or a `rule_id` or `title` bullet. Any
+// other bold line, such as `**Kept:**` or `**Notes**`, ends it and opens prose that never counts.
+const OPENS =
+  /^ {0,3}(?:\d+[.)]\s|#{1,4}\s|\*\*\d+[.)]\s[^*]*\*\*:?\s*$|[-*]\s+[*`]*(?:rule_id|title)\b)/;
+const PROSE = /^ {0,3}\*\*[^*]+\*\*:?\s*$/;
 const PATH = /[\w./-]+\.[a-z]{1,5}\b/g;
 const PATH_LINES = /[\w./-]+\.[a-z]{1,5}:L?(\d+)(?:\s*[-–]\s*L?(\d+))?/g;
 const WORD_LINES = /\blines?\s+(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/gi;
@@ -38,12 +38,13 @@ const PRIORITY = /\bP([0-3])\b|\bpriority\W{1,6}P?([0-3])\b/gi;
 const SEVERITY_WORD = /\bseverity\W{1,6}(critical|high|medium|low|informational|info)\b/gi;
 
 const blocks = (report: string) => {
-  const found: string[][] = [];
+  const found: Array<string[] | undefined> = [];
   for (const line of report.split("\n")) {
-    if (BOUNDARY.test(line)) found.push([line]);
+    if (OPENS.test(line)) found.push([line]);
+    else if (PROSE.test(line)) found.push(undefined);
     else found.at(-1)?.push(line);
   }
-  return found.map((lines) => lines.join("\n"));
+  return found.flatMap((lines) => (lines ? [lines.join("\n")] : []));
 };
 
 /** A block with no rank is a summary or a kept list, and the board could not count it. */
