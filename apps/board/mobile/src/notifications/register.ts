@@ -35,11 +35,17 @@ const targetsAtom = Atom.make((get): ReadonlyArray<Target> | null => {
   );
 }).pipe(Atom.withLabel("phone-push-targets"));
 
+// The board scan sets a new array on every project change, so the sync keys on the paths, not the array.
+const targetsKeyAtom = Atom.make((get) => {
+  const targets = get(targetsAtom);
+  return targets === null ? null : JSON.stringify(targets);
+}).pipe(Atom.withLabel("phone-push-targets-key"));
+
 // The Android ID outlives "Clear data", so a phone that registers again keeps one row.
-const deviceId = () => Application.getAndroidId();
+const DEVICE_ID = Application.getAndroidId();
 
 const phoneRow = (token: string): PhoneRow => ({
-  deviceId: deviceId(),
+  deviceId: DEVICE_ID,
   token,
   name: Platform.OS === "android" ? Platform.constants.Model : Platform.OS,
   updatedAt: new Date().toISOString(),
@@ -58,7 +64,7 @@ async function putRow(
 ) {
   for (const { environmentId, workspaceRoot } of targets) {
     const text = await engineFiles(registry, environmentId).read(workspaceRoot, PHONES_PATH);
-    const contents = nextPhones(text, deviceId(), row);
+    const contents = nextPhones(text, DEVICE_ID, row);
     if (contents === null) continue;
     await writeEngineFile(registry, environmentId, {
       cwd: workspaceRoot,
@@ -114,11 +120,10 @@ async function resync(
   registry: AtomRegistry.AtomRegistry,
   targets: ReadonlyArray<Target>,
 ): Promise<PushState> {
-  const id = deviceId();
   let registered = false;
   for (const { environmentId, workspaceRoot } of targets) {
     const text = await engineFiles(registry, environmentId).read(workspaceRoot, PHONES_PATH);
-    registered = readPhones(text).some((phone) => phone.deviceId === id);
+    registered = readPhones(text).some((phone) => phone.deviceId === DEVICE_ID);
     if (registered) break;
   }
   if (!registered) return { kind: "off" };
@@ -133,9 +138,9 @@ async function resync(
 
 /** Mounted while the tabs show. FCM can rotate the token at any time, and the old one stops working. */
 export const pushSyncAtom = Atom.make((get) => {
-  const targets = get(targetsAtom);
-  if (!FIREBASE || targets === null) return;
+  if (!FIREBASE || get(targetsKeyAtom) === null) return;
   const registry = get.registry;
+  const targets = registry.get(targetsAtom) ?? [];
   void run(registry, () => resync(registry, targets));
   const subscription = Notifications.addPushTokenListener((token) => {
     if (token.type !== "android" || registry.get(pushStateAtom).kind !== "on") return;

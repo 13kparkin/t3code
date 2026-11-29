@@ -57,9 +57,10 @@ async function main() {
     process.exit(1);
   }
   const account = JSON.parse(NodeFS.readFileSync(accountPath, "utf8"));
-  const phones = JSON.parse(
-    NodeFS.readFileSync(NodePath.join(projectDir, ".agentboard", "phones.json"), "utf8"),
-  );
+  const phonesPath = NodePath.join(projectDir, ".agentboard", "phones.json");
+  const phones = NodeFS.existsSync(phonesPath)
+    ? JSON.parse(NodeFS.readFileSync(phonesPath, "utf8"))
+    : [];
   if (phones.length === 0) {
     console.error("No phone is registered. Turn notifications on in the phone's Settings tab.");
     process.exit(1);
@@ -84,7 +85,10 @@ async function main() {
       headers: { authorization: `Bearer ${accessToken}`, "content-type": "application/json" },
       body: JSON.stringify(message(phone.token, route)),
     });
-    const result = outcome(response.status, response.ok ? null : await response.json());
+    const result = outcome(
+      response.status,
+      response.ok ? null : await response.json().catch(() => null),
+    );
     failed ||= result !== "sent";
     console.log(`${phone.name} (${phone.deviceId}): ${result}`);
   }
