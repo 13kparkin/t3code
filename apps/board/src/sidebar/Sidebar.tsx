@@ -2,7 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { CircleHelp, Plus, Settings } from "lucide-react";
 import { type ReactNode, useState } from "react";
 
-import { updateNoticeAtom } from "../state/updatesAtoms";
+import { updateNoticeAtom } from "../updates/updatesAtoms";
 import { Tooltip } from "../ui/Tooltip";
 import { AddProject } from "./AddProject";
 import { useNavItems } from "./navItems";

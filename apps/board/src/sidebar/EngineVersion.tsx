@@ -1,15 +1,15 @@
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { useContext } from "react";
 
-import { describeEngineUpdate } from "../state/engineUpdate";
+import { describeEngineUpdate } from "../updates/engineUpdate";
 import {
   engineUpdateOfferAtom,
   engineUpdateResumeAtom,
   engineUpdateStateAtom,
   engineVersionAtom,
-} from "../state/engineUpdateAtoms";
+} from "../updates/engineUpdateAtoms";
 import { engineEnvironmentIdAtom } from "../state/projects";
-import { runEngineUpdate } from "../state/updatesAtoms";
+import { runEngineUpdate } from "../updates/updatesAtoms";
 
 const NOTE_TONE = { progress: "text-muted", problem: "text-faint" } as const;
 

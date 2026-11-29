@@ -27,7 +27,7 @@ import * as Stream from "effect/Stream";
 import { AsyncResult, type AtomRegistry, Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { engineStateAtom } from "./engine";
+import { engineStateAtom } from "../state/engine";
 import {
   canUpdateEngine,
   type EngineUpdateState,
@@ -36,8 +36,8 @@ import {
   resolveUpdateOutcome,
   type UpdateOutcome,
 } from "./engineUpdate";
-import { engineEnvironmentIdAtom } from "./projects";
-import { serverEnvironment } from "./server";
+import { engineEnvironmentIdAtom } from "../state/projects";
+import { serverEnvironment } from "../state/server";
 
 export const engineVersionAtom = Atom.make(
   (get) =>

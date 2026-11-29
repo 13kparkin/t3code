@@ -3,7 +3,7 @@ import { type Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { latestEngineReleaseAtom } from "./engineUpdateAtoms";
-import { settingsPageAtom } from "./settingsPage";
+import { settingsPageAtom } from "../state/settingsPage";
 import { checkOnOpenAtom } from "./updatesAtoms";
 
 const mocks = vi.hoisted(() => {
@@ -14,11 +14,11 @@ const mocks = vi.hoisted(() => {
   return counts;
 });
 
-vi.mock("./projects", async () => {
+vi.mock("../state/projects", async () => {
   const { Atom } = await import("effect/reactivity");
   return { engineEnvironmentIdAtom: Atom.make("engine") };
 });
-vi.mock("./server", async () => {
+vi.mock("../state/server", async () => {
   const { Atom } = await import("effect/reactivity");
   const queries = new Map<string, Atom.Atom<null>>();
   const npmRelease = (target: { environmentId: string; input: { spec: string } }) => {

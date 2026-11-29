@@ -72,7 +72,7 @@
     "t3": ["apps/web/src/components/chat/ChatComposer.tsx"]
   },
   {
-    "board": ["src/settings/UpdatesPage.tsx", "src/state/updates.ts"],
+    "board": ["src/settings/UpdatesPage.tsx", "src/updates/updates.ts"],
     "t3": [
       "apps/web/src/components/settings/ProviderInstanceCard.tsx",
       "apps/web/src/components/ProviderUpdatesAction.tsx",
