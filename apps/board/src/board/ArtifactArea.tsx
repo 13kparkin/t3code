@@ -12,7 +12,7 @@ import type { CallEvent } from "../domain/board";
 import { callNotesPath } from "../domain/callNotes";
 import { setCardState } from "../state/boardCards";
 import { folderArchived } from "../state/cardStates";
-import { changeFileBox, fileBoxesAtom } from "../state/boardUi";
+import { changeFileBox, fileBoxesAtom } from "./boardUi";
 import {
   callNotesRequestsAtom,
   openRecordingFile,

@@ -1,7 +1,7 @@
 import type { BoardOpenItems } from "../domain/forYou";
 import { focusedCardAtom } from "../state/forYou";
 import { openBoard } from "../state/boards";
-import { laneKey, setFolded } from "../state/boardUi";
+import { laneKey, setFolded } from "../board/boardUi";
 
 /** Opens the board that holds the item and marks the item's card there. */
 export function showForYouCard(

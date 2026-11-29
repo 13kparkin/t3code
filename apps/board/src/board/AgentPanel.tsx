@@ -6,7 +6,7 @@ import { useContext } from "react";
 import { chooseTicket } from "../browser/panel";
 import type { FreeAgent } from "../domain/board";
 import { iconButton } from "../browser/styles";
-import { agentPanelAtom, closeAgentPanel } from "../state/agentPanel";
+import { agentPanelAtom, closeAgentPanel } from "./agentPanel";
 import { allAgents, type BoardModel } from "../state/boardModel";
 import { AgentLog } from "./AgentLog";
 

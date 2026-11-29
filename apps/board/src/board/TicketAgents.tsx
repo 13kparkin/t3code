@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { useContext } from "react";
 
 import { chooseTicket } from "../browser/panel";
-import { openAgentPanel } from "../state/agentPanel";
+import { openAgentPanel } from "./agentPanel";
 import { AgentCard } from "./AgentCard";
 import type { SectionProps } from "./sectionProps";
 

@@ -3,7 +3,7 @@ import { type Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { latestEngineReleaseAtom } from "./engineUpdateAtoms";
-import { settingsPageAtom } from "./settingsPage";
+import { settingsPageAtom } from "../settings/settingsPage";
 import { checkOnOpenAtom } from "./updatesAtoms";
 
 const mocks = vi.hoisted(() => {

@@ -3,7 +3,7 @@ import { GitCompareArrows } from "lucide-react";
 import { useContext } from "react";
 
 import type { Ticket } from "../domain/ticket";
-import { setFolded, sectionKey } from "../state/boardUi";
+import { setFolded, sectionKey } from "./boardUi";
 import { openTicketChanges } from "../changes/changesView";
 import { Tooltip } from "../ui/Tooltip";
 

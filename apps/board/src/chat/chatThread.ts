@@ -1,7 +1,7 @@
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { showPanelTab, panelAtom, setPanelOpen } from "../browser/panel";
-import { localState } from "./boards";
+import { localState } from "../state/boards";
 
 export const threadShownAtom = Atom.writable(
   (get): Readonly<Record<string, boolean>> => {

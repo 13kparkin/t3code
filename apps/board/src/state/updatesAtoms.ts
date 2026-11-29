@@ -15,7 +15,7 @@ import {
 } from "./engineUpdateAtoms";
 import { engineEnvironmentIdAtom, environmentSnapshotAtom } from "./projects";
 import { engineProvidersAtom, serverEnvironment } from "./server";
-import { settingsPageAtom } from "./settingsPage";
+import { settingsPageAtom } from "../settings/settingsPage";
 import {
   type ActiveRuns,
   appItem,
