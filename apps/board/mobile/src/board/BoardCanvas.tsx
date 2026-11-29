@@ -99,8 +99,9 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
     TICKET_STAGES.map((stage) => [stage, split.model.lanes[stage].length]),
   ) as Record<(typeof TICKET_STAGES)[number], number>;
   const rows = agentRowCounts(split);
-  const shownKey = routedTicket ?? ticketKey;
-  const openTicket = shownKey === null ? undefined : ticketViews.get(shownKey);
+  const openTicket =
+    (routedTicket === null ? undefined : ticketViews.get(routedTicket)) ??
+    (ticketKey === null ? undefined : ticketViews.get(ticketKey));
   const shownAgent = routedAgent === null ? agent : { threadId: routedAgent, title: undefined };
   const openCard = views.find((view) => view.card.id === card?.id) ?? null;
   const sections = [

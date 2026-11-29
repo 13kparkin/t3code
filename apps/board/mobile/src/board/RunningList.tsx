@@ -30,7 +30,10 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
   }
   const items = split === null ? [] : runningItems(split, now);
   const shownAgent = routedAgent === null ? agent : { threadId: routedAgent, title: undefined };
-  const openView = split === null ? undefined : findTicketView(split.model, routedTicket ?? open);
+  const openView =
+    split === null
+      ? undefined
+      : (findTicketView(split.model, routedTicket) ?? findTicketView(split.model, open));
   return (
     <>
       {failure !== null && (

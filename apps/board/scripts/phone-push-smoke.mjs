@@ -56,12 +56,19 @@ async function main() {
     );
     process.exit(1);
   }
-  const account = JSON.parse(NodeFS.readFileSync(accountPath, "utf8"));
+  let account;
+  try {
+    account = JSON.parse(NodeFS.readFileSync(accountPath, "utf8"));
+  } catch {
+    // JSON.parse's message quotes the start of the file, which here is a private key.
+    console.error("The service-account file could not be read as JSON.");
+    process.exit(1);
+  }
   const phonesPath = NodePath.join(projectDir, ".agentboard", "phones.json");
   const phones = NodeFS.existsSync(phonesPath)
     ? JSON.parse(NodeFS.readFileSync(phonesPath, "utf8"))
     : [];
-  if (phones.length === 0) {
+  if (!Array.isArray(phones) || phones.length === 0) {
     console.error("No phone is registered. Turn notifications on in the phone's Settings tab.");
     process.exit(1);
   }
