@@ -1,7 +1,6 @@
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
-import type { FrameOrder } from "./layout";
-import { type FileBox, type LocalState, localStateField } from "../store/localState";
+import { type FileBox, localStateField } from "../store/localState";
 
 const frameOrder = localStateField("frameOrder");
 /** The order the user dragged each lane's frames to, by board id then lane. The saved order replaces the empty one on launch. */
@@ -13,7 +12,7 @@ export function saveFrameOrder(
   lane: string,
   keys: ReadonlyArray<string>,
 ) {
-  return frameOrder.change(registry, (all: Readonly<Record<string, FrameOrder>>) => ({
+  return frameOrder.change(registry, (all) => ({
     ...all,
     [boardId]: { ...all[boardId], [lane]: keys },
   }));
@@ -53,8 +52,6 @@ export const filterFlipsAtom = Atom.family((boardId: string) =>
   }).pipe(Atom.withLabel(`filter-flips:${boardId}`)),
 );
 
-type FileBoxes = LocalState["fileBoxes"];
-
 const fileBoxes = localStateField("fileBoxes");
 /** The Artifacts area and the files sections of every board: where each sits, its size, and whether it is open. */
 export const fileBoxesAtom = fileBoxes.atom;
@@ -67,7 +64,7 @@ export function changeFileBox(
   fallback: FileBox,
   change: (box: FileBox) => FileBox,
 ) {
-  return fileBoxes.change(registry, (all: FileBoxes) => ({
+  return fileBoxes.change(registry, (all) => ({
     ...all,
     [boardId]: { ...all[boardId], [key]: change(all[boardId]?.[key] ?? fallback) },
   }));
