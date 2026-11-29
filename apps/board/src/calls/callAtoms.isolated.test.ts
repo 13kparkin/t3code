@@ -28,8 +28,10 @@ vi.mock("../state/boardCards", () => ({
   deleteCall: vi.fn(),
   markRecorded: vi.fn(),
 }));
-vi.mock("../state/boards", () => ({
+vi.mock("../store/localState", () => ({
   localState: { read: () => Promise.resolve({ recordingConsent: true }) },
+}));
+vi.mock("../state/boards", () => ({
   newId: (() => {
     let n = 0;
     return () => `call-${++n}`;

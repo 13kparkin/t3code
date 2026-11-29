@@ -13,26 +13,19 @@ import {
 import { messageOrchestrator } from "../foryou/actions";
 import { retargetReviewTemplate, updateBoard, type ValidBoard } from "../store/boardFiles";
 import { readingsFor, type UsageReading, usageCrossings } from "../usage/usageNotice";
-import { boardEngine, localState, projectBoardsAtom } from "./boards";
+import { localState, localStateField } from "../store/localState";
+import { boardEngine, projectBoardsAtom } from "./boards";
 import { engineEnvironmentIdAtom, environmentProjects } from "./projects";
 import { engineProvidersAtom } from "./server";
 
+const reviewTemplates = localStateField("reviewTemplates");
 /** The templates the user built on the Reviews page. The saved list replaces the empty one on launch. */
-export const reviewTemplatesAtom = Atom.writable(
-  (get): ReadonlyArray<ReviewTemplate> => {
-    void localState.read().then((state) => get.setSelf(state.reviewTemplates));
-    return [];
-  },
-  (context, next: ReadonlyArray<ReviewTemplate>) => context.setSelf(next),
-).pipe(Atom.keepAlive, Atom.withLabel("review-templates"));
+export const reviewTemplatesAtom = reviewTemplates.atom;
 
-export function saveReviewTemplates(
+export const saveReviewTemplates = (
   registry: AtomRegistry.AtomRegistry,
   templates: ReadonlyArray<ReviewTemplate>,
-) {
-  registry.set(reviewTemplatesAtom, templates);
-  return localState.update((state) => ({ ...state, reviewTemplates: templates }));
-}
+) => reviewTemplates.change(registry, () => templates);
 
 /**
  * Saves the board's template pick in `board.json`, where no name means the system template, and

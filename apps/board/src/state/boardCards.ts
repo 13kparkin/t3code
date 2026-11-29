@@ -12,6 +12,7 @@ import {
   putCall,
   markCallRecorded,
   removeCall,
+  setBuilderCap,
   type ValidBoard,
 } from "../store/boardFiles";
 import { boardEngine, newId, projectBoardsAtom } from "./boards";
@@ -76,6 +77,16 @@ export const deleteCall = (
 ) =>
   changeBoardFile(registry, project, (files) =>
     removeCall(files, project.workspaceRoot, listed.folder, id, judged),
+  );
+
+export const setBoardBuilderCap = (
+  registry: AtomRegistry.AtomRegistry,
+  project: BoardProject,
+  listed: ValidBoard,
+  builderCap: number,
+) =>
+  changeBoardFile(registry, project, (files) =>
+    setBuilderCap(files, project.workspaceRoot, listed.folder, builderCap),
   );
 
 export const markRecorded = (
