@@ -23,7 +23,7 @@ node apps/board/scripts/upstream-sync.mjs merge --branch t3/upstream-sync-$(date
 node apps/board/scripts/upstream-sync.mjs report --out <evidence folder>/sync-report.md
 ```
 
-`merge` branches from `origin/main`, merges `upstream/main` and regenerates the lockfile. When it exits 3, resolve the listed paths, run `vp install`, and commit with one `<path>: <how>` line per path in the message. `report` runs the board's checks and lists the provider, model and CLI fixes, each conflict and how it was resolved, and the copied board files whose T3 source changed. Copied files are listed in `scripts/upstream-mirrors.json`. When you copy behavior from T3, add the file there, and a test fails if a file says `Copied from` without being listed.
+`merge` branches from `origin/main`, merges `upstream/main`, takes upstream's `pnpm-lock.yaml` and regenerates the board's entries with `vp install`. When it exits 3, resolve the listed paths or the `vp install` error (an upstream rename of a tarball the board points at is the usual one), run `vp install`, and commit with one `<path>: <how>` line per path in the message. `report` runs the board's checks and lists the provider, model and CLI fixes, each conflict and how it was resolved, and the copied board files whose T3 source changed. Copied files are listed in `scripts/upstream-mirrors.json`. When you copy behavior from T3, add the file there, and a test fails if a file says `Copied from` without being listed.
 
 ## Run
 
