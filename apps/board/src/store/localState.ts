@@ -12,6 +12,8 @@ const FileBox = Schema.Struct({
   open: Schema.optionalKey(Schema.Boolean),
   /** Raised past every other box of the board when the user presses it. */
   z: Schema.optionalKey(Schema.Finite),
+  /** On a dragged canvas note, the orchestrator's place it was dragged from. */
+  from: Schema.optionalKey(Schema.String),
 });
 export type FileBox = typeof FileBox.Type;
 
@@ -57,6 +59,7 @@ const LocalState = Schema.Struct({
   /**
    * The Artifacts area and the files sections opened from it, by board id then box key: `artifacts`,
    * `dir:<path>`, or `call:<id>`. `x` and `y` are canvas px from the area's place in the top row.
+   * A dragged canvas note is kept here too, as `note:<id>`, at its place on the canvas.
    */
   fileBoxes: Schema.Record(Schema.String, Schema.Record(Schema.String, FileBox)).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed({})),

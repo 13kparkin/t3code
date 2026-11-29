@@ -27,6 +27,7 @@ import {
   reorderByDrag,
   ticketLane,
   besideLanes,
+  draggedNotes,
 } from "./layout";
 import { isWorking, ticketStatus } from "./ticketStatus";
 
@@ -205,11 +206,32 @@ describe("laying out the lanes", () => {
     ]);
   });
 
+  const farNote: Addition = {
+    id: "far",
+    title: "t",
+    asOf: "2026-11-23T09:40:00Z",
+    place: "canvas",
+    frame: { x: 3000, y: 8000, maxHeight: 500 },
+    blocks: [{ type: "text", text: "x" }],
+  };
   it.each([
-    { name: "over a lane", at: { x: 367.5, y: 431.5 }, to: { x: 367.5, y: 590 } },
-    { name: "clear of the lanes", at: { x: 1600, y: 40 }, to: { x: 1600, y: 40 } },
-  ])("Given a free card $name, then it sits at $to", ({ at, to }) => {
-    expect(besideLanes(at, { width: 320, height: 380 }, layout)).toEqual(to);
+    { name: "over a lane", at: { x: 367.5, y: 431.5 }, to: { x: 367.5, y: 590 }, notes: [] },
+    { name: "clear of the lanes", at: { x: 1600, y: 40 }, to: { x: 1600, y: 40 }, notes: [] },
+    {
+      name: "over a lane, with a note far below",
+      at: { x: 367.5, y: 431.5 },
+      to: { x: 367.5, y: 590 },
+      notes: [farNote],
+    },
+    {
+      name: "over a lane, with a note just below it",
+      at: { x: 367.5, y: 431.5 },
+      to: { x: 367.5, y: 1190 },
+      notes: [{ ...farNote, frame: { x: 344, y: 850, height: 300 } }],
+    },
+  ])("Given a free card $name, then it sits at $to", ({ at, to, notes }) => {
+    const laid = layoutBoard(model, {}, 0, defaults, notes);
+    expect(besideLanes(at, { width: 320, height: 380 }, laid)).toEqual(to);
   });
 
   it("Given more To do cards than a lane holds, when laid out, then the lane is capped, its cards run on to scroll, and free cards and the content sit below the cap", () => {
@@ -307,11 +329,47 @@ describe("laying out additions", () => {
     ]);
   });
 
-  it("Given a canvas addition, when laid out, then it is a lane after the stage lanes and widens the canvas", () => {
-    const layout = layoutBoard(model, {}, 0, new Set(), [wait]);
-    expect([layout.additionLanes, layout.content.width]).toEqual([
+  it("Given canvas notes, when laid out, then one with no frame is a lane after the stage lanes, a framed one keeps its frame, the canvas covers both, and a free card between them stays", () => {
+    const framed: Addition = {
+      ...wait,
+      id: "framed",
+      frame: { x: 2400, y: 40, width: 400, maxHeight: 500 },
+    };
+    const unframed = layoutBoard(model, {}, 0, new Set(), [wait]);
+    const both = layoutBoard(model, {}, 0, new Set(), [framed, wait]);
+    const clear = { x: 1900, y: 600 };
+    expect([
+      unframed.additionLanes,
+      unframed.content.width,
+      both.additionLanes,
+      both.content.width,
+      besideLanes(clear, { width: 320, height: 380 }, both),
+    ]).toEqual([
       [{ key: "wait", x: 1560, y: 390, width: 288, height: 314 }],
       1888,
+      [
+        { key: "framed", x: 2400, y: 40, width: 400, height: 500 },
+        { key: "wait", x: 1560, y: 390, width: 288, height: 314 },
+      ],
+      2840,
+      clear,
+    ]);
+  });
+
+  it("Given notes the user dragged, when the orchestrator has not placed them since, then the drag wins, and a new place from the orchestrator wins over an older drag", () => {
+    const framed: Addition = { ...wait, id: "framed", frame: { x: 2400, y: 40, maxHeight: 500 } };
+    const moved: Addition = { ...wait, id: "moved", frame: { x: 900, y: 900 } };
+    const drag = (from: string) => ({ x: 100, y: 120, from });
+    const places = draggedNotes([wait, framed, moved, ci], {
+      "note:wait": drag(""),
+      "note:framed": drag("2400,40"),
+      "note:moved": drag("2400,40"),
+    }).map((item) => [item.id, item.place === "canvas" ? item.frame : null]);
+    expect(places).toEqual([
+      ["wait", { x: 100, y: 120 }],
+      ["framed", { x: 100, y: 120, maxHeight: 500 }],
+      ["moved", { x: 900, y: 900 }],
+      ["ci", null],
     ]);
   });
 });

@@ -79,11 +79,30 @@ const Base = {
   recipe: Schema.optionalKey(Str(300)),
 };
 const Blocks = Schema.Array(Block).check(Schema.isMinLength(1), Schema.isMaxLength(8));
+const Px = (minimum: number, maximum: number) =>
+  Schema.Finite.check(Schema.isBetween({ minimum, maximum }));
+/** A canvas note's place and size in canvas px, each optional. Past its height or max height its blocks scroll. */
+const Frame = Schema.Struct({
+  x: Schema.optionalKey(Px(0, 10000)),
+  y: Schema.optionalKey(Px(0, 10000)),
+  width: Schema.optionalKey(Px(160, 1200)),
+  height: Schema.optionalKey(Px(60, 2000)),
+  maxHeight: Schema.optionalKey(Px(60, 2000)),
+}).check(
+  Schema.makeFilter((frame) => (frame.x === undefined) === (frame.y === undefined), {
+    message: "needs both x and y, or neither",
+  }),
+);
 const OneLine = Schema.Array(LineBlock).check(Schema.isMinLength(1), Schema.isMaxLength(1));
 
-/** `canvas` is a lane of its own after the stage lanes. */
+/** `canvas` is a note of its own, after the stage lanes unless its `frame` places it. */
 const Addition = Schema.Union([
-  Schema.Struct({ ...Base, place: Schema.Literal("canvas"), blocks: Blocks }),
+  Schema.Struct({
+    ...Base,
+    place: Schema.Literal("canvas"),
+    frame: Schema.optionalKey(Frame),
+    blocks: Blocks,
+  }),
   Schema.Struct({
     ...Base,
     place: Schema.Literal("lane"),
@@ -95,6 +114,7 @@ const Addition = Schema.Union([
   Schema.Struct({ ...Base, place: Schema.Literal("orchestrator"), blocks: OneLine }),
 ]);
 export type Addition = typeof Addition.Type;
+export type CanvasAddition = Extract<Addition, { place: "canvas" }>;
 
 const MAX_ITEMS = 12;
 const MAX_PROBLEMS = 5;

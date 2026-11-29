@@ -1,4 +1,4 @@
-import type { Addition } from "../domain/additions";
+import type { Addition, CanvasAddition } from "../domain/additions";
 import type { CardView } from "../domain/forYou";
 import { TICKET_STAGES, type TicketStage } from "../domain/ticket";
 import type { BoardModel } from "../state/boardModel";
@@ -60,6 +60,25 @@ export const laneTickets = (
     )
     .toSorted((a, b) => b.position - a.position);
 export const additionLaneId = (id: string) => `add:${id}`;
+export const noteBoxKey = (id: string) => `note:${id}`;
+/** The orchestrator's place for a note, kept with a drag so a new place from the orchestrator wins over it. */
+export const agentPlace = (frame: CanvasAddition["frame"]) =>
+  frame?.x === undefined ? "" : `${frame.x},${frame.y}`;
+
+/** The additions with each canvas note moved to where the user dragged it, unless the orchestrator has placed it since. */
+export function draggedNotes(
+  additions: ReadonlyArray<Addition>,
+  saved: Readonly<
+    Record<string, { readonly x: number; readonly y: number; readonly from?: string }>
+  >,
+): ReadonlyArray<Addition> {
+  return additions.map((item) => {
+    if (item.place !== "canvas") return item;
+    const drag = saved[noteBoxKey(item.id)];
+    if (drag === undefined || drag.from !== agentPlace(item.frame)) return item;
+    return { ...item, frame: { ...item.frame, x: drag.x, y: drag.y } };
+  });
+}
 
 /** The board's sections beside the orchestrator card, which its buttons show and hide. */
 export const BOARD_SECTIONS = [
@@ -139,7 +158,7 @@ export interface LaneBox extends Rect {
 
 export interface Layout {
   readonly lanes: ReadonlyArray<LaneBox>;
-  /** `canvas` additions, each a lane of its own after the stage lanes, keyed by the addition's id. */
+  /** `canvas` additions keyed by the addition's id, each where its frame puts it, else in a column after the stage lanes. */
   readonly additionLanes: ReadonlyArray<FrameBox>;
   readonly content: Rect;
 }
@@ -221,18 +240,17 @@ export function layoutBoard(
       frames,
     });
   });
-  const additionLanes = additions
-    .filter((item) => item.place === "canvas")
-    .map((item, at) => ({
-      key: item.id,
-      x: LEFT + (lanes.length + at) * (LANE_WIDTH + LANE_GAP),
-      y: top,
-      width: LANE_WIDTH,
-      height: LANE_HEAD + ADDITION_LANE,
-    }));
-  const columns = lanes.length + additionLanes.length;
-  const right = LEFT + columns * (LANE_WIDTH + LANE_GAP) - LANE_GAP;
-  const bottom = Math.max(...[...lanes, ...additionLanes].map((lane) => lane.y + lane.height));
+  let column = lanes.length;
+  const additionLanes = additions.flatMap((item): FrameBox[] => {
+    if (item.place !== "canvas") return [];
+    const { x, y, width = LANE_WIDTH, height, maxHeight } = item.frame ?? {};
+    const box = { key: item.id, width, height: height ?? maxHeight ?? LANE_HEAD + ADDITION_LANE };
+    if (x !== undefined && y !== undefined) return [{ ...box, x, y }];
+    return [{ ...box, x: LEFT + column++ * (LANE_WIDTH + LANE_GAP), y: top }];
+  });
+  const boxes = [...lanes, ...additionLanes];
+  const right = Math.max(...boxes.map((box) => box.x + box.width));
+  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
   return {
     lanes,
     additionLanes,
@@ -305,21 +323,27 @@ export function withCards(
   return { x, y, width: right - x, height: bottom - y };
 }
 
-/** A free card's place, moved to just below the lanes when the card would cover one. */
+/** A free card's place, moved to just below the lanes and notes it would cover. */
 export function besideLanes(
   at: { readonly x: number; readonly y: number },
   size: { readonly width: number; readonly height: number },
   layout: Layout,
-): { x: number; y: number } {
+) {
   const boxes = [...layout.lanes, ...layout.additionLanes];
-  if (boxes.length === 0) return at;
-  const left = Math.min(...boxes.map((box) => box.x));
-  const right = Math.max(...boxes.map((box) => box.x + box.width));
-  const top = Math.min(...boxes.map((box) => box.y));
-  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-  const covers =
-    at.x < right && at.x + size.width > left && at.y < bottom && at.y + size.height > top;
-  return covers ? { x: at.x, y: bottom + LEFT } : { x: at.x, y: at.y };
+  const covered = (y: number) =>
+    boxes.filter(
+      (box) =>
+        at.x < box.x + box.width &&
+        at.x + size.width > box.x &&
+        y < box.y + box.height &&
+        y + size.height > box.y,
+    );
+  let y = at.y;
+  // Each pass lands below a box, so it ends once the card covers nothing.
+  for (let hit = covered(y); hit.length > 0; hit = covered(y)) {
+    y = Math.max(...hit.map((box) => box.y + box.height)) + LEFT;
+  }
+  return { x: at.x, y };
 }
 
 /** The number a lane's header shows: its ticket frames and its agent rows, or the For you lane's open items. */
