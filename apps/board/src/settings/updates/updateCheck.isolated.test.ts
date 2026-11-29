@@ -1,5 +1,5 @@
 import { EnvironmentId } from "@t3tools/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import { type Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { serverEnvironment } from "../../state/server";
@@ -14,7 +14,7 @@ vi.mock("../../state/projects", async () => {
 });
 vi.mock("../../state/server", async () => {
   const { Atom } = await import("effect/reactivity");
-  const queries = new Map<string, ReturnType<typeof Atom.make<null>>>();
+  const queries = new Map<string, Atom.Atom<null>>();
   const npmRelease = (target: { environmentId: string; input: { spec: string } }) => {
     const key = `${target.environmentId} ${target.input.spec}`;
     const query =
