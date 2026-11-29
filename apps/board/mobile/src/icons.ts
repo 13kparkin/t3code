@@ -8,4 +8,5 @@ export {
   MessageSquare as IconChat,
   PanelLeftClose as IconFold,
   PanelLeftOpen as IconUnfold,
+  Settings as IconSettings,
 } from "lucide-react-native";

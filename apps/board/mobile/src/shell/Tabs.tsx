@@ -5,6 +5,9 @@ import { Atom } from "effect/reactivity";
 import { useState } from "react";
 
 import { forYouOpenCountAtom, startTabAtom } from "../foryou/forYouAtoms";
+import { pushSyncAtom } from "../notifications/register";
+import { ROUTE_TAB } from "../notifications/routes";
+import { notificationRouteAtom, routedBoardAtom } from "../notifications/routing";
 import { LoadingScreen } from "./LoadingScreen";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { PHONE_TABS, type PhoneTab } from "./tabs";
@@ -24,8 +27,12 @@ export function Tabs() {
   const [initial, setInitial] = useState<PhoneTab["name"] | null>(null);
   const start = useAtomValue(initial === null ? startTabAtom : STARTED);
   const openCount = useAtomValue(forYouOpenCountAtom);
+  const route = useAtomValue(notificationRouteAtom);
+  useAtomValue(routedBoardAtom);
+  useAtomValue(pushSyncAtom);
   const wide = useWide();
-  if (initial === null && start !== null) setInitial(start);
+  if (initial === null && start !== null)
+    setInitial(route === null ? start : ROUTE_TAB[route.kind]);
   if (initial === null) return <LoadingScreen text="Reading your boards" />;
   return (
     <Tab.Navigator
