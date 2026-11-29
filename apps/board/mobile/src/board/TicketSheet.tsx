@@ -8,6 +8,7 @@ import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "../AppText";
+import { useOnScreen } from "../notifications/routing";
 import { styles } from "../styles";
 import { ThreadActivity } from "./ThreadActivity";
 
@@ -46,6 +47,7 @@ export function TicketSheet({
   onClose: () => void;
 }) {
   const [agent, setAgent] = useState<AgentView | null>(null);
+  useOnScreen("ticket", ticket.key);
   const pr = ticket.pr == null ? null : String(ticket.pr).trim();
   const body = (
     <>

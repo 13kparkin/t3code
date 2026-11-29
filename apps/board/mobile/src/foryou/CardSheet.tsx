@@ -14,6 +14,7 @@ import { Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "../AppText";
+import { useOnScreen } from "../notifications/routing";
 import { styles } from "../styles";
 import { answerItem, type ForYouTarget } from "./actions";
 import { ApprovalBody } from "./ApprovalBody";
@@ -49,6 +50,7 @@ export function CardSheet({
 }) {
   const [error, setError] = useState<string | null>(null);
   const { card, state } = view;
+  useOnScreen("foryou", card.id);
   const changed = content(card) !== content(shown);
   const locked = state === "sent" || changed;
   const done = state === "resolved";

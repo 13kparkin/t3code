@@ -99,7 +99,7 @@ export function engineFiles(registry: AtomRegistry.AtomRegistry, environmentId: 
   } satisfies ProjectFiles;
 }
 
-/** Writes one project file through the engine; the phone's only write is a card's Archive. */
+/** Writes one project file through the engine: a card's Archive, or this phone's row in `phones.json`. */
 export async function writeEngineFile(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,

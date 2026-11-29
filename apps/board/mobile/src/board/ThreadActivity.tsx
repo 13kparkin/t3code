@@ -11,6 +11,7 @@ import { Modal, Pressable, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { shouldRetryHistory } from "../chat/chat";
+import { useOnScreen } from "../notifications/routing";
 import { environmentThreads, loadEarlier } from "../state/threads";
 import { AppText } from "../AppText";
 import { styles } from "../styles";
@@ -40,10 +41,12 @@ export function ThreadActivity({
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  title: string;
+  /** A tapped notification knows only the thread, so the title then comes from the thread. */
+  title?: string | undefined;
   onClose: () => void;
 }) {
   const registry = useContext(RegistryContext);
+  useOnScreen("agent", threadId);
   const state = AsyncResult.getOrElse(
     useAtomValue(environmentThreads.stateAtom(environmentId, threadId)),
     () => EMPTY_ENVIRONMENT_THREAD_STATE,
@@ -57,7 +60,7 @@ export function ThreadActivity({
         <SafeAreaView style={styles.sheet}>
           <View style={[styles.header, styles.sheetTop]}>
             <AppText style={styles.headerText} numberOfLines={1}>
-              {title}
+              {title ?? projection?.thread.title ?? "Agent"}
             </AppText>
             <Pressable accessibilityRole="button" onPress={onClose}>
               <AppText style={styles.link}>Close</AppText>

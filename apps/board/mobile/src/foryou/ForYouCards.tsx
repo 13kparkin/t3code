@@ -6,11 +6,13 @@ import {
 } from "@agent-board/app/domain/forYou";
 import { toneStyle } from "@agent-board/app/theme/tokens";
 import { LegendList } from "@legendapp/list/react-native";
-import { useMemo, useState } from "react";
+import { RegistryContext } from "@effect/atom-react";
+import { useContext, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { type BoardChoice, useBoardFiles } from "../board/files";
+import { clearRoute, useRoutedId } from "../notifications/routing";
 import { styles } from "../styles";
 import { CardSheet } from "./CardSheet";
 import { useForYouViews } from "./useForYouViews";
@@ -20,6 +22,14 @@ export function ForYouCards({ choice }: { choice: BoardChoice }) {
   const { views, target, problems } = useForYouViews(choice);
   const waiting = useMemo(() => views.filter((view) => view.state !== "resolved"), [views]);
   const [open, setOpen] = useState<ForYouCard | null>(null);
+  const registry = useContext(RegistryContext);
+  const routedId = useRoutedId(choice, "foryou");
+  const routed = views.find((view) => view.card.id === routedId)?.card;
+  if (routed !== undefined && open?.id !== routed.id) setOpen(routed);
+  const close = () => {
+    setOpen(null);
+    clearRoute(registry);
+  };
   const openView = views.find((view) => view.card.id === open?.id) ?? null;
   return (
     <>
@@ -62,7 +72,7 @@ export function ForYouCards({ choice }: { choice: BoardChoice }) {
         )}
       />
       {open !== null && openView !== null && (
-        <CardSheet view={openView} shown={open} target={target} onClose={() => setOpen(null)} />
+        <CardSheet view={openView} shown={open} target={target} onClose={close} />
       )}
     </>
   );
