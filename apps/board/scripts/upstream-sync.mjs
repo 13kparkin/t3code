@@ -57,7 +57,6 @@ export function parseLog(text) {
     });
 }
 
-/** "provider", "model" or "cli" for a fix or perf commit in that area, otherwise undefined. */
 export function fixKind({ subject, files }) {
   const match = /^(fix|perf)(?:\(([^)]*)\))?!?:\s*(.*)$/.exec(subject);
   if (!match) return undefined;
@@ -77,7 +76,6 @@ export const upstreamViolations = (baseline) =>
 
 const covers = (source, path) => (source.endsWith("/") ? path.startsWith(source) : path === source);
 
-/** The upstream commits that touched each mirror's T3 sources, for mirrors with any. */
 export function mirrorChanges(mirrors, commits) {
   return mirrors.flatMap(({ board, t3 }) => {
     const sources = t3.flatMap((source) => {
@@ -92,7 +90,6 @@ export function mirrorChanges(mirrors, commits) {
   });
 }
 
-/** How a conflicted path ended up in the merge commit, from its blob there and in each parent. */
 export function resolution({ merged, board, upstream }) {
   if (merged === undefined) return "deleted";
   if (merged === upstream) return "upstream";
@@ -100,7 +97,6 @@ export function resolution({ merged, board, upstream }) {
   return "combined";
 }
 
-/** The `<path>: <how>` lines of the merge commit message, for the conflicted paths. */
 export function resolutionNotes(message, paths) {
   const notes = new Map();
   for (const line of message.split("\n")) {
@@ -209,7 +205,7 @@ const fail = (message) => {
 
 function merge(branch, from) {
   if (git("status", "--porcelain") !== "") fail("Commit or stash your changes first.");
-  addUpstreamRemote(git("rev-parse", "--show-toplevel"));
+  addUpstreamRemote(process.cwd());
   git("fetch", "--no-tags", "origin", "main");
   git("fetch", "--no-tags", "upstream", "main");
   if (tryGit("rev-parse", "--verify", `refs/heads/${branch}`))
@@ -289,12 +285,11 @@ function report(out) {
     { name: "check-changed", command: "vp", args: ["run", "check:changed"] },
     ...GATES,
   ];
-  const root = git("rev-parse", "--show-toplevel");
   const checks = steps.map((step) => ({
     name: step.name,
     code:
       NodeChildProcess.spawnSync(step.command, step.args, {
-        cwd: NodePath.join(root, step.cwd ?? ""),
+        cwd: step.cwd,
         stdio: "inherit",
       }).status ?? 1,
   }));
