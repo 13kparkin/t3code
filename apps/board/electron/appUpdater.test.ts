@@ -75,7 +75,9 @@ function setup({
       fetches += 1;
       return Promise.resolve(releases);
     },
-    publish: (state) => waiters.shift()?.(state),
+    publish: (state) => {
+      if (state.checking !== true) waiters.shift()?.(state);
+    },
   });
   const nextState = () => new Promise<AppUpdateState>((resolve) => void waiters.push(resolve));
   return { updates, installs, feeds, fetches: () => fetches, nextState };
@@ -163,7 +165,7 @@ describe("turning test releases off", () => {
       await offered;
       if (downloadUpdate !== null) await updates.download();
       updates.setPrereleases(false);
-      expect(updates.state()).toEqual({ current: "0.2.1", status: "unchecked" });
+      expect(updates.state()).toEqual({ current: "0.2.1", status: "unchecked", checking: true });
     },
   );
 
@@ -180,11 +182,9 @@ describe("turning test releases off", () => {
     updates.setPrereleases(true);
     await asked.promise;
     updates.setPrereleases(false);
-    const dropped = nextState();
-    const fresh = nextState();
+    const settled = nextState();
     answer.resolve({ isUpdateAvailable: true });
-    expect(await dropped).toEqual({ current: "0.2.1", status: "unchecked" });
-    expect(await fresh).toEqual({ current: "0.2.1", status: "current" });
+    expect(await settled).toEqual({ current: "0.2.1", status: "current" });
   });
 
   it("Given a running pre-release download, when the switch goes off, then Restart cannot install it", async () => {

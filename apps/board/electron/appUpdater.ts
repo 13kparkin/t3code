@@ -10,7 +10,7 @@ import { appUpdateStep } from "../src/state/updates";
 const REPOSITORY = "13kparkin/t3code";
 const TAG_PREFIX = "board-v";
 const FIRST_CHECK_MS = 15_000;
-const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
+const CHECK_EVERY_MS = 30 * 60 * 1000;
 
 const Releases = Schema.Array(
   Schema.Struct({ tag_name: Schema.String, draft: Schema.Boolean, prerelease: Schema.Boolean }),
@@ -59,12 +59,14 @@ export function createAppUpdater(deps: {
   const { updater, current, publish } = deps;
   let state: AppUpdateState = { current, status: deps.packaged ? "unchecked" : "disabled" };
   let prereleases = false;
-  let checking = false;
-  // Bumped when the test-release switch flips. Work started under the old setting is dropped, then re-run.
+  // The check in flight. Every caller joins it, so two checks never run at once.
+  let running: Promise<void> | null = null;
+  // Bumped when the test-release switch flips. A lookup started under the old setting runs again.
   let generation = 0;
+  const view = (): AppUpdateState => (running === null ? state : { ...state, checking: true });
   const set = (next: AppUpdateState) => {
     state = next;
-    publish(state);
+    publish(view());
   };
 
   updater.on("download-progress", ({ percent }) => {
@@ -74,45 +76,53 @@ export function createAppUpdater(deps: {
     }
   });
 
-  const check = async () => {
-    if (
-      checking ||
-      state.status === "disabled" ||
-      state.status === "downloading" ||
-      state.status === "downloaded"
-    ) {
-      return;
-    }
-    checking = true;
-    const started = generation;
+  const lookUp = async (): Promise<AppUpdateState> => {
     try {
       const version = newerRelease(await deps.fetchReleases(), current, prereleases);
-      if (version === null) return set({ current, status: "current" });
+      if (version === null) return { current, status: "current" };
       updater.setFeedURL({
         provider: "generic",
         url: `https://github.com/${REPOSITORY}/releases/download/${TAG_PREFIX}${version}`,
       });
-      const result = await updater.checkForUpdates();
-      if (started !== generation) return set({ current, status: "unchecked" });
-      set(
-        result?.isUpdateAvailable === true
-          ? { current, status: "available", version }
-          : { current, status: "current" },
-      );
+      const answer = await updater.checkForUpdates();
+      return answer?.isUpdateAvailable === true
+        ? { current, status: "available", version }
+        : { current, status: "current" };
     } catch (error) {
-      if (appUpdateStep(state, 0) !== "download") {
-        set({ current, status: "error", message: String(error), version: null });
-      }
-    } finally {
-      checking = false;
-      if (started !== generation) await check();
+      // A failed check keeps an offer the operator can still download.
+      return appUpdateStep(state, 0) === "download"
+        ? state
+        : { current, status: "error", message: String(error), version: null };
     }
+  };
+
+  const check = (): Promise<void> => {
+    if (running !== null) return running;
+    if (
+      state.status === "disabled" ||
+      state.status === "downloading" ||
+      state.status === "downloaded"
+    ) {
+      return Promise.resolve();
+    }
+    running = (async () => {
+      let started: number;
+      let next: AppUpdateState;
+      do {
+        started = generation;
+        next = await lookUp();
+      } while (started !== generation);
+      running = null;
+      set(next);
+    })();
+    publish(view());
+    return running;
   };
 
   const download = async () => {
     const version =
       appUpdateStep(state, 0) === "download" && "version" in state ? state.version : null;
-    if (checking || version === null) return;
+    if (running !== null || version === null) return;
     set({ current, status: "downloading", version, percent: 0 });
     const started = generation;
     const next = await updater.downloadUpdate().then(
@@ -125,7 +135,7 @@ export function createAppUpdater(deps: {
   };
 
   return {
-    state: () => state,
+    state: view,
     check,
     download,
     /** Installs only with the operator's go, which carries the renderer's count of active runs. */
@@ -184,6 +194,7 @@ export function registerAppUpdater() {
     },
   });
   ipcMain.handle("board:app-update-state", () => updates.state());
+  ipcMain.on("board:app-update-check", () => void updates.check());
   ipcMain.on("board:app-update-download", () => void updates.download());
   ipcMain.on("board:app-update-restart", (_event, activeRuns) =>
     Option.map(decodeCount(activeRuns), updates.restart),

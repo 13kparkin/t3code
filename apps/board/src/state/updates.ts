@@ -194,6 +194,7 @@ export function appUpdateStep(
 const turns = (count: number) => `${count} running ${count === 1 ? "turn" : "turns"}`;
 
 function appNote(state: AppUpdateState, activeRuns: number | null): UpdateNote | null {
+  if (state.checking === true) return { text: "Checking for updates…", tone: "progress" };
   switch (state.status) {
     case "downloading":
       return { text: `Downloading ${state.percent}%`, tone: "progress" };

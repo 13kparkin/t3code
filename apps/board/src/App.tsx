@@ -13,6 +13,7 @@ import { EngineStatus } from "./sidebar/EngineStatus";
 import { EngineVersion } from "./sidebar/EngineVersion";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import type { SettingsPage } from "./settings/SettingsNav";
+import { checkOnOpenAtom } from "./settings/updates/updateCheck";
 import { ForYouToasts } from "./sidebar/ForYouToasts";
 import { Sidebar } from "./sidebar/Sidebar";
 import { SidebarRail } from "./sidebar/SidebarRail";
@@ -37,6 +38,7 @@ export function App() {
     setSettingsPage("worktrees");
   };
   useAtomMount(updateWatcherAtom);
+  useAtomMount(checkOnOpenAtom);
   useAtomMount(connectionWatchAtom);
   useAtomMount(callSweepAtom);
   useAtomMount(autoTranscribeAtom);
