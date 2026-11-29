@@ -59,6 +59,7 @@ const LocalState = Schema.Struct({
   /**
    * The Artifacts area and the files sections opened from it, by board id then box key: `artifacts`,
    * `dir:<path>`, or `call:<id>`. `x` and `y` are canvas px from the area's place in the top row.
+   * A dragged canvas note is kept here too, as `note:<id>`, at its place on the canvas.
    */
   fileBoxes: Schema.Record(Schema.String, Schema.Record(Schema.String, FileBox)).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed({})),
