@@ -37,7 +37,7 @@ node evals/board-lanes/run.ts --out /tmp/board-lanes/one --case missing-await --
 node evals/board-lanes/run.ts --out /tmp/board-lanes/weak --case silent-drop --role-file /tmp/reviewer-weak.md
 ```
 
-- `vp run eval:board-lanes -- --out <dir>` runs the same script.
+- `vp run eval:board-lanes --out <dir>` runs the same script.
 - Flags: `--out <dir>` (required), `--case <id>` (repeatable), `--samples <n>` (default 3), `--concurrency <n>` (default 4), and `--role-file <file>` to run a changed role file in place of the shipped one. With `--role-file`, every selected case must use the same role.
 - A run writes each sample's stream as `<case>.<n>.jsonl`, plus `reports.json` and `summary.md` with the pass counts, the skills each sample loaded, and the cost the CLI reports.
 - CI never runs it. `vp test run` runs only `run.test.ts`, which tests the grader and checks that each target sits on a line the change adds, for free.
