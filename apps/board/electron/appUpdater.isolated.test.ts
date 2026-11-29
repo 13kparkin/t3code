@@ -5,11 +5,17 @@ import type { AppUpdateState } from "../src/connection/engineState";
 import { registerAppUpdater } from "./appUpdater";
 
 type Handler = () => AppUpdateState | Promise<void> | void;
-const ipc = vi.hoisted(() => ({
-  handlers: new Map<string, Handler>(),
-  settled: new Array<(state: AppUpdateState) => void>(),
-  published: new Array<AppUpdateState>(),
-}));
+/** The release whose feed was set last, and the release electron-updater answers for instead. */
+type Release = { fed: string; stale: string | null };
+const ipc = vi.hoisted(() => {
+  const release: Release = { fed: "", stale: null };
+  return {
+    handlers: new Map<string, Handler>(),
+    settled: new Array<(state: AppUpdateState) => void>(),
+    published: new Array<AppUpdateState>(),
+    release,
+  };
+});
 
 vi.mock("electron", () => ({
   app: { isPackaged: true, getVersion: () => "0.2.1" },
@@ -32,8 +38,13 @@ vi.mock("electron", () => ({
 }));
 vi.mock("electron-updater", () => ({
   autoUpdater: {
-    setFeedURL: () => undefined,
-    checkForUpdates: () => Promise.resolve({ isUpdateAvailable: true }),
+    setFeedURL: ({ url }: { url: string }) =>
+      void (ipc.release.fed = url.split("board-v")[1] ?? ""),
+    checkForUpdates: () =>
+      Promise.resolve({
+        isUpdateAvailable: true,
+        updateInfo: { version: ipc.release.stale ?? ipc.release.fed },
+      }),
     on: () => undefined,
   },
 }));
@@ -42,6 +53,7 @@ function launch() {
   ipc.handlers.clear();
   ipc.settled.length = 0;
   ipc.published.length = 0;
+  ipc.release = { fed: "", stale: null };
   vi.useFakeTimers();
   const published = [{ tag_name: "board-v0.2.1", draft: false, prerelease: false }];
   let fetches = 0;
@@ -51,6 +63,7 @@ function launch() {
   });
   registerAppUpdater();
   return {
+    staleAnswer: (version: string) => void (ipc.release.stale = version),
     publish: (tag_name: string) =>
       void published.push({ tag_name, draft: false, prerelease: false }),
     fetches: () => fetches,
@@ -102,5 +115,13 @@ describe("when the packaged app checks for its update", () => {
       { current: "0.2.1", status: "current", checking: true },
       { current: "0.2.1", status: "available", version: "0.3.0" },
     ]);
+  });
+
+  it("Given electron-updater answers for another release, when Check now is asked, then that release is not offered", async () => {
+    using app = launch();
+    await vi.advanceTimersByTimeAsync(15_000);
+    app.publish("board-v0.3.0");
+    app.staleAnswer("0.4.0-test");
+    expect(await app.checkNow()).toEqual({ current: "0.2.1", status: "current" });
   });
 });
