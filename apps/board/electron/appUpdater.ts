@@ -10,7 +10,8 @@ import { appUpdateStep } from "../src/state/updates";
 const REPOSITORY = "13kparkin/t3code";
 const TAG_PREFIX = "board-v";
 const FIRST_CHECK_MS = 15_000;
-const CHECK_EVERY_MS = 4 * 60 * 60 * 1000;
+const CHECK_EVERY_MS = 30 * 60 * 1000;
+const CHECK_TIMEOUT_MS = 15_000;
 
 const Releases = Schema.Array(
   Schema.Struct({ tag_name: Schema.String, draft: Schema.Boolean, prerelease: Schema.Boolean }),
@@ -43,7 +44,10 @@ export function newerRelease(
 /** The part of electron-updater's `autoUpdater` this module drives. */
 export interface Updater {
   readonly setFeedURL: (options: { provider: "generic"; url: string }) => void;
-  readonly checkForUpdates: () => Promise<{ isUpdateAvailable: boolean } | null>;
+  readonly checkForUpdates: () => Promise<{
+    isUpdateAvailable: boolean;
+    updateInfo: { version: string };
+  } | null>;
   readonly downloadUpdate: () => Promise<ReadonlyArray<string>>;
   readonly quitAndInstall: (isSilent: boolean, isForceRunAfter: boolean) => void;
   readonly on: (event: "download-progress", listener: (info: { percent: number }) => void) => void;
@@ -59,12 +63,14 @@ export function createAppUpdater(deps: {
   const { updater, current, publish } = deps;
   let state: AppUpdateState = { current, status: deps.packaged ? "unchecked" : "disabled" };
   let prereleases = false;
-  let checking = false;
-  // Bumped when the test-release switch flips. Work started under the old setting is dropped, then re-run.
+  let running: Promise<void> | null = null;
   let generation = 0;
+  // What electron-updater would download: its last available answer, even one a timed-out check gave up on.
+  let pending: string | null = null;
+  const view = (): AppUpdateState => (running === null ? state : { ...state, checking: true });
   const set = (next: AppUpdateState) => {
     state = next;
-    publish(state);
+    publish(view());
   };
 
   updater.on("download-progress", ({ percent }) => {
@@ -74,45 +80,69 @@ export function createAppUpdater(deps: {
     }
   });
 
-  const check = async () => {
+  const ask = async (): Promise<AppUpdateState> => {
+    const version = newerRelease(await deps.fetchReleases(), current, prereleases);
+    if (version === null) return { current, status: "current" };
+    updater.setFeedURL({
+      provider: "generic",
+      url: `https://github.com/${REPOSITORY}/releases/download/${TAG_PREFIX}${version}`,
+    });
+    const result = await updater.checkForUpdates().then((answer) => {
+      if (answer?.isUpdateAvailable === true) pending = answer.updateInfo.version;
+      return answer;
+    });
+    return result?.isUpdateAvailable === true
+      ? { current, status: "available", version }
+      : { current, status: "current" };
+  };
+
+  const lookUp = async (): Promise<AppUpdateState> => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(
+        () => reject(new Error(`No answer within ${CHECK_TIMEOUT_MS / 1000} seconds.`)),
+        CHECK_TIMEOUT_MS,
+      );
+    });
+    try {
+      return await Promise.race([ask(), timeout]);
+    } catch (error) {
+      return appUpdateStep(state, 0) === "download"
+        ? state
+        : { current, status: "error", message: String(error), version: null };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const check = (): Promise<void> => {
+    if (running !== null) return running;
     if (
-      checking ||
       state.status === "disabled" ||
       state.status === "downloading" ||
       state.status === "downloaded"
     ) {
-      return;
+      return Promise.resolve();
     }
-    checking = true;
-    const started = generation;
-    try {
-      const version = newerRelease(await deps.fetchReleases(), current, prereleases);
-      if (version === null) return set({ current, status: "current" });
-      updater.setFeedURL({
-        provider: "generic",
-        url: `https://github.com/${REPOSITORY}/releases/download/${TAG_PREFIX}${version}`,
-      });
-      const result = await updater.checkForUpdates();
-      if (started !== generation) return set({ current, status: "unchecked" });
-      set(
-        result?.isUpdateAvailable === true
-          ? { current, status: "available", version }
-          : { current, status: "current" },
-      );
-    } catch (error) {
-      if (appUpdateStep(state, 0) !== "download") {
-        set({ current, status: "error", message: String(error), version: null });
-      }
-    } finally {
-      checking = false;
-      if (started !== generation) await check();
-    }
+    running = (async () => {
+      let started: number;
+      let next: AppUpdateState;
+      do {
+        started = generation;
+        next = await lookUp();
+      } while (started !== generation);
+      running = null;
+      set(next);
+    })();
+    publish(view());
+    return running;
   };
 
   const download = async () => {
     const version =
       appUpdateStep(state, 0) === "download" && "version" in state ? state.version : null;
-    if (checking || version === null) return;
+    if (running !== null || version === null) return;
+    if (pending !== version) return check();
     set({ current, status: "downloading", version, percent: 0 });
     const started = generation;
     const next = await updater.downloadUpdate().then(
@@ -125,7 +155,7 @@ export function createAppUpdater(deps: {
   };
 
   return {
-    state: () => state,
+    state: view,
     check,
     download,
     /** Installs only with the operator's go, which carries the renderer's count of active runs. */
@@ -169,6 +199,7 @@ export function registerAppUpdater() {
         `https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`,
         {
           headers: { accept: "application/vnd.github+json" },
+          signal: AbortSignal.timeout(CHECK_TIMEOUT_MS),
         },
       );
       if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
@@ -184,6 +215,7 @@ export function registerAppUpdater() {
     },
   });
   ipcMain.handle("board:app-update-state", () => updates.state());
+  ipcMain.on("board:app-update-check", () => void updates.check());
   ipcMain.on("board:app-update-download", () => void updates.download());
   ipcMain.on("board:app-update-restart", (_event, activeRuns) =>
     Option.map(decodeCount(activeRuns), updates.restart),

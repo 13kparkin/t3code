@@ -9,6 +9,7 @@ const release = (tag_name: string, fields: { draft?: boolean; prerelease?: boole
   draft: fields.draft ?? false,
   prerelease: fields.prerelease ?? false,
 });
+const answer = (version: string) => ({ isUpdateAvailable: true, updateInfo: { version } });
 
 describe("picking the newer board release", () => {
   it.each([
@@ -60,7 +61,11 @@ function setup({
   let fetches = 0;
   const updater: Updater = {
     setFeedURL: ({ url }) => void feeds.push(url),
-    checkForUpdates: () => Promise.resolve({ isUpdateAvailable: true }),
+    checkForUpdates: () =>
+      Promise.resolve({
+        isUpdateAvailable: true,
+        updateInfo: { version: feeds.at(-1)?.split("board-v")[1] ?? "" },
+      }),
     downloadUpdate: () => Promise.resolve([]),
     quitAndInstall: (isSilent, isForceRunAfter) => void installs.push([isSilent, isForceRunAfter]),
     on: () => undefined,
@@ -75,7 +80,9 @@ function setup({
       fetches += 1;
       return Promise.resolve(releases);
     },
-    publish: (state) => waiters.shift()?.(state),
+    publish: (state) => {
+      if (state.checking !== true) waiters.shift()?.(state);
+    },
   });
   const nextState = () => new Promise<AppUpdateState>((resolve) => void waiters.push(resolve));
   return { updates, installs, feeds, fetches: () => fetches, nextState };
@@ -128,7 +135,7 @@ describe("installing the app's update", () => {
         ...overrides,
         checkForUpdates: vi
           .fn<Updater["checkForUpdates"]>()
-          .mockResolvedValueOnce({ isUpdateAvailable: true })
+          .mockResolvedValueOnce({ isUpdateAvailable: true, updateInfo: { version: "0.3.0" } })
           .mockRejectedValueOnce(new Error("offline")),
       });
       await updates.check();
@@ -163,13 +170,16 @@ describe("turning test releases off", () => {
       await offered;
       if (downloadUpdate !== null) await updates.download();
       updates.setPrereleases(false);
-      expect(updates.state()).toEqual({ current: "0.2.1", status: "unchecked" });
+      expect(updates.state()).toEqual({ current: "0.2.1", status: "unchecked", checking: true });
     },
   );
 
   it("Given a running check, when the switch goes off, then its pre-release is not offered", async () => {
     const asked = Promise.withResolvers<void>();
-    const answer = Promise.withResolvers<{ isUpdateAvailable: boolean }>();
+    const answer = Promise.withResolvers<{
+      isUpdateAvailable: boolean;
+      updateInfo: { version: string };
+    }>();
     const { updates, nextState } = setup({
       ...prerelease,
       checkForUpdates: () => {
@@ -180,11 +190,9 @@ describe("turning test releases off", () => {
     updates.setPrereleases(true);
     await asked.promise;
     updates.setPrereleases(false);
-    const dropped = nextState();
-    const fresh = nextState();
-    answer.resolve({ isUpdateAvailable: true });
-    expect(await dropped).toEqual({ current: "0.2.1", status: "unchecked" });
-    expect(await fresh).toEqual({ current: "0.2.1", status: "current" });
+    const settled = nextState();
+    answer.resolve({ isUpdateAvailable: true, updateInfo: { version: "0.3.0-test" } });
+    expect(await settled).toEqual({ current: "0.2.1", status: "current" });
   });
 
   it("Given a running pre-release download, when the switch goes off, then Restart cannot install it", async () => {
@@ -214,5 +222,89 @@ describe("turning test releases off", () => {
     downloaded.resolve([]);
     await downloading;
     expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
+  });
+});
+
+describe("when a check is asked for", () => {
+  it("Given a running check, when Check now is asked, then it waits for that check and GitHub is asked once", async () => {
+    const answer = Promise.withResolvers<{
+      isUpdateAvailable: boolean;
+      updateInfo: { version: string };
+    }>();
+    const { updates, fetches } = setup({ checkForUpdates: () => answer.promise });
+    const running = updates.check();
+    const asked = updates.check();
+    answer.resolve({ isUpdateAvailable: true, updateInfo: { version: "0.3.0" } });
+    await asked;
+    expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
+    expect(fetches()).toBe(1);
+    await running;
+  });
+
+  it("Given a check that never answers, when 15 seconds pass, then it ends with an error and a new check can start", async () => {
+    vi.useFakeTimers();
+    try {
+      const { updates, fetches } = setup({ checkForUpdates: () => new Promise(() => undefined) });
+      void updates.check();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(updates.state()).toEqual({
+        current: "0.2.1",
+        status: "error",
+        message: "Error: No answer within 15 seconds.",
+        version: null,
+      });
+      void updates.check();
+      expect(fetches()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Given an offer on screen, when a later check gets electron-updater's answer for another release, then the offer stays and Download does not fetch that release", async () => {
+    const downloadUpdate = vi.fn<Updater["downloadUpdate"]>(() => Promise.resolve([]));
+    const { updates } = setup({
+      downloadUpdate,
+      checkForUpdates: vi
+        .fn<Updater["checkForUpdates"]>()
+        .mockResolvedValueOnce(answer("0.3.0"))
+        .mockResolvedValueOnce(answer("0.4.0-test"))
+        .mockResolvedValueOnce(answer("0.3.0")),
+    });
+    await updates.check();
+    await updates.check();
+    expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
+    await updates.download();
+    expect(downloadUpdate).not.toHaveBeenCalled();
+  });
+
+  it("Given an offer on screen and a timed-out check that later answers for a newer release, when Download is asked, then the newer release is offered, not downloaded", async () => {
+    vi.useFakeTimers();
+    try {
+      const late = Promise.withResolvers<ReturnType<typeof answer>>();
+      const downloadUpdate = vi.fn<Updater["downloadUpdate"]>(() => Promise.resolve([]));
+      const releases = [release("board-v0.3.0")];
+      const { updates } = setup({
+        releases,
+        downloadUpdate,
+        checkForUpdates: vi
+          .fn<Updater["checkForUpdates"]>()
+          .mockResolvedValueOnce(answer("0.3.0"))
+          .mockReturnValueOnce(late.promise)
+          .mockResolvedValueOnce(answer("0.4.0")),
+      });
+      await updates.check();
+      releases.push(release("board-v0.4.0"));
+      const timedOut = updates.check();
+      await vi.advanceTimersByTimeAsync(15_000);
+      await timedOut;
+      expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
+      late.resolve(answer("0.4.0"));
+      await late.promise;
+      await updates.download();
+      expect(downloadUpdate).not.toHaveBeenCalled();
+      expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.4.0" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

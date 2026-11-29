@@ -7,6 +7,7 @@ import {
   appRestartRunsAtom,
   appUpdateStateAtom,
   changeUpdatePrefs,
+  checkForUpdates,
   engineReleaseAtom,
   installAppUpdate,
   runUpdates,
@@ -70,6 +71,7 @@ export function UpdatesPage({
   const app = rows.find((row) => row.kind === "app");
   const appStep = appState === null || app === undefined ? null : appUpdateStep(appState, appRuns);
   const queue = updateEverythingQueue(rows);
+  const appChecking = appState?.checking === true;
   const setAutomatic = (key: keyof UpdatePrefs["autoUpdate"], enabled: boolean) =>
     void changeUpdatePrefs(registry, (current) => ({
       ...current,
@@ -79,6 +81,20 @@ export function UpdatesPage({
   return (
     <div className="flex flex-col gap-6">
       <SettingsSection title="All updates">
+        <SettingsRow
+          title="Check for updates"
+          description="Looks for new releases of Agent Board and the engine. Agent Board also checks every 30 minutes."
+          control={
+            <button
+              type="button"
+              disabled={appChecking}
+              onClick={() => checkForUpdates(registry)}
+              className={buttonClass}
+            >
+              {appChecking ? "Checking…" : "Check now"}
+            </button>
+          }
+        />
         <SettingsRow
           title="Update everything"
           description={everythingText(queue)}
@@ -173,7 +189,7 @@ export function UpdatesPage({
             prefs={prefs}
             busy={false}
             updateLabel={appStep === "download" ? "Download" : "Restart"}
-            updateDisabled={appStep === "wait"}
+            updateDisabled={appStep === "wait" || appChecking}
             onUpdate={() => installAppUpdate(registry)}
           />
           <SettingsRow

@@ -106,7 +106,11 @@ export interface RecorderHost {
 }
 
 /** The app's own release, which only the packaged app checks for and installs. */
-export type AppUpdateState = { readonly current: string } & (
+export type AppUpdateState = {
+  readonly current: string;
+  /** Present while the main process checks. The other fields still hold the last result. */
+  readonly checking?: true;
+} & (
   | { readonly status: "disabled" | "unchecked" | "current" }
   | { readonly status: "available" | "downloaded"; readonly version: string }
   | { readonly status: "downloading"; readonly version: string; readonly percent: number }
@@ -117,6 +121,8 @@ export type AppUpdateState = { readonly current: string } & (
 export interface AppUpdateHost {
   readonly state: () => Promise<AppUpdateState>;
   readonly onState: (listener: (state: AppUpdateState) => void) => () => void;
+  /** Checks now, or joins the running check. The result arrives through `onState`. */
+  readonly check: () => void;
   readonly download: () => void;
   /** `activeRuns` is the renderer's count. The main process refuses unless it is 0 and the update is downloaded. */
   readonly restart: (activeRuns: number) => void;

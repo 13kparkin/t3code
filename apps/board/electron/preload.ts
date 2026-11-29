@@ -54,6 +54,7 @@ const bridge: BoardBridge = {
       ipcRenderer.on("board:app-update-state", handler);
       return () => void ipcRenderer.off("board:app-update-state", handler);
     },
+    check: () => ipcRenderer.send("board:app-update-check"),
     download: () => ipcRenderer.send("board:app-update-download"),
     restart: (activeRuns) => ipcRenderer.send("board:app-update-restart", activeRuns),
     setPrereleases: (enabled) => ipcRenderer.send("board:app-update-prereleases", enabled),

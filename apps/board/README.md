@@ -44,7 +44,8 @@ Download `Agent-Board-Setup-<version>.exe` and run it for a per-user install wit
 It is not code signed, so Windows SmartScreen warns on first run.
 `SHA256SUMS` lists the hash of the installer.
 
-The app checks this page for a newer `board-v` release every 4 hours and lists it in Settings → Updates.
+The app checks this page for a newer `board-v` release every 30 minutes and each time Settings → Updates opens, and lists it there.
+**Check now** in Settings → Updates checks the app and the engine at once.
 Download fetches it, and Restart installs it, but only while no thread has an active run.
 Pre-releases are offered only with "Offer test releases" on.
 Versions up to 0.2.0 cannot update themselves, so install the first later version by hand.

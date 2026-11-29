@@ -22,7 +22,7 @@ import { connectionWatchAtom } from "./state/engine";
 import { agentPanelAtom } from "./state/agentPanel";
 import { autoTranscribeAtom, callSweepAtom, recorderAtom } from "./state/recorder";
 import { settingsPageAtom } from "./state/settingsPage";
-import { updateWatcherAtom } from "./state/updatesAtoms";
+import { checkOnOpenAtom, updateWatcherAtom } from "./state/updatesAtoms";
 import { UsageBar } from "./usage/UsageBar";
 
 export function App() {
@@ -37,6 +37,7 @@ export function App() {
     setSettingsPage("worktrees");
   };
   useAtomMount(updateWatcherAtom);
+  useAtomMount(checkOnOpenAtom);
   useAtomMount(connectionWatchAtom);
   useAtomMount(callSweepAtom);
   useAtomMount(autoTranscribeAtom);
