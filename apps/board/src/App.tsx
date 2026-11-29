@@ -20,7 +20,7 @@ import { SidebarToggle } from "./sidebar/SidebarToggle";
 import { UpdateToasts } from "./sidebar/UpdateToasts";
 import { connectionWatchAtom } from "./state/engine";
 import { agentPanelAtom } from "./board/agentPanel";
-import { autoTranscribeAtom, callSweepAtom, recorderAtom } from "./state/recorder";
+import { autoTranscribeAtom, callSweepAtom, recorderAtom } from "./calls/callAtoms";
 import { settingsPageAtom } from "./settings/settingsPage";
 import { checkOnOpenAtom, updateWatcherAtom } from "./updates/updatesAtoms";
 import { UsageBar } from "./usage/UsageBar";

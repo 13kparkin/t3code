@@ -1,10 +1,12 @@
 import type { AgentView } from "@agent-board/app/state/boardModel";
 import { findTicketView, type RunningItem, runningItems } from "@agent-board/app/state/cardStates";
+import { RegistryContext } from "@effect/atom-react";
 import { ThreadId } from "@t3tools/contracts";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText } from "../AppText";
+import { clearRoute, useRoutedId } from "../notifications/routing";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { RunningTicket } from "./RunningTicket";
@@ -19,12 +21,19 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
   const { files, failure, tickets, split, now } = useBoardModel(choice);
   const [open, setOpen] = useState<string | null>(null);
   const [agent, setAgent] = useState<AgentView | null>(null);
+  const registry = useContext(RegistryContext);
+  const routedTicket = useRoutedId(choice, "ticket");
+  const routedAgent = useRoutedId(choice, "agent");
   if (files === null) return <AppText style={styles.body}>Reading the board</AppText>;
   if (choice.listed.board.orchestratorThreadId === null) {
     return <AppText style={styles.body}>This board's orchestrator has not started.</AppText>;
   }
   const items = split === null ? [] : runningItems(split, now);
-  const openView = split === null ? undefined : findTicketView(split.model, open);
+  const shownAgent = routedAgent === null ? agent : { threadId: routedAgent, title: undefined };
+  const openView =
+    split === null
+      ? undefined
+      : (findTicketView(split.model, routedTicket) ?? findTicketView(split.model, open));
   return (
     <>
       {failure !== null && (
@@ -76,15 +85,21 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
           decisions={files.decisions ?? null}
           agents={openView.agents}
           environmentId={choice.project.environmentId}
-          onClose={() => setOpen(null)}
+          onClose={() => {
+            setOpen(null);
+            clearRoute(registry);
+          }}
         />
       )}
-      {agent !== null && (
+      {shownAgent !== null && (
         <ThreadActivity
           environmentId={choice.project.environmentId}
-          threadId={ThreadId.make(agent.threadId)}
-          title={agent.title}
-          onClose={() => setAgent(null)}
+          threadId={ThreadId.make(shownAgent.threadId)}
+          title={shownAgent.title}
+          onClose={() => {
+            setAgent(null);
+            clearRoute(registry);
+          }}
         />
       )}
     </>

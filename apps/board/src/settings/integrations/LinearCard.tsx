@@ -9,7 +9,7 @@ import { RefreshCw, Unlink } from "lucide-react";
 import { useContext, useState } from "react";
 
 import { LinearIcon } from "../../issues/LinearIcon";
-import { issueTrackerEnvironment } from "../../state/issues";
+import { issueTrackerEnvironment } from "../../issues/issueAtoms";
 import { buttonClass } from "../controls/buttonClass";
 import { failureText } from "../failureText";
 import { IntegrationCard, subordinateRow } from "./IntegrationCard";

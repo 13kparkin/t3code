@@ -5,12 +5,7 @@ import { type MouseEvent, useState } from "react";
 
 import { LANE_HEAD, LANE_WIDTH } from "../board/layout";
 import type { CallEvent, CardState } from "../domain/board";
-import {
-  callNotesRequestsAtom,
-  deleteAudio,
-  recorderAtom,
-  transcriptionsAtom,
-} from "../state/recorder";
+import { callNotesRequestsAtom, deleteAudio, recorderAtom, transcriptionsAtom } from "./callAtoms";
 import { CALL_APPS, callAudio, transcribing } from "./recorder";
 import { TranscriptionFailure } from "./TranscriptionFailure";
 

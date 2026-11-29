@@ -7,7 +7,7 @@ import { useMemo } from "react";
 
 import { openInBrowser } from "../browser/browserTabs";
 import type { Ticket } from "../domain/ticket";
-import { issueEnvironment } from "../state/issues";
+import { issueEnvironment } from "./issueAtoms";
 import { usePrContext } from "../state/prStatus";
 import { PopMenu } from "../ui/PopMenu";
 import { ticketIssueRef, URL_TRACKER } from "./issueLinks";

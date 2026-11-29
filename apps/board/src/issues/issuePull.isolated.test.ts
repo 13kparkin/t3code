@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 const mocks = vi.hoisted(() => ({ reads: new Array<string>() }));
 
-vi.mock("./projects", async () => {
+vi.mock("../state/projects", async () => {
   const { Atom } = await import("effect/reactivity");
   return {
     environmentProjects: {
@@ -11,7 +11,7 @@ vi.mock("./projects", async () => {
     },
   };
 });
-vi.mock("./orchestrator", async () => {
+vi.mock("../state/orchestrator", async () => {
   const { Atom } = await import("effect/reactivity");
   const tickets = JSON.stringify(
     ["T-1", "T-2"].map((key) => ({
@@ -24,10 +24,10 @@ vi.mock("./orchestrator", async () => {
   const files = Atom.make({ tickets, details: null });
   return { boardStoreAtom: () => files };
 });
-vi.mock("../issues/issueLinks", () => ({
+vi.mock("./issueLinks", () => ({
   ticketIssueRef: (ticket: { key: string }) => ticket.key,
 }));
-vi.mock("./issues", () => ({
+vi.mock("./issueAtoms", () => ({
   readIssueDetail: async (_registry: AtomRegistry.AtomRegistry, _env: string, ref: string) => {
     mocks.reads.push(ref);
     return { title: "t", body: "b", url: "u" };
