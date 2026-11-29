@@ -5,7 +5,7 @@ import { app, BrowserWindow, ipcMain } from "electron";
 import { autoUpdater } from "electron-updater";
 
 import type { AppUpdateState } from "../src/connection/engineState";
-import { appUpdateStep } from "../src/state/updates";
+import { appUpdateStep } from "../src/updates/updates";
 
 const REPOSITORY = "13kparkin/t3code";
 const TAG_PREFIX = "board-v";

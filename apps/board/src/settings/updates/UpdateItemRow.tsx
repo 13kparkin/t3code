@@ -1,5 +1,5 @@
-import type { UpdatePrefs } from "../../state/updatesAtoms";
-import type { UpdateRow, VersionStatus } from "../../state/updates";
+import type { UpdatePrefs } from "../../updates/updatesAtoms";
+import type { UpdateRow, VersionStatus } from "../../updates/updates";
 import { buttonClass } from "../controls/buttonClass";
 import { SettingsRow } from "../SettingsRow";
 import { CopyCommand } from "./CopyCommand";

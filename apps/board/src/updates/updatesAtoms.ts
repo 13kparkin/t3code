@@ -4,7 +4,7 @@ import { Atom, type AtomRegistry, AsyncResult } from "effect/reactivity";
 import type { AppUpdateState } from "../connection/engineState";
 import { failureText } from "../settings/failureText";
 import { pickableInstances } from "../providers/providers";
-import { localState } from "./boards";
+import { localState } from "../state/boards";
 import { describeEngineUpdate } from "./engineUpdate";
 import {
   engineUpdateOfferAtom,
@@ -13,9 +13,9 @@ import {
   latestEngineReleaseAtom,
   updateEngine,
 } from "./engineUpdateAtoms";
-import { engineEnvironmentIdAtom, environmentSnapshotAtom } from "./projects";
-import { engineProvidersAtom, serverEnvironment } from "./server";
-import { settingsPageAtom } from "./settingsPage";
+import { engineEnvironmentIdAtom, environmentSnapshotAtom } from "../state/projects";
+import { engineProvidersAtom, serverEnvironment } from "../state/server";
+import { settingsPageAtom } from "../state/settingsPage";
 import {
   type ActiveRuns,
   appItem,
