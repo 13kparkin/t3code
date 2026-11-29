@@ -329,15 +329,21 @@ export function besideLanes(
   size: { readonly width: number; readonly height: number },
   layout: Layout,
 ) {
-  const covered = [...layout.lanes, ...layout.additionLanes].filter(
-    (box) =>
-      at.x < box.x + box.width &&
-      at.x + size.width > box.x &&
-      at.y < box.y + box.height &&
-      at.y + size.height > box.y,
-  );
-  if (covered.length === 0) return { x: at.x, y: at.y };
-  return { x: at.x, y: Math.max(...covered.map((box) => box.y + box.height)) + LEFT };
+  const boxes = [...layout.lanes, ...layout.additionLanes];
+  const covered = (y: number) =>
+    boxes.filter(
+      (box) =>
+        at.x < box.x + box.width &&
+        at.x + size.width > box.x &&
+        y < box.y + box.height &&
+        y + size.height > box.y,
+    );
+  let y = at.y;
+  // Each pass lands below a box, so it ends once the card covers nothing.
+  for (let hit = covered(y); hit.length > 0; hit = covered(y)) {
+    y = Math.max(...hit.map((box) => box.y + box.height)) + LEFT;
+  }
+  return { x: at.x, y };
 }
 
 /** The number a lane's header shows: its ticket frames and its agent rows, or the For you lane's open items. */

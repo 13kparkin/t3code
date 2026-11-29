@@ -223,6 +223,12 @@ describe("laying out the lanes", () => {
       to: { x: 367.5, y: 590 },
       notes: [farNote],
     },
+    {
+      name: "over a lane, with a note just below it",
+      at: { x: 367.5, y: 431.5 },
+      to: { x: 367.5, y: 1190 },
+      notes: [{ ...farNote, frame: { x: 344, y: 850, height: 300 } }],
+    },
   ])("Given a free card $name, then it sits at $to", ({ at, to, notes }) => {
     const laid = layoutBoard(model, {}, 0, defaults, notes);
     expect(besideLanes(at, { width: 320, height: 380 }, laid)).toEqual(to);
