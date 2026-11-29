@@ -206,11 +206,26 @@ describe("laying out the lanes", () => {
     ]);
   });
 
+  const farNote: Addition = {
+    id: "far",
+    title: "t",
+    asOf: "2026-11-23T09:40:00Z",
+    place: "canvas",
+    frame: { x: 3000, y: 8000, maxHeight: 500 },
+    blocks: [{ type: "text", text: "x" }],
+  };
   it.each([
-    { name: "over a lane", at: { x: 367.5, y: 431.5 }, to: { x: 367.5, y: 590 } },
-    { name: "clear of the lanes", at: { x: 1600, y: 40 }, to: { x: 1600, y: 40 } },
-  ])("Given a free card $name, then it sits at $to", ({ at, to }) => {
-    expect(besideLanes(at, { width: 320, height: 380 }, layout)).toEqual(to);
+    { name: "over a lane", at: { x: 367.5, y: 431.5 }, to: { x: 367.5, y: 590 }, notes: [] },
+    { name: "clear of the lanes", at: { x: 1600, y: 40 }, to: { x: 1600, y: 40 }, notes: [] },
+    {
+      name: "over a lane, with a note far below",
+      at: { x: 367.5, y: 431.5 },
+      to: { x: 367.5, y: 590 },
+      notes: [farNote],
+    },
+  ])("Given a free card $name, then it sits at $to", ({ at, to, notes }) => {
+    const laid = layoutBoard(model, {}, 0, defaults, notes);
+    expect(besideLanes(at, { width: 320, height: 380 }, laid)).toEqual(to);
   });
 
   it("Given more To do cards than a lane holds, when laid out, then the lane is capped, its cards run on to scroll, and free cards and the content sit below the cap", () => {
@@ -308,27 +323,24 @@ describe("laying out additions", () => {
     ]);
   });
 
-  it("Given a canvas addition, when laid out, then it is a lane after the stage lanes and widens the canvas", () => {
-    const layout = layoutBoard(model, {}, 0, new Set(), [wait]);
-    expect([layout.additionLanes, layout.content.width]).toEqual([
-      [{ key: "wait", x: 1560, y: 390, width: 288, height: 314 }],
-      1888,
-    ]);
-  });
-
-  it("Given a note framed by the orchestrator and one not, when laid out, then the framed one keeps its frame, the other takes the column after the lanes, the canvas covers both, and a free card between them stays", () => {
+  it("Given canvas notes, when laid out, then one with no frame is a lane after the stage lanes, a framed one keeps its frame, the canvas covers both, and a free card between them stays", () => {
     const framed: Addition = {
       ...wait,
       id: "framed",
       frame: { x: 2400, y: 40, width: 400, maxHeight: 500 },
     };
-    const layout = layoutBoard(model, {}, 0, new Set(), [framed, wait]);
+    const unframed = layoutBoard(model, {}, 0, new Set(), [wait]);
+    const both = layoutBoard(model, {}, 0, new Set(), [framed, wait]);
     const clear = { x: 1900, y: 600 };
     expect([
-      layout.additionLanes,
-      layout.content.width,
-      besideLanes(clear, { width: 320, height: 380 }, layout),
+      unframed.additionLanes,
+      unframed.content.width,
+      both.additionLanes,
+      both.content.width,
+      besideLanes(clear, { width: 320, height: 380 }, both),
     ]).toEqual([
+      [{ key: "wait", x: 1560, y: 390, width: 288, height: 314 }],
+      1888,
       [
         { key: "framed", x: 2400, y: 40, width: 400, height: 500 },
         { key: "wait", x: 1560, y: 390, width: 288, height: 314 },

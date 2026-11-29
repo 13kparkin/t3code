@@ -2,7 +2,6 @@ import type { Addition, CanvasAddition } from "../domain/additions";
 import type { CardView } from "../domain/forYou";
 import { TICKET_STAGES, type TicketStage } from "../domain/ticket";
 import type { BoardModel } from "../state/boardModel";
-import type { FileBox } from "../store/localState";
 import { isWorking } from "./ticketStatus";
 import type { Rect } from "./viewport";
 
@@ -69,7 +68,9 @@ export const agentPlace = (frame: CanvasAddition["frame"]) =>
 /** The additions with each canvas note moved to where the user dragged it, unless the orchestrator has placed it since. */
 export function draggedNotes(
   additions: ReadonlyArray<Addition>,
-  saved: Readonly<Record<string, FileBox>>,
+  saved: Readonly<
+    Record<string, { readonly x: number; readonly y: number; readonly from?: string }>
+  >,
 ): ReadonlyArray<Addition> {
   return additions.map((item) => {
     if (item.place !== "canvas") return item;
@@ -322,23 +323,21 @@ export function withCards(
   return { x, y, width: right - x, height: bottom - y };
 }
 
-/** A free card's place, moved to just below the lanes and notes when the card would cover one. */
+/** A free card's place, moved to just below the lanes and notes it would cover. */
 export function besideLanes(
   at: { readonly x: number; readonly y: number },
   size: { readonly width: number; readonly height: number },
   layout: Layout,
-): { x: number; y: number } {
-  const boxes = [...layout.lanes, ...layout.additionLanes];
-  if (boxes.length === 0) return at;
-  const covers = boxes.some(
+) {
+  const covered = [...layout.lanes, ...layout.additionLanes].filter(
     (box) =>
       at.x < box.x + box.width &&
       at.x + size.width > box.x &&
       at.y < box.y + box.height &&
       at.y + size.height > box.y,
   );
-  const bottom = Math.max(...boxes.map((box) => box.y + box.height));
-  return covers ? { x: at.x, y: bottom + LEFT } : { x: at.x, y: at.y };
+  if (covered.length === 0) return { x: at.x, y: at.y };
+  return { x: at.x, y: Math.max(...covered.map((box) => box.y + box.height)) + LEFT };
 }
 
 /** The number a lane's header shows: its ticket frames and its agent rows, or the For you lane's open items. */

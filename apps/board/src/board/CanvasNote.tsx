@@ -38,7 +38,7 @@ export function CanvasNote({
       aria-label={`${item.title} lane`}
       data-testid="lane"
       data-lane={additionLaneId(item.id)}
-      className="absolute flex flex-col rounded-xl border border-dashed border-line"
+      className="absolute flex flex-col rounded-xl border border-dashed border-line bg-bg"
       style={{
         left: box.x + offset.dx,
         top: box.y + offset.dy,
