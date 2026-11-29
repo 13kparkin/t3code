@@ -30,10 +30,13 @@ describe("additions.json", () => {
     [
       "one item per placement",
       json([
-        canvas("review-wait", [
-          { type: "stat", label: "Tickets", stages: ["reviewing", "awaiting_approval"] },
-          { type: "list", stages: ["reviewing"] },
-        ]),
+        item("review-wait", "canvas", {
+          frame: { x: 700, y: 40, width: 320, maxHeight: 300 },
+          blocks: [
+            { type: "stat", label: "Tickets", stages: ["reviewing", "awaiting_approval"] },
+            { type: "list", stages: ["reviewing"] },
+          ],
+        }),
         item("pr-checks", "lane", {
           lane: "pr",
           recipe: "gh pr checks",
@@ -76,6 +79,19 @@ describe("additions.json", () => {
           'additions.json "b" blocks.0 Expected { readonly "type": "text", ... } | { readonly "type": "stat", ... } | { readonly "type": "list", ... } | { readonly "type": "table", ... } | { readonly "type": "link", ... }',
         ],
       },
+    ],
+    [
+      "a canvas frame narrower than a note can be",
+      json([item("a", "canvas", { frame: { width: 20 } })]),
+      {
+        ids: [],
+        problems: ['additions.json "a" frame.width Expected a value between 160 and 1200'],
+      },
+    ],
+    [
+      "a canvas frame with x but no y",
+      json([item("a", "canvas", { frame: { x: 700 } })]),
+      { ids: [], problems: ['additions.json "a" frame needs both x and y, or neither'] },
     ],
     [
       "a duplicate id",

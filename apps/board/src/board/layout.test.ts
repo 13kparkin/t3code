@@ -27,6 +27,7 @@ import {
   reorderByDrag,
   ticketLane,
   besideLanes,
+  draggedNotes,
 } from "./layout";
 import { isWorking, ticketStatus } from "./ticketStatus";
 
@@ -312,6 +313,39 @@ describe("laying out additions", () => {
     expect([layout.additionLanes, layout.content.width]).toEqual([
       [{ key: "wait", x: 1560, y: 390, width: 288, height: 314 }],
       1888,
+    ]);
+  });
+
+  it("Given a note framed by the orchestrator and one not, when laid out, then the framed one keeps its frame, the other takes the column after the lanes, and the canvas covers both", () => {
+    const framed: Addition = {
+      ...wait,
+      id: "framed",
+      frame: { x: 2400, y: 40, width: 400, maxHeight: 500 },
+    };
+    const layout = layoutBoard(model, {}, 0, new Set(), [framed, wait]);
+    expect([layout.additionLanes, layout.content.width]).toEqual([
+      [
+        { key: "framed", x: 2400, y: 40, width: 400, height: 500 },
+        { key: "wait", x: 1560, y: 390, width: 288, height: 314 },
+      ],
+      2840,
+    ]);
+  });
+
+  it("Given notes the user dragged, when the orchestrator has not placed them since, then the drag wins, and a new place from the orchestrator wins over an older drag", () => {
+    const framed: Addition = { ...wait, id: "framed", frame: { x: 2400, y: 40, maxHeight: 500 } };
+    const moved: Addition = { ...wait, id: "moved", frame: { x: 900, y: 900 } };
+    const drag = (from: string) => ({ x: 100, y: 120, from });
+    const places = draggedNotes([wait, framed, moved, ci], {
+      "note:wait": drag(""),
+      "note:framed": drag("2400,40"),
+      "note:moved": drag("2400,40"),
+    }).map((item) => [item.id, item.place === "canvas" ? item.frame : null]);
+    expect(places).toEqual([
+      ["wait", { x: 100, y: 120 }],
+      ["framed", { x: 100, y: 120, maxHeight: 500 }],
+      ["moved", { x: 900, y: 900 }],
+      ["ci", null],
     ]);
   });
 });

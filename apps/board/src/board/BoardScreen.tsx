@@ -15,7 +15,7 @@ import { MainTabs } from "../files/MainTabs";
 import type { CallEvent, CardState, FreeAgent } from "../domain/board";
 import { mergeTicketKey } from "../domain/readiness";
 import { applyThreadShown, threadKey, threadShownAtom } from "../state/chatThread";
-import { filterFlipsAtom, frameOrderAtom } from "../state/boardUi";
+import { fileBoxesAtom, filterFlipsAtom, frameOrderAtom } from "../state/boardUi";
 import { useThreadFamily } from "../state/family";
 import { clockAtom, PrProvider } from "../state/prStatus";
 import { focusedCardAtom, useBoardForYou } from "../state/forYou";
@@ -46,6 +46,7 @@ import { ForYouPage } from "./ForYouPage";
 import { Lanes } from "./Lanes";
 import {
   besideLanes,
+  draggedNotes,
   forYouHeight,
   hiddenFilters,
   LANE_GAP,
@@ -59,6 +60,7 @@ import { useStoreErrorReports } from "./useStoreErrorReports";
 import { Viewport } from "./Viewport";
 
 const NO_ORDER = {};
+const NO_BOXES = {};
 const NO_STATES: Readonly<{ [key: string]: CardState }> = {};
 const NO_FREE: ReadonlyArray<FreeAgent> = [];
 const NO_CALLS: ReadonlyArray<CallEvent> = [];
@@ -198,13 +200,14 @@ export function BoardScreen({
   const flips = useAtomValue(filterFlipsAtom(board.id));
   const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
   const agentRows = useMemo(() => agentRowCounts(cards), [cards]);
+  const savedBoxes = useAtomValue(fileBoxesAtom)[board.id] ?? NO_BOXES;
   const layout = useMemo(() => {
     const laid = layoutBoard(
       model,
       order,
       forYouHeight(forYou.views),
       hidden,
-      additions,
+      draggedNotes(additions, savedBoxes),
       stats.problems.length,
       agentRows,
       now,
@@ -216,6 +219,7 @@ export function BoardScreen({
     forYou.views,
     hidden,
     additions,
+    savedBoxes,
     stats.problems.length,
     agentRows,
     cards.free,

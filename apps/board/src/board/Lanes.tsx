@@ -13,10 +13,10 @@ import { Tooltip } from "../ui/Tooltip";
 import { ago } from "../ui/ago";
 import { AdditionBlocks } from "./AdditionBlocks";
 import { activeAgentOf } from "./activeAgent";
+import { CanvasNote } from "./CanvasNote";
 import { CardLine } from "./CardLine";
 import {
   ADDITION_KEY,
-  additionLaneId,
   agentsKey,
   clampDrag,
   type FrameBox,
@@ -273,34 +273,8 @@ export function Lanes({
       ))}
       {layout.additionLanes.map((box) => {
         const item = additions.get(box.key);
-        if (item === undefined) return null;
-        return (
-          <section
-            key={box.key}
-            aria-label={`${item.title} lane`}
-            data-testid="lane"
-            data-lane={additionLaneId(item.id)}
-            className="absolute flex flex-col rounded-xl border border-dashed border-line"
-            style={{ left: box.x, top: box.y, width: box.width, minHeight: box.height }}
-          >
-            <header
-              className="flex shrink-0 items-center gap-1.5 px-3"
-              style={{ height: LANE_HEAD }}
-            >
-              <span className="min-w-0 truncate rounded-md bg-zinc-800 px-2 text-[11px] leading-5 font-semibold text-white">
-                {item.title}
-              </span>
-            </header>
-            <div
-              data-testid="addition-card"
-              data-scroll
-              onPointerDown={(event) => event.stopPropagation()}
-              className="min-h-0 overflow-y-auto px-3 pb-3 text-[12px]"
-            >
-              <AdditionBlocks item={item} />
-            </div>
-          </section>
-        );
+        if (item?.place !== "canvas") return null;
+        return <CanvasNote key={box.key} box={box} item={item} boardId={boardId} />;
       })}
     </>
   );

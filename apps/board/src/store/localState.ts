@@ -12,6 +12,8 @@ const FileBox = Schema.Struct({
   open: Schema.optionalKey(Schema.Boolean),
   /** Raised past every other box of the board when the user presses it. */
   z: Schema.optionalKey(Schema.Finite),
+  /** On a dragged canvas note, the orchestrator's place it was dragged from. */
+  from: Schema.optionalKey(Schema.String),
 });
 export type FileBox = typeof FileBox.Type;
 
