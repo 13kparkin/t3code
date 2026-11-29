@@ -1,9 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import {
-  type AtomCommand,
-  type AtomCommandResult,
-  runAtomCommand,
-} from "@t3tools/client-runtime/state/runtime";
+import { type AtomCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   type EnvironmentId,
   type ScheduledTask,
@@ -38,8 +34,7 @@ export function AutomationRow({
   task: ScheduledTask;
   timeZone: string | undefined;
   projectTitle: string | undefined;
-  /** Null for a webhook task, which only T3 edits. */
-  onEdit: (() => void) | null;
+  onEdit: () => void;
 }) {
   const registry = useContext(RegistryContext);
   const now = useAtomValue(clockAtom);
@@ -51,16 +46,14 @@ export function AutomationRow({
   const threadId = scheduledTaskThreadMode(task) === "new_thread" ? null : task.threadId;
   const isWebhook = task.schedule.type === "webhook";
 
-  const act = async (command: () => Promise<AtomCommandResult<unknown, unknown>>) => {
+  const run = async <W, A, E>(command: AtomCommand<W, A, E>, input: W) => {
     setBusy(true);
     setFailure(null);
-    const result = await command();
+    const result = await runAtomCommand(registry, command, input, { reportFailure: false });
     setBusy(false);
     if (result._tag === "Failure") setFailure(failureText(result));
     return result._tag === "Success";
   };
-  const run = <W, A, E>(command: AtomCommand<W, A, E>, input: W) =>
-    act(() => runAtomCommand(registry, command, input, { reportFailure: false }));
 
   const status = STATUS_TEXT[task.lastRunStatus];
   const description = [
@@ -104,7 +97,7 @@ export function AutomationRow({
               Run now
             </button>
           )}
-          {onEdit !== null && (
+          {!isWebhook && (
             <button type="button" disabled={busy} onClick={onEdit} className={buttonClass}>
               Edit
             </button>
@@ -124,7 +117,7 @@ export function AutomationRow({
       {task.lastRunError !== null && (
         <p className="text-xs break-words text-red-400">{task.lastRunError}</p>
       )}
-      {isWebhook && <p className="text-xs text-faint">Webhook automations are edited in T3.</p>}
+      {isWebhook && <p className="text-xs text-faint">Edit webhook automations in T3.</p>}
       {threadId === null ? (
         <p className="text-xs text-faint">
           {scheduledTaskThreadMode(task) === "new_thread"

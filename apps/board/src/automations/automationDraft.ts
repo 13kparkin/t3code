@@ -9,7 +9,7 @@ import {
   type ScheduledTaskUpsertSchedule,
 } from "@t3tools/contracts";
 
-/** The schedules the board edits. Webhook tasks are listed but edited in T3. */
+/** The schedules the board edits. It lists webhook tasks and leaves editing them to T3. */
 export type ScheduleMode = "fixed" | "interval" | "once";
 
 export interface AutomationDraft {
@@ -41,7 +41,7 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
 
 export const weekdayLabel = (day: number) => WEEKDAYS[day] ?? "";
 
-export function toDateTimeLocalValue(date: Date): string {
+function toDateTimeLocalValue(date: Date): string {
   const pad = (value: number) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
@@ -67,7 +67,6 @@ export function taskToDraft(task: ScheduledTask): AutomationDraft | null {
   };
 }
 
-/** The schedule to save, or why the draft cannot be saved. */
 export function scheduleFromDraft(
   draft: AutomationDraft,
 ): ScheduledTaskUpsertSchedule | { readonly problem: string } {
@@ -126,9 +125,8 @@ export function scheduleLabel(
   return `${weekdays.map(weekdayLabel).join(", ")} at ${at}`;
 }
 
-/** When the next run is, relative to now: "in 3d", "in 5m", or a past time when overdue. */
-export function relativeLabel(value: string | null, nowMs: number): string {
-  if (!value) return "Not scheduled";
+/** "in 3d" or "in 5m", or the local time once it has passed. */
+function relativeLabel(value: string, nowMs: number): string {
   const diffMs = new Date(value).getTime() - nowMs;
   if (diffMs <= 0) return new Date(value).toLocaleString();
   const minutes = Math.ceil(diffMs / 60_000);
@@ -139,7 +137,6 @@ export function relativeLabel(value: string | null, nowMs: number): string {
   return `in ${Math.round(hours / 24)}d`;
 }
 
-/** What a row says about the task's next run. */
 export function nextRunText(task: ScheduledTask, nowMs: number): string {
   if (task.blockedByPolicy !== undefined) return task.blockedByPolicy;
   if (!task.enabled) return "Paused";

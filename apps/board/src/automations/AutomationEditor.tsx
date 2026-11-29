@@ -27,8 +27,10 @@ import { engineProvidersAtom, serverEnvironment } from "../state/server";
 import { vcsEnvironment } from "../state/vcs";
 import {
   type AutomationDraft,
+  EMPTY_DRAFT,
   scheduleFromDraft,
   type ScheduleMode,
+  taskToDraft,
   weekdayLabel,
 } from "./automationDraft";
 
@@ -47,25 +49,24 @@ const WORKSPACES = [
 
 const label = "flex flex-col gap-1 text-xs text-muted";
 
-/** Creates an automation, or edits one: its name, prompt, schedule and model. Other fields keep what the engine stored. */
+/** An edit changes the name, prompt, schedule and model. Other fields keep what the engine stored. */
 export function AutomationEditor({
   environmentId,
   projects,
   task,
-  draft: initial,
   onClose,
 }: {
   environmentId: EnvironmentId;
   projects: ReadonlyArray<{ id: ProjectId; title: string; workspaceRoot: string }>;
-  /** The task being edited, or null for a new one. */
   task: ScheduledTask | null;
-  draft: AutomationDraft;
   onClose: () => void;
 }) {
   const registry = useContext(RegistryContext);
   const instances = pickableInstances(useAtomValue(engineProvidersAtom));
   const preset = orchestratorPreset(instances, useAtomValue(defaultOrchestratorAtom));
-  const [draft, setDraft] = useState(initial);
+  const [draft, setDraft] = useState(
+    () => (task === null ? null : taskToDraft(task)) ?? EMPTY_DRAFT,
+  );
   const [pick, setPick] = useState<PickerValue>(
     task === null ? preset.value : pickOf(instances, task.modelSelection),
   );

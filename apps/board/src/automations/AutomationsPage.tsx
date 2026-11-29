@@ -8,27 +8,22 @@ import { SettingsSection } from "../settings/SettingsSection";
 import { environmentProjects } from "../state/projects";
 import { serverEnvironment } from "../state/server";
 import { AutomationEditor } from "./AutomationEditor";
-import { type AutomationDraft, EMPTY_DRAFT, taskToDraft } from "./automationDraft";
 import { AutomationRow } from "./AutomationRow";
 
-type Editing = { readonly task: ScheduledTask | null; readonly draft: AutomationDraft };
-
-/** The engine's scheduled tasks. The engine runs them; this page lists and changes them. */
 export function AutomationsPage({ environmentId }: { environmentId: EnvironmentId }) {
   const live = useAtomValue(serverEnvironment.scheduledTasksLive({ environmentId, input: {} }));
   const list = AsyncResult.getOrElse(live, () => null);
   const projects = useAtomValue(environmentProjects.projectsAtom).filter(
     (project) => project.archivedAt == null,
   );
-  const [editing, setEditing] = useState<Editing | null>(null);
+  const [editing, setEditing] = useState<ScheduledTask["id"] | "new" | null>(null);
   const editor = (task: ScheduledTask | null) =>
-    editing !== null && editing.task?.id === task?.id ? (
+    editing === (task?.id ?? "new") ? (
       <AutomationEditor
         key={task?.id ?? "new"}
         environmentId={environmentId}
         projects={projects}
-        task={editing.task}
-        draft={editing.draft}
+        task={task}
         onClose={() => setEditing(null)}
       />
     ) : null;
@@ -37,7 +32,7 @@ export function AutomationsPage({ environmentId }: { environmentId: EnvironmentI
     <SettingsSection
       title="Automations"
       clip={false}
-      note="The engine runs each automation on its schedule, even while this app is closed. Every run goes to the automation's thread."
+      note="The engine runs each automation on its schedule, even while this app is closed."
     >
       {AsyncResult.isFailure(live) ? (
         <p role="alert" className="px-3 py-2.5 text-red-400">
@@ -48,9 +43,8 @@ export function AutomationsPage({ environmentId }: { environmentId: EnvironmentI
       ) : (
         <>
           {list.tasks.length === 0 && <p className="px-3 py-2.5 text-faint">No automations yet.</p>}
-          {list.tasks.map((task) => {
-            const draft = taskToDraft(task);
-            return (
+          {list.tasks.map(
+            (task) =>
               editor(task) ?? (
                 <AutomationRow
                   key={task.id}
@@ -58,18 +52,13 @@ export function AutomationsPage({ environmentId }: { environmentId: EnvironmentI
                   task={task}
                   timeZone={list.timeZone}
                   projectTitle={projects.find((project) => project.id === task.projectId)?.title}
-                  onEdit={draft === null ? null : () => setEditing({ task, draft })}
+                  onEdit={() => setEditing(task.id)}
                 />
-              )
-            );
-          })}
+              ),
+          )}
           {editor(null) ?? (
             <div className="px-3 py-2.5">
-              <button
-                type="button"
-                onClick={() => setEditing({ task: null, draft: EMPTY_DRAFT })}
-                className={buttonClass}
-              >
+              <button type="button" onClick={() => setEditing("new")} className={buttonClass}>
                 New automation
               </button>
             </div>
