@@ -10,7 +10,7 @@ import { useContext, useMemo, useRef, useState } from "react";
 import { useArtifacts } from "../artifacts/ArtifactsContext";
 import { CODE_THEME, PREFERRED_HIGHLIGHTER } from "../chat/highlight";
 import { Notice } from "../artifacts/Notice";
-import { changesPrefsAtom, previewInput } from "../state/changesView";
+import { changesPrefsAtom, previewInput } from "./changesView";
 import { type DiffSource, type FileRef, openFile } from "../state/filesView";
 import { Tooltip } from "../ui/Tooltip";
 import { ChangeRows } from "./ChangeRows";

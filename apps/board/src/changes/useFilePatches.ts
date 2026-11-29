@@ -4,7 +4,7 @@ import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useContext, useEffect, useState } from "react";
 
-import { loadFilePatch } from "../state/changes";
+import { loadFilePatch } from "./changesAtoms";
 import type { DiffSource } from "../state/filesView";
 import type { ChangeFile } from "./changeSet";
 

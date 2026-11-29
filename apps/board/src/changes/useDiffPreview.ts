@@ -8,7 +8,7 @@ import * as Cause from "effect/Cause";
 import { AsyncResult } from "effect/reactivity";
 import { useEffect, useRef } from "react";
 
-import { reviewEnvironment } from "../state/changes";
+import { reviewEnvironment } from "./changesAtoms";
 
 /** Runs `refresh` when `revision` changes, which is how edits made outside the app reach a list that is already showing. */
 export function useRevisionRefresh(revision: string, refresh: () => void): void {

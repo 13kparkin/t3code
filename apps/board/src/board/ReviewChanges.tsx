@@ -4,7 +4,7 @@ import { useContext } from "react";
 
 import type { Ticket } from "../domain/ticket";
 import { setFolded, sectionKey } from "../state/boardUi";
-import { openTicketChanges } from "../state/changesView";
+import { openTicketChanges } from "../changes/changesView";
 import { Tooltip } from "../ui/Tooltip";
 
 /** Opens a ticket's branch diff in the main view and its details with Source control open. Draws nothing for a ticket with no worktree. */

@@ -14,7 +14,7 @@ import { useContext } from "react";
 
 import { openInBrowser } from "../browser/browserTabs";
 import type { FilesRoot } from "../files/target";
-import { changesPrefsAtom } from "../state/changesView";
+import { changesPrefsAtom } from "./changesView";
 import { PopMenu } from "../ui/PopMenu";
 import { Tooltip } from "../ui/Tooltip";
 

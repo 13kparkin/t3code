@@ -5,7 +5,7 @@ import { AsyncResult } from "effect/reactivity";
 import { ChevronDown, ChevronRight, RefreshCw } from "lucide-react";
 import { useState } from "react";
 
-import { reviewEnvironment } from "../state/changes";
+import { reviewEnvironment } from "./changesAtoms";
 import { Tooltip } from "../ui/Tooltip";
 import { CommitRow } from "./CommitRow";
 import { useRevisionRefresh } from "./useDiffPreview";

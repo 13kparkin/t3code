@@ -3,7 +3,7 @@ import type { ReviewDiffPreviewInput } from "@t3tools/contracts";
 
 import { chooseTicket, ticketChoiceAtom } from "../browser/panel";
 import { trimSlashes } from "../files/target";
-import { type DiffSource, openFile } from "./filesView";
+import { type DiffSource, openFile } from "../state/filesView";
 
 export interface ChangesPrefs {
   readonly layout: "unified" | "split";

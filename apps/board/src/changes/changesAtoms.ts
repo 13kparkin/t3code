@@ -15,10 +15,10 @@ import { AsyncResult, type AtomRegistry } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { failureText } from "../settings/failureText";
-import { newId } from "./boards";
-import { type DiffSource } from "./filesView";
+import { newId } from "../state/boards";
+import { type DiffSource } from "../state/filesView";
 import { previewInput } from "./changesView";
-import { environmentThreads, startTurn } from "./threads";
+import { environmentThreads, startTurn } from "../state/threads";
 
 export const reviewEnvironment = createReviewEnvironmentAtoms(connectionAtomRuntime);
 const readDiffPatch = createEnvironmentRpcCommand(connectionAtomRuntime, {
