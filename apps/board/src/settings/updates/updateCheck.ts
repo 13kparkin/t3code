@@ -19,4 +19,4 @@ export const checkOnOpenAtom = Atom.make((get) => {
   const registry = get.registry;
   // A refresh writes the registry, so it waits for this read to end, as in updateWatcherAtom.
   queueMicrotask(() => checkForUpdates(registry));
-}).pipe(Atom.withLabel("check-updates-on-open"));
+}).pipe(Atom.withLabel("check-on-open"));

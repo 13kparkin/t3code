@@ -6,7 +6,7 @@ import { serverEnvironment } from "../../state/server";
 import { settingsPageAtom } from "../../state/settingsPage";
 import { checkOnOpenAtom } from "./updateCheck";
 
-const mocks = vi.hoisted(() => ({ engineLookups: 0 }));
+const mocks = vi.hoisted(() => ({ lookups: new Map<string, number>() }));
 
 vi.mock("../../state/projects", async () => {
   const { Atom } = await import("effect/reactivity");
@@ -14,11 +14,19 @@ vi.mock("../../state/projects", async () => {
 });
 vi.mock("../../state/server", async () => {
   const { Atom } = await import("effect/reactivity");
-  const release = Atom.make(() => {
-    mocks.engineLookups += 1;
-    return null;
-  });
-  return { serverEnvironment: { npmRelease: () => release } };
+  const queries = new Map<string, ReturnType<typeof Atom.make<null>>>();
+  const npmRelease = (target: { environmentId: string; input: { spec: string } }) => {
+    const key = `${target.environmentId} ${target.input.spec}`;
+    const query =
+      queries.get(key) ??
+      Atom.make(() => {
+        mocks.lookups.set(key, (mocks.lookups.get(key) ?? 0) + 1);
+        return null;
+      });
+    queries.set(key, query);
+    return query;
+  };
+  return { serverEnvironment: { npmRelease } };
 });
 
 const settle = () => new Promise<void>((resolve) => queueMicrotask(resolve));
@@ -34,16 +42,17 @@ describe("checking for updates when Settings > Updates opens", () => {
       registry.mount(checkOnOpenAtom);
       registry.set(settingsPageAtom, "worktrees");
       await settle();
-      expect([appChecks, mocks.engineLookups]).toEqual([0, 1]);
+      expect([appChecks, mocks.lookups.get("engine latest")]).toEqual([0, 1]);
 
       registry.set(settingsPageAtom, "updates");
       await settle();
-      expect([appChecks, mocks.engineLookups]).toEqual([1, 2]);
+      expect([appChecks, mocks.lookups.get("engine latest")]).toEqual([1, 2]);
 
       registry.set(settingsPageAtom, "voice");
       registry.set(settingsPageAtom, "updates");
       await settle();
-      expect([appChecks, mocks.engineLookups]).toEqual([2, 3]);
+      expect([appChecks, mocks.lookups.get("engine latest")]).toEqual([2, 3]);
+      expect([...mocks.lookups.keys()]).toEqual(["engine latest"]);
     } finally {
       vi.unstubAllGlobals();
     }

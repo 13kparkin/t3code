@@ -37,6 +37,8 @@ vi.mock("electron-updater", () => ({
 }));
 
 function launch() {
+  ipc.handlers.clear();
+  ipc.settled.length = 0;
   vi.useFakeTimers();
   const published = [{ tag_name: "board-v0.2.1", draft: false, prerelease: false }];
   let fetches = 0;

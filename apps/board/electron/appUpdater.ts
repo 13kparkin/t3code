@@ -176,6 +176,7 @@ export function registerAppUpdater() {
         `https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`,
         {
           headers: { accept: "application/vnd.github+json" },
+          signal: AbortSignal.timeout(15_000),
         },
       );
       if (!response.ok) throw new Error(`GitHub answered ${response.status}.`);
