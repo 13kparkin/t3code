@@ -229,4 +229,23 @@ describe("when a check is asked for", () => {
     expect(fetches()).toBe(1);
     await running;
   });
+
+  it("Given a check that never answers, when 15 seconds pass, then it ends with an error and a new check can start", async () => {
+    vi.useFakeTimers();
+    try {
+      const { updates, fetches } = setup({ checkForUpdates: () => new Promise(() => undefined) });
+      void updates.check();
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(updates.state()).toEqual({
+        current: "0.2.1",
+        status: "error",
+        message: "Error: No answer within 15 seconds.",
+        version: null,
+      });
+      void updates.check();
+      expect(fetches()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -8,6 +8,7 @@ type Handler = () => AppUpdateState | Promise<void> | void;
 const ipc = vi.hoisted(() => ({
   handlers: new Map<string, Handler>(),
   settled: new Array<(state: AppUpdateState) => void>(),
+  published: new Array<AppUpdateState>(),
 }));
 
 vi.mock("electron", () => ({
@@ -17,6 +18,7 @@ vi.mock("electron", () => ({
       {
         webContents: {
           send: (_channel: string, state: AppUpdateState) => {
+            ipc.published.push(state);
             if (!("checking" in state)) ipc.settled.shift()?.(state);
           },
         },
@@ -39,6 +41,7 @@ vi.mock("electron-updater", () => ({
 function launch() {
   ipc.handlers.clear();
   ipc.settled.length = 0;
+  ipc.published.length = 0;
   vi.useFakeTimers();
   const published = [{ tag_name: "board-v0.2.1", draft: false, prerelease: false }];
   let fetches = 0;
@@ -51,6 +54,7 @@ function launch() {
     publish: (tag_name: string) =>
       void published.push({ tag_name, draft: false, prerelease: false }),
     fetches: () => fetches,
+    published: () => ipc.published,
     state: () => {
       const state = ipc.handlers.get("board:app-update-state")?.();
       if (state === undefined || state instanceof Promise) throw new Error("no state channel");
@@ -76,7 +80,9 @@ describe("when the packaged app checks for its update", () => {
     await vi.advanceTimersByTimeAsync(15_000);
     expect(app.state()).toEqual({ current: "0.2.1", status: "current" });
     app.publish("board-v0.3.0");
-    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000 - 15_000 - 1);
+    expect(app.fetches()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
     expect(app.fetches()).toBe(2);
     expect(app.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
   });
@@ -85,11 +91,16 @@ describe("when the packaged app checks for its update", () => {
     using app = launch();
     await vi.advanceTimersByTimeAsync(15_000);
     app.publish("board-v0.3.0");
+    const before = app.published().length;
     expect(await app.checkNow()).toEqual({
       current: "0.2.1",
       status: "available",
       version: "0.3.0",
     });
     expect(app.fetches()).toBe(2);
+    expect(app.published().slice(before)).toEqual([
+      { current: "0.2.1", status: "current", checking: true },
+      { current: "0.2.1", status: "available", version: "0.3.0" },
+    ]);
   });
 });
