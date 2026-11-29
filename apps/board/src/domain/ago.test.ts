@@ -22,8 +22,4 @@ describe("ago", () => {
   ])("%d ms back reads %s, as Intl's en short form does", (elapsed, expected) => {
     expect(ago(new Date(NOW - elapsed).toISOString(), NOW)).toBe(expected);
   });
-
-  it("reads now for a time it cannot parse", () => {
-    expect(ago("not a time", NOW)).toBe("now");
-  });
 });

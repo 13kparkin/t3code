@@ -53,10 +53,10 @@ function block(node: RootContent, text: string): ReactNode {
 }
 
 function listRow(item: ListItem, marker: string, text: string) {
-  const box = item.checked === true ? "☑" : item.checked === false ? "☐" : null;
+  const glyph = item.checked == null ? marker : item.checked ? "☑" : "☐";
   return (
     <View style={styles.listRow}>
-      <AppText style={styles.muted}>{box ?? marker}</AppText>
+      <AppText style={styles.muted}>{glyph}</AppText>
       <View style={[styles.markdown, styles.fill]}>{blocks(item.children, text)}</View>
     </View>
   );
