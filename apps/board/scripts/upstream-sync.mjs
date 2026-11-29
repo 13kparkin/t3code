@@ -1,0 +1,305 @@
+#!/usr/bin/env node
+// Merges upstream T3 into a branch off origin/main, then reports the fixes, copied files and conflicts.
+// merge [--branch <name>]: exit 3 on conflicts; commit the fix with one "<path>: <how>" line per path.
+// report --out <file>: runs the board's checks, writes the report, exit 1 when a check fails.
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+import * as NodeURL from "node:url";
+import * as NodeUtil from "node:util";
+
+import { addUpstreamRemote, GATES } from "./gates.mjs";
+
+const MIRRORS_FILE = NodeURL.fileURLToPath(new URL("upstream-mirrors.json", import.meta.url));
+const UPSTREAM = "upstream/main";
+const CONFLICTS_EXIT = 3;
+
+const PROVIDERS = ["codex", "claude", "cursor", "grok", "opencode", "antigravity", "kiro", "pi"];
+/** The first row a fix matches names its kind. */
+const FIX_KINDS = [
+  {
+    kind: "provider",
+    scopes: [
+      ...PROVIDERS,
+      "muse",
+      "muse-code",
+      "fx",
+      "acp",
+      "acp-registry",
+      "provider",
+      "providers",
+    ],
+    paths: ["apps/server/src/provider/", "apps/server/src/orchestration-v2/Adapters/"],
+    subject: new RegExp(`\\b(${PROVIDERS.join("|")}|provider)s?\\b`, "i"),
+  },
+  { kind: "model", scopes: ["model", "models"], paths: [], subject: /\bmodels?\b/i },
+  { kind: "cli", scopes: ["cli"], paths: ["apps/server/src/cli/"], subject: /\bCLI\b/ },
+];
+
+/** Parses `git log --format=%x1e%H%x1f%s --name-status`. */
+export function parseLog(text) {
+  return text
+    .split("\x1e")
+    .filter((chunk) => chunk.trim() !== "")
+    .map((chunk) => {
+      const [head, ...lines] = chunk.split("\n");
+      const [sha, subject] = head.split("\x1f");
+      const files = lines
+        .filter((line) => line.trim() !== "")
+        .map((line) => {
+          const [status, first, second] = line.split("\t");
+          return second === undefined
+            ? { status: status[0], path: first }
+            : { status: status[0], path: second, from: first };
+        });
+      return { sha, subject, files };
+    });
+}
+
+/** "provider", "model" or "cli" for a fix or perf commit in that area, otherwise undefined. */
+export function fixKind({ subject, files }) {
+  const match = /^(fix|perf)(?:\(([^)]*)\))?!?:\s*(.*)$/.exec(subject);
+  if (!match) return undefined;
+  const scopes = (match[2] ?? "").split(",").map((scope) => scope.trim());
+  const row = FIX_KINDS.find(
+    (kind) =>
+      scopes.some((scope) => kind.scopes.includes(scope)) ||
+      files.some((file) => kind.paths.some((prefix) => file.path.startsWith(prefix))) ||
+      kind.subject.test(match[3]),
+  );
+  return row?.kind;
+}
+
+const covers = (source, path) => (source.endsWith("/") ? path.startsWith(source) : path === source);
+
+/** The upstream commits that touched each mirror's T3 sources, for mirrors with any. */
+export function mirrorChanges(mirrors, commits) {
+  return mirrors.flatMap(({ board, t3 }) => {
+    const sources = t3.flatMap((source) => {
+      const changes = commits.flatMap((commit) =>
+        commit.files
+          .filter((file) => covers(source, file.path) || (file.from && covers(source, file.from)))
+          .map((file) => ({ sha: commit.sha, subject: commit.subject, ...file })),
+      );
+      return changes.length === 0 ? [] : [{ source, changes }];
+    });
+    return sources.length === 0 ? [] : [{ board, sources }];
+  });
+}
+
+/** How a conflicted path ended up in the merge commit, from its blob there and in each parent. */
+export function resolution({ merged, board, upstream }) {
+  if (merged === undefined) return "deleted";
+  if (merged === upstream) return "upstream";
+  if (merged === board) return "board";
+  return "combined";
+}
+
+/** The `<path>: <how>` lines of the merge commit message, for the conflicted paths. */
+export function resolutionNotes(message, paths) {
+  const notes = new Map();
+  for (const line of message.split("\n")) {
+    const at = line.indexOf(": ");
+    const path = line.slice(0, at).trim();
+    if (at > 0 && paths.includes(path)) notes.set(path, line.slice(at + 2).trim());
+  }
+  return notes;
+}
+
+const short = (sha) => sha.slice(0, 10);
+const RESOLUTION_LABEL = {
+  upstream: "took upstream",
+  board: "kept the board's",
+  combined: "combined both",
+  deleted: "deleted",
+};
+const STATUS_LABEL = { A: "added", M: "changed", D: "deleted", R: "renamed" };
+
+export function renderReport({
+  date,
+  branch,
+  head,
+  board,
+  upstream,
+  base,
+  commits,
+  conflicts,
+  checks,
+  mirrors,
+}) {
+  const fixes = Object.groupBy(commits, (commit) => fixKind(commit) ?? "other");
+  const changed = mirrorChanges(mirrors, commits);
+  const lines = [
+    `# Upstream sync ${date}`,
+    "",
+    `- Branch \`${branch}\` at \`${short(head)}\`.`,
+    `- Board parent \`${short(board)}\`, upstream parent \`${short(upstream)}\`, merge base \`${short(base)}\`.`,
+    `- ${commits.length} upstream commits merged.`,
+    ...FIX_KINDS.map(({ kind }) => `- ${fixes[kind]?.length ?? 0} ${kind} fixes.`),
+    `- ${changed.length} copied board areas whose T3 source changed.`,
+    `- ${conflicts.length} conflicts. ${checks.filter((check) => check.code !== 0).length} failed checks.`,
+    "",
+    "## Conflicts",
+    "",
+  ];
+  if (conflicts.length === 0) lines.push("None.");
+  else {
+    lines.push("| Path | Resolution | How |", "| --- | --- | --- |");
+    for (const conflict of conflicts) {
+      lines.push(
+        `| \`${conflict.path}\` | ${RESOLUTION_LABEL[conflict.resolution]} | ${conflict.note ?? "no note"} |`,
+      );
+    }
+  }
+  lines.push("", "## Checks", "", "| Check | Exit |", "| --- | --- |");
+  for (const check of checks) lines.push(`| ${check.name} | ${check.code} |`);
+  for (const { kind } of FIX_KINDS) {
+    lines.push("", `## ${kind[0].toUpperCase()}${kind.slice(1)} fixes`, "");
+    const list = fixes[kind] ?? [];
+    if (list.length === 0) lines.push("None.");
+    for (const commit of list) lines.push(`- ${commit.subject} (\`${short(commit.sha)}\`)`);
+  }
+  lines.push("", "## Copied board files to review", "");
+  if (changed.length === 0) lines.push("No T3 source of a copied board file changed.");
+  for (const { board: files, sources } of changed) {
+    lines.push(`### ${files.map((file) => `\`apps/board/${file}\``).join(", ")}`, "");
+    for (const { source, changes } of sources) {
+      lines.push(`- \`${source}\``);
+      for (const change of changes) {
+        const moved = change.from && change.from !== change.path ? ` from \`${change.from}\`` : "";
+        const path = source.endsWith("/") ? ` \`${change.path}\`` : "";
+        lines.push(
+          `  - ${STATUS_LABEL[change.status] ?? change.status}${path}${moved}: ${change.subject} (\`${short(change.sha)}\`)`,
+        );
+      }
+    }
+    lines.push("");
+  }
+  return `${lines.join("\n").trimEnd()}\n`;
+}
+
+const git = (...args) =>
+  NodeChildProcess.execFileSync("git", args, {
+    encoding: "utf8",
+    maxBuffer: 512 * 1024 * 1024,
+  }).trim();
+const tryGit = (...args) => {
+  try {
+    return git(...args);
+  } catch {
+    return undefined;
+  }
+};
+const run = (command, args) =>
+  NodeChildProcess.spawnSync(command, args, { stdio: "inherit" }).status ?? 1;
+const fail = (message) => {
+  console.error(message);
+  process.exit(1);
+};
+
+function merge(branch) {
+  if (git("status", "--porcelain") !== "") fail("Commit or stash your changes first.");
+  addUpstreamRemote(git("rev-parse", "--show-toplevel"));
+  git("fetch", "--no-tags", "origin", "main");
+  git("fetch", "--no-tags", "upstream", "main");
+  if (tryGit("rev-parse", "--verify", `refs/heads/${branch}`))
+    fail(`The branch ${branch} already exists.`);
+  git("switch", "--no-track", "-c", branch, "origin/main");
+  if (run("git", ["merge", "--no-ff", "--no-edit", UPSTREAM]) !== 0) {
+    const paths = git("diff", "--name-only", "--diff-filter=U");
+    console.error(
+      `Resolve these paths, run vp install, then commit with one "<path>: <how>" line per path:\n${paths}`,
+    );
+    process.exit(CONFLICTS_EXIT);
+  }
+  // A text-merged lockfile can disagree with the merged package.json files.
+  if (run("vp", ["install"]) !== 0) fail("vp install failed after the merge.");
+  if (git("status", "--porcelain", "pnpm-lock.yaml") !== "") {
+    git("commit", "--amend", "--no-edit", "--", "pnpm-lock.yaml");
+  }
+  console.log(`Merged ${UPSTREAM} into ${branch}. Next: upstream-sync.mjs report --out <file>`);
+}
+
+function syncMerge() {
+  for (const sha of git("rev-list", "--merges", "--first-parent", "origin/main..HEAD").split(
+    "\n",
+  )) {
+    const upstream = sha && tryGit("rev-parse", `${sha}^2`);
+    if (upstream && tryGit("merge-base", "--is-ancestor", upstream, UPSTREAM) !== undefined) {
+      return { merge: sha, board: git("rev-parse", `${sha}^1`), upstream };
+    }
+  }
+  return fail(`HEAD holds no merge of ${UPSTREAM} since origin/main. Run merge first.`);
+}
+
+function conflictsOf({ merge: sha, board, upstream }) {
+  const result = NodeChildProcess.spawnSync(
+    "git",
+    ["merge-tree", "--write-tree", "--name-only", "--no-messages", board, upstream],
+    { encoding: "utf8" },
+  );
+  const paths = result.status === 1 ? result.stdout.trim().split("\n").slice(1) : [];
+  const notes = resolutionNotes(git("log", "-1", "--format=%B", sha), paths);
+  const blob = (rev, path) => tryGit("rev-parse", `${rev}:${path}`);
+  return paths.map((path) => ({
+    path,
+    resolution: resolution({
+      merged: blob(sha, path),
+      board: blob(board, path),
+      upstream: blob(upstream, path),
+    }),
+    note: notes.get(path),
+  }));
+}
+
+function report(out) {
+  const sync = syncMerge();
+  const base = git("merge-base", sync.board, sync.upstream);
+  const log = git(
+    "log",
+    "--no-merges",
+    "--format=%x1e%H%x1f%s",
+    "--name-status",
+    `${base}..${sync.upstream}`,
+  );
+  const steps = [
+    { name: "install", command: "vp", args: ["install", "--frozen-lockfile"] },
+    { name: "check-changed", command: "vp", args: ["run", "check:changed"] },
+    ...GATES,
+  ];
+  const root = git("rev-parse", "--show-toplevel");
+  const checks = steps.map((step) => ({
+    name: step.name,
+    code:
+      NodeChildProcess.spawnSync(step.command, step.args, {
+        cwd: NodePath.join(root, step.cwd ?? ""),
+        stdio: "inherit",
+      }).status ?? 1,
+  }));
+  const text = renderReport({
+    date: new Date().toISOString().slice(0, 10),
+    branch: git("rev-parse", "--abbrev-ref", "HEAD"),
+    head: git("rev-parse", "HEAD"),
+    board: sync.board,
+    upstream: sync.upstream,
+    base,
+    commits: parseLog(log),
+    conflicts: conflictsOf(sync),
+    checks,
+    mirrors: JSON.parse(NodeFS.readFileSync(MIRRORS_FILE, "utf8")),
+  });
+  NodeFS.mkdirSync(NodePath.dirname(NodePath.resolve(out)), { recursive: true });
+  NodeFS.writeFileSync(out, text);
+  console.log(`wrote ${out}`);
+  process.exit(checks.every((check) => check.code === 0) ? 0 : 1);
+}
+
+if (process.argv[1] && import.meta.url === NodeURL.pathToFileURL(process.argv[1]).href) {
+  const { positionals, values } = NodeUtil.parseArgs({
+    allowPositionals: true,
+    options: { branch: { type: "string", default: "t3/upstream-sync" }, out: { type: "string" } },
+  });
+  if (positionals[0] === "merge") merge(values.branch);
+  else if (positionals[0] === "report" && values.out) report(values.out);
+  else fail("Usage: upstream-sync.mjs merge [--branch <name>] | report --out <file>");
+}

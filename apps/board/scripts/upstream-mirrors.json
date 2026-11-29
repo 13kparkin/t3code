@@ -1,0 +1,83 @@
+[
+  {
+    "board": ["src/settings/integrations/providerFields.ts"],
+    "t3": ["apps/web/src/components/settings/ProviderSettingsForm.tsx"]
+  },
+  {
+    "board": ["src/ui/ContextMenu.tsx"],
+    "t3": ["apps/web/src/contextMenuFallback.ts"]
+  },
+  {
+    "board": [
+      "src/chat/Markdown.tsx",
+      "src/chat/MarkdownCode.tsx",
+      "src/chat/CodeBlock.tsx",
+      "src/chat/markdownBlocks.ts",
+      "src/chat/WorkLog.tsx",
+      "src/chat/CopyButton.tsx"
+    ],
+    "t3": [
+      "apps/web/src/components/ChatMarkdown.tsx",
+      "apps/web/src/components/chat/MarkdownCodeBlock.tsx",
+      "apps/web/src/components/chat/markdownStreamBlocks.ts",
+      "apps/web/src/components/chat/WorkLog.tsx",
+      "apps/web/src/components/chat/MessageCopyButton.tsx"
+    ]
+  },
+  {
+    "board": ["src/files/FilesPanel.tsx", "src/files/FileTree.tsx", "src/files/FilePreview.tsx"],
+    "t3": [
+      "apps/web/src/components/files/FileBrowserPanel.tsx",
+      "apps/web/src/components/files/FileExplorerPane.tsx",
+      "apps/web/src/components/files/FilePreviewPanel.tsx",
+      "apps/web/src/components/files/fileTreeExpansion.ts"
+    ]
+  },
+  {
+    "board": [
+      "src/changes/DiffView.tsx",
+      "src/changes/useFilePatches.ts",
+      "src/changes/useDiffPreview.ts"
+    ],
+    "t3": [
+      "apps/web/src/components/DiffPanel.tsx",
+      "apps/web/src/components/DiffPanelShell.tsx",
+      "apps/web/src/components/DiffWorkerPoolProvider.tsx",
+      "apps/web/src/components/DiffFilePathCopyButton.tsx",
+      "apps/web/src/components/diffs/"
+    ]
+  },
+  {
+    "board": ["src/changes/CommitBox.tsx"],
+    "t3": ["apps/web/src/components/GitActionsControl.tsx"]
+  },
+  {
+    "board": ["src/checks/checkList.ts", "src/checks/CheckRows.tsx", "src/checks/PrView.tsx"],
+    "t3": [
+      "apps/web/src/components/pullRequest/PullRequestChecksPopover.tsx",
+      "apps/web/src/components/pullRequest/pullRequestPresentation.tsx",
+      "apps/web/src/components/pullRequest/pullRequestDetail.logic.ts"
+    ]
+  },
+  {
+    "board": [
+      "src/settings/IntegrationsPage.tsx",
+      "src/settings/integrations/LinearCard.tsx",
+      "src/settings/integrations/ProjectTeams.tsx"
+    ],
+    "t3": ["apps/web/src/components/settings/IntegrationsSettings.tsx"]
+  },
+  {
+    "board": ["src/chat/Composer.tsx", "src/chat/attachments.ts"],
+    "t3": ["apps/web/src/components/chat/ChatComposer.tsx"]
+  },
+  {
+    "board": ["src/settings/UpdatesPage.tsx", "src/state/updates.ts"],
+    "t3": [
+      "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+      "apps/web/src/components/ProviderUpdatesAction.tsx",
+      "apps/web/src/components/ProviderUpdateLaunchNotification.logic.ts",
+      "apps/web/src/components/sidebar/updateEverything.logic.ts"
+    ]
+  }
+]
