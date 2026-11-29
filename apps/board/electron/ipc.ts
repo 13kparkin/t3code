@@ -11,6 +11,7 @@ import { createConnectionLog } from "./connectionLog";
 import { createEngine, type EngineConfig, type TokenStore } from "./engine";
 import { createLocalStateFile } from "./localState";
 import { checkPhoneFirewall } from "./phoneFirewall";
+import { createPhonePush } from "./phonePush";
 import { pickFolder, resolveFolder } from "./pickFolder";
 import { listAgentSkills } from "./agentSkills";
 import { headOnOrigin, listGitWorktrees } from "./gitWorktrees";
@@ -34,6 +35,13 @@ const Settings = Schema.Struct({ wslDistro: Schema.optional(Schema.String) });
 const TokenFile = Schema.Record(Schema.String, Schema.String);
 const decodeText = Schema.decodeUnknownOption(Schema.String);
 const decodeTexts = Schema.decodeUnknownOption(Schema.Array(Schema.String));
+const decodePush = Schema.decodeUnknownOption(
+  Schema.Struct({
+    title: Schema.String,
+    body: Schema.String,
+    data: Schema.NullOr(Schema.Struct({ route: Schema.String, project: Schema.String })),
+  }),
+);
 const decodeSettings = Schema.decodeUnknownOption(Schema.fromJsonString(Settings));
 const decodeTokenFile = Schema.decodeUnknownOption(Schema.fromJsonString(TokenFile));
 
@@ -216,6 +224,33 @@ export function registerEngineIpc(options: {
       Option.getOrElse(decodeTexts(worktrees), () => []),
     ).catch(() => ""),
   );
+  const phonePush = createPhonePush({
+    keyPath: createLocalStateFile(NodePath.join(userData, "phone-push-key")),
+    readFile: (file) => NodeFS.readFileSync(file, "utf8"),
+    fetch: globalThis.fetch,
+    now: Date.now,
+  });
+  ipcMain.handle("board:phone-push-key", () => phonePush.key());
+  ipcMain.handle("board:phone-push-pick-key", async (event) => {
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    const dialogOptions = {
+      title: "Firebase service-account key",
+      properties: ["openFile" as const],
+      filters: [{ name: "JSON", extensions: ["json"] }],
+    };
+    const chosen = parent
+      ? await dialog.showOpenDialog(parent, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions);
+    const file = chosen.canceled ? undefined : chosen.filePaths[0];
+    return file === undefined ? phonePush.key() : phonePush.setKeyPath(file);
+  });
+  ipcMain.handle("board:phone-push-send", (_event, push, tokens) => {
+    const parsed = Option.getOrUndefined(decodePush(push));
+    const list = Option.getOrUndefined(decodeTexts(tokens));
+    return parsed === undefined || list === undefined
+      ? { ok: false, reason: "The notification was malformed." }
+      : phonePush.send(parsed, list);
+  });
   const connectionLog = createConnectionLog(
     NodePath.join(userData, "logs", "board-connection.log"),
   );

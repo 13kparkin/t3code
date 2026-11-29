@@ -12,7 +12,7 @@ import {
   engineStatusAtom,
   writeEngineFile,
 } from "../connection/engine";
-import { nextPhones, PHONES_PATH, type PhoneRow } from "./phones";
+import { nextPhones, PHONES_PATH, type PhoneRow } from "@agent-board/app/domain/phones";
 
 export type PushState =
   | { readonly kind: "no-firebase" | "working" | "off" | "on" | "denied" }
@@ -117,8 +117,8 @@ export const turnOn = (registry: AtomRegistry.AtomRegistry) =>
         ? existing
         : await Notifications.requestPermissionsAsync();
     if (!permission.granted) return { kind: "denied" };
-    await SecureStore.setItemAsync(ENABLED_KEY, "1");
     await putRow(registry, targets, await tokenRow());
+    await SecureStore.setItemAsync(ENABLED_KEY, "1");
     return { kind: "on" };
   });
 
@@ -139,6 +139,7 @@ async function resync(
   }
   // Android settings can take the permission back while the app is closed.
   if (!(await Notifications.getPermissionsAsync()).granted) {
+    await SecureStore.deleteItemAsync(ENABLED_KEY);
     await putRow(registry, targets, null);
     return { kind: "denied" };
   }
