@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 
-import { secondAtom } from "../state/recorder";
+import { secondAtom } from "../calls/callAtoms";
 import { buttonClass } from "./controls/buttonClass";
 import { QrCodeSvg } from "./QrCodeSvg";
 

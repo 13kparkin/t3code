@@ -9,7 +9,7 @@ import {
   boardCallsAtom,
   recordNewCall,
   recorderAtom,
-} from "../state/recorder";
+} from "./callAtoms";
 import { ConsentNotice } from "./ConsentNotice";
 
 export function CallPrompt() {

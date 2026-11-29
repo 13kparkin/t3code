@@ -3,7 +3,7 @@ import type { EnvironmentId, ServerSettings } from "@t3tools/contracts";
 import { AsyncResult } from "effect/reactivity";
 import { useContext } from "react";
 
-import { issueTrackerEnvironment } from "../state/issues";
+import { issueTrackerEnvironment } from "../issues/issueAtoms";
 import { engineProvidersAtom } from "../state/server";
 import { sourceControlEnvironment } from "../state/sourceControl";
 import { useUsageClock } from "../usage/useUsageClock";

@@ -8,7 +8,7 @@ import {
 } from "@t3tools/contracts";
 import { useContext, useState } from "react";
 
-import { issueTrackerEnvironment } from "../../state/issues";
+import { issueTrackerEnvironment } from "../../issues/issueAtoms";
 import { environmentProjects } from "../../state/projects";
 import { Select } from "../controls/Select";
 import { failureText } from "../failureText";

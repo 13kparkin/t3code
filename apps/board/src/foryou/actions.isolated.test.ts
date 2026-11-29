@@ -25,7 +25,7 @@ vi.mock("../state/threads", () => ({
   startTurn: "startTurn",
   environmentThreads: { stateAtom: (_environmentId: string, id: string) => mocks.threads.get(id) },
 }));
-vi.mock("../state/issues", () => ({ runTrackerCall: vi.fn() }));
+vi.mock("../issues/issueAtoms", () => ({ runTrackerCall: vi.fn() }));
 
 import { forYouSentAtom } from "../state/forYou";
 import { answerItem, messageOrchestrator } from "./actions";
