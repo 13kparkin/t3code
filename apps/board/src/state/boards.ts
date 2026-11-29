@@ -29,7 +29,7 @@ import {
 import { createBoard, listBoards, type ProjectFiles, type ValidBoard } from "../store/boardFiles";
 import { createLocalState, type LocalState } from "../store/localState";
 import { ticketChoiceAtom } from "../browser/panel";
-import { closeAgentPanel } from "./agentPanel";
+import { closeAgentPanel } from "../board/agentPanel";
 import { closePage, showBoard } from "./filesView";
 import type { ListedBoard } from "../domain/board";
 import { isThreadWorking } from "../domain/threadWork";

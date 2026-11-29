@@ -11,7 +11,7 @@ import type { Doc } from "../domain/board";
 import { STAGE_LABEL, TICKET_STAGES } from "../domain/ticket";
 import type { OrchestratorStats } from "../orchestrator/brief";
 import { baseInstanceId } from "../orchestrator/orchestratorInstance";
-import { laneKey, toggleFolded } from "../state/boardUi";
+import { laneKey, toggleFolded } from "./boardUi";
 import { usageNoticeAtom } from "../state/reviews";
 import { usePrContext } from "../state/prStatus";
 import { useEnvironmentThread } from "../state/threads";

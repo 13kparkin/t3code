@@ -14,8 +14,8 @@ import { OrchestratorPanel } from "../chat/OrchestratorPanel";
 import { MainTabs } from "../files/MainTabs";
 import type { CallEvent, CardState, FreeAgent } from "../domain/board";
 import { mergeTicketKey } from "../domain/readiness";
-import { applyThreadShown, threadKey, threadShownAtom } from "../state/chatThread";
-import { fileBoxesAtom, filterFlipsAtom, frameOrderAtom } from "../state/boardUi";
+import { applyThreadShown, threadKey, threadShownAtom } from "../chat/chatThread";
+import { fileBoxesAtom, filterFlipsAtom, frameOrderAtom } from "./boardUi";
 import { useThreadFamily } from "../state/family";
 import { clockAtom, PrProvider } from "../state/prStatus";
 import { focusedCardAtom, useBoardForYou } from "../state/forYou";
@@ -26,7 +26,7 @@ import { useBoardView } from "../state/boardView";
 import { issuePullAtom } from "../state/issuePull";
 import { keptWorktreesAtom } from "../worktrees/mergeCleanupAtoms";
 import type { ValidBoard } from "../store/boardFiles";
-import { openAgentPanel } from "../state/agentPanel";
+import { openAgentPanel } from "./agentPanel";
 import { deleteAudio, recordNewCall, recorderAtom, splitHere } from "../state/recorder";
 import {
   deleteCall,

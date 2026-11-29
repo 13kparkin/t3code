@@ -18,7 +18,7 @@ import { Tooltip } from "../ui/Tooltip";
 import { EmptyFiles } from "../files/EmptyFiles";
 import { NO_ARTIFACTS } from "../state/artifacts";
 import { type BoardModel, RUN_STATE_LABEL } from "../state/boardModel";
-import { foldedAtom, sectionKey, toggleFolded } from "../state/boardUi";
+import { foldedAtom, sectionKey, toggleFolded } from "./boardUi";
 import { usePrContext } from "../state/prStatus";
 import { AgentLog } from "./AgentLog";
 import { SectionBar } from "./SectionBar";

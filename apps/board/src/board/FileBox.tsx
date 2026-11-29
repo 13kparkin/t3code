@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { type PointerEvent, type ReactNode, useContext, useRef, useState } from "react";
 
-import { changeFileBox, fileBoxesAtom } from "../state/boardUi";
+import { changeFileBox, fileBoxesAtom } from "./boardUi";
 import type { FileBox as Box } from "../store/localState";
 import { ARTIFACT_GAP, ARTIFACT_HEIGHT, LANE_HEAD, LANE_MAX_HEIGHT, LANE_WIDTH } from "./layout";
 import { useViewScale } from "./Viewport";

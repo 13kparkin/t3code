@@ -3,7 +3,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { useContext } from "react";
 
 import { transcribeCall } from "../state/recorder";
-import { settingsPageAtom } from "../state/settingsPage";
+import { settingsPageAtom } from "../settings/settingsPage";
 import type { Transcription } from "./recorder";
 
 const BUTTON = "shrink-0 rounded px-1.5 text-faint hover:bg-hover hover:text-fg";

@@ -2,7 +2,7 @@ import { RegistryContext } from "@effect/atom-react";
 import { useContext, useRef, useState } from "react";
 
 import type { CanvasAddition } from "../domain/additions";
-import { changeFileBox } from "../state/boardUi";
+import { changeFileBox } from "./boardUi";
 import { AdditionBlocks } from "./AdditionBlocks";
 import { additionLaneId, agentPlace, type FrameBox, LANE_HEAD, noteBoxKey } from "./layout";
 import { useViewScale } from "./Viewport";

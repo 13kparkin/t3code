@@ -8,7 +8,7 @@ import type { AgentView, BoardModel } from "../state/boardModel";
 import { freeAgentLabel } from "../state/cardStates";
 import { usePrContext } from "../state/prStatus";
 import type { TicketChoice } from "../browser/panel";
-import { laneKey, saveFrameOrder, toggleFolded } from "../state/boardUi";
+import { laneKey, saveFrameOrder, toggleFolded } from "./boardUi";
 import { Tooltip } from "../ui/Tooltip";
 import { ago } from "../ui/ago";
 import { AdditionBlocks } from "./AdditionBlocks";
