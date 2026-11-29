@@ -19,24 +19,32 @@ const marksOf = (template: ReviewTemplate) =>
     ...template.authorChecks.map((skill): [string, Mark] => [skill, "check"]),
   ]);
 
-/** A name and the skills of the board's Claude instance, each marked as an author check or a reviewer lane. A copied template starts with its own marks. */
+/** A name and the skills of the board's Claude instance, each marked as an author check or a reviewer lane. A copied or edited template starts with its own marks. */
 export function TemplateEditor({
   start,
+  inPlace,
   taken,
   skills,
   onSave,
   onCancel,
 }: {
   start: ReviewTemplate | null;
+  /** True when saving replaces `start`, so the name starts as its own. */
+  inPlace: boolean;
   taken: ReadonlyArray<string>;
   skills: ReadonlyArray<string>;
   onSave: (template: ReviewTemplate) => void;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState(start === null ? "" : `Copy of ${start.name}`);
+  const [name, setName] = useState(
+    start === null ? "" : inPlace ? start.name : `Copy of ${start.name}`,
+  );
+  const [query, setQuery] = useState("");
   const [marks, setMarks] = useState(start === null ? new Map<string, Mark>() : marksOf(start));
   const [error, setError] = useState<string | null>(null);
-  const rows = [...new Set([...skills, ...marks.keys()])];
+  const rows = [...new Set([...skills, ...marks.keys()])].filter((skill) =>
+    skill.toLowerCase().includes(query.trim().toLowerCase()),
+  );
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -50,7 +58,10 @@ export function TemplateEditor({
       onSave({
         name: trimmed,
         authorChecks: picked("check"),
-        lanes: picked("lane").map((skill) => ({ skill, runsWhen: EVERY_TICKET })),
+        lanes: picked("lane").map(
+          (skill) =>
+            start?.lanes.find((lane) => lane.skill === skill) ?? { skill, runsWhen: EVERY_TICKET },
+        ),
       });
     }
   };
@@ -62,6 +73,14 @@ export function TemplateEditor({
         value={name}
         placeholder="Template name"
         onChange={(event) => setName(event.target.value)}
+        className={`${fieldClass} w-72`}
+      />
+      <input
+        aria-label="Search skills"
+        type="search"
+        value={query}
+        placeholder="Search skills"
+        onChange={(event) => setQuery(event.target.value)}
         className={`${fieldClass} w-72`}
       />
       <ul aria-label="Skills" className="flex max-h-72 flex-col gap-1 overflow-y-auto">

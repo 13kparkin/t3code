@@ -46,6 +46,20 @@ export function pickTemplate(
   return custom.find((template) => template.name === name) ?? SYSTEM_TEMPLATE;
 }
 
+/** The names a new template, or the edited one named `editing`, may not take. */
+export const takenNames = (custom: ReadonlyArray<ReviewTemplate>, editing: string | null) =>
+  [SYSTEM_TEMPLATE, ...custom].map((template) => template.name).filter((name) => name !== editing);
+
+/** The custom list with `next` in place of the template named `editing`, or last when it is new. */
+export const withTemplate = (
+  custom: ReadonlyArray<ReviewTemplate>,
+  editing: string | null,
+  next: ReviewTemplate,
+) =>
+  editing === null
+    ? [...custom, next]
+    : custom.map((template) => (template.name === editing ? next : template));
+
 const skills = (names: ReadonlyArray<string>) =>
   names.length === 0 ? "none" : names.map((name) => `\`${name}\``).join(", ");
 
