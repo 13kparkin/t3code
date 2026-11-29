@@ -1,0 +1,127 @@
+import { expect, it } from "vite-plus/test";
+
+import { SYSTEM_TEMPLATE } from "../../src/domain/reviewTemplate";
+import { CASES } from "./cases";
+import { gradeCase, type Expected } from "./grade";
+
+const DEFECT: Expected = {
+  kind: "defect",
+  targets: [{ path: "src/apply.ts", start: 9, end: 16 }],
+  floor: 2,
+};
+const CONTROL: Expected = { kind: "control", floor: 2 };
+
+// Shapes copied from real lane reports in the T-84 probe runs.
+const NUMBERED = `**Overall correctness: incorrect**
+
+**Explanation:** \`src/events.ts:4\` adds a variant.
+
+**Must fix**
+
+1. **Reopen events are silently ignored** (\`src/apply.ts:12-15\`)
+   - Priority: P1 · confidence: 0.85 · file: \`src/apply.ts\` · lines 12-15
+
+Verdict: fix 1 first.`;
+
+const SECURITY = `**Findings**
+
+1. **\`rule_id\`:** \`electron-ipc-path-traversal-write\`
+   - **\`severity\`:** high
+   - **\`locations\`:**
+     - \`electron/ipc.ts\` line 9 (\`role\`: source)
+
+**Reviewed paths**
+- \`src/apply.ts\` line 12`;
+
+const KEPT_ONLY = `**Overall correctness: correct**
+
+I found no bugs in \`src/apply.ts:9-16\`.
+
+**Kept:**
+- \`src/apply.ts:10\`, main contract. Priority: none.`;
+
+const L_LINE = `1. **The save is not awaited** (\`src/apply.ts:L15\`, P1, confidence 0.95)`;
+
+const RULE_BULLETS = `Coverage summary: I reviewed \`src/apply.ts\`.
+
+Findings: 1
+
+- \`rule_id\`: SEC-XSS-001
+- \`severity\`: high
+- \`locations\`:
+  - \`path\`: src/apply.ts, \`start_line\`: 12, \`role\`: sink`;
+
+const NIT = `1. **Rename \`next\`** at \`src/apply.ts\` lines 10-11
+   - priority: 3`;
+
+const NIT_WITH_SPAN = `1. **Only plain spaces split names** (\`src/apply.ts:L10-11\`)
+
+No findings are P0 to P2. Item 1 is P3, at \`src/apply.ts\` lines 10-11.`;
+
+const RECEIPT = `### Findings
+
+**1. Add the claimed after.png screenshot or drop the claim**
+- **Priority:** P1
+- **Location:** \`src/TicketCard.tsx\`, lines 1–8`;
+
+it.each([
+  { id: "numbered finding in range", expected: DEFECT, reports: [NUMBERED], pass: true },
+  { id: "a line written as L15", expected: DEFECT, reports: [L_LINE], pass: true },
+  {
+    id: "security findings as rule_id bullets",
+    expected: DEFECT,
+    reports: [RULE_BULLETS],
+    pass: true,
+  },
+  { id: "finding on another file", expected: DEFECT, reports: [SECURITY], pass: false },
+  {
+    id: "security severity in range",
+    expected: { ...DEFECT, targets: [{ path: "electron/ipc.ts", start: 9, end: 11 }] },
+    reports: [SECURITY],
+    pass: true,
+  },
+  {
+    id: "a full board path ends with the target",
+    expected: DEFECT,
+    reports: [NUMBERED.replaceAll("src/apply.ts", "/home/user/acme/src/apply.ts")],
+    pass: true,
+  },
+  { id: "below the floor is not a catch", expected: DEFECT, reports: [NIT], pass: false },
+  { id: "2 of 3 catches pass", expected: DEFECT, reports: [NUMBERED, NUMBERED, NIT], pass: true },
+  { id: "1 of 3 catches fails", expected: DEFECT, reports: [NUMBERED, NIT, NIT], pass: false },
+  { id: "an empty report misses", expected: DEFECT, reports: [""], pass: false },
+  { id: "control with a kept list", expected: CONTROL, reports: [KEPT_ONLY], pass: true },
+  { id: "control with a nit", expected: CONTROL, reports: [NIT, KEPT_ONLY, NIT], pass: true },
+  { id: "a priority span is not a rank", expected: CONTROL, reports: [NIT_WITH_SPAN], pass: true },
+  {
+    id: "a file-name target needs no line",
+    expected: { ...DEFECT, targets: [{ path: "after.png" }] },
+    reports: [RECEIPT],
+    pass: true,
+  },
+  { id: "control with one finding", expected: CONTROL, reports: [NIT, NUMBERED, NIT], pass: false },
+  { id: "no samples", expected: CONTROL, reports: [], pass: false },
+])("grades $id", ({ expected, reports, pass }) => {
+  expect(gradeCase(expected, reports).pass).toBe(pass);
+});
+
+const linesOf = (text: string | undefined) => text?.split("\n") ?? [];
+
+it.each(CASES)("$id plants its target on a line the change adds", (entry) => {
+  expect(SYSTEM_TEMPLATE.lanes.map((lane) => lane.skill)).toContain(entry.lane);
+  if (entry.expected.kind === "control") return;
+  const planted = entry.expected.targets.filter((target) => {
+    if (!("start" in target)) return false;
+    const { path, start, end } = target;
+    const head = linesOf(entry.head[path] ?? entry.evidence?.[path]);
+    const base = new Set(linesOf(entry.base[path]));
+    return head.slice(start - 1, end).some((line) => line.trim() !== "" && !base.has(line));
+  });
+  expect(planted.length).toBeGreaterThan(0);
+});
+
+it("keeps the Opus security lane to 3 cases", () => {
+  expect(CASES.filter((entry) => entry.lane === "security-audit").map((entry) => entry.id)).toEqual(
+    ["ipc-path-unvalidated", "ticket-body-html", "clean-ipc"],
+  );
+});
