@@ -100,13 +100,13 @@ export function createPhonePush(options: {
   let cached: { readonly path: string; readonly token: string; readonly expiresAt: number } | null =
     null;
 
-  const load = (): { readonly path: string; readonly key: ParsedKey } | null => {
+  const load = (): { readonly path: string; readonly parsed: ParsedKey } | null => {
     const path = options.keyPath.read().trim();
     if (path === "") return null;
     try {
-      return { path, key: parseAccount(options.readFile(path)) };
+      return { path, parsed: parseAccount(options.readFile(path)) };
     } catch {
-      return { path, key: { ok: false, problem: "The key file could not be read." } };
+      return { path, parsed: { ok: false, problem: "The key file could not be read." } };
     }
   };
 
@@ -114,7 +114,7 @@ export function createPhonePush(options: {
     const loaded = load();
     return loaded === null
       ? { path: null, problem: null }
-      : { path: loaded.path, problem: loaded.key.ok ? null : loaded.key.problem };
+      : { path: loaded.path, problem: loaded.parsed.ok ? null : loaded.parsed.problem };
   };
 
   const bearer = async (path: string, account: Account): Promise<string> => {
@@ -147,8 +147,8 @@ export function createPhonePush(options: {
     if (loaded === null) {
       return { ok: false, reason: "No service-account key. Choose one in Settings, Phone." };
     }
-    if (!loaded.key.ok) return { ok: false, reason: loaded.key.problem };
-    const { account } = loaded.key;
+    if (!loaded.parsed.ok) return { ok: false, reason: loaded.parsed.problem };
+    const { account } = loaded.parsed;
     let authorization: string;
     try {
       authorization = `Bearer ${await bearer(loaded.path, account)}`;
