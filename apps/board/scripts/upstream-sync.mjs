@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Merges upstream T3 into a branch off origin/main, then reports the fixes, copied files and conflicts.
-// merge [--branch <name>]: exit 3 on conflicts; commit the fix with one "<path>: <how>" line per path.
+// merge [--branch <name>] [--from <ref>]: exit 3 on conflicts; commit the fix with one "<path>: <how>" line per path.
 // report --out <file>: runs the board's checks, writes the report, exit 1 when a check fails.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -202,14 +202,14 @@ const fail = (message) => {
   process.exit(1);
 };
 
-function merge(branch) {
+function merge(branch, from) {
   if (git("status", "--porcelain") !== "") fail("Commit or stash your changes first.");
   addUpstreamRemote(git("rev-parse", "--show-toplevel"));
   git("fetch", "--no-tags", "origin", "main");
   git("fetch", "--no-tags", "upstream", "main");
   if (tryGit("rev-parse", "--verify", `refs/heads/${branch}`))
     fail(`The branch ${branch} already exists.`);
-  git("switch", "--no-track", "-c", branch, "origin/main");
+  git("switch", "--no-track", "-c", branch, from);
   run("git", ["merge", "--no-ff", "--no-commit", UPSTREAM]);
   // A text-merged lockfile can parse yet disagree with the merged package.json files.
   git("checkout", UPSTREAM, "--", "pnpm-lock.yaml");
@@ -302,9 +302,14 @@ function report(out) {
 if (process.argv[1] && import.meta.url === NodeURL.pathToFileURL(process.argv[1]).href) {
   const { positionals, values } = NodeUtil.parseArgs({
     allowPositionals: true,
-    options: { branch: { type: "string", default: "t3/upstream-sync" }, out: { type: "string" } },
+    options: {
+      branch: { type: "string", default: "t3/upstream-sync" },
+      from: { type: "string", default: "origin/main" },
+      out: { type: "string" },
+    },
   });
-  if (positionals[0] === "merge") merge(values.branch);
+  if (positionals[0] === "merge") merge(values.branch, values.from);
   else if (positionals[0] === "report" && values.out) report(values.out);
-  else fail("Usage: upstream-sync.mjs merge [--branch <name>] | report --out <file>");
+  else
+    fail("Usage: upstream-sync.mjs merge [--branch <name>] [--from <ref>] | report --out <file>");
 }
