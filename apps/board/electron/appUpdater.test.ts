@@ -9,6 +9,7 @@ const release = (tag_name: string, fields: { draft?: boolean; prerelease?: boole
   draft: fields.draft ?? false,
   prerelease: fields.prerelease ?? false,
 });
+const answer = (version: string) => ({ isUpdateAvailable: true, updateInfo: { version } });
 
 describe("picking the newer board release", () => {
   it.each([
@@ -254,6 +255,49 @@ describe("when a check is asked for", () => {
       });
       void updates.check();
       expect(fetches()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("Given an offer on screen, when a later check gets electron-updater's answer for another release, then the offer stays", async () => {
+    const { updates } = setup({
+      checkForUpdates: vi
+        .fn<Updater["checkForUpdates"]>()
+        .mockResolvedValueOnce(answer("0.3.0"))
+        .mockResolvedValueOnce(answer("0.4.0-test")),
+    });
+    await updates.check();
+    await updates.check();
+    expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
+  });
+
+  it("Given an offer on screen and a timed-out check that later answers for a newer release, when Download is asked, then the newer release is offered, not downloaded", async () => {
+    vi.useFakeTimers();
+    try {
+      const late = Promise.withResolvers<ReturnType<typeof answer>>();
+      const downloadUpdate = vi.fn<Updater["downloadUpdate"]>(() => Promise.resolve([]));
+      const releases = [release("board-v0.3.0")];
+      const { updates } = setup({
+        releases,
+        downloadUpdate,
+        checkForUpdates: vi
+          .fn<Updater["checkForUpdates"]>()
+          .mockResolvedValueOnce(answer("0.3.0"))
+          .mockReturnValueOnce(late.promise)
+          .mockResolvedValueOnce(answer("0.4.0")),
+      });
+      await updates.check();
+      releases.push(release("board-v0.4.0"));
+      const timedOut = updates.check();
+      await vi.advanceTimersByTimeAsync(15_000);
+      await timedOut;
+      expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
+      late.resolve(answer("0.4.0"));
+      await late.promise;
+      await updates.download();
+      expect(downloadUpdate).not.toHaveBeenCalled();
+      expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.4.0" });
     } finally {
       vi.useRealTimers();
     }
