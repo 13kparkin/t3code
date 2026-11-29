@@ -6,7 +6,7 @@ import { classifyIssueLink, URL_TRACKER } from "../issues/issueLinks";
 import { lockedFields } from "../domain/ticketOverlay";
 import { pullStatusAtom, pullStatusKey } from "../state/issuePull";
 import { usePrContext } from "../state/prStatus";
-import { ago } from "../ui/ago";
+import { ago } from "../domain/ago";
 import type { SectionProps } from "./sectionProps";
 import { useTicketActions } from "./useTicketActions";
 
