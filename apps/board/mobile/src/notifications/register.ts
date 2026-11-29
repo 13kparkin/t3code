@@ -117,8 +117,8 @@ export const turnOn = (registry: AtomRegistry.AtomRegistry) =>
         ? existing
         : await Notifications.requestPermissionsAsync();
     if (!permission.granted) return { kind: "denied" };
-    await SecureStore.setItemAsync(ENABLED_KEY, "1");
     await putRow(registry, targets, await tokenRow());
+    await SecureStore.setItemAsync(ENABLED_KEY, "1");
     return { kind: "on" };
   });
 
@@ -139,6 +139,7 @@ async function resync(
   }
   // Android settings can take the permission back while the app is closed.
   if (!(await Notifications.getPermissionsAsync()).granted) {
+    await SecureStore.deleteItemAsync(ENABLED_KEY);
     await putRow(registry, targets, null);
     return { kind: "denied" };
   }
