@@ -54,7 +54,6 @@ function launch() {
       if (state === undefined || state instanceof Promise) throw new Error("no state channel");
       return state;
     },
-    /** Sends Check now the way the page does, and resolves with the state main settles on. */
     checkNow: () => {
       const check = ipc.handlers.get("board:app-update-check");
       if (check === undefined) throw new Error("no board:app-update-check channel");

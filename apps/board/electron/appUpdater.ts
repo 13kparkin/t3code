@@ -59,9 +59,7 @@ export function createAppUpdater(deps: {
   const { updater, current, publish } = deps;
   let state: AppUpdateState = { current, status: deps.packaged ? "unchecked" : "disabled" };
   let prereleases = false;
-  // The check in flight. Every caller joins it, so two checks never run at once.
   let running: Promise<void> | null = null;
-  // Bumped when the test-release switch flips. A lookup started under the old setting runs again.
   let generation = 0;
   const view = (): AppUpdateState => (running === null ? state : { ...state, checking: true });
   const set = (next: AppUpdateState) => {
@@ -84,12 +82,11 @@ export function createAppUpdater(deps: {
         provider: "generic",
         url: `https://github.com/${REPOSITORY}/releases/download/${TAG_PREFIX}${version}`,
       });
-      const answer = await updater.checkForUpdates();
-      return answer?.isUpdateAvailable === true
+      const result = await updater.checkForUpdates();
+      return result?.isUpdateAvailable === true
         ? { current, status: "available", version }
         : { current, status: "current" };
     } catch (error) {
-      // A failed check keeps an offer the operator can still download.
       return appUpdateStep(state, 0) === "download"
         ? state
         : { current, status: "error", message: String(error), version: null };
