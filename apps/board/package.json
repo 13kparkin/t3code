@@ -29,6 +29,7 @@
     "package": "electron-builder --config electron-builder.yml --win --publish never",
     "check:boundary": "node scripts/check-engine-untouched.mjs",
     "ci:local": "node scripts/ci-local.mjs",
+    "phone-push:smoke": "node scripts/phone-push-smoke.mjs",
     "eval:board-lanes": "node evals/board-lanes/run.ts",
     "standards": "node ../../standards/check-added-diagnostics.mjs",
     "standards:deps": "cd ../.. && depcruise --config standards/.dependency-cruiser.cjs --ignore-known standards/dependency-baseline.json apps packages"

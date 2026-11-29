@@ -59,6 +59,11 @@ const bridge: BoardBridge = {
     restart: (activeRuns) => ipcRenderer.send("board:app-update-restart", activeRuns),
     setPrereleases: (enabled) => ipcRenderer.send("board:app-update-prereleases", enabled),
   },
+  phonePush: {
+    key: () => ipcRenderer.invoke("board:phone-push-key"),
+    pickKey: () => ipcRenderer.invoke("board:phone-push-pick-key"),
+    send: (push, tokens) => ipcRenderer.invoke("board:phone-push-send", push, tokens),
+  },
   recorder: {
     snapshot: () => ipcRenderer.invoke("board:recorder-state"),
     onSnapshot: (listener) => {

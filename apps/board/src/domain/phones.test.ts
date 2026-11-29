@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { nextPhones, type PhoneRow, readPhones } from "./phones";
+import { nextPhones, type PhoneRow, readPhones, withoutTokens } from "./phones";
 
 const row = (
   deviceId: string,
@@ -45,5 +45,20 @@ describe("nextPhones", () => {
     ["a disable with no row", file(row("other", "t9")), null],
   ])("writes nothing for %s", (_, text, next) => {
     expect(nextPhones(text, "me", next)).toBeNull();
+  });
+});
+
+describe("withoutTokens", () => {
+  it.each([
+    [
+      "drops the row with the dead token and keeps the rest",
+      file(row("a", "t1"), row("b", "t2")),
+      [row("b", "t2")],
+    ],
+    ["keeps a phone that registered a new token since", file(row("a", "t3"), row("b", "t2")), null],
+    ["writes nothing to a missing file", null, null],
+  ])("%s", (_, text, rows) => {
+    const written = withoutTokens(text, new Set(["t1"]));
+    expect(written === null ? null : readPhones(written)).toEqual(rows);
   });
 });

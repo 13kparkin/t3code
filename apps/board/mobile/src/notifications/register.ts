@@ -12,7 +12,7 @@ import {
   engineStatusAtom,
   writeEngineFile,
 } from "../connection/engine";
-import { nextPhones, PHONES_PATH, type PhoneRow } from "./phones";
+import { nextPhones, PHONES_PATH, type PhoneRow } from "@agent-board/app/domain/phones";
 
 export type PushState =
   | { readonly kind: "no-firebase" | "working" | "off" | "on" | "denied" }

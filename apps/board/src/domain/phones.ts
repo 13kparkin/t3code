@@ -1,4 +1,4 @@
-import { BOARDS_DIR } from "@agent-board/app/domain/board";
+import { BOARDS_DIR } from "./board";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
@@ -32,4 +32,11 @@ export function nextPhones(
   if (same) return null;
   const others = rows.filter((phone) => phone.deviceId !== deviceId);
   return `${JSON.stringify(row === null ? others : [...others, row], null, 2)}\n`;
+}
+
+/** The file without the rows holding a dead token. A phone that registered a new token keeps its row. Null when nothing changes. */
+export function withoutTokens(text: string | null, dead: ReadonlySet<string>): string | null {
+  const rows = readPhones(text);
+  const kept = rows.filter((phone) => !dead.has(phone.token));
+  return kept.length === rows.length ? null : `${JSON.stringify(kept, null, 2)}\n`;
 }

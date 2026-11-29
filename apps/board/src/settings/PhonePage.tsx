@@ -13,6 +13,7 @@ import { FirewallRow } from "./FirewallRow";
 import { NetworkAccessRow } from "./NetworkAccessRow";
 import { endpointPort, isPhone, PHONE_LABEL, phoneEndpoint, phonePairingUrl } from "./phonePairing";
 import { PairingLink } from "./PairingLink";
+import { PhoneNotifications } from "./PhoneNotifications";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 
@@ -157,6 +158,7 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
           ))
         )}
       </SettingsSection>
+      <PhoneNotifications />
     </div>
   );
 }

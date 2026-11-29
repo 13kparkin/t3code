@@ -68,6 +68,7 @@ export interface BoardBridge {
   readonly browser: BrowserHost;
   readonly appUpdate: AppUpdateHost;
   readonly recorder: RecorderHost;
+  readonly phonePush: PhonePushHost;
 }
 
 export type RecorderState =
@@ -132,6 +133,34 @@ export interface AppUpdateHost {
 export type PstackResult =
   | { readonly ok: true; readonly dir: string }
   | { readonly ok: false; readonly reason: string };
+
+/** The service-account key file the main process sends with. Settings shows the problem; the key never leaves main. */
+export interface PhoneKeyState {
+  readonly path: string | null;
+  readonly problem: string | null;
+}
+
+/** One notification, as the phone reads it. `data` is null for a test, which opens the app's first tab. */
+export interface PhonePush {
+  readonly title: string;
+  readonly body: string;
+  readonly data: { readonly route: string; readonly project: string } | null;
+}
+
+/** FCM's answer for one token. `unregistered` means the phone no longer holds it. */
+export type PhoneOutcome = "sent" | "unregistered" | `failed (${string})`;
+
+/** One outcome per token, in order, or why nothing was sent. */
+export type PhoneSendResult =
+  | { readonly ok: true; readonly outcomes: ReadonlyArray<PhoneOutcome> }
+  | { readonly ok: false; readonly reason: string };
+
+export interface PhonePushHost {
+  readonly key: () => Promise<PhoneKeyState>;
+  /** Shows the file dialog and saves the path. The state is unchanged when the user cancels. */
+  readonly pickKey: () => Promise<PhoneKeyState>;
+  readonly send: (push: PhonePush, tokens: ReadonlyArray<string>) => Promise<PhoneSendResult>;
+}
 
 export type FolderResult =
   | { readonly ok: true; readonly path: string }
