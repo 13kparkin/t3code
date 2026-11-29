@@ -44,7 +44,10 @@ export function newerRelease(
 /** The part of electron-updater's `autoUpdater` this module drives. */
 export interface Updater {
   readonly setFeedURL: (options: { provider: "generic"; url: string }) => void;
-  readonly checkForUpdates: () => Promise<{ isUpdateAvailable: boolean } | null>;
+  readonly checkForUpdates: () => Promise<{
+    isUpdateAvailable: boolean;
+    updateInfo: { version: string };
+  } | null>;
   readonly downloadUpdate: () => Promise<ReadonlyArray<string>>;
   readonly quitAndInstall: (isSilent: boolean, isForceRunAfter: boolean) => void;
   readonly on: (event: "download-progress", listener: (info: { percent: number }) => void) => void;
@@ -83,7 +86,8 @@ export function createAppUpdater(deps: {
       url: `https://github.com/${REPOSITORY}/releases/download/${TAG_PREFIX}${version}`,
     });
     const result = await updater.checkForUpdates();
-    return result?.isUpdateAvailable === true
+    // After a timed-out check, electron-updater hands the next caller its pending answer.
+    return result?.isUpdateAvailable === true && result.updateInfo.version === version
       ? { current, status: "available", version }
       : { current, status: "current" };
   };

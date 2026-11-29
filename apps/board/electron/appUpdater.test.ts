@@ -60,7 +60,11 @@ function setup({
   let fetches = 0;
   const updater: Updater = {
     setFeedURL: ({ url }) => void feeds.push(url),
-    checkForUpdates: () => Promise.resolve({ isUpdateAvailable: true }),
+    checkForUpdates: () =>
+      Promise.resolve({
+        isUpdateAvailable: true,
+        updateInfo: { version: feeds.at(-1)?.split("board-v")[1] ?? "" },
+      }),
     downloadUpdate: () => Promise.resolve([]),
     quitAndInstall: (isSilent, isForceRunAfter) => void installs.push([isSilent, isForceRunAfter]),
     on: () => undefined,
@@ -130,7 +134,7 @@ describe("installing the app's update", () => {
         ...overrides,
         checkForUpdates: vi
           .fn<Updater["checkForUpdates"]>()
-          .mockResolvedValueOnce({ isUpdateAvailable: true })
+          .mockResolvedValueOnce({ isUpdateAvailable: true, updateInfo: { version: "0.3.0" } })
           .mockRejectedValueOnce(new Error("offline")),
       });
       await updates.check();
@@ -171,7 +175,10 @@ describe("turning test releases off", () => {
 
   it("Given a running check, when the switch goes off, then its pre-release is not offered", async () => {
     const asked = Promise.withResolvers<void>();
-    const answer = Promise.withResolvers<{ isUpdateAvailable: boolean }>();
+    const answer = Promise.withResolvers<{
+      isUpdateAvailable: boolean;
+      updateInfo: { version: string };
+    }>();
     const { updates, nextState } = setup({
       ...prerelease,
       checkForUpdates: () => {
@@ -183,7 +190,7 @@ describe("turning test releases off", () => {
     await asked.promise;
     updates.setPrereleases(false);
     const settled = nextState();
-    answer.resolve({ isUpdateAvailable: true });
+    answer.resolve({ isUpdateAvailable: true, updateInfo: { version: "0.3.0-test" } });
     expect(await settled).toEqual({ current: "0.2.1", status: "current" });
   });
 
@@ -219,11 +226,14 @@ describe("turning test releases off", () => {
 
 describe("when a check is asked for", () => {
   it("Given a running check, when Check now is asked, then it waits for that check and GitHub is asked once", async () => {
-    const answer = Promise.withResolvers<{ isUpdateAvailable: boolean }>();
+    const answer = Promise.withResolvers<{
+      isUpdateAvailable: boolean;
+      updateInfo: { version: string };
+    }>();
     const { updates, fetches } = setup({ checkForUpdates: () => answer.promise });
     const running = updates.check();
     const asked = updates.check();
-    answer.resolve({ isUpdateAvailable: true });
+    answer.resolve({ isUpdateAvailable: true, updateInfo: { version: "0.3.0" } });
     await asked;
     expect(updates.state()).toEqual({ current: "0.2.1", status: "available", version: "0.3.0" });
     expect(fetches()).toBe(1);
