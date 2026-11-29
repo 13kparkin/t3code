@@ -1,7 +1,6 @@
 import type { BoardOpenItems, EngineRequest, ForYouCard, ForYouKind } from "./forYou";
 import { isThreadWorking } from "./threadWork";
 
-/** Every notification the board sends: its heading and the phone tab a tap opens. */
 const PHONE_EVENTS = {
   merge: { title: "Merge ready", route: "foryou" },
   question: { title: "Question", route: "foryou" },
@@ -11,7 +10,7 @@ const PHONE_EVENTS = {
 } as const satisfies Record<string, { title: string; route: "foryou" | "agent" }>;
 export type PhoneEventKind = keyof typeof PHONE_EVENTS;
 
-/** Which event a new open card is. An engine secret is a question only the user can answer. */
+/** An engine secret is a question only the user can answer. */
 const CARD_EVENT = {
   merge_approval: "merge",
   question: "question",
@@ -25,7 +24,7 @@ const CARD_EVENT = {
   approval: "for_you",
 } as const satisfies Record<ForYouKind | EngineRequest["kind"], PhoneEventKind>;
 
-/** Which event a family thread that stopped working is. A thread the user stopped sends nothing. */
+/** A thread the user stopped sends nothing. */
 const STOPPED_EVENT = new Map<string, PhoneEventKind>([
   ["completed", "agent_finished"],
   ["failed", "agent_failed"],
@@ -53,7 +52,6 @@ export interface PhoneEvent {
   readonly data: { readonly route: string; readonly project: string };
 }
 
-/** What each board already showed: every card id it had open, and the threads working at the last look. */
 interface BoardMemory {
   readonly seen: ReadonlySet<string>;
   readonly working: ReadonlySet<string>;

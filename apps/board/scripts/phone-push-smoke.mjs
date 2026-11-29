@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Sends one test notification to every phone in <project dir>/.agentboard/phones.json through the desktop's
 // FCM sender, and never prints the key or a push token. Pass the project dir exactly as the engine's
-// workspace root, which the phone keys boards by. A route such as foryou/<board folder>/<item id> opens it.
+// workspace root, which the phone keys boards by.
 // Usage: node apps/board/scripts/phone-push-smoke.mjs <service-account.json> <project dir> [route]
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

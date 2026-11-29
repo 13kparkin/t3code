@@ -33,7 +33,6 @@ interface Call {
   readonly body: string;
 }
 
-/** A fake Google: the token endpoint answers `access-N`, and FCM answers per token from `fcm`. */
 function setup(
   options: { keyText?: string; fcm?: Record<string, { status: number; body: unknown }> } = {},
 ) {

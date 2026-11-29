@@ -56,7 +56,6 @@ const boardProjects = (boards: ReadonlyArray<BoardOpenItems>) => [
   ...new Set(boards.map((board) => board.workspaceRoot)),
 ];
 
-/** One row per device across the projects, the newest token winning. */
 async function readDevices(
   registry: AtomRegistry.AtomRegistry,
   projects: ReadonlyArray<string>,
@@ -75,7 +74,6 @@ async function readDevices(
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
-/** Sends to every device registered in `projects`, then takes the rows FCM calls unregistered out of each file. */
 async function pushToPhones(
   registry: AtomRegistry.AtomRegistry,
   projects: ReadonlyArray<string>,

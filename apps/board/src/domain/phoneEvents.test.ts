@@ -59,7 +59,6 @@ const sent = (kind: string, title: string, route: string) => ({
   data: { route, project: "/home/me/repo" },
 });
 
-/** The events of `after` once `before` (or nothing, for null) was seen. */
 const eventsAfter = (before: PhoneBoard | null, after: PhoneBoard) => {
   const memory = before === null ? NO_PHONE_MEMORY : phoneEvents(NO_PHONE_MEMORY, [before]).memory;
   return phoneEvents(memory, [after]).events;

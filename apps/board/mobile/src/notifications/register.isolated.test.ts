@@ -56,7 +56,6 @@ function setup(state: { saved?: Record<string, string>; granted?: boolean; write
   return AtomRegistry.make();
 }
 
-/** Resolves with the first push state after the current step leaves `working`. */
 const settled = (registry: AtomRegistry.AtomRegistry) =>
   new Promise<PushState>((resolve) => {
     const cancel = registry.subscribe(pushStateAtom, (state) => {

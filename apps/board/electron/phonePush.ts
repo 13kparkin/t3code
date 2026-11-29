@@ -38,7 +38,7 @@ type ParsedKey =
   | { readonly ok: true; readonly account: Account }
   | { readonly ok: false; readonly problem: string };
 
-/** The key, or why the file is not one. A problem never quotes the file, which holds a private key. */
+/** A problem never quotes the file, which holds a private key. */
 function parseAccount(text: string): ParsedKey {
   const account = Option.getOrUndefined(decodeAccount(text));
   if (account === undefined) {
@@ -87,10 +87,7 @@ export function outcome(status: number, error: FcmError | undefined): PhoneOutco
     : `failed (${status}${code === undefined ? "" : ` ${code}`})`;
 }
 
-/**
- * The FCM sender. `keyPath` holds the path the user picked; `readFile` reads the key itself, which
- * stays in this process. The access token is reused until shortly before it expires.
- */
+/** `readFile` reads the key here, so the private key never leaves this process. */
 export function createPhonePush(options: {
   readonly keyPath: { readonly read: () => string; readonly write: (path: string) => void };
   readonly readFile: (path: string) => string;
