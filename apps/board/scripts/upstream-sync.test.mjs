@@ -12,6 +12,7 @@ import {
   renderReport,
   resolution,
   resolutionNotes,
+  upstreamViolations,
 } from "./upstream-sync.mjs";
 
 const board = NodeURL.fileURLToPath(new URL("..", import.meta.url));
@@ -137,6 +138,13 @@ NodeTest.test(
     );
   },
 );
+
+NodeTest.test("the dependency baseline keeps upstream's violations and drops the board's", () => {
+  const cycle = (from, to) => ({ type: "cycle", from, to, cycle: [{ name: to }, { name: from }] });
+  const upstream = cycle("apps/web/src/a.ts", "apps/web/src/b.ts");
+  const board = cycle("apps/board/src/a.ts", "apps/board/src/b.ts");
+  NodeAssert.deepEqual(upstreamViolations([upstream, board]), [upstream]);
+});
 
 NodeTest.test(
   "the report lists conflicts, checks, fixes by kind and copied files to review",

@@ -13,6 +13,7 @@ import { addUpstreamRemote, GATES } from "./gates.mjs";
 const MIRRORS_FILE = NodeURL.fileURLToPath(new URL("upstream-mirrors.json", import.meta.url));
 const UPSTREAM = "upstream/main";
 const CONFLICTS_EXIT = 3;
+const BASELINE_FILE = "standards/dependency-baseline.json";
 
 const PROVIDERS = ["codex", "claude", "cursor", "grok", "opencode", "antigravity", "kiro", "pi"];
 /** The first row a fix matches names its kind. */
@@ -69,6 +70,10 @@ export function fixKind({ subject, files }) {
   );
   return row?.kind;
 }
+
+/** Upstream's import violations from a depcruise baseline, so the board's own still fail the deps gate. */
+export const upstreamViolations = (baseline) =>
+  baseline.filter((violation) => !JSON.stringify(violation).includes("apps/board/"));
 
 const covers = (source, path) => (source.endsWith("/") ? path.startsWith(source) : path === source);
 
@@ -213,6 +218,18 @@ function merge(branch, from) {
   run("git", ["merge", "--no-ff", "--no-commit", UPSTREAM]);
   // A text-merged lockfile can parse yet disagree with the merged package.json files.
   git("checkout", UPSTREAM, "--", "pnpm-lock.yaml");
+  // Upstream's new import cycles become known, so the deps gate keeps failing only on the board's.
+  run("apps/board/node_modules/.bin/depcruise-baseline", [
+    "--config",
+    "standards/.dependency-cruiser.cjs",
+    "--output-to",
+    BASELINE_FILE,
+    "apps",
+    "packages",
+  ]);
+  const baseline = upstreamViolations(JSON.parse(NodeFS.readFileSync(BASELINE_FILE, "utf8")));
+  NodeFS.writeFileSync(BASELINE_FILE, `${JSON.stringify(baseline, null, 2)}\n`);
+  git("add", BASELINE_FILE);
   const conflicts = git("diff", "--name-only", "--diff-filter=U");
   if (conflicts !== "" || run("vp", ["install"]) !== 0) {
     console.error(
@@ -308,8 +325,10 @@ if (process.argv[1] && import.meta.url === NodeURL.pathToFileURL(process.argv[1]
       out: { type: "string" },
     },
   });
+  const out = values.out && NodePath.resolve(values.out);
+  process.chdir(git("rev-parse", "--show-toplevel"));
   if (positionals[0] === "merge") merge(values.branch, values.from);
-  else if (positionals[0] === "report" && values.out) report(values.out);
+  else if (positionals[0] === "report" && out) report(out);
   else
     fail("Usage: upstream-sync.mjs merge [--branch <name>] [--from <ref>] | report --out <file>");
 }
