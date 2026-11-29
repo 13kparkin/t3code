@@ -18,8 +18,8 @@ import { applyThreadShown, threadKey, threadShownAtom } from "../chat/chatThread
 import { fileBoxesAtom, filterFlipsAtom, frameOrderAtom } from "./boardUi";
 import { useThreadFamily } from "../state/family";
 import { clockAtom, PrProvider } from "../state/prStatus";
-import { focusedCardAtom, useBoardForYou } from "../state/forYou";
-import { addDocs } from "../state/attachmentUploads";
+import { focusedCardAtom, useBoardForYou } from "../foryou/forYouAtoms";
+import { addDocs } from "../chat/attachmentUploads";
 import { allAgents, countBuilders } from "../state/boardModel";
 import { FreeAgents } from "./FreeAgents";
 import { useBoardView } from "../state/boardView";

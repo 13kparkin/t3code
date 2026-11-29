@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 
-import { forYouToastsAtom } from "../state/forYou";
+import { forYouToastsAtom } from "../foryou/forYouAtoms";
 import { ForYouToastCard } from "./ForYouToastCard";
 
 /** The corner where For-you toasts stack. */

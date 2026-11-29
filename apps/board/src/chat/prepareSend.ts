@@ -9,7 +9,7 @@ import type { AtomRegistry } from "effect/reactivity";
 
 import { orchestratorMode } from "../orchestrator/launch";
 import { modelSelectionOf, type PickableInstance, selectionOf } from "../providers/providers";
-import { uploadAttachments } from "../state/attachmentUploads";
+import { uploadAttachments } from "./attachmentUploads";
 import { ensureOrchestratorInstance } from "../state/orchestrator";
 import { attachmentInputs } from "./attachments";
 import type { PendingSend } from "./timeline";

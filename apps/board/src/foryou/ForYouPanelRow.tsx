@@ -3,7 +3,7 @@ import { useContext } from "react";
 
 import type { BoardOpenItems } from "../domain/forYou";
 import { openCardPage } from "../state/filesView";
-import { forYouOpenAtom } from "../state/forYou";
+import { forYouOpenAtom } from "./forYouAtoms";
 import { showForYouCard } from "./showForYouCard";
 
 export function ForYouPanelRow({

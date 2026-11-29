@@ -1,5 +1,5 @@
 import type { BoardOpenItems } from "../domain/forYou";
-import { focusedCardAtom } from "../state/forYou";
+import { focusedCardAtom } from "./forYouAtoms";
 import { openBoard } from "../state/boards";
 import { laneKey, setFolded } from "../board/boardUi";
 

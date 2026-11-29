@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { useCallback, useContext, useSyncExternalStore } from "react";
 
 import type { ForYouToast } from "../domain/forYou";
-import { forYouToastsAtom } from "../state/forYou";
+import { forYouToastsAtom } from "../foryou/forYouAtoms";
 import { showForYouCard } from "../foryou/showForYouCard";
 
 const TOAST_MS = 8_000;
