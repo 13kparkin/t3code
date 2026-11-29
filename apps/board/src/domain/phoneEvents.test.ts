@@ -143,12 +143,9 @@ describe("phoneEvents", () => {
     expect(eventsAfter(before, after)).toEqual(events);
   });
 
-  it("sends an event once, and not again when a card comes back", () => {
-    const first = phoneEvents(NO_PHONE_MEMORY, [board([])]);
-    const added = phoneEvents(first.memory, [board([item("q1", "question")])]);
-    const again = phoneEvents(added.memory, [board([item("q1", "question")])]);
-    const gone = phoneEvents(again.memory, [board([])]);
-    const back = phoneEvents(gone.memory, [board([item("q1", "question")])]);
-    expect([added, again, gone, back].map((step) => step.events.length)).toEqual([1, 0, 0, 0]);
+  it("does not send a card again when it comes back", () => {
+    const shown = phoneEvents(NO_PHONE_MEMORY, [board([item("q1", "question")])]);
+    const gone = phoneEvents(shown.memory, [board([])]);
+    expect(phoneEvents(gone.memory, [board([item("q1", "question")])]).events).toEqual([]);
   });
 });

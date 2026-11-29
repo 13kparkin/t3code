@@ -161,7 +161,6 @@ export function createPhonePush(options: {
           headers: { authorization, "content-type": "application/json" },
           body: JSON.stringify(message(token, push)),
         });
-        if (response.status === 401) cached = null;
         const body = response.ok ? null : await response.json().catch(() => null);
         outcomes.push(outcome(response.status, Option.getOrUndefined(decodeFcmError(body))?.error));
       } catch {
