@@ -77,4 +77,5 @@ function webBridge(): EngineBridge {
   };
 }
 
-export const engineBridge: EngineBridge = window.board ?? webBridge();
+// Plain tests load this module without a DOM.
+export const engineBridge: EngineBridge = globalThis.window?.board ?? webBridge();

@@ -5,11 +5,11 @@ import {
   type ProjectEntry,
   WS_METHODS,
 } from "@t3tools/contracts";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import type { AtomRegistry } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 import { failureText } from "../settings/failureText";
-import { localState } from "./boards";
+import { localStateField } from "../store/localState";
 
 const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "board:files:list-entries",
@@ -37,14 +37,9 @@ export async function listFolder(
   throw new Error(failureText(result));
 }
 
+const lastEditor = localStateField("lastEditor");
 /** The editor the user opened a file in last. The saved choice replaces null on launch. */
-export const lastEditorAtom = Atom.writable(
-  (get): string | null => {
-    void localState.read().then((state) => get.setSelf(state.lastEditor));
-    return null;
-  },
-  (context, editor: string) => context.setSelf(editor),
-).pipe(Atom.keepAlive, Atom.withLabel("last-editor"));
+export const lastEditorAtom = lastEditor.atom;
 
 /**
  * Opens a file in an editor T3 launches on the engine's host. `path` is absolute, and `root` is the
@@ -64,7 +59,6 @@ export async function openInEditor(
     { reportFailure: false },
   );
   if (result._tag !== "Success") return failureText(result);
-  registry.set(lastEditorAtom, editor);
-  void localState.update((state) => ({ ...state, lastEditor: editor }));
+  void lastEditor.change(registry, () => editor);
   return null;
 }

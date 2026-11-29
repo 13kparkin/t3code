@@ -1,17 +1,11 @@
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import type { FrameOrder } from "./layout";
-import type { FileBox, LocalState } from "../store/localState";
-import { localState } from "../state/boards";
+import { type FileBox, type LocalState, localStateField } from "../store/localState";
 
+const frameOrder = localStateField("frameOrder");
 /** The order the user dragged each lane's frames to, by board id then lane. The saved order replaces the empty one on launch. */
-export const frameOrderAtom = Atom.writable(
-  (get): Readonly<Record<string, FrameOrder>> => {
-    void localState.read().then((state) => get.setSelf(state.frameOrder));
-    return {};
-  },
-  (context, next: Readonly<Record<string, FrameOrder>>) => context.setSelf(next),
-).pipe(Atom.keepAlive, Atom.withLabel("frame-order"));
+export const frameOrderAtom = frameOrder.atom;
 
 export function saveFrameOrder(
   registry: AtomRegistry.AtomRegistry,
@@ -19,12 +13,10 @@ export function saveFrameOrder(
   lane: string,
   keys: ReadonlyArray<string>,
 ) {
-  const change = (all: Readonly<Record<string, FrameOrder>>) => ({
+  return frameOrder.change(registry, (all: Readonly<Record<string, FrameOrder>>) => ({
     ...all,
     [boardId]: { ...all[boardId], [lane]: keys },
-  });
-  registry.set(frameOrderAtom, change(registry.get(frameOrderAtom)));
-  return localState.update((state) => ({ ...state, frameOrder: change(state.frameOrder) }));
+  }));
 }
 
 /** A canvas filter flipped from its default on one board, or a ticket section collapsed on every ticket. */
@@ -32,25 +24,19 @@ export type FoldKey = `lane:${string}:${string}` | `sec:${string}`;
 export const laneKey = (boardId: string, lane: string): FoldKey => `lane:${boardId}:${lane}`;
 export const sectionKey = (id: string): FoldKey => `sec:${id}`;
 
+const folded = localStateField("folded");
 /** Canvas filters flipped from their default, and ticket sections folded away. Defaults hold until the saved set arrives. */
-export const foldedAtom = Atom.writable(
-  (get): ReadonlySet<string> => {
-    void localState.read().then((state) => get.setSelf(new Set(state.folded)));
-    return new Set();
-  },
-  (context, next: ReadonlySet<string>) => context.setSelf(next),
-).pipe(Atom.keepAlive, Atom.withLabel("folded"));
+export const foldedAtom = Atom.make((get): ReadonlySet<string> => new Set(get(folded.atom))).pipe(
+  Atom.withLabel("folded-set"),
+);
 
-export function setFolded(registry: AtomRegistry.AtomRegistry, key: FoldKey, folded: boolean) {
-  const change = (keys: Iterable<string>) => {
+export const setFolded = (registry: AtomRegistry.AtomRegistry, key: FoldKey, fold: boolean) =>
+  folded.change(registry, (keys) => {
     const next = new Set(keys);
-    if (folded) next.add(key);
+    if (fold) next.add(key);
     else next.delete(key);
-    return next;
-  };
-  registry.set(foldedAtom, change(registry.get(foldedAtom)));
-  return localState.update((state) => ({ ...state, folded: [...change(state.folded)] }));
-}
+    return [...next];
+  });
 
 export const toggleFolded = (registry: AtomRegistry.AtomRegistry, key: FoldKey) =>
   setFolded(registry, key, !registry.get(foldedAtom).has(key));
@@ -69,14 +55,9 @@ export const filterFlipsAtom = Atom.family((boardId: string) =>
 
 type FileBoxes = LocalState["fileBoxes"];
 
+const fileBoxes = localStateField("fileBoxes");
 /** The Artifacts area and the files sections of every board: where each sits, its size, and whether it is open. */
-export const fileBoxesAtom = Atom.writable(
-  (get): FileBoxes => {
-    void localState.read().then((state) => get.setSelf(state.fileBoxes));
-    return {};
-  },
-  (context, next: FileBoxes) => context.setSelf(next),
-).pipe(Atom.keepAlive, Atom.withLabel("file-boxes"));
+export const fileBoxesAtom = fileBoxes.atom;
 
 /** Changes one box of one board, from what is saved or `fallback`, in the atom and in `local-state.json`. */
 export function changeFileBox(
@@ -86,10 +67,8 @@ export function changeFileBox(
   fallback: FileBox,
   change: (box: FileBox) => FileBox,
 ) {
-  const apply = (all: FileBoxes) => ({
+  return fileBoxes.change(registry, (all: FileBoxes) => ({
     ...all,
     [boardId]: { ...all[boardId], [key]: change(all[boardId]?.[key] ?? fallback) },
-  });
-  registry.set(fileBoxesAtom, apply(registry.get(fileBoxesAtom)));
-  return localState.update((state) => ({ ...state, fileBoxes: apply(state.fileBoxes) }));
+  }));
 }

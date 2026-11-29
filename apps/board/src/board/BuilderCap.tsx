@@ -3,7 +3,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { useContext, useState } from "react";
 
 import { MAX_BUILDER_CAP, parseBuilderCap, suggestedBuilders } from "../domain/builderCap";
-import { setBoardBuilderCap } from "../state/builderCap";
+import { setBoardBuilderCap } from "../state/boardCards";
 import { serverEnvironment } from "../state/server";
 import type { ValidBoard } from "../store/boardFiles";
 

@@ -1,7 +1,9 @@
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
+import { Atom, type AtomRegistry } from "effect/reactivity";
 
+import { engineBridge } from "../connection/bridge";
 import { ReviewTemplate } from "../domain/reviewTemplate";
 
 const FileBox = Schema.Struct({
@@ -113,4 +115,29 @@ export function createLocalState(storage: LocalStateStorage) {
       return next;
     },
   };
+}
+
+export const localState = createLocalState({
+  read: engineBridge.readLocalState,
+  write: engineBridge.writeLocalState,
+});
+
+/** One key of `local-state.json` as an atom that holds the empty default until the saved value loads. */
+export function localStateField<K extends keyof LocalState>(key: K) {
+  const atom = Atom.writable(
+    (get): LocalState[K] => {
+      void localState.read().then((state) => get.setSelf(state[key]));
+      return EMPTY_LOCAL_STATE[key];
+    },
+    (context, next: LocalState[K]) => context.setSelf(next),
+  ).pipe(Atom.keepAlive, Atom.withLabel(key));
+  /** Applies `edit` to the atom and to the saved file. */
+  const change = (
+    registry: AtomRegistry.AtomRegistry,
+    edit: (value: LocalState[K]) => LocalState[K],
+  ) => {
+    registry.set(atom, edit(registry.get(atom)));
+    return localState.update((state) => ({ ...state, [key]: edit(state[key]) }));
+  };
+  return { atom, change };
 }
