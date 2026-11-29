@@ -96,6 +96,13 @@ describe("parseMarkdown", () => {
     expect(parseMarkdown(`${">".repeat(20_000)} x`)).toBeNull();
   });
 
+  it("cuts a deep block drawn as written to a bounded length", () => {
+    const text = `deep reply start\n\n${"> ".repeat(2_000)}${"x".repeat(251_000)}`;
+    const [, quote] = parseMarkdown(text)?.children ?? [];
+    expect(text.length).toBeGreaterThan(255_000);
+    expect(quote && sourceOf(quote, text)).toBe(`${text.slice(18, 10_018)}…`);
+  });
+
   it("keeps a table as its written text", () => {
     const text = "| a | b |\n| - | - |\n| 1 | 2 |";
     const [table] = parseMarkdown(text)?.children ?? [];
