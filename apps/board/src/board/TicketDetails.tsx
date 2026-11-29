@@ -4,7 +4,7 @@ import { useState } from "react";
 import { openInBrowser } from "../browser/browserTabs";
 import { classifyIssueLink, URL_TRACKER } from "../issues/issueLinks";
 import { lockedFields } from "../domain/ticketOverlay";
-import { pullStatusAtom, pullStatusKey } from "../state/issuePull";
+import { pullStatusAtom, pullStatusKey } from "../issues/issuePull";
 import { usePrContext } from "../state/prStatus";
 import { ago } from "../ui/ago";
 import type { SectionProps } from "./sectionProps";

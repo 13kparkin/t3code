@@ -5,7 +5,7 @@ import { ExternalLink, LoaderCircle, Lock } from "lucide-react";
 import { type FormEvent, useContext, useId, useState } from "react";
 
 import { openInBrowser } from "../../browser/browserTabs";
-import { issueTrackerEnvironment } from "../../state/issues";
+import { issueTrackerEnvironment } from "../../issues/issueAtoms";
 import { failureText } from "../failureText";
 
 const PERSONAL_KEYS_URL = "https://linear.app/settings/account/security";

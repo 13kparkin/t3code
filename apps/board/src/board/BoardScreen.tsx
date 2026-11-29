@@ -23,7 +23,7 @@ import { addDocs } from "../state/attachmentUploads";
 import { allAgents, countBuilders } from "../state/boardModel";
 import { FreeAgents } from "./FreeAgents";
 import { useBoardView } from "../state/boardView";
-import { issuePullAtom } from "../state/issuePull";
+import { issuePullAtom } from "../issues/issuePull";
 import { keptWorktreesAtom } from "../worktrees/mergeCleanupAtoms";
 import type { ValidBoard } from "../store/boardFiles";
 import { openAgentPanel } from "./agentPanel";
