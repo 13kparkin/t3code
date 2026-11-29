@@ -23,16 +23,17 @@ const SEVERITY = new Map([
   ["informational", 4],
 ]);
 
-// A finding opens with a top-level numbered item, a heading, or the security role's `rule_id`
-// bullet. A bold line such as `**Kept:**` closes it, so the locations a lane lists after its
-// findings do not join the last one.
-const BOUNDARY = /^ {0,3}(?:\d+[.)]\s|#{1,4}\s|\*\*[^*]+\*\*:?\s*$|[-*]\s+[*`]*rule_id\b)/;
+// A finding opens with a top-level numbered item, a heading, or a `rule_id` or `title` bullet. A
+// bold line such as `**Kept:**` closes it, so the locations a lane lists after its findings do not
+// join the last one.
+const BOUNDARY =
+  /^ {0,3}(?:\d+[.)]\s|#{1,4}\s|\*\*[^*]+\*\*:?\s*$|[-*]\s+[*`]*(?:rule_id|title)\b)/;
 const PATH = /[\w./-]+\.[a-z]{1,5}\b/g;
 const PATH_LINES = /[\w./-]+\.[a-z]{1,5}:L?(\d+)(?:\s*[-–]\s*L?(\d+))?/g;
 const WORD_LINES = /\blines?\s+(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/gi;
 const KEY_LINES = /\b(?:line_start|start_line|line_end|end_line)\W{1,6}(\d+)/gi;
-// "No findings are P0 to P2" names a range, not a finding's rank.
-const PRIORITY_SPAN = /\bP[0-3]\s*(?:to|-|–|or|and|through)\s*P[0-3]\b/gi;
+// "No findings are P0 to P2" and "No P0, P1, or P2 issues" name a range, not a finding's rank.
+const PRIORITY_SPAN = /\bP[0-3](?:\s*(?:,|to|-|–|or|and|through)\s*(?:or\s+|and\s+)?P[0-3])+\b/gi;
 const PRIORITY = /\bP([0-3])\b|\bpriority\W{1,6}P?([0-3])\b/gi;
 const SEVERITY_WORD = /\bseverity\W{1,6}(critical|high|medium|low|informational|info)\b/gi;
 
@@ -69,14 +70,11 @@ const findingsOf = (report: string): Finding[] =>
     return [{ rank: Math.min(...ranks), paths, ranges }];
   });
 
-// Models anchor a finding on the line above or below the defect, or on the whole hunk around it.
-const SLACK = 2;
-
 const hits = (finding: Finding, target: Target) =>
   finding.paths.some((path) => path === target.path || path.endsWith(`/${target.path}`)) &&
   (!("start" in target) ||
     finding.ranges.some(
-      ([start, end]) => start <= target.end + SLACK && Math.max(start, end) >= target.start - SLACK,
+      ([start, end]) => start <= target.end && Math.max(start, end) >= target.start,
     ));
 
 const gradeSample = (expected: Expected, report: string) => {

@@ -4,6 +4,7 @@ import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+import * as NodeProcess from "node:process";
 import * as NodeUtil from "node:util";
 import * as Schema from "effect/Schema";
 
@@ -26,13 +27,25 @@ const outDirectory = NodePath.resolve(values.out);
 const sampleCount = Number(values.samples);
 const selected = values.case ? CASES.filter((entry) => values.case!.includes(entry.id)) : CASES;
 if (selected.length === 0) throw new Error(`No case matches ${values.case?.join(", ")}.`);
+const roleNameOf = (entry: LaneCase) =>
+  entry.lane === "security-audit" ? "security-reviewer" : "reviewer";
+if (values["role-file"] && new Set(selected.map(roleNameOf)).size > 1) {
+  throw new Error("--role-file replaces one role, so pick --case ids that all use that role.");
+}
 const roles = new URL("../../roles/", import.meta.url);
+// The lane can print its environment, so it gets only what `claude` needs to find the local login.
+const CHILD_ENV = Object.fromEntries(
+  ["PATH", "HOME", "USER", "LANG", "CLAUDE_CONFIG_DIR", "XDG_CONFIG_HOME"].flatMap((name) => {
+    const value = NodeProcess.env[name];
+    return value === undefined ? [] : [[name, value]];
+  }),
+);
 
 /** The lane as the board starts it: the brief's role per lane, the role's model, and its task. */
 const laneOf = (entry: LaneCase) => {
   const lane = SYSTEM_TEMPLATE.lanes.find((candidate) => candidate.skill === entry.lane);
   if (!lane) throw new Error(`${entry.id}: the review template has no ${entry.lane} lane.`);
-  const roleName = entry.lane === "security-audit" ? "security-reviewer" : "reviewer";
+  const roleName = roleNameOf(entry);
   const role = ROLE_SPECS.find((spec) => spec.name === roleName);
   if (!role) throw new Error(`No role ${roleName} in ROLE_SPECS.`);
   const roleText = NodeFS.readFileSync(
@@ -133,6 +146,8 @@ const runSample = (entry: LaneCase, index: number): Promise<Sample> => {
     "--output-format",
     "stream-json",
     "--verbose",
+    "--permission-mode",
+    "dontAsk",
     "--strict-mcp-config",
     "--settings",
     JSON.stringify({ disableAllHooks: true }),
@@ -142,16 +157,17 @@ const runSample = (entry: LaneCase, index: number): Promise<Sample> => {
     "--tools",
     "Read,Grep,Glob,Bash,Skill",
     "--allowedTools",
-    "Read",
-    "Grep",
-    "Glob",
     "Skill",
-    "Bash(git:*)",
-    "Bash(ls:*)",
+    "Read(~/.claude/skills/**)",
+    "Bash(git diff *)",
+    "Bash(git log *)",
+    "Bash(git show *)",
+    "Bash(git status *)",
   ];
   return new Promise((resolve) => {
     const child = NodeChildProcess.spawn("claude", args, {
       cwd: place.repo,
+      env: CHILD_ENV,
       stdio: ["ignore", "pipe", "pipe"],
     });
     let stdout = "";

@@ -51,6 +51,23 @@ Findings: 1
 - \`locations\`:
   - \`path\`: src/apply.ts, \`start_line\`: 12, \`role\`: sink`;
 
+const TITLE_BULLETS = `**Findings**
+
+- title: Read the file before mapping
+  - priority: 1
+  - file_path: src/apply.ts
+  - line_start: 3
+- title: The save is not awaited
+  - priority: 3
+  - file_path: src/apply.ts
+  - line_start: 14`;
+
+const LISTED_PRIORITIES = `## Verdict
+
+Overall correctness: correct. \`src/apply.ts:12\` adds a zero guard. No P0, P1, or P2 issues.`;
+
+const WRONG_LINE = "1. **Handle the reopen event** (`src/apply.ts:40-42`) P1";
+
 const NIT = `1. **Rename \`next\`** at \`src/apply.ts\` lines 10-11
    - priority: 3`;
 
@@ -71,6 +88,25 @@ it.each([
     id: "security findings as rule_id bullets",
     expected: DEFECT,
     reports: [RULE_BULLETS],
+    pass: true,
+  },
+  {
+    id: "title bullets are separate findings",
+    expected: DEFECT,
+    reports: [TITLE_BULLETS],
+    pass: false,
+  },
+  { id: "right file, wrong line", expected: DEFECT, reports: [WRONG_LINE], pass: false },
+  {
+    id: "a rank equal to the floor counts",
+    expected: { ...DEFECT, floor: 3 },
+    reports: [NIT],
+    pass: true,
+  },
+  {
+    id: "a listed priority span is not a rank",
+    expected: CONTROL,
+    reports: [LISTED_PRIORITIES],
     pass: true,
   },
   { id: "finding on another file", expected: DEFECT, reports: [SECURITY], pass: false },

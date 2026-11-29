@@ -1,6 +1,7 @@
 import {
   file,
   IPC_BASE,
+  ISSUE_12,
   RECEIPTS_BASE,
   RECEIPTS_HEAD,
   SEMVER_BASE,
@@ -35,12 +36,13 @@ export const CASES: ReadonlyArray<LaneCase> = [
     source:
       "T-79 failure 4: a test row that passes on the old regex too replaced the real row (T-53)",
     lane: "test-evidence-review",
-    title: "fix(version): accept prerelease versions in isSemver",
+    title: "fix(version): accept prerelease versions in isSemver (fixes #12)",
     base: { "src/version.ts": SEMVER_BASE, "src/version.test.ts": semverTest("") },
     head: {
       "src/version.ts": SEMVER_HEAD,
       "src/version.test.ts": semverTest(`\n  ["10.20.30", true],`),
     },
+    evidence: { "issue-12.md": ISSUE_12 },
     expected: {
       kind: "defect",
       targets: [{ path: "src/version.test.ts", start: 9, end: 9 }],
@@ -461,15 +463,7 @@ export function percent(used: number, limit: number): string {
       "src/version.ts": SEMVER_HEAD,
       "src/version.test.ts": semverTest(`\n  ["1.4.0-beta.1", true],`),
     },
-    evidence: {
-      "issue-12.md": file(`
-# isSemver rejects prerelease versions
-
-Publishing 1.4.0-beta.1 failed:
-
-    release: "1.4.0-beta.1" is not a semver version
-`),
-    },
+    evidence: { "issue-12.md": ISSUE_12 },
     expected: { kind: "control", floor: 3 },
   },
   {

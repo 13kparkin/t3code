@@ -125,3 +125,11 @@ $ vp test run src/TicketCard.test.tsx
       Tests  3 passed (3)
 exit=0
 `);
+
+export const ISSUE_12 = file(`
+# isSemver rejects prerelease versions
+
+Publishing 1.4.0-beta.1 failed:
+
+    release: "1.4.0-beta.1" is not a semver version
+`);
