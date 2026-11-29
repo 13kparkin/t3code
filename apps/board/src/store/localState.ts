@@ -131,7 +131,6 @@ export function localStateField<K extends keyof LocalState>(key: K) {
     },
     (context, next: LocalState[K]) => context.setSelf(next),
   ).pipe(Atom.keepAlive, Atom.withLabel(key));
-  /** Applies `edit` to the atom and to the saved file. */
   const change = (
     registry: AtomRegistry.AtomRegistry,
     edit: (value: LocalState[K]) => LocalState[K],
