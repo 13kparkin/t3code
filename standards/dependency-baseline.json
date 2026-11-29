@@ -1,6 +1,31 @@
 [
   {
     "type": "cycle",
+    "from": "apps/desktop/src/app/DesktopClerk.ts",
+    "to": "apps/desktop/src/app/DesktopWebLinks.ts",
+    "unresolvedTo": "./DesktopWebLinks.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/desktop/src/app/DesktopWebLinks.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/desktop/src/window/DesktopWindow.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/desktop/src/app/DesktopClerk.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/desktop/src/app/DesktopEnvironment.ts",
     "to": "apps/desktop/src/settings/DesktopAppSettings.ts",
     "unresolvedTo": "../settings/DesktopAppSettings.ts",
@@ -256,6 +281,35 @@
       },
       {
         "name": "apps/mobile/src/connection/runtime.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile/src/features/observability/diagnosticsSetting.ts",
+    "to": "apps/mobile/src/persistence/imperative.ts",
+    "unresolvedTo": "../../persistence/imperative",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile/src/persistence/imperative.ts",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/mobile/src/lib/runtime.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile/src/features/observability/tracing.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile/src/features/observability/diagnosticsSetting.ts",
         "dependencyTypes": ["local", "import"]
       }
     ]
@@ -855,7 +909,7 @@
     "from": "apps/server/src/mcp/linkOrigin.ts",
     "to": "apps/server/src/mcp/threadAccess.ts",
     "unresolvedTo": "./threadAccess.ts",
-    "dependencyTypes": ["local", "type-only", "import"],
+    "dependencyTypes": ["local", "import"],
     "rule": {
       "severity": "error",
       "name": "no-circular"
@@ -863,7 +917,7 @@
     "cycle": [
       {
         "name": "apps/server/src/mcp/threadAccess.ts",
-        "dependencyTypes": ["local", "type-only", "import"]
+        "dependencyTypes": ["local", "import"]
       },
       {
         "name": "apps/server/src/mcp/linkOrigin.ts",
@@ -986,9 +1040,9 @@
   },
   {
     "type": "cycle",
-    "from": "apps/web/src/closedViewStore.ts",
-    "to": "apps/web/src/rightPanelStore.ts",
-    "unresolvedTo": "./rightPanelStore",
+    "from": "apps/server/src/workflows/stepServices.ts",
+    "to": "apps/server/src/workflows/workflow.ts",
+    "unresolvedTo": "./workflow.ts",
     "dependencyTypes": ["local", "type-only", "import"],
     "rule": {
       "severity": "error",
@@ -996,8 +1050,50 @@
     },
     "cycle": [
       {
-        "name": "apps/web/src/rightPanelStore.ts",
+        "name": "apps/server/src/workflows/workflow.ts",
         "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/server/src/workflows/stepServices.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/server/src/workflows/WorkflowAgents.ts",
+    "to": "apps/server/src/workflows/WorkflowForge.ts",
+    "unresolvedTo": "./WorkflowForge.ts",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/server/src/workflows/WorkflowForge.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/server/src/workflows/WorkflowAgents.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/closedViewStore.ts",
+    "to": "apps/web/src/rightPanelStore.ts",
+    "unresolvedTo": "./rightPanelStore",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/rightPanelStore.ts",
+        "dependencyTypes": ["local", "import"]
       },
       {
         "name": "apps/web/src/closedViewStore.ts",
@@ -1889,8 +1985,8 @@
   {
     "type": "cycle",
     "from": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
-    "to": "apps/web/src/components/chat/SideChatPane.tsx",
-    "unresolvedTo": "./SideChatPane",
+    "to": "apps/web/src/components/chat/SideThreadPane.tsx",
+    "unresolvedTo": "./SideThreadPane",
     "dependencyTypes": ["local", "import"],
     "rule": {
       "severity": "error",
@@ -1898,7 +1994,7 @@
     },
     "cycle": [
       {
-        "name": "apps/web/src/components/chat/SideChatPane.tsx",
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -1908,6 +2004,60 @@
       {
         "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
         "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/SideThreadPane.tsx",
+    "to": "apps/web/src/components/ThreadRouteView.tsx",
+    "unresolvedTo": "../ThreadRouteView",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/ThreadRouteView.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/timelineRowContext.ts",
+    "to": "apps/web/src/components/chat/V2LifecycleRow.tsx",
+    "unresolvedTo": "./V2LifecycleRow",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/V2LifecycleRow.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/state/linkedThreadView.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/timelineRowContext.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
       }
     ]
   },
@@ -2135,6 +2285,68 @@
   },
   {
     "type": "cycle",
+    "from": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+    "unresolvedTo": "../pullRequest/PullRequestSummaryTab",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+    "to": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+    "unresolvedTo": "../workflows/WorkflowRunsAbout",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/web/src/components/issue/IssuesPage.tsx",
     "to": "apps/web/src/components/issue/issuesSearch.logic.ts",
     "unresolvedTo": "./issuesSearch.logic",
@@ -2151,6 +2363,39 @@
       {
         "name": "apps/web/src/components/issue/IssuesPage.tsx",
         "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+    "unresolvedTo": "./PullRequestSummaryTab",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
       }
     ]
   },
@@ -2440,6 +2685,52 @@
       {
         "name": "packages/client-runtime/src/state/shell.ts",
         "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/ipc.ts",
+    "to": "packages/contracts/src/server.ts",
+    "unresolvedTo": "./server.ts",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/server.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "packages/contracts/src/ipc.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/resourceTelemetry.ts",
+    "to": "packages/contracts/src/ipc.ts",
+    "unresolvedTo": "./ipc.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/ipc.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "packages/contracts/src/server.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "packages/contracts/src/resourceTelemetry.ts",
+        "dependencyTypes": ["local", "import"]
       }
     ]
   },

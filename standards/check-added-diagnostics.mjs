@@ -168,9 +168,14 @@ const dependencyFindings = (root) => {
 const main = () => {
   const options = parseArgs(process.argv.slice(2));
   const root = git(["rev-parse", "--show-toplevel"]).trim();
+  // Mid-merge, the base is taken against the merge being made, so an upstream sync adds no lines.
+  const merging = run("git", ["rev-parse", "-q", "--verify", "MERGE_HEAD"], root).status === 0;
   let base;
   try {
-    base = git(["merge-base", "upstream/main", "HEAD"], root).trim();
+    base = git(
+      ["merge-base", "upstream/main", "HEAD", ...(merging ? ["MERGE_HEAD"] : [])],
+      root,
+    ).trim();
   } catch {
     console.error(
       `add the upstream remote: git remote add upstream ${UPSTREAM_URL} && git fetch upstream main`,

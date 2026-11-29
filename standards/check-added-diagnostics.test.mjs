@@ -149,6 +149,22 @@ NodeTest.test(
 );
 
 NodeTest.test(
+  "Given an uncommitted merge of upstream that brings a violation, When the check runs, Then it exits 0",
+  () => {
+    git("switch", "-q", "-c", "upstream-work");
+    write("apps/server/src/upstream.ts", VIOLATION);
+    commit();
+    git("update-ref", "refs/remotes/upstream/main", "HEAD");
+    git("switch", "-q", "main");
+    write("apps/board/notes.md", "board\n");
+    commit();
+    git("merge", "-q", "--no-ff", "--no-commit", "upstream/main");
+    const result = check();
+    NodeAssert.equal(result.status, 0, result.stdout + result.stderr);
+  },
+);
+
+NodeTest.test(
   "Given no upstream remote ref, When the check runs, Then it exits 2 with the command to add it",
   () => {
     git("update-ref", "-d", "refs/remotes/upstream/main");

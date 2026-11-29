@@ -33,7 +33,7 @@
     "react": "catalog:",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "file:../../mobile/deps/react-native-screens-5.0.0-t3.61.tgz",
+    "react-native-screens": "file:../../mobile/deps/react-native-screens-5.0.0-t3.63.tgz",
     "react-native-svg": "15.16.1"
   },
   "devDependencies": {

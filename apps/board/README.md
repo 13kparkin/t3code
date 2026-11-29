@@ -14,6 +14,19 @@ node apps/board/scripts/check-engine-untouched.mjs
 
 It exits 0 when nothing outside those paths changed since the merge base with `upstream/main`, 1 with the offending paths otherwise, and 2 when the `upstream` remote is missing.
 
+### Syncing upstream
+
+Run these two commands from a clean worktree. A weekly scheduled task asks the board's orchestrator to run them on a new ticket, which goes through review before anything is pushed. Merging stays with you.
+
+```sh
+node apps/board/scripts/upstream-sync.mjs merge --branch t3/upstream-sync-$(date +%F)
+node apps/board/scripts/upstream-sync.mjs report --out <evidence folder>/sync-report.md
+```
+
+`merge` branches from `origin/main`, merges `upstream/main`, takes upstream's `pnpm-lock.yaml` and regenerates the board's entries with `vp install`. When it exits 3, resolve the listed paths or the `vp install` error (an upstream rename of a tarball the board points at is the usual one), run `vp install`, and commit with one `<path>: <how>` line per path in the message. `report` runs the board's checks and lists the provider, model and CLI fixes, each conflict and how it was resolved, and the copied board files whose T3 source changed. Copied files are listed in `scripts/upstream-mirrors.json`. When you copy behavior from T3, add the file there, and a test fails if a file says `Copied from` without being listed.
+
+Merge the sync PR with a merge commit, not a squash, so the next `merge` finds the right merge base.
+
 ## Run
 
 ```sh

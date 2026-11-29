@@ -14,7 +14,7 @@ import type { AtomRegistry } from "effect/reactivity";
 import * as ExpoCrypto from "expo-crypto";
 
 import { userTurn } from "../chat/chat";
-import { commandError, environmentSnapshot } from "../connection/engine";
+import { commandError, environmentShell, environmentSnapshot } from "../connection/engine";
 import { connectionAtomRuntime } from "../connection/runtime";
 import type { ForYouEngine } from "../foryou/actions";
 
@@ -38,7 +38,11 @@ export const environmentThreads = createEnvironmentThreadStateAtoms(connectionAt
 
 const issues = createIssueEnvironmentAtoms(connectionAtomRuntime);
 
-const threadCommands = createThreadEnvironmentAtoms(connectionAtomRuntime, environmentSnapshot);
+const threadCommands = createThreadEnvironmentAtoms(
+  connectionAtomRuntime,
+  environmentSnapshot,
+  environmentShell.statusAtom,
+);
 
 const quiet = { reportFailure: false } as const;
 
