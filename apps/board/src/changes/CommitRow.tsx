@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState } from "react";
 
 import { filesViewAtom } from "../state/filesView";
-import { ago } from "../ui/ago";
+import { ago } from "../domain/ago";
 import { CommitFiles } from "./CommitFiles";
 
 /** One commit of the branch: its subject, and when opened its date and changed files, as Orca's commit rows open. */

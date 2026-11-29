@@ -3,7 +3,6 @@ import { Pressable } from "react-native";
 
 import { AppText } from "../AppText";
 import { styles } from "../styles";
-import { ChatMessage } from "./ChatMessage";
 
 export function ChatBrief({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
@@ -16,7 +15,7 @@ export function ChatBrief({ text }: { text: string }) {
       >
         <AppText style={[styles.small, styles.faint]}>Brief sent to the orchestrator</AppText>
       </Pressable>
-      {open && <ChatMessage text={text} />}
+      {open && <AppText selectable>{text}</AppText>}
     </>
   );
 }

@@ -62,6 +62,8 @@ export default withReleaseSigning({
     ...(googleServicesFile ? { googleServicesFile } : {}),
     // The paired engine's session credential must not leave the phone in a backup.
     allowBackup: false,
+    // AppTheme's window background. The dev client shows it while Metro loads, after the splash has gone.
+    backgroundColor: COLORS.bg,
     versionCode: Number(process.env.AGENT_BOARD_PHONE_VERSION_CODE ?? 1),
     // Expo's template, expo-network and expo-secure-store ask for these; the app draws no overlays, keeps no files,
     // never vibrates, reads no Wi-Fi details and never sets SecureStore's requireAuthentication.

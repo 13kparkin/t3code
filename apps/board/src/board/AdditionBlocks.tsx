@@ -1,6 +1,6 @@
 import { type Addition, hasSnapshot, resolveBlock } from "../domain/additions";
 import { usePrContext } from "../state/prStatus";
-import { ago } from "../ui/ago";
+import { ago } from "../domain/ago";
 import { DrawnBlockView } from "./DrawnBlockView";
 
 export function AdditionBlocks({ item }: { item: Addition }) {

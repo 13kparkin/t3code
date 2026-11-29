@@ -37,10 +37,14 @@
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "file:../../mobile/deps/react-native-screens-5.0.0-t3.63.tgz",
-    "react-native-svg": "15.16.1"
+    "react-native-svg": "15.16.1",
+    "remark-gfm": "catalog:",
+    "remark-parse": "catalog:",
+    "unified": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
+    "@types/mdast": "^4.0.4",
     "@types/react": "catalog:"
   }
 }

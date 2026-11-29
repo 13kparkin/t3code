@@ -1,7 +1,7 @@
 import type { PullRequestComment, PullRequestReactionContent } from "@t3tools/contracts";
 
 import { ChatMarkdown } from "../chat/Markdown";
-import { ago } from "../ui/ago";
+import { ago } from "../domain/ago";
 
 const EMOJI = {
   "thumbs-up": "👍",

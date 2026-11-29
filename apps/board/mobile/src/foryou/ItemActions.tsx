@@ -1,8 +1,10 @@
 import type { ForYouAnswer, ForYouItem } from "@agent-board/app/domain/forYou";
+import { COLORS } from "@agent-board/app/theme/tokens";
 import { useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AppTextInput } from "../AppTextInput";
+import { IconSend } from "../icons";
 import { styles } from "../styles";
 import { ChoiceButton } from "./ChoiceButton";
 
@@ -18,6 +20,7 @@ export function ItemActions({
   const [typed, setTyped] = useState("");
   if (item.kind === "question") {
     const text = typed.trim();
+    const disabled = sent || text === "";
     return (
       <>
         <View style={styles.options}>
@@ -31,21 +34,28 @@ export function ItemActions({
             </ChoiceButton>
           ))}
         </View>
-        <AppTextInput
-          multiline
-          editable={!sent}
-          value={typed}
-          onChangeText={setTyped}
-          placeholder="Type your own answer"
-          accessibilityLabel="Your answer"
-        />
-        <ChoiceButton
-          primary
-          disabled={sent || text === ""}
-          onPress={() => send({ type: "text", text })}
-        >
-          Send answer
-        </ChoiceButton>
+        <View style={styles.composerRow}>
+          <AppTextInput
+            multiline
+            editable={!sent}
+            value={typed}
+            onChangeText={setTyped}
+            placeholder="Type your own answer"
+            accessibilityLabel="Your answer"
+            style={styles.composerInput}
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send answer"
+            accessibilityState={{ disabled }}
+            disabled={disabled}
+            hitSlop={8}
+            onPress={() => send({ type: "text", text })}
+            style={[styles.roundButton, disabled && styles.disabled]}
+          >
+            <IconSend size={14} color={COLORS.bg} />
+          </Pressable>
+        </View>
       </>
     );
   }
