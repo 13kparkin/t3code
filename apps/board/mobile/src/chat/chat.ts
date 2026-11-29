@@ -18,9 +18,16 @@ export function parseMarkdown(text: string): Root | null {
   }
 }
 
+// A 255k-char reply drawn as one Text left the phone's list blank, so text drawn as written stops here.
+const MAX_WRITTEN = 10_000;
+
+/** Text the phone draws as written, cut to a length one Text can show. */
+export const asWritten = (text: string): string =>
+  text.length > MAX_WRITTEN ? `${text.slice(0, MAX_WRITTEN)}…` : text;
+
 /** A node's own text, for syntax the phone draws as written. */
 export const sourceOf = (node: Node, text: string): string =>
-  text.slice(node.position?.start.offset, node.position?.end.offset);
+  asWritten(text.slice(node.position?.start.offset, node.position?.end.offset));
 
 /** Siblings never share a start, so it keys them without the array index. */
 export const keyOf = (node: Node): number => node.position?.start.offset ?? 0;

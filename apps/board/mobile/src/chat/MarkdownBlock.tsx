@@ -5,12 +5,16 @@ import { Linking, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { styles } from "../styles";
-import { keyOf, parseMarkdown, sourceOf } from "./chat";
+import { asWritten, keyOf, parseMarkdown, sourceOf } from "./chat";
 
 /** One block of a reply. It parses again only when its own text changes. */
 export const MarkdownBlock = memo(function MarkdownBlock({ text }: { text: string }) {
   const root = parseMarkdown(text);
-  return root === null ? <AppText selectable>{text}</AppText> : blocks(root.children, text, 0);
+  return root === null ? (
+    <AppText selectable>{asWritten(text)}</AppText>
+  ) : (
+    blocks(root.children, text, 0)
+  );
 });
 
 // Agent text can nest quotes and lists without limit; past this, a nested block shows as written.
