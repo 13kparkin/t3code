@@ -9,9 +9,9 @@ import {
   pullOverlay,
   unlinkOverlay,
 } from "../domain/ticketOverlay";
-import { changeOverlay } from "../store/ticketOverlay";
-import { boardEngine } from "./boards";
-import { boardStoreAtom } from "./orchestrator";
+import { changeOverlay } from "./ticketOverlayFiles";
+import { boardEngine } from "../state/boards";
+import { boardStoreAtom } from "../state/orchestrator";
 
 type DetailsProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
 

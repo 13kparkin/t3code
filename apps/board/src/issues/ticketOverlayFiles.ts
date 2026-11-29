@@ -2,7 +2,7 @@ import * as Result from "effect/Result";
 
 import { BOARDS_DIR } from "../domain/board";
 import { OVERLAY_FILE, type Overlay, parseOverlay } from "../domain/ticketOverlay";
-import type { ProjectFiles } from "./boardFiles";
+import type { ProjectFiles } from "../store/boardFiles";
 
 const path = (folder: string) => `${BOARDS_DIR}/${folder}/${OVERLAY_FILE}`;
 

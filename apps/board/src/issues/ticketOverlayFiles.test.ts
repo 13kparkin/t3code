@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { ProjectFiles } from "./boardFiles";
-import { changeOverlay, readOverlay } from "./ticketOverlay";
+import type { ProjectFiles } from "../store/boardFiles";
+import { changeOverlay, readOverlay } from "./ticketOverlayFiles";
 import { editOverlay } from "../domain/ticketOverlay";
 
 const CWD = "/work/project";

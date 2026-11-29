@@ -3,9 +3,9 @@ import { useContext, useState } from "react";
 
 import type { Ticket, TicketIssue } from "../domain/ticket";
 import type { Edits } from "../domain/ticketOverlay";
-import { pullTicket } from "../state/issuePull";
+import { pullTicket } from "../issues/issuePull";
 import { usePrContext } from "../state/prStatus";
-import { editTicket, unlinkTicket } from "../state/ticketEdit";
+import { editTicket, unlinkTicket } from "../issues/ticketEdit";
 import { URL_TRACKER } from "../issues/issueLinks";
 
 export function useTicketActions(ticket: Ticket) {
