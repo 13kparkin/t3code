@@ -9,7 +9,7 @@ import { Check, ChevronDown, LoaderCircle } from "lucide-react";
 import { useContext, useState } from "react";
 
 import { openInBrowser } from "../browser/browserTabs";
-import { runGitAction, tellOrchestrator, vcsActionManager } from "../state/changes";
+import { runGitAction, tellOrchestrator, vcsActionManager } from "./changesAtoms";
 import type { PopMenuItem } from "../ui/MenuList";
 import { PopMenu } from "../ui/PopMenu";
 import { commitSummary } from "./commitSummary";

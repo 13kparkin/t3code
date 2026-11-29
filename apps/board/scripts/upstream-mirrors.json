@@ -79,5 +79,12 @@
       "apps/web/src/components/ProviderUpdateLaunchNotification.logic.ts",
       "apps/web/src/components/sidebar/updateEverything.logic.ts"
     ]
+  },
+  {
+    "board": ["src/automations/automationDraft.ts"],
+    "t3": [
+      "apps/web/src/components/settings/scheduledTasksSettings.logic.ts",
+      "apps/web/src/components/settings/ScheduledTasksSettings.tsx"
+    ]
   }
 ]

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { chooseTicket, panelAtom, ticketChoiceAtom } from "../browser/panel";
 import { openTicketChanges, previewInput } from "./changesView";
-import { filesViewAtom } from "./filesView";
+import { filesViewAtom } from "../state/filesView";
 
 describe("openTicketChanges", () => {
   it("Given a ticket with a worktree, when its changes open, then its details show and its branch diff opens in the main view", () => {

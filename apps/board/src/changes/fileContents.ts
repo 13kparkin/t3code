@@ -4,7 +4,7 @@ import type { EnvironmentId, ReviewDiffPreviewSource } from "@t3tools/contracts"
 import type { AtomRegistry } from "effect/reactivity";
 
 import { failureText } from "../settings/failureText";
-import { reviewEnvironment } from "../state/changes";
+import { reviewEnvironment } from "./changesAtoms";
 
 // Mirrors Pierre's splitFileContents so line counts match its hydration.
 const splitLines = (contents: string): ReadonlyArray<string> =>

@@ -1,6 +1,7 @@
 import {
   ArrowLeft,
   Bot,
+  CalendarClock,
   Download,
   GitBranch,
   ListChecks,
@@ -17,6 +18,7 @@ import { SidebarRow } from "../sidebar/SidebarRow";
 export type SettingsPage =
   | "worktrees"
   | "cleanup"
+  | "automations"
   | "integrations"
   | "updates"
   | "reviews"
@@ -28,6 +30,7 @@ export type SettingsPage =
 const PAGES = [
   { id: "worktrees", title: "Worktrees", icon: <GitBranch className="size-3.5" /> },
   { id: "cleanup", title: "Cleanup", icon: <Trash2 className="size-3.5" /> },
+  { id: "automations", title: "Automations", icon: <CalendarClock className="size-3.5" /> },
   { id: "integrations", title: "Integrations", icon: <Plug className="size-3.5" /> },
   { id: "updates", title: "Updates", icon: <Download className="size-3.5" /> },
   { id: "reviews", title: "Reviews", icon: <ListChecks className="size-3.5" /> },

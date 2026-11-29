@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useState } from "react";
 
+import { AutomationsPage } from "../automations/AutomationsPage";
 import { engineEnvironmentIdAtom, environmentProjects } from "../state/projects";
 import { engineSettingsAtom } from "../state/server";
 import { CleanupPage } from "./CleanupPage";
@@ -44,6 +45,7 @@ const markPainted = paintedMarker("board:settings-painted");
 const PAGE_PAINTED = {
   worktrees: paintedMarker("board:worktrees-painted"),
   cleanup: paintedMarker("board:cleanup-painted"),
+  automations: paintedMarker("board:automations-painted"),
   integrations: paintedMarker("board:integrations-painted"),
   updates: paintedMarker("board:updates-painted"),
   reviews: paintedMarker("board:reviews-painted"),
@@ -120,6 +122,8 @@ export function SettingsScreen({
             <IntegrationsPage environmentId={environmentId} settings={settings} />
           ) : page === "updates" ? (
             <UpdatesPage settings={settings} save={(input) => void save(input)} />
+          ) : page === "automations" ? (
+            <AutomationsPage environmentId={environmentId} />
           ) : page === "reviews" ? (
             <ReviewsPage environmentId={environmentId} />
           ) : page === "roles" ? (
