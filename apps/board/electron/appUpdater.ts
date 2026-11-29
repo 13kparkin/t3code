@@ -65,6 +65,8 @@ export function createAppUpdater(deps: {
   let prereleases = false;
   let running: Promise<void> | null = null;
   let generation = 0;
+  // What electron-updater would download: its last available answer, even one a timed-out check gave up on.
+  let pending: string | null = null;
   const view = (): AppUpdateState => (running === null ? state : { ...state, checking: true });
   const set = (next: AppUpdateState) => {
     state = next;
@@ -85,9 +87,11 @@ export function createAppUpdater(deps: {
       provider: "generic",
       url: `https://github.com/${REPOSITORY}/releases/download/${TAG_PREFIX}${version}`,
     });
-    const result = await updater.checkForUpdates();
-    // After a timed-out check, electron-updater hands the next caller its pending answer.
-    return result?.isUpdateAvailable === true && result.updateInfo.version === version
+    const result = await updater.checkForUpdates().then((answer) => {
+      if (answer?.isUpdateAvailable === true) pending = answer.updateInfo.version;
+      return answer;
+    });
+    return result?.isUpdateAvailable === true
       ? { current, status: "available", version }
       : { current, status: "current" };
   };
@@ -138,6 +142,7 @@ export function createAppUpdater(deps: {
     const version =
       appUpdateStep(state, 0) === "download" && "version" in state ? state.version : null;
     if (running !== null || version === null) return;
+    if (pending !== version) return check();
     set({ current, status: "downloading", version, percent: 0 });
     const started = generation;
     const next = await updater.downloadUpdate().then(
