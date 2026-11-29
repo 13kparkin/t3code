@@ -163,6 +163,16 @@ const runSample = (entry: LaneCase, index: number): Promise<Sample> => {
     "Bash(git log *)",
     "Bash(git show *)",
     "Bash(git status *)",
+    // Deny wins over every allow rule and the CLI's read-only list. These git forms write files,
+    // run commands through config, or read outside the repo.
+    "--disallowedTools",
+    "Bash(git *--output*)",
+    "Bash(git *--no-index*)",
+    "Bash(git *--ext-diff*)",
+    "Bash(git -c *)",
+    "Bash(git * -c *)",
+    "Bash(git config *)",
+    "Bash(git * config *)",
   ];
   return new Promise((resolve) => {
     const child = NodeChildProcess.spawn("claude", args, {

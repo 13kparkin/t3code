@@ -24,10 +24,11 @@ const SEVERITY = new Map([
 ]);
 
 // A finding opens with a top-level numbered item, a heading, or a `rule_id` or `title` bullet. Any
-// other bold line, such as `**Kept:**` or `**Notes**`, ends it and opens prose that never counts.
+// other bold line at column 0, such as `**Kept:**` or `**Notes**`, ends it and opens prose that never
+// counts. An indented bold label stays inside its list item.
 const OPENS =
   /^ {0,3}(?:\d+[.)]\s|#{1,4}\s|\*\*\d+[.)]\s[^*]*\*\*:?\s*$|[-*]\s+[*`]*(?:rule_id|title)\b)/;
-const PROSE = /^ {0,3}\*\*[^*]+\*\*:?\s*$/;
+const PROSE = /^\*\*[^*]+\*\*:?\s*$/;
 const PATH = /[\w./-]+\.[a-z]{1,5}\b/g;
 const PATH_LINES = /[\w./-]+\.[a-z]{1,5}:L?(\d+)(?:\s*[-–]\s*L?(\d+))?/g;
 const WORD_LINES = /\blines?\s+(\d+)(?:\s*(?:-|–|to)\s*(\d+))?/gi;

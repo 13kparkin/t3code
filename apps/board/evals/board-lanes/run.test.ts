@@ -90,6 +90,11 @@ const NOTES_AFTER_NO_FINDINGS = `**Receipts lane: correct.** All three evidence 
 - The receipts contain no screenshots and no injected page fixtures, so nothing in them is a P2.
 - \`ci-local.txt\` does not include the test run. \`tests.txt\` covers it, and \`src/TicketCard.test.tsx\` is the repo's only test file, so the claim holds.`;
 
+const INDENTED_LABEL = `1. **Missing await**
+   **Why it matters:**
+   The save races the next read.
+   \`src/apply.ts:12\`, P1`;
+
 const NIT = `1. **Rename \`next\`** at \`src/apply.ts\` lines 10-11
    - priority: 3`;
 
@@ -161,6 +166,12 @@ it.each([
     id: "a P2 in notes after no findings",
     expected: CONTROL,
     reports: [NOTES_AFTER_NO_FINDINGS],
+    pass: true,
+  },
+  {
+    id: "an indented bold label stays in its finding",
+    expected: DEFECT,
+    reports: [INDENTED_LABEL],
     pass: true,
   },
   { id: "control with one finding", expected: CONTROL, reports: [NIT, NUMBERED, NIT], pass: false },
