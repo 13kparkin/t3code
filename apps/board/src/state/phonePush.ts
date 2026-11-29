@@ -121,14 +121,14 @@ async function pushToPhones(
 
 /** Every phone registered with a board project, read each time Settings, Phone opens and after a test. */
 export const registeredPhonesAtom = Atom.writable(
-  (get): ReadonlyArray<PhoneRow> | null => {
+  (get): ReadonlyArray<PhoneRow> | Error | null => {
     void readDevices(get.registry, boardProjects(get.once(forYouBoardsAtom))).then(
       (phones) => get.setSelf(phones),
-      () => get.setSelf([]),
+      (cause) => get.setSelf(cause instanceof Error ? cause : new Error(String(cause))),
     );
     return null;
   },
-  (context, next: ReadonlyArray<PhoneRow> | null) => context.setSelf(next),
+  (context, next: ReadonlyArray<PhoneRow> | Error | null) => context.setSelf(next),
 ).pipe(Atom.withLabel("phone-registered"));
 
 export async function sendTestPush(registry: AtomRegistry.AtomRegistry): Promise<void> {

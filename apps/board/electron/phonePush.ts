@@ -69,7 +69,7 @@ export function assertion(account: Account, issuedAt: number): string {
   return `${unsigned}.${signature}`;
 }
 
-export const message = (token: string, push: PhonePush) => ({
+const message = (token: string, push: PhonePush) => ({
   message: {
     token,
     notification: { title: push.title, body: push.body },
@@ -79,7 +79,7 @@ export const message = (token: string, push: PhonePush) => ({
 });
 
 /** FCM's code is in its FcmError detail, else the status. Only a dead token is unregistered; INVALID_ARGUMENT can be the payload. */
-export function outcome(status: number, error: FcmError | undefined): PhoneOutcome {
+function outcome(status: number, error: FcmError | undefined): PhoneOutcome {
   if (status >= 200 && status < 300) return "sent";
   const code = error?.details?.find((detail) => detail.errorCode)?.errorCode ?? error?.status;
   return code === "UNREGISTERED" || code === "NOT_FOUND"

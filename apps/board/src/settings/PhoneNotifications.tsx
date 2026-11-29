@@ -63,6 +63,10 @@ export function PhoneNotifications() {
       </SettingsRow>
       {phones === null ? (
         <p className="px-3 py-2.5 text-faint">Reading the registered phones.</p>
+      ) : phones instanceof Error ? (
+        <p role="alert" className="px-3 py-2.5 break-words text-red-400">
+          The registered phones could not be read: {phones.message}
+        </p>
       ) : phones.length === 0 ? (
         <p className="px-3 py-2.5 text-faint">
           No phone has turned notifications on. Turn them on in the phone's Settings tab.
