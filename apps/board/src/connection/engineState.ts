@@ -1,3 +1,5 @@
+import type { EditorId } from "@t3tools/contracts";
+
 import type { Recording, RecordingFile, RecordRequest, TrackRange } from "../domain/recording";
 import type { PhoneFirewall } from "../settings/phoneFirewall";
 
@@ -61,6 +63,14 @@ export interface BoardBridge {
   readonly listGitWorktrees: (projectRoot: string) => Promise<string | null>;
   /** Whether an `origin` branch holds a worktree's HEAD, or null when it cannot tell. */
   readonly headOnOrigin: (worktree: string) => Promise<boolean | null>;
+  /** The Windows editors the app launches itself. Empty unless the engine is WSL on this PC. */
+  readonly localEditors: () => Promise<ReadonlyArray<EditorId>>;
+  /** Opens `path`, an engine path inside `root`, in a local editor. Null once it started, otherwise the reason. */
+  readonly openLocalEditor: (
+    editor: EditorId,
+    path: string,
+    root: string,
+  ) => Promise<string | null>;
   readonly migrateLegacyEvidence: (
     artifactsDir: string,
     worktrees: ReadonlyArray<string>,
