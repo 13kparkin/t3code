@@ -75,7 +75,7 @@ const SWITCH_BLOCKED =
   "This thread does not support switching providers after it has started. Start a new thread to use this model.";
 
 /**
- * The box that sends a message to the orchestrator or stops its turn, with the model picker for the
+ * The box that sends a message to a thread or stops its turn, with the model picker for the
  * next turn and the menu that opens on a `/`, `$`, `@`, or `#` word anywhere in the message.
  */
 export function Composer({
