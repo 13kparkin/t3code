@@ -27,7 +27,6 @@ import {
   useState,
 } from "react";
 
-import { panelAtom } from "../browser/panel";
 import { baseInstanceId } from "../orchestrator/orchestratorInstance";
 import type { PickerValue } from "../domain/picker";
 import { NO_PICK, pickableInstances, pickOf } from "../providers/providers";
@@ -35,9 +34,8 @@ import { failureText } from "../settings/failureText";
 import { newId } from "../state/boards";
 import { engineConnectionAtom } from "../state/projects";
 import { engineProvidersAtom, serverEnvironment } from "../state/server";
-import { threadKey, setThreadShown } from "./chatThread";
 import { cancelQueued, interruptTurn, startTurn, steerQueued } from "../state/threads";
-import type { ValidBoard } from "../store/boardFiles";
+import type { ChatSubject } from "./chatSubject";
 import { attachmentInputs, pastedFiles } from "./attachments";
 import { useComposerDrop } from "./cardAttachment";
 import { mergeSkills } from "./agentSkills";
@@ -82,7 +80,9 @@ const SWITCH_BLOCKED =
  */
 export function Composer({
   project,
-  listed,
+  chat,
+  threadShown,
+  onToggleThread,
   threadId,
   projection,
   live,
@@ -92,7 +92,10 @@ export function Composer({
   setSends,
 }: {
   project: EnvironmentProject;
-  listed: ValidBoard;
+  chat: ChatSubject;
+  /** The box sits under its thread rather than in the dock. */
+  threadShown: boolean;
+  onToggleThread: (() => void) | null;
   threadId: ThreadId;
   projection: OrchestrationV2ThreadProjection | null;
   live: boolean;
@@ -105,6 +108,7 @@ export function Composer({
   const registry = useContext(RegistryContext);
   const { environmentId, workspaceRoot: cwd } = project;
   const menuId = useId();
+  const label = chat.kind === "orchestrator" ? "Message the orchestrator" : "Message this agent";
   const input = useRef<HTMLTextAreaElement | null>(null);
 
   const [draft, setDraft] = useState("");
@@ -126,8 +130,6 @@ export function Composer({
   const outbox = useRef<Promise<void>>(Promise.resolve());
 
   const connected = useAtomValue(engineConnectionAtom).state.phase === "connected";
-  const panel = useAtomValue(panelAtom);
-  const threadShown = panel.open && panel.tab === "chat";
   const placement = composerPlacement({
     threadShown,
     focused,
@@ -200,7 +202,7 @@ export function Composer({
       setFiles([...files, ...added]);
     }
   };
-  const dropTarget = useComposerDrop(addFiles);
+  const dropTarget = useComposerDrop(addFiles, chat.kind);
 
   const edit = (value: string, at: number) => {
     const next = trigger === null ? detectSlashTrigger(value, at) : null;
@@ -255,6 +257,7 @@ export function Composer({
       instances,
       projection.thread,
       live || queue.length > 0,
+      chat.kind,
     );
     if ("error" in prepared) {
       fail(pending.messageId, prepared.error);
@@ -493,8 +496,8 @@ export function Composer({
               addFiles(pasted);
             }}
             rows={placement === "corner" ? 1 : 2}
-            placeholder="Message the orchestrator"
-            aria-label="Message the orchestrator"
+            placeholder={label}
+            aria-label={label}
             role="combobox"
             aria-expanded={open}
             aria-controls={open && ranked.length > 0 ? menuId : undefined}
@@ -510,9 +513,7 @@ export function Composer({
             stopping={live && draft.trim() === ""}
             canSend={draft.trim() !== ""}
             onAttach={addFiles}
-            onToggleThread={() =>
-              void setThreadShown(registry, threadKey(project.id, listed.folder), !threadShown)
-            }
+            onToggleThread={onToggleThread}
             onStop={() => void stop()}
           />
         </div>

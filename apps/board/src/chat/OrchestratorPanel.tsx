@@ -5,6 +5,7 @@ import { useContext } from "react";
 import { createPortal } from "react-dom";
 
 import { dockSlotAtom, showPanelTab } from "../browser/panel";
+import { useOrchestratorStatus } from "../board/useOrchestratorStatus";
 
 import type { ValidBoard } from "../store/boardFiles";
 import { Conversation } from "./Conversation";
@@ -22,11 +23,12 @@ export function OrchestratorPanel({
   const registry = useContext(RegistryContext);
   const dock = useAtomValue(dockSlotAtom);
   const threadId = listed.board.orchestratorThreadId;
+  const status = useOrchestratorStatus(threadId);
   return (
     <section aria-label="Orchestrator" className="flex min-h-0 flex-1 flex-col">
+      <PanelHeader title={listed.board.name} status={status} />
       {threadId === null ? (
         <>
-          <PanelHeader title={listed.board.name} status="Not started" />
           <StartOrchestrator project={project} listed={listed} />
           {dock !== null &&
             createPortal(
@@ -41,7 +43,11 @@ export function OrchestratorPanel({
             )}
         </>
       ) : (
-        <Conversation project={project} listed={listed} threadId={ThreadId.make(threadId)} />
+        <Conversation
+          project={project}
+          chat={{ kind: "orchestrator", listed }}
+          threadId={ThreadId.make(threadId)}
+        />
       )}
     </section>
   );

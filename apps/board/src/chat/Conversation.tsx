@@ -15,14 +15,13 @@ import {
 } from "react";
 
 import { dockSlotAtom, panelAtom } from "../browser/panel";
-import { useOrchestratorStatus } from "../board/useOrchestratorStatus";
 import { environmentThreads, useEnvironmentThread } from "../state/threads";
-import type { ValidBoard } from "../store/boardFiles";
 import { useArtifacts } from "../artifacts/ArtifactsContext";
 import { queueRows } from "./queue";
 import { ArtifactLookup, ArtifactLookupContext } from "./artifactLookup";
+import { setThreadShown, threadKey } from "./chatThread";
+import type { ChatSubject } from "./chatSubject";
 import { Composer } from "./Composer";
-import { PanelHeader } from "./PanelHeader";
 import { timelineSource } from "./projectionSource";
 import {
   isBrief,
@@ -40,14 +39,14 @@ import { MARK_TOKENS, watchTokens } from "./tokenMarks";
 const NO_UNSUBSCRIBE = () => undefined;
 const EMPTY: TimelineSource = { runs: [], messages: [], items: [] };
 
-/** The orchestrator's thread, streamed, with the box that sends a follow-up or stops the turn. */
+/** A thread, streamed, with the box that sends a follow-up or stops the turn. */
 export function Conversation({
   project,
-  listed,
+  chat,
   threadId,
 }: {
   project: EnvironmentProject;
-  listed: ValidBoard;
+  chat: ChatSubject;
   threadId: ThreadId;
 }) {
   const registry = useContext(RegistryContext);
@@ -87,10 +86,10 @@ export function Conversation({
       ),
     [source, workflow, pending, live],
   );
-  const status = useOrchestratorStatus(threadId);
   const dock = useAtomValue(dockSlotAtom);
   const panel = useAtomValue(panelAtom);
-  const threadShown = panel.open && panel.tab === "chat";
+  // A free agent's box always sits under its own thread, in its card or the agent panel.
+  const threadShown = chat.kind === "agent" || (panel.open && panel.tab === "chat");
   // The composer renders once into this node, which moves between the dock and the panel, so a
   // move keeps its draft (the reverse-portal pattern, github.com/httptoolkit/react-reverse-portal).
   const [host] = useState(() => {
@@ -136,7 +135,6 @@ export function Conversation({
   return (
     <SkillsContext value={skills}>
       <ArtifactLookupContext value={lookup}>
-        <PanelHeader title={listed.board.name} status={status} />
         <div
           ref={scroller}
           data-testid="orchestrator-timeline"
@@ -152,13 +150,19 @@ export function Conversation({
             </p>
           )}
           {projection === null && failure === null && (
-            <p className="text-faint">Connecting to the orchestrator</p>
+            <p className="text-faint">
+              {chat.kind === "orchestrator"
+                ? "Connecting to the orchestrator"
+                : "Reading the thread"}
+            </p>
           )}
           {rows.map((row, index) => (
             <TimelineRowView
               key={row.id}
               row={row}
-              brief={isBrief(row, index, state.history.hasMoreHistory)}
+              brief={
+                chat.kind === "orchestrator" && isBrief(row, index, state.history.hasMoreHistory)
+              }
               environmentId={environmentId}
             />
           ))}
@@ -173,7 +177,18 @@ export function Conversation({
         {createPortal(
           <Composer
             project={project}
-            listed={listed}
+            chat={chat}
+            threadShown={threadShown}
+            onToggleThread={
+              chat.kind === "orchestrator"
+                ? () =>
+                    void setThreadShown(
+                      registry,
+                      threadKey(project.id, chat.listed.folder),
+                      !threadShown,
+                    )
+                : null
+            }
             threadId={threadId}
             projection={projection}
             live={live}

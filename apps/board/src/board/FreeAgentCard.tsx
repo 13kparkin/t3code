@@ -1,24 +1,13 @@
-import { RegistryContext } from "@effect/atom-react";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { type EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import { ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-import { ArrowUp, MoreHorizontal, Square } from "lucide-react";
-import {
-  type FormEvent,
-  type MouseEvent,
-  type PointerEvent,
-  useContext,
-  useRef,
-  useState,
-} from "react";
+import { MoreHorizontal } from "lucide-react";
+import { type MouseEvent, type PointerEvent, useRef, useState } from "react";
 
 import { agentFile, dropOnComposer } from "../chat/cardAttachment";
-import { isRunLive } from "../chat/timeline";
+import { Conversation } from "../chat/Conversation";
 import type { FreeAgent } from "../domain/board";
-import { failureText } from "../settings/failureText";
-import { newId } from "../state/boards";
-import { interruptTurn, startTurn, useEnvironmentThread } from "../state/threads";
-import { AgentLog } from "./AgentLog";
+import { useEnvironmentThread } from "../state/threads";
 import type { CardStatus } from "./ticketStatus";
 import { useViewScale } from "./Viewport";
 
@@ -27,14 +16,14 @@ const DRAG_THRESHOLD_PX = 4;
 
 /** An agent the user started on the canvas and talks to here, not through the orchestrator. Its header drags it. */
 export function FreeAgentCard({
-  environmentId,
+  project,
   agent,
   status,
   place,
   onMove,
   onMenu,
 }: {
-  environmentId: EnvironmentId;
+  project: EnvironmentProject;
   agent: FreeAgent;
   /** The card's status word, from the thread's row in the engine's shell. */
   status: CardStatus | null;
@@ -42,48 +31,14 @@ export function FreeAgentCard({
   onMove: (at: { readonly x: number; readonly y: number }) => void;
   onMenu: (event: MouseEvent) => void;
 }) {
-  const registry = useContext(RegistryContext);
   const scale = useViewScale();
   const threadId = ThreadId.make(agent.threadId);
-  const projection = Option.getOrNull(useEnvironmentThread(environmentId, threadId).data);
-  const live = projection !== null && isRunLive(projection);
-  const [draft, setDraft] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const projection = Option.getOrNull(useEnvironmentThread(project.environmentId, threadId).data);
   const press = useRef<{ x: number; y: number } | null>(null);
   const [offset, setOffset] = useState<{ dx: number; dy: number } | null>(null);
   // Holds the dropped place until the saved board comes back with it.
   const [placed, setPlaced] = useState<{ x: number; y: number } | null>(null);
   const at = place(placed ?? agent);
-
-  const settle = async (pending: ReturnType<typeof runAtomCommand>) => {
-    setError(null);
-    const result = await pending;
-    if (result._tag !== "Success") setError(failureText(result));
-  };
-
-  const send = (event: FormEvent) => {
-    event.preventDefault();
-    const text = draft.trim();
-    if (text === "" || projection === null) return;
-    setDraft("");
-    void settle(
-      runAtomCommand(
-        registry,
-        startTurn,
-        {
-          environmentId,
-          input: {
-            threadId,
-            message: { messageId: MessageId.make(newId()), role: "user", text, attachments: [] },
-            runtimeMode: projection.thread.runtimeMode,
-            interactionMode: projection.thread.interactionMode,
-            ...(live ? { dispatchMode: "queue" as const } : {}),
-          },
-        },
-        { reportFailure: false },
-      ),
-    );
-  };
 
   const end = (release: PointerEvent | null) => {
     const attached =
@@ -150,55 +105,8 @@ export function FreeAgentCard({
         </button>
       </header>
       <div data-scroll className="flex min-h-0 flex-auto flex-col">
-        <AgentLog environmentId={environmentId} threadId={agent.threadId} role="Agent" />
+        <Conversation project={project} chat={{ kind: "agent" }} threadId={threadId} />
       </div>
-      {error !== null && (
-        <p role="alert" className="px-3 text-[11px] break-words text-red-400">
-          {error}
-        </p>
-      )}
-      <form onSubmit={send} className="flex shrink-0 items-end gap-2 border-t border-line p-2">
-        <textarea
-          value={draft}
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing)
-              send(event);
-          }}
-          rows={1}
-          placeholder="Message this agent"
-          aria-label="Message this agent"
-          className="field-sizing-content max-h-24 min-h-7 min-w-0 flex-1 resize-none bg-transparent text-fg outline-none placeholder:text-faint"
-        />
-        {live && draft.trim() === "" ? (
-          <button
-            type="button"
-            aria-label="Stop"
-            onClick={() =>
-              void settle(
-                runAtomCommand(
-                  registry,
-                  interruptTurn,
-                  { environmentId, input: { threadId } },
-                  { reportFailure: false },
-                ),
-              )
-            }
-            className="grid size-7 shrink-0 place-items-center rounded-full bg-fg text-bg"
-          >
-            <Square className="size-3" aria-hidden />
-          </button>
-        ) : (
-          <button
-            type="submit"
-            aria-label="Send"
-            disabled={draft.trim() === "" || projection === null}
-            className="grid size-7 shrink-0 place-items-center rounded-full bg-fg text-bg disabled:opacity-50"
-          >
-            <ArrowUp className="size-3.5" aria-hidden />
-          </button>
-        )}
-      </form>
     </section>
   );
 }
