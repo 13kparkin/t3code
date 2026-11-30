@@ -5,6 +5,7 @@ import { RefreshCw } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 
 import { Tooltip } from "../ui/Tooltip";
+import { OpenInEditor } from "./OpenInEditor";
 import { coalesceReentrantCalls, readExpanded, writeExpanded } from "./treeExpansion";
 import { buildFileTreePathUpdates, shouldRebuildFileTree } from "./treePaths";
 import { useDirectoryEntries } from "./useDirectoryEntries";
@@ -49,7 +50,7 @@ export function FileTree({
 }: {
   environmentId: EnvironmentId;
   cwd: string;
-  /** What heads the tree, beside its refresh button. */
+  /** What heads the tree, beside its editor menu and refresh button. */
   title: ReactNode;
   onOpenFile: (path: string) => void;
 }) {
@@ -162,6 +163,7 @@ export function FileTree({
         <span role="status" className="shrink-0">
           {!ready && error === null ? "Loading files" : loading.size > 0 ? "Loading" : ""}
         </span>
+        <OpenInEditor environmentId={environmentId} path={cwd} root={cwd} />
         <Tooltip text="Refresh the files" side="bottom" align="end">
           <button
             type="button"
