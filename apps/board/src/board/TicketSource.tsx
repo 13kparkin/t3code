@@ -14,6 +14,7 @@ export function TicketSource({ environmentId, view }: SectionProps) {
       root={{
         cwd: trimSlashes(ticket.worktreePath),
         label: `${ticket.key} worktree`,
+        ticketKey: ticket.key,
         base: ticket.base ?? null,
       }}
       orchestratorThreadId={orchestratorThreadId === "" ? null : orchestratorThreadId}

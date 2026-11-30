@@ -18,13 +18,19 @@ export interface FileRef {
   readonly diff?: DiffSource;
 }
 
+/** A root picked in the explorer, and the ticket chosen when it was picked. */
+export interface RootPick {
+  readonly cwd: string;
+  readonly ticketKey: string | null;
+}
+
 /** Which non-file tab covers the canvas. */
 export type Surface = "page" | "agents" | "ticket" | "card";
 
 /** The explorer's root, the files open as tabs beside the board, and which tab the main view shows. */
 export interface FilesViewState {
-  /** The root the explorer browses, or null for the project. */
-  readonly root: string | null;
+  /** The root picked in the explorer, or null when none was picked. */
+  readonly root: RootPick | null;
   readonly tabs: ReadonlyArray<FileRef>;
   /** The file tab shown in place of the board's canvas, or null while the canvas or a browser tab shows. */
   readonly active: FileRef | null;
@@ -57,7 +63,7 @@ const change = (
 ) => registry.set(filesViewAtom, next(registry.get(filesViewAtom)));
 
 /** Browses another root in the explorer. */
-export const chooseRoot = (registry: AtomRegistry.AtomRegistry, root: string) =>
+export const chooseRoot = (registry: AtomRegistry.AtomRegistry, root: RootPick) =>
   change(registry, (state) => ({ ...state, root }));
 
 /** Opens a file or a diff as a tab, or shows the tab it already has, at the line it names. */

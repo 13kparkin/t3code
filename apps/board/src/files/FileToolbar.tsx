@@ -21,7 +21,11 @@ export function FileToolbar({
       </span>
       <CopyButton read={copy.read} label={copy.label} />
       <DownloadButton target={target} text={text} />
-      <OpenInEditor target={target} />
+      <OpenInEditor
+        environmentId={target.environmentId}
+        path={absolutePathOf(target)}
+        root={target.cwd}
+      />
     </div>
   );
 }

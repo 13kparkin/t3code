@@ -1,4 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { ExternalLink, MoreHorizontal } from "lucide-react";
 import { useContext, useId, useState } from "react";
 
@@ -6,17 +7,25 @@ import { lastEditorAtom, openInEditor } from "../state/files";
 import { serverEnvironment } from "../state/server";
 import { Tooltip } from "../ui/Tooltip";
 import { editorLabel, editorMenu } from "./editorChoice";
-import { absolutePathOf, type FileTarget } from "./target";
 
 /**
- * The three-dot menu of a file's header, shaped like Orca's: it lists the editors the server says
- * it can launch, the last one used first, and T3 launches the one picked. A refusal shows T3's
- * reason in the header. Without an editor to offer it draws nothing.
+ * The three-dot menu of a file's or a folder's header, shaped like Orca's: it lists the editors the
+ * server says it can launch, the last one used first, and T3 launches the one picked on `path`, an
+ * absolute path inside `root`. A refusal shows T3's reason in the header. Without an editor to
+ * offer it draws nothing.
  */
-export function OpenInEditor({ target }: { target: FileTarget }) {
+export function OpenInEditor({
+  environmentId,
+  path,
+  root,
+}: {
+  environmentId: EnvironmentId;
+  path: string;
+  root: string;
+}) {
   const registry = useContext(RegistryContext);
   const menuId = useId();
-  const available = useAtomValue(serverEnvironment.configValueAtom(target.environmentId));
+  const available = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const last = useAtomValue(lastEditorAtom);
   const [open, setOpen] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -79,13 +88,7 @@ export function OpenInEditor({ target }: { target: FileTarget }) {
                 onClick={() => {
                   setOpen(false);
                   setRefusal(null);
-                  void openInEditor(
-                    registry,
-                    target.environmentId,
-                    id,
-                    absolutePathOf(target),
-                    target.cwd,
-                  ).then(setRefusal);
+                  void openInEditor(registry, environmentId, id, path, root).then(setRefusal);
                 }}
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left whitespace-nowrap hover:bg-hover focus-visible:bg-hover"
               >
