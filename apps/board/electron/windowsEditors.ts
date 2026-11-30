@@ -16,6 +16,9 @@ interface EditorInstall {
 // because Node refuses to spawn a .cmd without a shell.
 const CLI_JS = "resources\\app\\out\\cli.js";
 
+// The engine's bearer token stays out of the editor, whose terminal would show it.
+const EDITOR_ENV = { AGENT_BOARD_TOKEN: undefined };
+
 const WINDOWS_EDITORS: ReadonlyArray<EditorInstall> = [
   { id: "vscode", folder: "Microsoft VS Code", exe: "Code.exe", opens: "vscode-remote" },
   {
@@ -92,7 +95,7 @@ export function launchFor(
   const exe = NodePath.win32.join(dir, install.exe);
   if (install.opens === "unc") {
     const unc = `\\\\wsl.localhost\\${distro}${path.replaceAll("/", "\\")}`;
-    return { ok: true, launch: { command: exe, args: [unc], env: {} } };
+    return { ok: true, launch: { command: exe, args: [unc], env: EDITOR_ENV } };
   }
   // The board opens a folder as its own root, and a file always sits inside one.
   const isFolder = path === root;
@@ -108,7 +111,12 @@ export function launchFor(
         ...baseArgs,
         ...(isFolder ? ["--new-window", "--folder-uri", uri] : ["--file-uri", uri]),
       ],
-      env: { ELECTRON_RUN_AS_NODE: "1", VSCODE_DEV: undefined, VSCODE_IPC_HOOK_CLI: undefined },
+      env: {
+        ...EDITOR_ENV,
+        ELECTRON_RUN_AS_NODE: "1",
+        VSCODE_DEV: undefined,
+        VSCODE_IPC_HOOK_CLI: undefined,
+      },
     },
   };
 }

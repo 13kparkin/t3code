@@ -132,7 +132,8 @@ export function registerEngineIpc(options: {
         (await listDistros(nodeProcessRunner)).find((entry) => entry.isDefault)?.name ??
         null,
     );
-    // A failed lookup, such as wsl.exe timing out at startup, is asked again on the next open.
+    // A failed default-distro lookup is asked again on the next open; a failed configured-distro
+    // check stays failed for the run, as it does for the engine's host.
     distroName.catch(() => (distroName = undefined));
     return distroName;
   };

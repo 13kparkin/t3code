@@ -24,7 +24,7 @@ const INSTALLED = new Set([
   "C:\\Program Files\\Zed\\bin\\Zed.exe",
 ]);
 const isInstalled = (file: string) => INSTALLED.has(file);
-const [VSCODE, CURSOR] = detectWindowsEditors(ENV, isInstalled);
+const [VSCODE, CURSOR, ZED] = detectWindowsEditors(ENV, isInstalled);
 const SERVICE: EngineState = { phase: "ready", origin: "http://127.0.0.1:3773", source: "service" };
 
 describe("detectWindowsEditors", () => {
@@ -51,7 +51,12 @@ describe("launchFor", () => {
           "--folder-uri",
           "vscode-remote://wsl+Ubuntu/home/op/my%20proj",
         ],
-        env: { ELECTRON_RUN_AS_NODE: "1", VSCODE_DEV: undefined, VSCODE_IPC_HOOK_CLI: undefined },
+        env: {
+          AGENT_BOARD_TOKEN: undefined,
+          ELECTRON_RUN_AS_NODE: "1",
+          VSCODE_DEV: undefined,
+          VSCODE_IPC_HOOK_CLI: undefined,
+        },
       },
     });
   });
@@ -65,6 +70,17 @@ describe("launchFor", () => {
       "vscode-remote://wsl+Ubuntu/home/op/proj/Makefile%231",
     ]);
   });
+
+  it.each([
+    ["VS Code", VSCODE],
+    ["Zed", ZED],
+  ])(
+    "Given %s, when planned, then the engine's bearer token is cleared from its environment",
+    (_name, editor) => {
+      const plan = launchFor(editor!, "Ubuntu", "/home/op/proj", "/home/op/proj");
+      expect(plan.ok && plan.launch.env).toHaveProperty("AGENT_BOARD_TOKEN", undefined);
+    },
+  );
 
   it.each([
     ["a parent segment", "Ubuntu", "/home/op/proj/../.ssh/id", "That is not a WSL path."],
@@ -160,7 +176,7 @@ describe("createWindowsEditors", () => {
       {
         command: "C:\\Users\\op\\AppData\\Local\\Programs\\Zed\\bin\\Zed.exe",
         args: ["\\\\wsl.localhost\\Ubuntu\\home\\op\\proj"],
-        env: {},
+        env: { AGENT_BOARD_TOKEN: undefined },
       },
     ]);
   });
