@@ -1,12 +1,18 @@
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   pickTemplate,
+  projectSkillsOf,
+  ReviewTemplate,
+  skillRows,
   SYSTEM_TEMPLATE,
   takenNames,
   templateFacts,
   withTemplate,
 } from "./reviewTemplate";
+
+const decodeTemplate = Schema.decodeSync(ReviewTemplate);
 
 describe("review templates", () => {
   it("Given the system template, when its facts render, then they are the review-loop skill's checks and lanes", () => {
@@ -21,6 +27,62 @@ describe("review templates", () => {
         "    - `receipts`: when the work claims test runs, screenshots, or other evidence; check each claim against its file.",
       ].join("\n"),
     );
+  });
+
+  it("Given a template with project skills, when its facts render, then each project skill is marked and global ones read as today", () => {
+    const template = decodeTemplate({
+      name: "Alpha",
+      authorChecks: ["simplify", "alpha-api-review"],
+      lanes: [{ skill: "alpha-db-review", runsWhen: "on every ticket" }],
+      projectSkills: ["alpha-api-review", "alpha-db-review"],
+    });
+    expect(templateFacts(template)).toBe(
+      [
+        "- The review template is `Alpha`. Run it on every ticket, with the review-loop skill's rules.",
+        "  - Author checks, which the builder runs before it reports code-ready: `simplify`, `alpha-api-review` (project skill).",
+        "  - Reviewer lanes, which you start after it, each as its own child:",
+        "    - `alpha-db-review` (project skill): on every ticket.",
+      ].join("\n"),
+    );
+    expect(decodeTemplate({ name: "Old", authorChecks: ["simplify"], lanes: [] })).toEqual({
+      name: "Old",
+      authorChecks: ["simplify"],
+      lanes: [],
+    });
+  });
+
+  it("Given machine skills and two projects' skills, when the editor rows merge, then each name shows once, a project skill lists its projects, and a machine skill of the same name wins", () => {
+    expect(
+      skillRows(
+        ["simplify", "shared"],
+        [
+          { title: "alpha", names: ["db-review", "shared"] },
+          { title: "beta", names: ["db-review", "api-review"] },
+        ],
+      ),
+    ).toEqual([
+      { name: "api-review", projects: ["beta"] },
+      { name: "db-review", projects: ["alpha", "beta"] },
+      { name: "shared", projects: [] },
+      { name: "simplify", projects: [] },
+    ]);
+  });
+
+  it("Given picked skills, when a template saves, then the project skills are those a project holds, plus saved ones the editor no longer lists", () => {
+    const rows = [
+      { name: "simplify", projects: [] },
+      { name: "db-review", projects: ["alpha"] },
+    ];
+    const start = {
+      name: "Alpha",
+      authorChecks: ["gone-review", "was-project"],
+      lanes: [],
+      projectSkills: ["gone-review", "simplify"],
+    };
+    expect(
+      projectSkillsOf(["simplify", "db-review", "gone-review", "was-project"], rows, start),
+    ).toEqual(["db-review", "gone-review"]);
+    expect(projectSkillsOf(["simplify", "db-review"], rows, null)).toEqual(["db-review"]);
   });
 
   it("Given a board's pick, when it resolves, then a missing or unknown name is the system template", () => {
