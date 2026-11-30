@@ -23,7 +23,7 @@ import { readingsFor, type UsageReading, usageCrossings } from "../usage/usageNo
 import { localState, localStateField } from "../store/localState";
 import { boardEngine, projectBoardsAtom } from "./boards";
 import { engineEnvironmentIdAtom, environmentProjects } from "./projects";
-import { engineProvidersAtom } from "./server";
+import { engineProvidersAtom, serverEnvironment } from "./server";
 
 const reviewTemplates = localStateField("reviewTemplates");
 /** The templates the user built on the Reviews page. The saved list replaces the empty one on launch. */
@@ -48,8 +48,10 @@ const projectSkillsAtom = Atom.family((cwd: string) =>
 
 /** The skills a template can use: the machine's Claude skills, and each open project's own. */
 export const templateSkillsAtom = Atom.make((get) => {
+  // Board instances count: they load the board's plugin skills, such as pstack-t3's.
+  const providers = get(serverEnvironment.configValueAtom(get(engineEnvironmentIdAtom)))?.providers;
   const machine = getProviderSkillsForSlashMenu(
-    get(engineProvidersAtom)
+    (providers ?? [])
       .filter((provider) => provider.driver === "claudeAgent")
       .flatMap((provider) => provider.skills),
     true,
