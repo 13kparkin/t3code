@@ -59,7 +59,7 @@ export function CreateBoard({
 
   return (
     <div
-      className="fixed inset-0 z-30 grid place-items-center bg-black/50"
+      className="fixed inset-0 z-30 grid overflow-y-auto scrollbar-gutter-both bg-black/50"
       onKeyDown={(event) => {
         if (event.key === "Escape" && !busy) onDone();
       }}
@@ -69,7 +69,7 @@ export function CreateBoard({
         aria-modal="true"
         aria-label="Create board"
         onSubmit={(event) => void submit(event)}
-        className="flex max-h-[90vh] w-[440px] max-w-[92vw] flex-col gap-3 overflow-y-auto rounded-xl border border-line bg-panel p-4 shadow-panel"
+        className="m-auto flex w-[440px] max-w-[92vw] flex-col gap-3 rounded-xl border border-line bg-panel p-4 shadow-panel"
       >
         <h2 className="text-[15px] font-semibold">Create a board in {project.title}</h2>
         <label className="flex flex-col gap-1 text-muted">
