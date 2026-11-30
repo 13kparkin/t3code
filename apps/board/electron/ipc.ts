@@ -124,14 +124,16 @@ export function registerEngineIpc(options: {
     createLinuxHost({ platform, distro, runner: nodeProcessRunner }),
   );
   hostReady.catch(() => undefined);
-  let distroName: Promise<string> | undefined;
+  let distroName: Promise<string | null> | undefined;
   const readDistroName = () => {
     distroName ??= distroReady.then(
       async (distro) =>
         distro ??
         (await listDistros(nodeProcessRunner)).find((entry) => entry.isDefault)?.name ??
-        "",
+        null,
     );
+    // A failed lookup, such as wsl.exe timing out at startup, is asked again on the next open.
+    distroName.catch(() => (distroName = undefined));
     return distroName;
   };
   const host: Pick<LinuxHost, "exec" | "shell"> = {
@@ -211,7 +213,7 @@ export function registerEngineIpc(options: {
     engineState: engine.state,
     distro: readDistroName,
     exists: NodeFS.existsSync,
-    log: (message) => console.log(message),
+    log: (message) => console.log(`board:editor ${message}`),
   });
   ipcMain.handle("board:local-editors", () => windowsEditors.list());
   ipcMain.handle("board:open-local-editor", (_event, editor, path, root) => {

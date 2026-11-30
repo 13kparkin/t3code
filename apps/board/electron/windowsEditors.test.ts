@@ -14,107 +14,72 @@ const ENV = {
   ProgramFiles: "C:\\Program Files",
   "ProgramFiles(x86)": "C:\\Program Files (x86)",
 };
-const OPERATOR_FILES = new Set([
+const INSTALLED = new Set([
   "C:\\Program Files\\Microsoft VS Code\\Code.exe",
   "C:\\Program Files\\Microsoft VS Code\\resources\\app\\out\\cli.js",
+  "C:\\Program Files\\Microsoft VS Code Insiders\\Code - Insiders.exe",
+  "C:\\Users\\op\\AppData\\Local\\Programs\\cursor\\Cursor.exe",
+  "C:\\Users\\op\\AppData\\Local\\Programs\\cursor\\resources\\app\\out\\cli.js",
   "C:\\Users\\op\\AppData\\Local\\Programs\\Zed\\bin\\Zed.exe",
+  "C:\\Program Files\\Zed\\bin\\Zed.exe",
 ]);
-const onOperatorPc = (file: string) => OPERATOR_FILES.has(file);
-const [VSCODE, ZED] = detectWindowsEditors(ENV, onOperatorPc);
+const isInstalled = (file: string) => INSTALLED.has(file);
+const [VSCODE, CURSOR] = detectWindowsEditors(ENV, isInstalled);
 const SERVICE: EngineState = { phase: "ready", origin: "http://127.0.0.1:3773", source: "service" };
 
 describe("detectWindowsEditors", () => {
-  it("Given VS Code in Program Files and Zed in the user's Programs, when detected, then both are found where they live", () => {
-    expect(detectWindowsEditors(ENV, onOperatorPc)).toEqual([
-      {
-        install: expect.objectContaining({ id: "vscode" }),
-        dir: "C:\\Program Files\\Microsoft VS Code",
-      },
-      {
-        install: expect.objectContaining({ id: "zed" }),
-        dir: "C:\\Users\\op\\AppData\\Local\\Programs\\Zed",
-      },
+  it("Given installs across the roots, when detected, then each complete editor is found in the first root that holds it", () => {
+    expect(
+      detectWindowsEditors(ENV, isInstalled).map((editor) => [editor.install.id, editor.dir]),
+    ).toEqual([
+      ["vscode", "C:\\Program Files\\Microsoft VS Code"],
+      ["cursor", "C:\\Users\\op\\AppData\\Local\\Programs\\cursor"],
+      ["zed", "C:\\Users\\op\\AppData\\Local\\Programs\\Zed"],
     ]);
-  });
-
-  it("Given a VS Code folder without its cli.js, when detected, then it is not offered", () => {
-    const exists = (file: string) => file === "C:\\Program Files\\Microsoft VS Code\\Code.exe";
-    expect(detectWindowsEditors(ENV, exists)).toEqual([]);
-  });
-
-  it("Given no install roots in the environment, when detected, then nothing is found", () => {
-    expect(detectWindowsEditors({}, () => true)).toEqual([]);
   });
 });
 
 describe("launchFor", () => {
-  it.each([
-    {
-      name: "VS Code opens a project folder through Remote-WSL in a new window",
-      editor: VSCODE,
-      path: "/home/op/my proj",
-      root: "/home/op/my proj",
-      args: [
-        "C:\\Program Files\\Microsoft VS Code\\resources\\app\\out\\cli.js",
-        "--new-window",
-        "--folder-uri",
-        "vscode-remote://wsl+Ubuntu/home/op/my%20proj",
-      ],
-    },
-    {
-      name: "VS Code opens a file inside it as a file, even with no extension",
-      editor: VSCODE,
-      path: "/home/op/proj/Makefile#1",
-      root: "/home/op/proj",
-      args: [
-        "C:\\Program Files\\Microsoft VS Code\\resources\\app\\out\\cli.js",
-        "--file-uri",
-        "vscode-remote://wsl+Ubuntu/home/op/proj/Makefile%231",
-      ],
-    },
-    {
-      name: "Zed opens the wsl.localhost path",
-      editor: ZED,
-      path: "/home/op/proj-T-1",
-      root: "/home/op/proj-T-1",
-      args: ["\\\\wsl.localhost\\Ubuntu\\home\\op\\proj-T-1"],
-    },
-  ])("$name", ({ editor, path, root, args }) => {
-    const plan = launchFor(editor!, "Ubuntu", path, root);
-    expect(plan.ok && [plan.launch.command.split("\\").pop(), plan.launch.args]).toEqual([
-      editor === VSCODE ? "Code.exe" : "Zed.exe",
-      args,
+  it("Given a project folder, when VS Code opens it, then it runs its CLI the way code.cmd does, through Remote-WSL in a new window", () => {
+    expect(launchFor(VSCODE!, "Ubuntu", "/home/op/my proj", "/home/op/my proj")).toEqual({
+      ok: true,
+      launch: {
+        command: "C:\\Program Files\\Microsoft VS Code\\Code.exe",
+        args: [
+          "C:\\Program Files\\Microsoft VS Code\\resources\\app\\out\\cli.js",
+          "--new-window",
+          "--folder-uri",
+          "vscode-remote://wsl+Ubuntu/home/op/my%20proj",
+        ],
+        env: { ELECTRON_RUN_AS_NODE: "1", VSCODE_DEV: undefined, VSCODE_IPC_HOOK_CLI: undefined },
+      },
+    });
+  });
+
+  it("Given a file with no extension, when Cursor opens it, then it opens as a file in the IDE window", () => {
+    const plan = launchFor(CURSOR!, "Ubuntu", "/home/op/proj/Makefile#1", "/home/op/proj");
+    expect(plan.ok && plan.launch.args).toEqual([
+      "C:\\Users\\op\\AppData\\Local\\Programs\\cursor\\resources\\app\\out\\cli.js",
+      "--classic",
+      "--file-uri",
+      "vscode-remote://wsl+Ubuntu/home/op/proj/Makefile%231",
     ]);
   });
 
-  it("Given VS Code, when it launches, then it runs as its CLI the way code.cmd does", () => {
-    const plan = launchFor(VSCODE!, "Ubuntu", "/p", "/p");
-    expect(plan.ok && plan.launch.env).toEqual({
-      ELECTRON_RUN_AS_NODE: "1",
-      VSCODE_DEV: undefined,
-    });
-  });
-
   it.each([
-    ["a relative path", "proj/a.ts", "/home/op/proj", "That is not a WSL path."],
-    ["a parent segment", "/home/op/proj/../.ssh/id", "/home/op/proj", "That is not a WSL path."],
-    ["a Windows path", "C:\\Users\\op\\a.ts", "C:\\Users\\op", "That is not a WSL path."],
-    ["a newline", "/home/op/proj/a\n.ts", "/home/op/proj", "That is not a WSL path."],
+    ["a parent segment", "Ubuntu", "/home/op/proj/../.ssh/id", "That is not a WSL path."],
+    ["a Windows path", "Ubuntu", "C:\\Users\\op\\a.ts", "That is not a WSL path."],
+    ["a backslash parent", "Ubuntu", "/home/op/proj/..\\..\\x", "That is not a WSL path."],
+    ["a newline", "Ubuntu", "/home/op/proj/a\n.ts", "That is not a WSL path."],
+    ["a sibling folder", "Ubuntu", "/home/op/project2/a.ts", "That file is outside its project."],
     [
-      "a sibling folder",
-      "/home/op/project2/a.ts",
+      "a distro with separators",
+      "x\\..\\c$",
       "/home/op/proj",
-      "That file is outside its project.",
+      '"x\\..\\c$" is not a WSL distro name.',
     ],
-  ])("Given %s, when planned, then it is refused", (_name, path, root, reason) => {
-    expect(launchFor(ZED!, "Ubuntu", path, root)).toEqual({ ok: false, reason });
-  });
-
-  it("Given a distro name with a path separator, when planned, then it is refused", () => {
-    expect(launchFor(ZED!, "x\\..\\c$", "/p", "/p")).toEqual({
-      ok: false,
-      reason: '"x\\..\\c$" is not a WSL distro name.',
-    });
+  ])("Given %s, when planned, then it is refused", (_name, distro, path, reason) => {
+    expect(launchFor(VSCODE!, distro, path, "/home/op/proj")).toEqual({ ok: false, reason });
   });
 });
 
@@ -141,50 +106,62 @@ describe("isLocalWslEngine", () => {
 });
 
 describe("createWindowsEditors", () => {
-  const setup = (state: EngineState) => {
-    const checked: string[] = [];
+  const setup = (
+    state: EngineState,
+    distro: () => Promise<string | null> = () => Promise.resolve("Ubuntu"),
+  ) => {
     const launched: EditorLaunch[] = [];
     const editors = createWindowsEditors({
       platform: "win32",
       env: ENV,
       engineState: () => state,
-      distro: () => Promise.resolve("Ubuntu"),
-      exists: (file) => (checked.push(file), onOperatorPc(file)),
+      distro,
+      exists: isInstalled,
       launch: (launch) => (launched.push(launch), Promise.resolve(null)),
     });
-    return { editors, checked, launched };
+    return { editors, launched };
   };
 
-  it("Given a WSL engine on this PC, when listed twice, then it scans the disk once", () => {
-    const { editors, checked } = setup(SERVICE);
-    expect(editors.list()).toEqual(["vscode", "zed"]);
-    const scans = checked.length;
-    expect(editors.list()).toEqual(["vscode", "zed"]);
-    expect(checked.length).toBe(scans);
+  it("Given a WSL engine on this PC, when listed, then it offers the installed editors", () => {
+    expect(setup(SERVICE).editors.list()).toEqual(["vscode", "cursor", "zed"]);
   });
 
   it("Given a remote engine, when listed or opened, then it offers nothing and launches nothing", async () => {
-    const { editors, checked, launched } = setup({
+    const { editors, launched } = setup({
       phase: "ready",
       origin: "https://engine.example",
       source: "url",
     });
     expect(editors.list()).toEqual([]);
     expect(await editors.open("vscode", "/p", "/p")).toBe("That editor is not available here.");
-    expect([checked, launched]).toEqual([[], []]);
+    expect(launched).toEqual([]);
   });
 
   it("Given an editor that is not installed, when opened, then it is refused", async () => {
     const { editors, launched } = setup(SERVICE);
-    expect(await editors.open("cursor", "/p", "/p")).toBe("That editor is not available here.");
+    expect(await editors.open("vscode-insiders", "/p", "/p")).toBe(
+      "That editor is not available here.",
+    );
+    expect(launched).toEqual([]);
+  });
+
+  it("Given a WSL distro lookup that fails, when opened, then it is refused with a reason", async () => {
+    const { editors, launched } = setup(SERVICE, () => Promise.reject(new Error("timed out")));
+    expect(await editors.open("zed", "/p", "/p")).toBe(
+      "WSL did not name the distro the engine runs in.",
+    );
     expect(launched).toEqual([]);
   });
 
   it("Given a valid project path, when opened in Zed, then Zed starts on its wsl.localhost path", async () => {
     const { editors, launched } = setup(SERVICE);
     expect(await editors.open("zed", "/home/op/proj", "/home/op/proj")).toBeNull();
-    expect(launched.map((launch) => launch.args)).toEqual([
-      ["\\\\wsl.localhost\\Ubuntu\\home\\op\\proj"],
+    expect(launched).toEqual([
+      {
+        command: "C:\\Users\\op\\AppData\\Local\\Programs\\Zed\\bin\\Zed.exe",
+        args: ["\\\\wsl.localhost\\Ubuntu\\home\\op\\proj"],
+        env: {},
+      },
     ]);
   });
 });

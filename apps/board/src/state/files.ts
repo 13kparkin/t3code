@@ -47,7 +47,10 @@ export const lastEditorAtom = lastEditor.atom;
 /** The editors the desktop app launches itself, which main offers only for a WSL engine on this PC. */
 export const localEditorsAtom = Atom.make<ReadonlyArray<EditorId>>((get) => {
   if (get(engineStateAtom).phase !== "ready") return [];
-  void engineBridge.localEditors().then((ids) => get.setSelf(ids));
+  void engineBridge.localEditors().then(
+    (ids) => get.setSelf(ids),
+    () => get.setSelf([]),
+  );
   return [];
 }).pipe(Atom.withLabel("local-editors"));
 

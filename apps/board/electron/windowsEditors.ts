@@ -28,7 +28,7 @@ const WINDOWS_EDITORS: ReadonlyArray<EditorInstall> = [
   { id: "zed", folder: "Zed", exe: "bin\\Zed.exe", opens: "unc" },
 ];
 
-export interface FoundEditor {
+interface FoundEditor {
   readonly install: EditorInstall;
   /** The install folder that holds every file the editor needs. */
   readonly dir: string;
@@ -37,11 +37,11 @@ export interface FoundEditor {
 export interface EditorLaunch {
   readonly command: string;
   readonly args: ReadonlyArray<string>;
-  /** Set over the app's own environment; undefined removes a variable. */
+  /** Set over the app's own environment. Node's spawn leaves out a variable set to undefined. */
   readonly env: Readonly<Record<string, string | undefined>>;
 }
 
-export type LaunchPlan =
+type LaunchPlan =
   | { readonly ok: true; readonly launch: EditorLaunch }
   | { readonly ok: false; readonly reason: string };
 
@@ -70,7 +70,7 @@ const isCleanPosixPath = (path: string) =>
   path.startsWith("/") &&
   NodePath.posix.normalize(path) === path &&
   (path === "/" || !path.endsWith("/")) &&
-  !/[\u0000-\u001f]/.test(path);
+  !/[\u0000-\u001f\\]/.test(path);
 
 /** How an editor opens `path`, an engine path inside `root`, or why it must not. */
 export function launchFor(
@@ -79,7 +79,7 @@ export function launchFor(
   path: string,
   root: string,
 ): LaunchPlan {
-  if (!/^[A-Za-z0-9._-]+$/.test(distro)) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(distro)) {
     return { ok: false, reason: `"${distro}" is not a WSL distro name.` };
   }
   if (!isCleanPosixPath(path) || !isCleanPosixPath(root)) {
@@ -108,7 +108,7 @@ export function launchFor(
         ...baseArgs,
         ...(isFolder ? ["--new-window", "--folder-uri", uri] : ["--file-uri", uri]),
       ],
-      env: { ELECTRON_RUN_AS_NODE: "1", VSCODE_DEV: undefined },
+      env: { ELECTRON_RUN_AS_NODE: "1", VSCODE_DEV: undefined, VSCODE_IPC_HOOK_CLI: undefined },
     },
   };
 }
@@ -117,14 +117,15 @@ const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "
 
 /** Whether the engine is in WSL on this PC. A loopback URL counts, because WSL2 forwards Windows loopback into WSL. */
 export function isLocalWslEngine(platform: NodeJS.Platform, state: EngineState): boolean {
+  if (platform !== "win32" || state.phase !== "ready") return false;
+  // shortcut: a loopback port tunnelled to another machine passes too, upgrade if such setups appear.
   return (
-    platform === "win32" &&
-    state.phase === "ready" &&
-    (state.source === "service" || LOOPBACK_HOSTS.has(new URL(state.origin).hostname))
+    state.source === "service" ||
+    (URL.canParse(state.origin) && LOOPBACK_HOSTS.has(new URL(state.origin).hostname))
   );
 }
 
-export interface WindowsEditors {
+interface WindowsEditors {
   readonly list: () => ReadonlyArray<EditorId>;
   /** Null once the editor started, otherwise the reason it did not. */
   readonly open: (editor: string, path: string, root: string) => Promise<string | null>;
@@ -132,13 +133,11 @@ export interface WindowsEditors {
 
 function spawnDetached(launch: EditorLaunch): Promise<string | null> {
   const { promise, resolve } = Promise.withResolvers<string | null>();
-  const env = { ...process.env, ...launch.env };
-  for (const [key, value] of Object.entries(launch.env)) if (value === undefined) delete env[key];
   const child = NodeChildProcess.spawn(launch.command, launch.args, {
     detached: true,
     stdio: "ignore",
     windowsHide: true,
-    env,
+    env: { ...process.env, ...launch.env },
   });
   child.once("spawn", () => {
     child.unref();
@@ -152,7 +151,8 @@ export function createWindowsEditors(deps: {
   readonly platform: NodeJS.Platform;
   readonly env: NodeJS.ProcessEnv;
   readonly engineState: () => EngineState;
-  readonly distro: () => Promise<string>;
+  /** Null when WSL names no distro for the engine. */
+  readonly distro: () => Promise<string | null>;
   readonly exists: (file: string) => boolean;
   readonly launch?: (launch: EditorLaunch) => Promise<string | null>;
   readonly log?: (message: string) => void;
@@ -169,9 +169,11 @@ export function createWindowsEditors(deps: {
     open: async (editorId, path, root) => {
       const editor = available().find((entry) => entry.install.id === editorId);
       if (editor === undefined) return "That editor is not available here.";
-      const plan = launchFor(editor, await deps.distro(), path, root);
+      const distro = await deps.distro().catch(() => null);
+      if (distro === null) return "WSL did not name the distro the engine runs in.";
+      const plan = launchFor(editor, distro, path, root);
       if (!plan.ok) return plan.reason;
-      deps.log?.(`board:editor ${JSON.stringify([plan.launch.command, ...plan.launch.args])}`);
+      deps.log?.(JSON.stringify([plan.launch.command, ...plan.launch.args]));
       return launch(plan.launch);
     },
   };

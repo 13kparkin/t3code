@@ -11,18 +11,17 @@ describe("editorMenu", () => {
     expect(ids(editorMenu(ENGINE, [], "zed"))).toEqual(["zed", "cursor", "vscode", "file-manager"]);
   });
 
-  it("Given a stored pick that is no longer available, when the menu is ordered, then the server's order is kept", () => {
-    expect(ids(editorMenu(ENGINE, [], "webstorm"))).toEqual([
-      "cursor",
-      "vscode",
-      "zed",
-      "file-manager",
-    ]);
-  });
-
-  it("Given no stored pick, when the menu is ordered, then the server's order is kept", () => {
-    expect(ids(editorMenu(ENGINE, [], null))).toEqual(["cursor", "vscode", "zed", "file-manager"]);
-  });
+  it.each(["webstorm", null])(
+    "Given a stored pick of %s that the menu does not offer, when the menu is ordered, then the server's order is kept",
+    (lastPick) => {
+      expect(ids(editorMenu(ENGINE, [], lastPick))).toEqual([
+        "cursor",
+        "vscode",
+        "zed",
+        "file-manager",
+      ]);
+    },
+  );
 
   it("Given no available editors, when the menu is ordered, then it is empty", () => {
     expect(editorMenu([], [], "zed")).toEqual([]);
