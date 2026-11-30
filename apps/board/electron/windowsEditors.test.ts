@@ -14,7 +14,6 @@ const ENV = {
   ProgramFiles: "C:\\Program Files",
   "ProgramFiles(x86)": "C:\\Program Files (x86)",
 };
-// The operator's PC: VS Code machine-wide, Zed per user.
 const OPERATOR_FILES = new Set([
   "C:\\Program Files\\Microsoft VS Code\\Code.exe",
   "C:\\Program Files\\Microsoft VS Code\\resources\\app\\out\\cli.js",

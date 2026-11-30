@@ -7,11 +7,8 @@ import type { EngineState } from "../src/connection/engineState";
 
 interface EditorInstall {
   readonly id: EditorId;
-  /** The folder under an install root. */
   readonly folder: string;
-  /** The executable, relative to that folder. */
   readonly exe: string;
-  /** VS Code's family opens WSL paths through Remote-WSL; the rest open the `\\wsl.localhost` path. */
   readonly opens: "vscode-remote" | "unc";
 }
 
@@ -118,7 +115,7 @@ export function launchFor(
 
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
-/** An engine in WSL on this PC: the service the app found, or a loopback URL, which WSL2 forwards into WSL. */
+/** Whether the engine is in WSL on this PC. A loopback URL counts, because WSL2 forwards Windows loopback into WSL. */
 export function isLocalWslEngine(platform: NodeJS.Platform, state: EngineState): boolean {
   return (
     platform === "win32" &&
@@ -155,7 +152,6 @@ export function createWindowsEditors(deps: {
   readonly platform: NodeJS.Platform;
   readonly env: NodeJS.ProcessEnv;
   readonly engineState: () => EngineState;
-  /** The distro the engine runs in, by name. */
   readonly distro: () => Promise<string>;
   readonly exists: (file: string) => boolean;
   readonly launch?: (launch: EditorLaunch) => Promise<string | null>;

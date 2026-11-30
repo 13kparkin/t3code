@@ -63,7 +63,7 @@ export interface BoardBridge {
   readonly listGitWorktrees: (projectRoot: string) => Promise<string | null>;
   /** Whether an `origin` branch holds a worktree's HEAD, or null when it cannot tell. */
   readonly headOnOrigin: (worktree: string) => Promise<boolean | null>;
-  /** The Windows editors the app opens engine paths in itself: those installed here when the engine is WSL on this PC. */
+  /** The Windows editors the app launches itself. Empty unless the engine is WSL on this PC. */
   readonly localEditors: () => Promise<ReadonlyArray<EditorId>>;
   /** Opens `path`, an engine path inside `root`, in a local editor. Null once it started, otherwise the reason. */
   readonly openLocalEditor: (

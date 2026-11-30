@@ -1,14 +1,14 @@
 import { EDITORS, type EditorId } from "@t3tools/contracts";
 
-/** An editor the menu offers, and who launches it: the engine, or the desktop app on this PC. */
+/** An editor the menu offers, and whether the engine or the desktop app on this PC launches it. */
 export interface MenuEditor {
   readonly id: EditorId;
   readonly via: "engine" | "local";
 }
 
 /**
- * The editors the menu lists: the engine's in its order, then the local ones it lacks, with the one
- * opened last moved first while it is still offered. An editor both offer stays the engine's.
+ * The editors the menu lists. The engine's come first in its order, then the local ones it lacks, and
+ * the one opened last moves first while it is still offered. An editor both offer stays the engine's.
  */
 export function editorMenu(
   engine: ReadonlyArray<EditorId>,
