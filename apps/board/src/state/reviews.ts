@@ -1,3 +1,4 @@
+import { getProviderSkillsForSlashMenu } from "@t3tools/client-runtime/providerSkills";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
@@ -7,11 +8,17 @@ import { isArchivedBoard } from "../domain/board";
 import {
   pickTemplate,
   type ReviewTemplate,
+  skillRows,
   templateFacts,
   withTemplate,
 } from "../domain/reviewTemplate";
 import { messageOrchestrator } from "../foryou/actions";
-import { retargetReviewTemplate, updateBoard, type ValidBoard } from "../store/boardFiles";
+import {
+  projectSkillNames,
+  retargetReviewTemplate,
+  updateBoard,
+  type ValidBoard,
+} from "../store/boardFiles";
 import { readingsFor, type UsageReading, usageCrossings } from "../usage/usageNotice";
 import { localState, localStateField } from "../store/localState";
 import { boardEngine, projectBoardsAtom } from "./boards";
@@ -21,6 +28,40 @@ import { engineProvidersAtom } from "./server";
 const reviewTemplates = localStateField("reviewTemplates");
 /** The templates the user built on the Reviews page. The saved list replaces the empty one on launch. */
 export const reviewTemplatesAtom = reviewTemplates.atom;
+
+const NO_SKILLS: ReadonlyArray<string> = [];
+
+/** The project's own skill names. The listing runs again each time the editor opens. */
+const projectSkillsAtom = Atom.family((cwd: string) =>
+  Atom.make((get): ReadonlyArray<string> => {
+    const environmentId = get(engineEnvironmentIdAtom);
+    if (environmentId !== null) {
+      // A failed listing leaves this project's skills out until the editor opens again.
+      projectSkillNames(boardEngine(get.registry, environmentId).files, cwd).then(
+        (names) => get.setSelf(names),
+        () => undefined,
+      );
+    }
+    return Option.getOrElse(get.self<ReadonlyArray<string>>(), () => NO_SKILLS);
+  }).pipe(Atom.withLabel(`project-skills:${cwd}`)),
+);
+
+/** The skills a template can use: the machine's Claude skills, and each open project's own. */
+export const templateSkillsAtom = Atom.make((get) => {
+  const machine = getProviderSkillsForSlashMenu(
+    get(engineProvidersAtom)
+      .filter((provider) => provider.driver === "claudeAgent")
+      .flatMap((provider) => provider.skills),
+    true,
+  ).map((skill) => skill.name);
+  const projects = get(environmentProjects.projectsAtom)
+    .filter((project) => project.archivedAt == null)
+    .map((project) => ({
+      title: project.title,
+      names: get(projectSkillsAtom(project.workspaceRoot)),
+    }));
+  return skillRows(machine, projects);
+}).pipe(Atom.withLabel("template-skills"));
 
 export const saveReviewTemplates = (
   registry: AtomRegistry.AtomRegistry,

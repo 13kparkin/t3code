@@ -1,6 +1,8 @@
+import { useAtomValue } from "@effect/atom-react";
 import { type FormEvent, useState } from "react";
 
-import { EVERY_TICKET, type ReviewTemplate } from "../domain/reviewTemplate";
+import { EVERY_TICKET, projectSkillsOf, type ReviewTemplate } from "../domain/reviewTemplate";
+import { templateSkillsAtom } from "../state/reviews";
 import { buttonClass } from "./controls/buttonClass";
 import { fieldClass } from "./controls/fieldClass";
 import { Select } from "./controls/Select";
@@ -19,12 +21,11 @@ const marksOf = (template: ReviewTemplate) =>
     ...template.authorChecks.map((skill): [string, Mark] => [skill, "check"]),
   ]);
 
-/** A name and the skills of the board's Claude instance, each marked as an author check or a reviewer lane. A copied or edited template starts with its own marks. */
+/** A name and the skills of the machine and of each project, each marked as an author check or a reviewer lane. A copied or edited template starts with its own marks. */
 export function TemplateEditor({
   start,
   inPlace,
   taken,
-  skills,
   onSave,
   onCancel,
 }: {
@@ -32,7 +33,6 @@ export function TemplateEditor({
   /** True when saving replaces `start`, so the name starts as its own. */
   inPlace: boolean;
   taken: ReadonlyArray<string>;
-  skills: ReadonlyArray<string>;
   onSave: (template: ReviewTemplate) => void;
   onCancel: () => void;
 }) {
@@ -42,8 +42,10 @@ export function TemplateEditor({
   const [query, setQuery] = useState("");
   const [marks, setMarks] = useState(start === null ? new Map<string, Mark>() : marksOf(start));
   const [error, setError] = useState<string | null>(null);
-  const rows = [...new Set([...skills, ...marks.keys()])].filter((skill) =>
-    skill.toLowerCase().includes(query.trim().toLowerCase()),
+  const skills = useAtomValue(templateSkillsAtom);
+  const projectsOf = new Map(skills.map((skill) => [skill.name, skill.projects.join(", ")]));
+  const rows = [...new Set([...skills.map((skill) => skill.name), ...marks.keys()])].filter(
+    (skill) => skill.toLowerCase().includes(query.trim().toLowerCase()),
   );
 
   const submit = (event: FormEvent) => {
@@ -55,6 +57,7 @@ export function TemplateEditor({
     else if (taken.includes(trimmed)) setError(`A template named ${trimmed} already exists.`);
     else if (picked("check").length + picked("lane").length === 0) setError("Pick a skill.");
     else {
+      const projectSkills = projectSkillsOf([...picked("check"), ...picked("lane")], skills, start);
       onSave({
         name: trimmed,
         authorChecks: picked("check"),
@@ -62,6 +65,7 @@ export function TemplateEditor({
           (skill) =>
             start?.lanes.find((lane) => lane.skill === skill) ?? { skill, runsWhen: EVERY_TICKET },
         ),
+        ...(projectSkills.length > 0 ? { projectSkills } : {}),
       });
     }
   };
@@ -86,7 +90,12 @@ export function TemplateEditor({
       <ul aria-label="Skills" className="flex max-h-72 flex-col gap-1 overflow-y-auto">
         {rows.map((skill) => (
           <li key={skill} className="flex items-center justify-between gap-4">
-            <span className="min-w-0 truncate font-mono text-[12px]">{skill}</span>
+            <span className="flex min-w-0 items-baseline gap-2">
+              <span className="truncate font-mono text-[12px]">{skill}</span>
+              {projectsOf.get(skill) && (
+                <span className="truncate text-xs text-faint">{projectsOf.get(skill)}</span>
+              )}
+            </span>
             <Select
               label={`Use of ${skill}`}
               value={marks.get(skill) ?? "none"}

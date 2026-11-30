@@ -125,7 +125,7 @@ export function SettingsScreen({
           ) : page === "automations" ? (
             <AutomationsPage environmentId={environmentId} />
           ) : page === "reviews" ? (
-            <ReviewsPage environmentId={environmentId} />
+            <ReviewsPage />
           ) : page === "roles" ? (
             <RolesPage environmentId={environmentId} />
           ) : page === "phone" ? (

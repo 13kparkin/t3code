@@ -61,6 +61,22 @@ async function listFolders(files: ProjectFiles, cwd: string) {
   };
 }
 
+// Claude's own naming rule, which also keeps a folder name from adding text to the board facts.
+const SKILL_NAME = /^[\w-]{1,64}$/;
+
+/** The skills in a project's `.claude/skills` and `.agents/skills`, each a folder that holds a `SKILL.md`. */
+export async function projectSkillNames(files: ProjectFiles, cwd: string) {
+  const names: string[] = [];
+  for (const folder of [".claude/skills", ".agents/skills"]) {
+    for (const { path, kind } of (await files.list(cwd, folder)) ?? []) {
+      if (kind !== "directory" || !SKILL_NAME.test(baseName(path))) continue;
+      const entries = (await files.list(cwd, path)) ?? [];
+      if (entries.some((entry) => entry.path === `${path}/SKILL.md`)) names.push(baseName(path));
+    }
+  }
+  return names;
+}
+
 async function seedStoreFiles(files: ProjectFiles, cwd: string, folder: string) {
   for (const [name, contents] of Object.entries(STORE_FILES)) {
     const path = `${BOARDS_DIR}/${folder}/${name}`;

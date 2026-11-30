@@ -12,6 +12,8 @@ export const ReviewTemplate = Schema.Struct({
   name: Text,
   authorChecks: Schema.Array(Text),
   lanes: Schema.Array(Lane),
+  /** The names in `authorChecks` and `lanes` that each board finds in its own project's folder. */
+  projectSkills: Schema.optionalKey(Schema.Array(Text)),
 });
 export type ReviewTemplate = typeof ReviewTemplate.Type;
 
@@ -60,20 +62,62 @@ export const withTemplate = (
     ? [...custom, next]
     : custom.map((template) => (template.name === editing ? next : template));
 
-const skills = (names: ReadonlyArray<string>) =>
-  names.length === 0 ? "none" : names.map((name) => `\`${name}\``).join(", ");
+/** A skill the editor offers, with the projects whose folders hold it. No projects means a machine skill. */
+export interface SkillRow {
+  readonly name: string;
+  readonly projects: ReadonlyArray<string>;
+}
+
+/** One row per name, sorted. A machine skill wins over a project skill of the same name, as in Claude Code. */
+export function skillRows(
+  machine: ReadonlyArray<string>,
+  projects: ReadonlyArray<{ readonly title: string; readonly names: ReadonlyArray<string> }>,
+): ReadonlyArray<SkillRow> {
+  const global = new Set(machine);
+  const holders = new Map<string, string[]>(machine.map((name) => [name, []]));
+  for (const { title, names } of projects) {
+    for (const name of new Set(names)) {
+      if (global.has(name)) continue;
+      holders.set(name, [...(holders.get(name) ?? []), title]);
+    }
+  }
+  return [...holders]
+    .map(([name, titles]) => ({ name, projects: titles }))
+    .toSorted((left, right) => left.name.localeCompare(right.name));
+}
+
+/** The picked names that are project skills. A name no row lists keeps the mark `start` saved it with. */
+export function projectSkillsOf(
+  picked: ReadonlyArray<string>,
+  rows: ReadonlyArray<SkillRow>,
+  start: ReviewTemplate | null,
+): ReadonlyArray<string> {
+  const projects = new Map(rows.map((row) => [row.name, row.projects]));
+  return picked.filter((name) => {
+    const holders = projects.get(name);
+    return holders === undefined
+      ? start?.projectSkills?.includes(name) === true
+      : holders.length > 0;
+  });
+}
+
+const skills = (template: ReviewTemplate, names: ReadonlyArray<string>) =>
+  names.length === 0 ? "none" : names.map((name) => skillName(template, name)).join(", ");
+
+const skillName = (template: ReviewTemplate, name: string) =>
+  template.projectSkills?.includes(name) ? `\`${name}\` (project skill)` : `\`${name}\``;
 
 /** The template as the board facts and the change message state it. */
 export function templateFacts(template: ReviewTemplate): string {
   return [
     `- The review template is \`${template.name}\`. Run it on every ticket, with the review-loop skill's rules.`,
-    `  - Author checks, which the builder runs before it reports code-ready: ${skills(template.authorChecks)}.`,
+    `  - Author checks, which the builder runs before it reports code-ready: ${skills(template, template.authorChecks)}.`,
     "  - Reviewer lanes, which you start after it, each as its own child:",
     ...(template.lanes.length === 0
       ? ["    - none."]
       : template.lanes.map(
           (lane) =>
-            `    - \`${lane.skill}\`${lane.mode === undefined ? "" : ` in ${lane.mode}`}: ${lane.runsWhen}.`,
+            `    - ${skillName(template, lane.skill)}${lane.mode === undefined ? "" : ` in ${lane.mode}`}: ${lane.runsWhen}.`,
         )),
   ].join("\n");
 }

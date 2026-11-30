@@ -1,6 +1,4 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { getProviderSkillsForSlashMenu } from "@t3tools/client-runtime/providerSkills";
-import type { EnvironmentId } from "@t3tools/contracts";
 import { useContext, useState } from "react";
 
 import {
@@ -10,7 +8,6 @@ import {
   withTemplate,
 } from "../domain/reviewTemplate";
 import { editReviewTemplate, reviewTemplatesAtom, saveReviewTemplates } from "../state/reviews";
-import { serverEnvironment } from "../state/server";
 import { buttonClass } from "./controls/buttonClass";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
@@ -20,18 +17,9 @@ const summary = (template: ReviewTemplate) =>
   `Author checks: ${template.authorChecks.join(", ") || "none"}. Lanes: ${template.lanes.map((lane) => lane.skill).join(", ") || "none"}.`;
 
 /** The review templates: the system one, and the ones built here, which each board can pick from its orchestrator card. */
-export function ReviewsPage({ environmentId }: { environmentId: EnvironmentId }) {
+export function ReviewsPage() {
   const registry = useContext(RegistryContext);
   const custom = useAtomValue(reviewTemplatesAtom);
-  const providers = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.providers;
-  const skills = getProviderSkillsForSlashMenu(
-    (providers ?? [])
-      .filter((provider) => provider.driver === "claudeAgent")
-      .flatMap((provider) => provider.skills),
-    true,
-  )
-    .map((skill) => skill.name)
-    .toSorted();
   const [editing, setEditing] = useState<{
     readonly start: ReviewTemplate | null;
     readonly inPlace: boolean;
@@ -115,7 +103,6 @@ export function ReviewsPage({ environmentId }: { environmentId: EnvironmentId })
             start={editing.start}
             inPlace={editing.inPlace}
             taken={takenNames(custom, replaces)}
-            skills={skills}
             onSave={save}
             onCancel={() => setEditing(null)}
           />
