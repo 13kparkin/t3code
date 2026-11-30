@@ -8,6 +8,7 @@ An eval checks the text a board's orchestrator and agents see: the rules in `src
 | [board-claims](board-claims/)           | Whether a board folder's merge cards, merged tickets, and stage moves are backed by its own records.                                 | None                |
 | [board-transcripts](board-transcripts/) | Whether a saved agent thread backs its report's claims, ends with the report, and never sleeps, prints a token, or kills by pattern. | None                |
 | [board-lanes](board-lanes/)             | Whether each reviewer lane, with its real role file and skill, catches a planted defect and stays quiet on a clean diff.             | Claude, local login |
+| [board-skip](board-skip/)               | Whether the orchestrator skips a project skill the board's project lacks, one exact line each, and keeps reviewing without asking.   | Claude, local login |
 
 ## Run an eval
 
