@@ -31,6 +31,9 @@ const bridge: BoardBridge = {
   listAgentSkills: (projectRoot) => ipcRenderer.invoke("board:list-agent-skills", projectRoot),
   listGitWorktrees: (projectRoot) => ipcRenderer.invoke("board:list-git-worktrees", projectRoot),
   headOnOrigin: (worktree) => ipcRenderer.invoke("board:head-on-origin", worktree),
+  localEditors: () => ipcRenderer.invoke("board:local-editors"),
+  openLocalEditor: (editor, path, root) =>
+    ipcRenderer.invoke("board:open-local-editor", editor, path, root),
   migrateLegacyEvidence: (artifactsDir, worktrees) =>
     ipcRenderer.invoke("board:migrate-legacy-evidence", artifactsDir, worktrees),
   browser: {
