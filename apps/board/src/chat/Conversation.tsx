@@ -88,7 +88,6 @@ export function Conversation({
   );
   const dock = useAtomValue(dockSlotAtom);
   const panel = useAtomValue(panelAtom);
-  // A free agent's box always sits under its own thread, in its card or the agent panel.
   const threadShown = chat.kind === "agent" || (panel.open && panel.tab === "chat");
   // The composer renders once into this node, which moves between the dock and the panel, so a
   // move keeps its draft (the reverse-portal pattern, github.com/httptoolkit/react-reverse-portal).
