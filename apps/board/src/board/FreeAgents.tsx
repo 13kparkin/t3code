@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { type MouseEvent, useMemo } from "react";
 
 import type { FreeAgent } from "../domain/board";
@@ -15,7 +15,7 @@ import { useAutoStop } from "./useAutoStop";
  * environment's shell snapshot, which changes with every thread in every project.
  */
 export function FreeAgents({
-  environmentId,
+  project,
   model,
   all,
   shown,
@@ -25,7 +25,7 @@ export function FreeAgents({
   onMove,
   onMenu,
 }: {
-  environmentId: EnvironmentId;
+  project: EnvironmentProject;
   /** Every ticket's and ticketless agent, archived or not. */
   model: BoardModel;
   /** Every free agent, done or archived too. */
@@ -39,6 +39,7 @@ export function FreeAgents({
   onMove: (agent: FreeAgent) => void;
   onMenu: (event: MouseEvent, threadId: string) => void;
 }) {
+  const { environmentId } = project;
   const driverOf = useDriverOf();
   const shells = useAtomValue(environmentSnapshotAtom(environmentId))?.threads;
   const views = useMemo(() => {
@@ -56,7 +57,7 @@ export function FreeAgents({
     return (
       <FreeAgentCard
         key={agent.threadId}
-        environmentId={environmentId}
+        project={project}
         agent={agent}
         status={ticketStatus(view === undefined ? [] : [view], now)}
         place={place}

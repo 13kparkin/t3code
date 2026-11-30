@@ -1,5 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import { ThreadId } from "@t3tools/contracts";
 import { X } from "lucide-react";
 import { useContext } from "react";
 
@@ -8,14 +9,15 @@ import type { FreeAgent } from "../domain/board";
 import { iconButton } from "../browser/styles";
 import { agentPanelAtom, closeAgentPanel } from "./agentPanel";
 import { allAgents, type BoardModel } from "../state/boardModel";
+import { Conversation } from "../chat/Conversation";
 import { AgentLog } from "./AgentLog";
 
 export function AgentPanel({
-  environmentId,
+  project,
   model,
   freeAgents,
 }: {
-  environmentId: EnvironmentId;
+  project: EnvironmentProject;
   model: BoardModel;
   /** The board's free agents, which the orchestrator's family does not hold. */
   freeAgents: ReadonlyArray<FreeAgent>;
@@ -56,13 +58,18 @@ export function AgentPanel({
         </button>
       </header>
       {free ? (
-        <AgentLog key={threadId} environmentId={environmentId} threadId={threadId} role="Agent" />
+        <Conversation
+          key={threadId}
+          project={project}
+          chat={{ kind: "agent" }}
+          threadId={ThreadId.make(threadId)}
+        />
       ) : agent === undefined ? (
         <p className="px-3 py-3 text-faint">This agent is no longer on the board</p>
       ) : (
         <AgentLog
           key={agent.threadId}
-          environmentId={environmentId}
+          environmentId={project.environmentId}
           threadId={agent.threadId}
           role={agent.role}
         />

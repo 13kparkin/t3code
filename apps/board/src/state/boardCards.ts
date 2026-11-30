@@ -4,7 +4,8 @@ import { CommandId } from "@t3tools/contracts";
 import type { AtomRegistry } from "effect/reactivity";
 
 import type { Board, CallEvent, CardState, FreeAgent } from "../domain/board";
-import { defaultPick, modelSelectionOf, pickableInstances } from "../providers/providers";
+import type { PickerValue } from "../domain/picker";
+import { modelSelectionOf, orchestratorPreset, pickableInstances } from "../providers/providers";
 import {
   changeCardState,
   placeFreeAgent,
@@ -101,18 +102,19 @@ export const markRecorded = (
   );
 
 /**
- * Starts an agent the user talks to directly, on the default pick's plain instance so no
- * orchestrator rules reach it, and places its card at the canvas point.
+ * Starts an agent the user talks to directly, on the Settings default's plain instance so no
+ * orchestrator rules reach it, and places its card at the canvas point. Its card picks later models.
  */
 export const startFreeAgent = (
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
   listed: ValidBoard,
   at: { readonly x: number; readonly y: number },
+  saved: PickerValue | null,
 ) =>
   changeBoardFile(registry, project, async (files) => {
     const instances = pickableInstances(registry.get(engineProvidersAtom));
-    const modelSelection = modelSelectionOf(instances, defaultPick(instances).value);
+    const modelSelection = modelSelectionOf(instances, orchestratorPreset(instances, saved).value);
     if (modelSelection === null) throw new Error("No provider can start an agent.");
     const { threadId } = await boardEngine(registry, project.environmentId).run(
       runAtomCommand(

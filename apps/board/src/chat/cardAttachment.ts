@@ -4,6 +4,7 @@ import { type CallNotes, callNotesMarkdown } from "../domain/callNotes";
 import { STAGE_LABEL, type Ticket } from "../domain/ticket";
 import type { AgentView } from "../state/boardModel";
 import { freeAgentLabel } from "../state/cardStates";
+import type { ChatSubject } from "./chatSubject";
 
 const DROP_ATTRIBUTE = "data-composer-drop";
 const ATTACH_EVENT = "board:attach-card";
@@ -83,14 +84,14 @@ export const dropOnComposer = (clientX: number, clientY: number, file: File): bo
   attach(document.elementFromPoint(clientX, clientY)?.closest(`[${DROP_ATTRIBUTE}]`), file);
 
 export const sendToComposer = (file: File): boolean =>
-  attach(document.querySelector(`[${DROP_ATTRIBUTE}]`), file);
+  attach(document.querySelector(`[${DROP_ATTRIBUTE}="orchestrator"]`), file);
 
 export const sendToChatError = (failed: boolean, orchestratorThreadId: string | null) =>
   failed && orchestratorThreadId === null
     ? "Start this board's orchestrator to send a card to chat."
     : null;
 
-export function useComposerDrop(addFiles: (files: File[]) => void) {
+export function useComposerDrop(addFiles: (files: File[]) => void, kind: ChatSubject["kind"]) {
   const ref = useRef<HTMLFormElement | null>(null);
   const add = (files: File[]) => {
     performance.mark("board:attach-drop");
@@ -108,7 +109,7 @@ export function useComposerDrop(addFiles: (files: File[]) => void) {
   }, []);
   return {
     ref,
-    [DROP_ATTRIBUTE]: "",
+    [DROP_ATTRIBUTE]: kind,
     onDragOver: (event: DragEvent) => {
       if (event.dataTransfer.types.includes("Files")) event.preventDefault();
     },

@@ -29,7 +29,7 @@ export function DefaultOrchestratorSection() {
         title="New orchestrators"
         description={[
           preset.reason ??
-            `A new board or Start orchestrator preselects this. You can change it there before it starts. Built-in default: Claude Code on ${DEFAULT_ORCHESTRATOR.model}.`,
+            `A new board, Start orchestrator, or Start agent on the canvas preselects this. You can change it there before the first turn. Built-in default: Claude Code on ${DEFAULT_ORCHESTRATOR.model}.`,
           asks ? asksNote(picked.driver) : null,
         ]
           .filter((line) => line !== null)

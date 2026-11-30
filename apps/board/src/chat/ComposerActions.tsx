@@ -17,7 +17,8 @@ export function ComposerActions({
   stopping: boolean;
   canSend: boolean;
   onAttach: (added: File[]) => void;
-  onToggleThread: () => void;
+  /** Null for a free agent, whose thread always shows. */
+  onToggleThread: (() => void) | null;
   onStop: () => void;
 }) {
   return (
@@ -41,15 +42,17 @@ export function ComposerActions({
       >
         <Paperclip className="size-3.5" />
       </button>
-      <button
-        type="button"
-        aria-label={threadShown ? "Hide the chat thread" : "Show the chat thread"}
-        aria-pressed={threadShown}
-        onClick={onToggleThread}
-        className={`${ROUND_BUTTON} hover:bg-hover hover:text-fg ${threadShown ? "text-fg" : "text-muted"}`}
-      >
-        <MessagesSquare className="size-3.5" />
-      </button>
+      {onToggleThread !== null && (
+        <button
+          type="button"
+          aria-label={threadShown ? "Hide the chat thread" : "Show the chat thread"}
+          aria-pressed={threadShown}
+          onClick={onToggleThread}
+          className={`${ROUND_BUTTON} hover:bg-hover hover:text-fg ${threadShown ? "text-fg" : "text-muted"}`}
+        >
+          <MessagesSquare className="size-3.5" />
+        </button>
+      )}
       {stopping ? (
         <button
           type="button"
