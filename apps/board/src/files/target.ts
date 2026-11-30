@@ -48,11 +48,13 @@ export function explorerRoot(
   pick: RootPick | null,
   ticketKey: string | null,
 ): FilesRoot | undefined {
+  const picked = roots.find((root) => root.cwd === pick?.cwd);
+  // A pick from another board holds that board's ticket key, which can match a ticket here.
   const ticketRoot =
-    ticketKey === null || ticketKey === pick?.ticketKey
+    ticketKey === null || (picked !== undefined && ticketKey === pick?.ticketKey)
       ? undefined
       : roots.find((root) => root.ticketKey === ticketKey);
-  return ticketRoot ?? roots.find((root) => root.cwd === pick?.cwd) ?? roots[0];
+  return ticketRoot ?? picked ?? roots[0];
 }
 
 /** A folder as the engine takes it, without a trailing slash, which is what a root's `cwd` is. */

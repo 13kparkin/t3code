@@ -47,6 +47,12 @@ describe("explorerRoot", () => {
       "/work/trees/t-1",
     ],
     ["the picked root is gone", { cwd: "/gone", ticketKey: null }, null, "/work/demo"],
+    [
+      "another board's pick has the chosen ticket's key",
+      { cwd: "/gone", ticketKey: "T-1" },
+      "T-1",
+      "/work/trees/t-1",
+    ],
   ])("Given %s, then the explorer shows the right root", (_, pick, ticketKey, cwd) => {
     expect(explorerRoot(roots, pick, ticketKey)?.cwd).toBe(cwd);
   });
