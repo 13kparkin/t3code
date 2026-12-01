@@ -44,6 +44,24 @@ export const callNotesRequestsAtom = Atom.make<Readonly<Record<string, NotesRequ
 /** A project call's first share to each board has the call's id, so a request is keyed by its board too. `_project` is the routing request. */
 export const notesRequestKey = (folder: string, id: string) => `${folder}:${id}`;
 
+/** Runs one request under `key`, once at a time, and keeps its outcome. */
+async function track(
+  registry: AtomRegistry.AtomRegistry,
+  key: string,
+  run: () => Promise<NotesRequest>,
+) {
+  if (registry.get(callNotesRequestsAtom)[key]?.status === "sending") return;
+  const set = (request: NotesRequest) =>
+    registry.update(callNotesRequestsAtom, (all) => ({ ...all, [key]: request }));
+  set({ status: "sending" });
+  set(
+    await run().catch((cause): NotesRequest => ({ status: "failed", message: errorText(cause) })),
+  );
+}
+
+const outcome = (failure: string | null): NotesRequest =>
+  failure === null ? { status: "sent" } : { status: "failed", message: failure };
+
 export type CallProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
 
 /** Sends `folder`'s orchestrator `Call notes:`. With `notes`, it first writes that `notes.json` if absent, so the orchestrator files it without an agent. */
@@ -55,41 +73,28 @@ export async function requestCallNotes(
   transcript: string,
   notes?: CallNotes,
 ) {
-  const key = notesRequestKey(folder, call.id);
-  if (registry.get(callNotesRequestsAtom)[key]?.status === "sending") return;
-  const set = (request: NotesRequest) =>
-    registry.update(callNotesRequestsAtom, (all) => ({ ...all, [key]: request }));
-  set({ status: "sending" });
   const { files } = boardEngine(registry, project.environmentId);
   const path = `${BOARDS_DIR}/${folder}/${callNotesPath(call.id)}`;
-  try {
+  return track(registry, notesRequestKey(folder, call.id), async () => {
     if (notes !== undefined && (await files.read(project.workspaceRoot, path)) === null) {
       await files.write(project.workspaceRoot, path, `${JSON.stringify(notes, null, 2)}\n`);
     }
     // Read fresh, since the orchestrator may have started while the transcript was written.
     const { orchestratorThreadId } = await readBoard(files, project.workspaceRoot, folder);
     if (orchestratorThreadId === null) {
-      return set({
-        status: "failed",
-        message: "Start this board's orchestrator, then press Write call notes.",
-      });
+      return outcome("Start this board's orchestrator, then press Write call notes.");
     }
-    const failure = await messageOrchestrator(
-      registry,
-      project.environmentId,
-      orchestratorThreadId,
-      async () =>
+    return outcome(
+      await messageOrchestrator(registry, project.environmentId, orchestratorThreadId, async () =>
         callNotesMessage({
           callId: call.id,
           title: call.title,
           transcript,
           notes: `${project.workspaceRoot}/${path}`,
         }),
+      ),
     );
-    set(failure === null ? { status: "sent" } : { status: "failed", message: failure });
-  } catch (cause) {
-    set({ status: "failed", message: errorText(cause) });
-  }
+  });
 }
 
 const unarchivedBoards = async (files: ProjectFiles, cwd: string) =>
@@ -97,7 +102,7 @@ const unarchivedBoards = async (files: ProjectFiles, cwd: string) =>
     (listed): listed is ValidBoard => listed.ok && !listed.board.archived,
   );
 
-const setShares = (
+const changeCall = (
   registry: AtomRegistry.AtomRegistry,
   project: CallProject,
   callId: string,
@@ -118,43 +123,34 @@ export async function requestCallRouting(
   project: CallProject,
   call: Pick<CallEvent, "id" | "title">,
 ) {
-  const key = notesRequestKey(PROJECT_DIR, call.id);
-  if (registry.get(callNotesRequestsAtom)[key]?.status === "sending") return;
-  const set = (request: NotesRequest) =>
-    registry.update(callNotesRequestsAtom, (all) => ({ ...all, [key]: request }));
-  set({ status: "sending" });
-  try {
+  return track(registry, notesRequestKey(PROJECT_DIR, call.id), async () => {
     const boards = await unarchivedBoards(
       boardEngine(registry, project.environmentId).files,
       project.workspaceRoot,
     );
     const host = boards.find((listed) => listed.board.orchestratorThreadId !== null);
     if (host?.board.orchestratorThreadId == null) {
-      return set({
-        status: "failed",
-        message: "Start an orchestrator on any board in this project, then press Route notes.",
-      });
+      return outcome("Start an orchestrator on any board in this project, then press Route notes.");
     }
-    await setShares(registry, project, call.id, (saved) => ({
+    await changeCall(registry, project, call.id, (saved) => ({
       ...saved,
       routing: { host: host.folder, askedAt: new Date().toISOString() },
     }));
-    const failure = await messageOrchestrator(
-      registry,
-      project.environmentId,
-      host.board.orchestratorThreadId,
-      async () =>
-        callRoutingMessage({
-          callId: call.id,
-          title: call.title,
-          workspaceRoot: project.workspaceRoot,
-          boards: boards.map((listed) => ({ folder: listed.folder, name: listed.board.name })),
-        }),
+    return outcome(
+      await messageOrchestrator(
+        registry,
+        project.environmentId,
+        host.board.orchestratorThreadId,
+        async () =>
+          callRoutingMessage({
+            callId: call.id,
+            title: call.title,
+            workspaceRoot: project.workspaceRoot,
+            boards: boards.map((listed) => ({ folder: listed.folder, name: listed.board.name })),
+          }),
+      ),
     );
-    set(failure === null ? { status: "sent" } : { status: "failed", message: failure });
-  } catch (cause) {
-    set({ status: "failed", message: errorText(cause) });
-  }
+  });
 }
 
 /** Writes one share's `notes.json` if absent and sends its board `Call notes:`. A resend is safe: the brief skips the agent and the `-filed` id stops a second filing. */
@@ -190,7 +186,7 @@ export async function routeCall(
     boards.map((listed) => listed.folder),
   );
   const at = new Date().toISOString();
-  const store = await setShares(registry, project, call.id, (saved) =>
+  const store = await changeCall(registry, project, call.id, (saved) =>
     saved.shares !== undefined
       ? saved
       : { ...saved, shares: plan.shares.map((share) => ({ ...share, id: call.id, at })) },
@@ -212,7 +208,7 @@ export async function sendItems(
 ): Promise<string | null> {
   const share: Share = { id: newId(), board, items, at: new Date().toISOString() };
   try {
-    await setShares(registry, project, call.id, (saved) => ({
+    await changeCall(registry, project, call.id, (saved) => ({
       ...saved,
       shares: [...(saved.shares ?? []), share],
     }));

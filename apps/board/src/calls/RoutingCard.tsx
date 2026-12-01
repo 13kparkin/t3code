@@ -9,6 +9,8 @@ import {
   PROJECT_DIR,
   type ProjectCall,
   type ProjectCallNotes,
+  itemBoards,
+  refKey,
   routedItems,
   sendTargets,
 } from "../domain/projectCalls";
@@ -100,7 +102,7 @@ export function RoutingCard({
 
   const routed = notes.notes;
   const shares = call.shares;
-  const items = routedItems(routed, shares);
+  const current = itemBoards(shares);
   const openSendTo = async (
     event: MouseEvent<HTMLButtonElement>,
     item: ItemRef,
@@ -143,7 +145,7 @@ export function RoutingCard({
     </button>
   );
   const itemRow = (item: ItemRef, board: string | null, here: string | null) => (
-    <li key={`${item.list}:${item.index}`} className="flex items-start gap-1">
+    <li key={refKey(item)} className="flex items-start gap-1">
       <span className="min-w-0 flex-1 break-words">{label(routed, item)}</span>
       {board === here ? (
         sendTo(item, board)
@@ -154,7 +156,7 @@ export function RoutingCard({
       )}
     </li>
   );
-  const unrouted = items.filter((entry) => entry.board === null);
+  const unrouted = routedItems(routed, shares).filter((entry) => entry.board === null);
   return (
     <div data-testid="routing-card" className="flex flex-col gap-1.5 text-[11px]">
       <p className="font-semibold text-muted">Routing</p>
@@ -170,14 +172,7 @@ export function RoutingCard({
           notes={routed}
           name={nameOf(share.board)}
         >
-          {share.items.map((item) =>
-            itemRow(
-              item,
-              items.find((entry) => entry.ref.list === item.list && entry.ref.index === item.index)
-                ?.board ?? null,
-              share.board,
-            ),
-          )}
+          {share.items.map((item) => itemRow(item, current.get(refKey(item)) ?? null, share.board))}
         </ShareRow>
       ))}
       {unrouted.length > 0 && (

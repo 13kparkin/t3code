@@ -131,7 +131,7 @@ export function parseProjectCallNotes(text: string): Result.Result<ProjectCallNo
   return parsed;
 }
 
-const refKey = (item: ItemRef) => `${item.list}:${item.index}`;
+export const refKey = (item: ItemRef) => `${item.list}:${item.index}`;
 
 /**
  * The first route: each listed board's items, in board order, and the items that name no board or
