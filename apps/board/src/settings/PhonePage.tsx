@@ -39,6 +39,7 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
   // The link stays in this page's memory only: never logged, stored, or written to a board file.
   const [created, setCreated] = useState<{
     id: string;
+    baseUrl: string;
     url: string;
     expiresAt: number;
     route: PairingRoute;
@@ -46,8 +47,11 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
   const [pairing, setPairing] = useState<PairingRoute | null>(null);
   const [revoking, setRevoking] = useState<AuthSessionId | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  // The engine drops the link from the snapshot once a phone uses it.
-  const live = created !== null && snapshot?.pairingLinks.some((link) => link.id === created.id);
+  // The engine drops the link once a phone uses it, and a local link dies with the address it was made on.
+  const live =
+    created !== null &&
+    snapshot?.pairingLinks.some((link) => link.id === created.id) &&
+    (created.route === "anywhere" || endpoint?.httpBaseUrl === created.baseUrl);
   const phones = snapshot?.clientSessions.filter(isPhone) ?? [];
 
   const pair = async (route: PairingRoute) => {
@@ -91,6 +95,7 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
       }
       setCreated({
         id: result.value.id,
+        baseUrl,
         url: phonePairingUrl(baseUrl, result.value.credential),
         expiresAt: DateTime.toEpochMillis(result.value.expiresAt),
         route,
@@ -115,9 +120,7 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
     pairing === route ? "Creating…" : live && created.route === route ? "New link" : idle;
   const linkFor = (route: PairingRoute) =>
     live &&
-    created.route === route &&
-    // A local link dies with the address it was made on.
-    (route === "anywhere" || endpoint !== undefined) && (
+    created.route === route && (
       <PairingLink
         key={created.id}
         url={created.url}
