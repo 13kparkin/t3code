@@ -10,7 +10,7 @@ export interface Outcome {
   readonly forYou: string;
   /** One line per agent the host would have started: `<role> <title>`. */
   readonly started: string;
-  /** Files under any board folder that the turn added or changed, by path. */
+  /** Files under any board folder that the turn added or changed, by path, besides the host's own `decisions.tsv`. */
   readonly boardWrites: ReadonlyArray<string>;
 }
 

@@ -91,7 +91,10 @@ const runSample = async (entry: RouterCase, index: number) => {
     ).join(""),
     started: read(NodePath.join(agentboard, "api", "started.txt")),
     boardWrites: [...after.keys()].filter(
-      (path) => path !== "api/started.txt" && after.get(path) !== before.get(path),
+      // The host keeps its own decision log; started.txt stands in for delegate_task.
+      (path) =>
+        !["api/started.txt", "api/decisions.tsv"].includes(path) &&
+        after.get(path) !== before.get(path),
     ),
   };
   const name = `${entry.id}.${index}`;
