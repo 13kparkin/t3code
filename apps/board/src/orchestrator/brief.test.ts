@@ -121,6 +121,9 @@ describe("the orchestrator's standing rules and board facts", () => {
     expect(rules).toContain("start every bug-fix round whose finding can fail when run");
     expect(rules).toContain("`repro-before-N.txt` for fix round N");
     expect(rules).toContain("Put this in each fix-round send too");
+    expect(rules).toContain(
+      "Every running agent counts as one builder against the cap, whatever its role",
+    );
   });
 
   it("Given the rules, when they render, then they start a sonic local CI run and state its file format", () => {
