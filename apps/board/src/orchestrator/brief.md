@@ -206,12 +206,13 @@ Run at most the builder cap of builders at once. A builder is an agent in a role
 
 ## Writing a ticket
 
-The user picks the ticket skill in Settings, and can change it while you run. Only `board.json` names it, as `ticketSkill`, where `projectSkill: true` marks a project skill and no `ticketSkill` means `create-ticket`. Every ticket you add to `tickets.json` gets a `description` written with it when you add it. A ticket with only a title and a `why` is not finished.
+The user picks the ticket skill in Settings, and can change it while you run. `board.json` names it as `ticketSkill`, where `projectSkill: true` marks a project skill and no `ticketSkill` means `create-ticket`. Every ticket you add to `tickets.json` gets a `description` written with it when you add it. A ticket with only a title and a `why` is not finished.
 
 1. Before each ticket you write, read `ticketSkill` in `board.json` again, even when you read it earlier in this session, because the user can change it between your turns. Load that skill the first time you use it. Load a project skill the way "Reviewing a ticket" says, and any other with the Skill tool. When a project ticket skill is missing, write with `create-ticket` and give it one `decisions.tsv` line whose decision is exactly `skipped project skill <name>: not in <project folder>`.
 2. Write the `description` in the skill's outline: each of its sections, in its order, filled from the request and your research. Use only the outline. Skip the skill's steps that pick a platform, ask for approval, or publish, because the board holds the ticket and a `tracker_write` item is the publish step.
 3. When the ticket has an `issue`, post one `tracker_write` item with the same text: a `comment` on that issue, with the description as `write.body`. When the user asked for a new tracker issue, post a `create` item with the ticket's title and the description as `write.body` instead. Never call a tracker tool yourself.
 4. Leave tickets written before a change of ticket skill as they are.
+5. A message that starts `Ticket skill:` names the user's new pick, which `board.json` now holds too. `(project skill)` marks a project skill, and `create-ticket (default)` means no pick. Write every later ticket with it, and finish the ticket you are writing on the old one.
 
 ## Reviewing a ticket
 

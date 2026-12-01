@@ -12,7 +12,7 @@ import {
   templateFacts,
   withTemplate,
 } from "../domain/reviewTemplate";
-import type { TicketSkill } from "../domain/ticketSkill";
+import { DEFAULT_TICKET_SKILL, type TicketSkill } from "../domain/ticketSkill";
 import { messageOrchestrator } from "../foryou/actions";
 import {
   listBoards,
@@ -171,9 +171,9 @@ export async function editReviewTemplate(
 }
 
 /**
- * Saves the ticket skill, where null means the default, and writes it into every board's
- * `board.json`, where the orchestrator reads it before each ticket. Resolves to the failure text,
- * one line per failed project, or null once all are saved.
+ * Saves the ticket skill, where null means the default, writes it into every board's `board.json`,
+ * and tells the orchestrator of each running board not archived. Resolves to the failure text, one
+ * line per failed project or board, or null once all are saved and sent.
  */
 export async function setTicketSkill(
   registry: AtomRegistry.AtomRegistry,
@@ -190,9 +190,22 @@ export async function setTicketSkill(
     try {
       for (const listed of await listBoards(files, project.workspaceRoot, false)) {
         if (!listed.ok) continue;
-        await updateBoard(files, project.workspaceRoot, listed.folder, {
+        const board = await updateBoard(files, project.workspaceRoot, listed.folder, {
           ticketSkill: next ?? undefined,
         });
+        if (board.orchestratorThreadId === null || isArchivedBoard(project, listed)) continue;
+        const failure = await messageOrchestrator(
+          registry,
+          project.environmentId,
+          board.orchestratorThreadId,
+          // Reads the pick at send time, so a quicker second pick is the one every board hears.
+          async () => {
+            const current = registry.get(ticketSkillAtom);
+            if (current === null) return `Ticket skill: ${DEFAULT_TICKET_SKILL} (default)`;
+            return `Ticket skill: ${current.name}${current.projectSkill ? " (project skill)" : ""}`;
+          },
+        );
+        if (failure !== null) failures.push(`${project.title} / ${board.name}: ${failure}`);
       }
     } catch (failure) {
       failures.push(
@@ -203,7 +216,7 @@ export async function setTicketSkill(
     }
   }
   if (failures.length === 0) return null;
-  return [...failures, "To write it again, pick the ticket skill again."].join("\n");
+  return [...failures, "To write and send it again, pick the ticket skill again."].join("\n");
 }
 
 /**

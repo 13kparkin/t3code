@@ -52,7 +52,7 @@ it.each([
 });
 
 // run.ts reads this file: only Vite can load the brief's `?raw` import, so the prompt is rendered here.
-it("Given the brief, when the eval renders it, then it holds the rules and facts", () => {
+it("renders the prompt file for run.ts", () => {
   const prompt = {
     rules: renderRules(),
     facts: renderFacts({

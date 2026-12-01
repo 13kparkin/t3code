@@ -204,7 +204,7 @@ export function runSession(session: {
     sendNext();
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
-      if (results(stdout).length === sent) sendNext();
+      if (results(stdout).length >= sent) sendNext();
     });
     // The CLI reports the session's running total, so the last result holds the whole cost.
     child.on("close", () =>
