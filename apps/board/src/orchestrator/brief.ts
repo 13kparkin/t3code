@@ -5,7 +5,7 @@ import { type ReviewTemplate, templateFacts } from "../domain/reviewTemplate";
 import { parseTickets, type TicketStage } from "../domain/ticket";
 import { type UsageReading, usageFacts } from "../usage/usageNotice";
 import template from "./brief.md?raw";
-import { DEFAULT_ROLES, type ResolvedRole } from "./roles";
+import { DEFAULT_ROLES, type ResolvedRole, rolesTable } from "./roles";
 
 /** What differs between boards, which the first message carries. */
 export interface BoardFacts {
@@ -18,31 +18,6 @@ export interface BoardFacts {
   readonly reviewTemplate: ReviewTemplate;
   /** The orchestrator's provider's usage windows when the board launched. */
   readonly usage: ReadonlyArray<UsageReading>;
-}
-
-function targetText({ target }: ResolvedRole): string {
-  const parts = [
-    ...(target.providerInstanceId === undefined
-      ? []
-      : [`"providerInstanceId":"${target.providerInstanceId}"`]),
-    ...(target.model === undefined ? [] : [`"model":"${target.model}"`]),
-    ...(target.effort === undefined ? [] : [`"options":{"effort":"${target.effort}"}`]),
-  ];
-  return `\`{${parts.join(",")}}\``;
-}
-
-function rolesTable(roles: ReadonlyArray<ResolvedRole>): string {
-  const rows = roles.map(
-    (role) =>
-      `| \`${role.name}\` | ${(role.description.split(/(?<=\.)\s/)[0] ?? role.description).replaceAll("|", "\\|")} | \`${role.t3Role}\` | \`${role.isolation}\` | ${targetText(role)} | ${role.readOnly ? "yes" : "no"} |`,
-  );
-  const notes = roles.flatMap((role) => (role.fallback === null ? [] : [`- ${role.fallback}.`]));
-  return [
-    "| Role | Use for | `role` | `isolation` | `target` | Read-only |",
-    "| --- | --- | --- | --- | --- | --- |",
-    ...rows,
-    ...(notes.length > 0 ? ["", ...notes] : []),
-  ].join("\n");
 }
 
 const FACTS_AT = template.indexOf("# Board facts");

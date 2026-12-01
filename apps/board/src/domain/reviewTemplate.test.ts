@@ -24,7 +24,7 @@ describe("review templates", () => {
         "    - `ponytail-review`: always.",
         "    - `test-evidence-review`: when the diff adds or changes tests.",
         "    - `security-audit` in guidance mode: when the diff renders outside content, handles a key or token, or writes outside the app.",
-        "    - `receipts`: when the work claims test runs, screenshots, or other evidence; check each claim against its file.",
+        "    - `receipts`: when the work claims test runs, screenshots, principles read, or other evidence; check each claim against its file.",
       ].join("\n"),
     );
   });

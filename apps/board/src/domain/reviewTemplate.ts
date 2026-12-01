@@ -35,7 +35,7 @@ export const SYSTEM_TEMPLATE: ReviewTemplate = {
     {
       skill: "receipts",
       runsWhen:
-        "when the work claims test runs, screenshots, or other evidence; check each claim against its file",
+        "when the work claims test runs, screenshots, principles read, or other evidence; check each claim against its file",
     },
   ],
 };

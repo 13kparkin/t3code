@@ -88,6 +88,44 @@ export const DEFAULT_ROLES: ReadonlyArray<ResolvedRole> = ROLES.map((role) => ({
   fallback: null,
 }));
 
+function targetText({ target }: ResolvedRole): string {
+  const parts = [
+    ...(target.providerInstanceId === undefined
+      ? []
+      : [`"providerInstanceId":"${target.providerInstanceId}"`]),
+    ...(target.model === undefined ? [] : [`"model":"${target.model}"`]),
+    ...(target.effort === undefined ? [] : [`"options":{"effort":"${target.effort}"}`]),
+  ];
+  return `\`{${parts.join(",")}}\``;
+}
+
+export function rolesTable(roles: ReadonlyArray<ResolvedRole>): string {
+  const rows = roles.map(
+    (role) =>
+      `| \`${role.name}\` | ${(role.description.split(/(?<=\.)\s/)[0] ?? role.description).replaceAll("|", "\\|")} | \`${role.t3Role}\` | \`${role.isolation}\` | ${targetText(role)} | ${role.readOnly ? "yes" : "no"} |`,
+  );
+  const notes = roles.flatMap((role) => (role.fallback === null ? [] : [`- ${role.fallback}.`]));
+  return [
+    "| Role | Use for | `role` | `isolation` | `target` | Read-only |",
+    "| --- | --- | --- | --- | --- | --- |",
+    ...rows,
+    ...(notes.length > 0 ? ["", ...notes] : []),
+  ].join("\n");
+}
+
+export const REGISTRY_FILE = "registry.md";
+
+/** The registry written into the board's `roles/` folder, for agents that start their own children. */
+export const REGISTRY_TEXT = `# Role registry
+
+The app writes this file. Start a child only as a role below, with \`delegate_task\`, and only when a skill step you run names one.
+- \`role\`, \`isolation\`, and \`target\`: copy the row. \`title\`: \`[<ticket key>] <role>\`. \`task\`: start with \`Read <this folder>/<role>.md and act as that role.\`
+- Before each call, read \`board.json\` in the folder above this one again. If \`roleTargets.<role>\` is there, its \`model\` and \`effort\` replace the row's.
+- A target names no instance, so the child runs on yours. If \`delegate_task\` refuses the model, start the child with no \`model\`, which runs it on your model.
+
+${rolesTable(DEFAULT_ROLES)}
+`;
+
 /** The parts of a provider instance a role target is checked against. A picker's instance fits it. */
 export interface RoleInstance {
   readonly instanceId: string;
