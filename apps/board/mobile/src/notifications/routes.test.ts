@@ -115,7 +115,7 @@ describe("foregroundCopy", () => {
       notification,
     },
   });
-  // What expo reports for an FCM message: the data map is content.data, as its serializer does.
+  // expo's NotificationSerializer puts an FCM message's whole data map in content.data.
   const received = (trigger: NotificationTrigger): Notification => ({
     date: 0,
     request: {

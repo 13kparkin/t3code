@@ -3,11 +3,11 @@ package dev.agentboard.push
 import com.google.firebase.messaging.RemoteMessage
 import expo.modules.notifications.service.ExpoFirebaseMessagingService
 
-// FCM drops every queued message past 100 for an offline phone. Expo tells only running JS, and none runs after a boot.
+// FCM drops the queue past 100 messages for an offline phone, and expo reports the drop only to running JS listeners.
 class BoardMessagingService : ExpoFirebaseMessagingService() {
   override fun onDeletedMessages() {
     super.onDeletedMessages()
-    // Shown like a desktop event. The fixed id makes a second drop replace this notification.
+    // expo tags the notification with the message id, so a second drop replaces this one.
     onMessageReceived(
       RemoteMessage.Builder(MISSED_ID)
         .setMessageId(MISSED_ID)

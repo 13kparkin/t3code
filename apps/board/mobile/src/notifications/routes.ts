@@ -2,7 +2,7 @@ import type { Notification, NotificationRequestInput } from "expo-notifications"
 
 import { boardKey } from "../board/boardAtoms";
 
-/** The phone's notification channel. The desktop and BoardMessagingService.kt name it too. */
+/** phonePush.ts and BoardMessagingService.kt repeat this id as a literal. */
 export const CHANNEL = "board-alerts";
 
 /**
@@ -31,7 +31,7 @@ export const ROUTE_TAB = {
 const isRouteKind = (kind: string): kind is NotificationRoute["kind"] =>
   Object.hasOwn(ROUTE_TAB, kind);
 
-// No board key is empty, so this opens the For you tab and no item.
+// An empty board key matches no board, so this opens the For you tab with nothing selected.
 const FOR_YOU_TAB: NotificationRoute = { kind: "foryou", board: "", id: "" };
 
 export function parseRoute({ route, project = "" }: RouteData): NotificationRoute | null {
