@@ -65,20 +65,20 @@ const outcome = (failure: string | null): NotesRequest =>
 
 export type CallProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
 
-/** Sends `folder`'s orchestrator `Call notes:`. With `notes`, it first writes that `notes.json` if absent, so the orchestrator files it without an agent. */
+/** Sends `folder`'s orchestrator `Call notes:`. With `share`, it first writes `share.notes` to `notes.json` if absent, so the orchestrator files it without an agent, and names `share.projectCall` as the call the transcript is under. */
 export async function requestCallNotes(
   registry: AtomRegistry.AtomRegistry,
   project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
   folder: string,
   call: Pick<CallEvent, "id" | "title">,
   transcript: string,
-  notes?: CallNotes,
+  share?: { readonly notes: CallNotes; readonly projectCall: string },
 ) {
   const { files } = boardEngine(registry, project.environmentId);
   const path = `${BOARDS_DIR}/${folder}/${callNotesPath(call.id)}`;
   return track(registry, notesRequestKey(folder, call.id), async () => {
-    if (notes !== undefined && (await files.read(project.workspaceRoot, path)) === null) {
-      await files.write(project.workspaceRoot, path, `${JSON.stringify(notes, null, 2)}\n`);
+    if (share !== undefined && (await files.read(project.workspaceRoot, path)) === null) {
+      await files.write(project.workspaceRoot, path, `${JSON.stringify(share.notes, null, 2)}\n`);
     }
     // Read fresh, since the orchestrator may have started while the transcript was written.
     const { orchestratorThreadId } = await readBoard(files, project.workspaceRoot, folder);
@@ -90,6 +90,7 @@ export async function requestCallNotes(
         callNotesMessage({
           callId: call.id,
           title: call.title,
+          projectCall: share?.projectCall,
           transcript,
           notes: `${project.workspaceRoot}/${path}`,
         }),
@@ -166,7 +167,7 @@ export const deliverShare = (
     share.board,
     { id: share.id, title: call.title },
     `${project.workspaceRoot}/${projectTranscriptPath(call.id)}`,
-    shareNotes(notes, share.id, share.items),
+    { notes: shareNotes(notes, share.id, share.items), projectCall: call.id },
   );
 
 /** The first route. Shares are written only while absent, and each first share reuses the call id, so two PCs converge on one set. A failure shows as the routing request's. */

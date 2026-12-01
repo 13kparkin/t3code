@@ -55,11 +55,13 @@ const CALL_NOTES_MESSAGE = "Call notes:";
 export const callNotesMessage = (input: {
   readonly callId: string;
   readonly title: string;
+  readonly projectCall?: string | undefined;
   readonly transcript: string;
   readonly notes: string;
 }) =>
   [
     `${CALL_NOTES_MESSAGE} call \`${input.callId}\`, ${input.title}.`,
+    ...(input.projectCall === undefined ? [] : [`Project call: \`${input.projectCall}\``]),
     `Transcript: \`${input.transcript}\``,
     `Notes: \`${input.notes}\``,
   ].join("\n");
