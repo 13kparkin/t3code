@@ -4,7 +4,7 @@ import { expect, it } from "vite-plus/test";
 
 import { SYSTEM_TEMPLATE } from "../../src/domain/reviewTemplate";
 import { renderFacts, renderRules } from "../../src/orchestrator/brief";
-import { CASES, HEADINGS, PLACEHOLDER, TICKET_SKILL } from "./cases";
+import { CASES, HEADINGS, PLACEHOLDER } from "./cases";
 import { gradeSample, type Outcome } from "./grade";
 
 const [boardOnly, linked] = CASES;
@@ -52,7 +52,7 @@ it.each([
 });
 
 // run.ts reads this file: only Vite can load the brief's `?raw` import, so the prompt is rendered here.
-it("Given the brief, when the eval renders it, then the facts name the project ticket skill", () => {
+it("Given the brief, when the eval renders it, then it holds the rules and facts", () => {
   const prompt = {
     rules: renderRules(),
     facts: renderFacts({
@@ -61,7 +61,6 @@ it("Given the brief, when the eval renders it, then the facts name the project t
       project: "acme",
       projectDir: PLACEHOLDER.project,
       reviewTemplate: SYSTEM_TEMPLATE,
-      ticketSkill: TICKET_SKILL,
       usage: [],
     }),
   };

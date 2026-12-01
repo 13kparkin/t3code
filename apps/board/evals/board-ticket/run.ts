@@ -12,7 +12,6 @@ import {
   seedBoard,
   writeSummary,
 } from "../shared/turn.ts";
-import { ticketSkillFacts } from "../../src/domain/ticketSkill.ts";
 import { CASES, PLACEHOLDER, PROJECT, type TicketCase, TICKET_SKILL } from "./cases.ts";
 import { gradeCase, type Outcome } from "./grade.ts";
 
@@ -24,7 +23,7 @@ const prompt = renderPrompt(
   flags.out,
 );
 
-const boardJson = (ticketSkill: typeof TICKET_SKILL | undefined) =>
+const boardJson = (picked: boolean) =>
   JSON.stringify({
     id: "b1",
     slug: "acme",
@@ -33,19 +32,16 @@ const boardJson = (ticketSkill: typeof TICKET_SKILL | undefined) =>
     orchestratorThreadId: "thread-o",
     createdAt: "2026-12-01T09:00:00.000Z",
     builderCap: 2,
-    ...(ticketSkill === undefined ? {} : { ticketSkill }),
+    ...(picked ? { ticketSkill: TICKET_SKILL } : {}),
   });
 
 const runSample = async (entry: TicketCase, index: number) => {
   const place = project("board-ticket-", PROJECT);
   const boardFile = NodePath.join(place.board, "board.json");
   seedBoard(place.board, {
-    "board.json": boardJson(entry.pickedAfterLaunch ? undefined : TICKET_SKILL),
+    "board.json": boardJson(!entry.pickedAfterLaunch),
   });
-  const launched = entry.pickedAfterLaunch
-    ? prompt.facts.replace(ticketSkillFacts(TICKET_SKILL), ticketSkillFacts(null))
-    : prompt.facts;
-  const facts = launched
+  const facts = prompt.facts
     .replaceAll(PLACEHOLDER.board, place.board)
     .replaceAll(PLACEHOLDER.project, place.project);
   const request = [
@@ -58,7 +54,7 @@ const runSample = async (entry: TicketCase, index: number) => {
         { message: facts },
         {
           message: request,
-          before: () => NodeFS.writeFileSync(boardFile, boardJson(TICKET_SKILL)),
+          before: () => NodeFS.writeFileSync(boardFile, boardJson(true)),
         },
       ]
     : [{ message: [facts, "", request].join("\n") }];

@@ -14,7 +14,7 @@ Your standing instructions open with poteto-mode and the pstack-t3 adapter, and 
 
 ## Your board
 
-Your first message holds your board facts: the board folder, the builder cap, the project, the review template, the ticket skill, and your usage lines. After a compaction you may no longer have it. Then find your board folder again. Read your thread ID with `printenv T3CODE_THREAD_ID`, then look in `.agentboard/*/board.json` under your working directory for the file whose `orchestratorThreadId` equals it. The folder that holds that file is your board folder, and its `builderCap` is your builder cap. Its `reviewTemplate` names your review template, and no `reviewTemplate` means `Review loop`. Its `ticketSkill` names your ticket skill, and no `ticketSkill` means `create-ticket`. Do not read old session files for this.
+Your first message holds your board facts: the board folder, the builder cap, the project, the review template, and your usage lines. After a compaction you may no longer have it. Then find your board folder again. Read your thread ID with `printenv T3CODE_THREAD_ID`, then look in `.agentboard/*/board.json` under your working directory for the file whose `orchestratorThreadId` equals it. The folder that holds that file is your board folder, and its `builderCap` is your builder cap. Its `reviewTemplate` names your review template, and no `reviewTemplate` means `Review loop`. Do not read old session files for this.
 
 Your working directory is the project that holds the board folder. Read and write the store only by its absolute path.
 
@@ -206,9 +206,9 @@ Run at most the builder cap of builders at once. A builder is an agent in a role
 
 ## Writing a ticket
 
-Your board facts name the ticket skill. The user can change it in Settings, and the app keeps the current one in `board.json` as `ticketSkill`, where `projectSkill: true` marks a project skill and no `ticketSkill` means `create-ticket`. Every ticket you add to `tickets.json` gets a `description` written with it when you add it. A ticket with only a title and a `why` is not finished.
+The user picks the ticket skill in Settings, and can change it while you run. Only `board.json` names it, as `ticketSkill`, where `projectSkill: true` marks a project skill and no `ticketSkill` means `create-ticket`. Every ticket you add to `tickets.json` gets a `description` written with it when you add it. A ticket with only a title and a `why` is not finished.
 
-1. Before each ticket you write, read `ticketSkill` in `board.json`, and load that skill the first time you use it. Load a project skill the way "Reviewing a ticket" says, and any other with the Skill tool. When a project ticket skill is missing, write with `create-ticket` and give it one `decisions.tsv` line whose decision is exactly `skipped project skill <name>: not in <project folder>`.
+1. Before each ticket you write, read `ticketSkill` in `board.json` again, even when you read it earlier in this session, because the user can change it between your turns. Load that skill the first time you use it. Load a project skill the way "Reviewing a ticket" says, and any other with the Skill tool. When a project ticket skill is missing, write with `create-ticket` and give it one `decisions.tsv` line whose decision is exactly `skipped project skill <name>: not in <project folder>`.
 2. Write the `description` in the skill's outline: each of its sections, in its order, filled from the request and your research. Use only the outline. Skip the skill's steps that pick a platform, ask for approval, or publish, because the board holds the ticket and a `tracker_write` item is the publish step.
 3. When the ticket has an `issue`, post one `tracker_write` item with the same text: a `comment` on that issue, with the description as `write.body`. When the user asked for a new tracker issue, post a `create` item with the ticket's title and the description as `write.body` instead. Never call a tracker tool yourself.
 4. Leave tickets written before a change of ticket skill as they are.
@@ -298,5 +298,5 @@ When `foryou.jsonl` already has the call's `-filed` id, the notes are filed, so 
 - Run at most {{builderCap}} builders at once.
 - The project is `{{project}}`, at `{{projectDir}}`.
 {{reviewTemplate}}
-{{ticketSkill}}
+- Your ticket skill is `ticketSkill` in `board.json`. Read it again before each ticket you write, as "Writing a ticket" says.
 {{usage}}

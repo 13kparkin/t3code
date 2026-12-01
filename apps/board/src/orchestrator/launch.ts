@@ -122,7 +122,6 @@ export async function launchOrchestrator(
     project,
     projectDir: cwd,
     reviewTemplate,
-    ticketSkill,
     usage,
   });
   const threadId = await ports.launchThread({

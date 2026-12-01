@@ -21,7 +21,6 @@ const promptFor = (reviewTemplate: ReviewTemplate) =>
     project: "acme/app",
     projectDir: "/home/user/acme",
     reviewTemplate,
-    ticketSkill: null,
     usage: [],
   })}`;
 
