@@ -226,7 +226,11 @@ export function Composer({
             Stop
           </ChoiceButton>
         ) : (
-          <ChoiceButton primary disabled={busy || text === ""} onPress={send}>
+          <ChoiceButton
+            primary
+            disabled={busy || text === "" || (fresh && thread === null)}
+            onPress={send}
+          >
             {busy ? "Sending" : "Send"}
           </ChoiceButton>
         )}
