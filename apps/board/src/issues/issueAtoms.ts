@@ -10,7 +10,7 @@ import {
 import type { AtomRegistry } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import type { TrackerCall } from "../issues/issueLinks";
+import type { TrackerCall } from "./issueLinks";
 import { failureText } from "../settings/failureText";
 
 export const issueEnvironment = createIssueEnvironmentAtoms(connectionAtomRuntime);

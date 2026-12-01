@@ -31,6 +31,9 @@ const bridge: BoardBridge = {
   listAgentSkills: (projectRoot) => ipcRenderer.invoke("board:list-agent-skills", projectRoot),
   listGitWorktrees: (projectRoot) => ipcRenderer.invoke("board:list-git-worktrees", projectRoot),
   headOnOrigin: (worktree) => ipcRenderer.invoke("board:head-on-origin", worktree),
+  localEditors: () => ipcRenderer.invoke("board:local-editors"),
+  openLocalEditor: (editor, path, root) =>
+    ipcRenderer.invoke("board:open-local-editor", editor, path, root),
   migrateLegacyEvidence: (artifactsDir, worktrees) =>
     ipcRenderer.invoke("board:migrate-legacy-evidence", artifactsDir, worktrees),
   browser: {
@@ -58,6 +61,11 @@ const bridge: BoardBridge = {
     download: () => ipcRenderer.send("board:app-update-download"),
     restart: (activeRuns) => ipcRenderer.send("board:app-update-restart", activeRuns),
     setPrereleases: (enabled) => ipcRenderer.send("board:app-update-prereleases", enabled),
+  },
+  phonePush: {
+    key: () => ipcRenderer.invoke("board:phone-push-key"),
+    pickKey: () => ipcRenderer.invoke("board:phone-push-pick-key"),
+    send: (push, tokens) => ipcRenderer.invoke("board:phone-push-send", push, tokens),
   },
   recorder: {
     snapshot: () => ipcRenderer.invoke("board:recorder-state"),

@@ -4,7 +4,7 @@ import { Atom, type AtomRegistry, AsyncResult } from "effect/reactivity";
 import type { AppUpdateState } from "../connection/engineState";
 import { failureText } from "../settings/failureText";
 import { pickableInstances } from "../providers/providers";
-import { localState } from "../state/boards";
+import { localState } from "../store/localState";
 import { describeEngineUpdate } from "./engineUpdate";
 import {
   engineUpdateOfferAtom,

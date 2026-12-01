@@ -1,26 +1,36 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { ExternalLink, MoreHorizontal } from "lucide-react";
 import { useContext, useId, useState } from "react";
 
-import { lastEditorAtom, openInEditor } from "../state/files";
+import { lastEditorAtom, localEditorsAtom, openInEditor } from "../state/files";
 import { serverEnvironment } from "../state/server";
 import { Tooltip } from "../ui/Tooltip";
 import { editorLabel, editorMenu } from "./editorChoice";
-import { absolutePathOf, type FileTarget } from "./target";
 
 /**
- * The three-dot menu of a file's header, shaped like Orca's: it lists the editors the server says
- * it can launch, the last one used first, and T3 launches the one picked. A refusal shows T3's
- * reason in the header. Without an editor to offer it draws nothing.
+ * The three-dot menu of a file's or a folder's header, shaped like Orca's: it lists the editors the
+ * server says it can launch and those the desktop app launches itself, the last one used first, and
+ * opens the one picked on `path`, an absolute path inside `root`. A refusal shows its reason in the
+ * header. Without an editor to offer it draws nothing.
  */
-export function OpenInEditor({ target }: { target: FileTarget }) {
+export function OpenInEditor({
+  environmentId,
+  path,
+  root,
+}: {
+  environmentId: EnvironmentId;
+  path: string;
+  root: string;
+}) {
   const registry = useContext(RegistryContext);
   const menuId = useId();
-  const available = useAtomValue(serverEnvironment.configValueAtom(target.environmentId));
+  const available = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const local = useAtomValue(localEditorsAtom);
   const last = useAtomValue(lastEditorAtom);
   const [open, setOpen] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
-  const editors = editorMenu(available?.availableEditors ?? [], last);
+  const editors = editorMenu(available?.availableEditors ?? [], local, last);
   if (editors.length === 0) return null;
   return (
     <>
@@ -71,26 +81,20 @@ export function OpenInEditor({ target }: { target: FileTarget }) {
             aria-label="More actions"
             className="absolute top-full right-0 z-20 mt-1 flex w-max min-w-44 flex-col rounded-lg border border-line bg-panel p-1 shadow-panel"
           >
-            {editors.map((id) => (
+            {editors.map((editor) => (
               <button
-                key={id}
+                key={editor.id}
                 type="button"
                 role="menuitem"
                 onClick={() => {
                   setOpen(false);
                   setRefusal(null);
-                  void openInEditor(
-                    registry,
-                    target.environmentId,
-                    id,
-                    absolutePathOf(target),
-                    target.cwd,
-                  ).then(setRefusal);
+                  void openInEditor(registry, environmentId, editor, path, root).then(setRefusal);
                 }}
                 className="flex items-center gap-2 rounded-md px-2 py-1.5 text-left whitespace-nowrap hover:bg-hover focus-visible:bg-hover"
               >
                 <ExternalLink className="size-3.5 shrink-0 text-muted" aria-hidden />
-                Open in {editorLabel(id)}
+                Open in {editorLabel(editor.id)}
               </button>
             ))}
           </div>

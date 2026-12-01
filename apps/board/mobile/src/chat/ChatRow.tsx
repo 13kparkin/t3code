@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { AppText } from "../AppText";
 import { styles } from "../styles";
 import { ChatBrief } from "./ChatBrief";
-import { ChatMessage } from "./ChatMessage";
+import { ChatMarkdown } from "./ChatMarkdown";
 
 export function ChatRow({ row, brief }: { row: TimelineRow; brief: boolean }) {
   switch (row.kind) {
@@ -13,11 +13,11 @@ export function ChatRow({ row, brief }: { row: TimelineRow; brief: boolean }) {
         <ChatBrief text={row.text} />
       ) : (
         <View style={styles.bubble}>
-          <ChatMessage text={row.text} />
+          <AppText selectable>{row.text}</AppText>
         </View>
       );
     case "assistant":
-      return <ChatMessage text={row.text} />;
+      return <ChatMarkdown text={row.text} streaming={row.streaming} />;
     case "work": {
       const running = row.steps.find((step) => step.running);
       const failed = row.steps.filter((step) => step.failed).length;

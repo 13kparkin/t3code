@@ -93,13 +93,16 @@ export const forYouBoardsAtom = Atom.make((get): ReadonlyArray<BoardOpenItems> =
           {
             projectId: project.id,
             projectName: project.title,
+            workspaceRoot: project.workspaceRoot,
             folder: listed.folder,
             boardId: listed.board.id,
             boardName: listed.board.name,
+            orchestratorThreadId: root,
             loaded: files !== null,
             open: openCards(mergeForYou(files?.forYou ?? null, requests).cards).map((card) => ({
               id: card.id,
               title: cardTitle(card),
+              card,
             })),
           },
         ];

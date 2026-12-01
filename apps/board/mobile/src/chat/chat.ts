@@ -1,27 +1,36 @@
 import type { StartThreadTurnInput } from "@t3tools/client-runtime/operations";
 import type { MessageId, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
+import type { Node, Root } from "mdast";
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
 
-interface CodeSpan {
-  readonly code: boolean;
-  readonly text: string;
-}
+const parser = unified().use(remarkParse).use(remarkGfm);
 
-// A fence needs a newline after its info string, so "```a```" stays an inline span.
-const CODE = /```[^\n`]*\n([\s\S]*?)\n?```|`([^`\n]+)`/g;
-
-/** An unclosed fence stays plain text. */
-export function codeSpans(text: string): ReadonlyArray<CodeSpan> {
-  const spans: CodeSpan[] = [];
-  let at = 0;
-  for (const match of text.matchAll(CODE)) {
-    if (match.index > at) spans.push({ code: false, text: text.slice(at, match.index) });
-    spans.push({ code: true, text: match[1] ?? match[2] ?? "" });
-    at = match.index + match[0].length;
+/** Reply text read by the parser under the desktop's react-markdown, or null when deep nesting overflows its stack. */
+export function parseMarkdown(text: string): Root | null {
+  try {
+    return parser.parse(text);
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
   }
-  if (at < text.length) spans.push({ code: false, text: text.slice(at) });
-  return spans;
 }
+
+// A 255k-char reply drawn as one Text left the phone's list blank, so text drawn as written stops here.
+const MAX_WRITTEN = 10_000;
+
+/** Text the phone draws as written, cut to a length one Text can show. */
+export const asWritten = (text: string): string =>
+  text.length > MAX_WRITTEN ? `${text.slice(0, MAX_WRITTEN)}…` : text;
+
+/** A node's own text, for syntax the phone draws as written. */
+export const sourceOf = (node: Node, text: string): string =>
+  asWritten(text.slice(node.position?.start.offset, node.position?.end.offset));
+
+/** Siblings never share a start, so it keys them without the array index. */
+export const keyOf = (node: Node): number => node.position?.start.offset ?? 0;
 
 const NOT_STREAMING = Atom.make(null).pipe(Atom.withLabel("phone-chat-not-streaming"));
 

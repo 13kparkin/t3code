@@ -18,7 +18,6 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
-import { engineBridge } from "../connection/bridge";
 import { connectionAtomRuntime } from "../connection/runtime";
 import {
   archiveBoard,
@@ -27,7 +26,7 @@ import {
   restoreBoard,
 } from "../store/boardArchive";
 import { createBoard, listBoards, type ProjectFiles, type ValidBoard } from "../store/boardFiles";
-import { createLocalState, type LocalState } from "../store/localState";
+import { type LocalState, localStateField } from "../store/localState";
 import { ticketChoiceAtom } from "../browser/panel";
 import { closeAgentPanel } from "../board/agentPanel";
 import { closePage, showBoard } from "./filesView";
@@ -40,11 +39,6 @@ import {
   environmentProjects,
   projectEnvironment,
 } from "./projects";
-
-export const localState = createLocalState({
-  read: engineBridge.readLocalState,
-  write: engineBridge.writeLocalState,
-});
 
 const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "board:project:list-entries",
@@ -225,14 +219,9 @@ export const projectBoardsAtom = Atom.family((projectId: string) =>
   }).pipe(Atom.withLabel(`project-boards:${projectId}`)),
 );
 
+const lastOpenedBoard = localStateField("lastOpenedBoard");
 /** The board the user last opened, which the sidebar marks. The saved choice replaces null on launch. */
-export const lastOpenedBoardAtom = Atom.writable(
-  (get): LocalState["lastOpenedBoard"] => {
-    void localState.read().then((state) => get.setSelf(state.lastOpenedBoard));
-    return null;
-  },
-  (context, opened: NonNullable<LocalState["lastOpenedBoard"]>) => context.setSelf(opened),
-).pipe(Atom.keepAlive, Atom.withLabel("last-opened-board"));
+export const lastOpenedBoardAtom = lastOpenedBoard.atom;
 
 type BoardProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
 
@@ -287,7 +276,7 @@ export function openBoard(
     closePage(registry, "card");
     closeAgentPanel(registry);
   }
-  registry.set(lastOpenedBoardAtom, opened);
+  const saved = lastOpenedBoard.change(registry, () => opened);
   showBoard(registry);
-  return localState.update((state) => ({ ...state, lastOpenedBoard: opened }));
+  return saved;
 }

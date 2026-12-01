@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   createBoard,
   listBoards,
+  projectSkillNames,
   type ProjectFiles,
   retargetReviewTemplate,
   updateBoard,
@@ -71,5 +72,17 @@ describe("review template picks", () => {
     const moved = await retargetReviewTemplate(files, CWD, "Lean", "Lean");
     expect(moved.map((listed) => listed.board.orchestratorThreadId)).toEqual(["o-a"]);
     expect(writes).toEqual([]);
+  });
+});
+
+describe("project review skills", () => {
+  it("Given a project's skill folders, when they are listed, then each folder holding a SKILL.md is a skill, from both .claude/skills and .agents/skills", async () => {
+    const { files } = fakeFiles();
+    await files.write(CWD, ".claude/skills/db-review/SKILL.md", "---\nname: db-review\n---\n");
+    await files.write(CWD, ".agents/skills/api-review/SKILL.md", "---\nname: api-review\n---\n");
+    await files.write(CWD, ".agents/skills/notes/README.md", "not a skill");
+    await files.write(CWD, ".agents/skills/bad`name/SKILL.md", "not a valid name");
+    expect(await projectSkillNames(files, CWD)).toEqual(["db-review", "api-review"]);
+    expect(await projectSkillNames(fakeFiles().files, CWD)).toEqual([]);
   });
 });

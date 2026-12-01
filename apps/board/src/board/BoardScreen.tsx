@@ -23,11 +23,12 @@ import { addDocs } from "../chat/attachmentUploads";
 import { allAgents, countBuilders } from "../state/boardModel";
 import { FreeAgents } from "./FreeAgents";
 import { useBoardView } from "../state/boardView";
-import { issuePullAtom } from "../state/issuePull";
+import { defaultOrchestratorAtom } from "../state/defaultOrchestrator";
+import { issuePullAtom } from "../issues/issuePull";
 import { keptWorktreesAtom } from "../worktrees/mergeCleanupAtoms";
 import type { ValidBoard } from "../store/boardFiles";
 import { openAgentPanel } from "./agentPanel";
-import { deleteAudio, recordNewCall, recorderAtom, splitHere } from "../state/recorder";
+import { deleteAudio, recordNewCall, recorderAtom, splitHere } from "../calls/callAtoms";
 import {
   deleteCall,
   moveFreeAgent,
@@ -109,6 +110,8 @@ export function BoardScreen({
   const calls = board.calls ?? NO_CALLS;
   const now = useAtomValue(clockAtom);
   const recorder = useAtomValue(recorderAtom);
+  // Subscribing loads the saved value; a first registry.get would read the empty default.
+  const savedDefault = useAtomValue(defaultOrchestratorAtom);
   const unarchived = calls.filter((call) => cardStates[call.id] !== "archived");
   const callSplit = splitHere(unarchived, now, recorder);
   const cards = useMemo(
@@ -287,11 +290,7 @@ export function BoardScreen({
               ),
             ]}
           />
-          <AgentPanel
-            environmentId={project.environmentId}
-            model={fullModel}
-            freeAgents={freeAgents}
-          />
+          <AgentPanel project={project} model={fullModel} freeAgents={freeAgents} />
           <MainTabs
             files={artifacts.files}
             ticketPage={
@@ -312,7 +311,9 @@ export function BoardScreen({
                     {
                       label: "Start agent",
                       onSelect: () =>
-                        void startFreeAgent(registry, project, listed, point).then(setCardError),
+                        void startFreeAgent(registry, project, listed, point, savedDefault).then(
+                          setCardError,
+                        ),
                     },
                     ...(recorder === null
                       ? []
@@ -385,7 +386,7 @@ export function BoardScreen({
                 now={now}
               />
               <FreeAgents
-                environmentId={project.environmentId}
+                project={project}
                 model={fullModel}
                 all={freeAgents}
                 shown={cards.free}

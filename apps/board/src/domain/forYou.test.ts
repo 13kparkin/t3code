@@ -309,11 +309,21 @@ describe("toasts", () => {
   const board = (boardId: string, loaded: boolean, ids: ReadonlyArray<string>): BoardOpenItems => ({
     projectId: `p-${boardId}`,
     projectName: `Project ${boardId}`,
+    workspaceRoot: `/repo/${boardId}`,
     folder: boardId,
     boardId,
     boardName: `Board ${boardId}`,
+    orchestratorThreadId: null,
     loaded,
-    open: ids.map((id) => ({ id, title: `Title ${id}` })),
+    open: ids.map((id) => ({
+      id,
+      title: `Title ${id}`,
+      card: {
+        origin: "engine",
+        id,
+        request: { kind: "approval", id, threadId: "t", threadTitle: "T", createdAt: "" },
+      },
+    })),
   });
   const cardIds = (state: ReturnType<typeof nextToasts>) =>
     state.toasts.map((toast) => toast.cardId);

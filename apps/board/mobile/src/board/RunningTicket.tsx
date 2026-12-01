@@ -1,3 +1,4 @@
+import { ago } from "@agent-board/app/domain/ago";
 import { missingPlan, type Ticket } from "@agent-board/app/domain/ticket";
 import { waitingOn } from "@agent-board/app/domain/ticketOverlay";
 import type { TicketView } from "@agent-board/app/state/boardModel";
@@ -31,7 +32,9 @@ export function RunningTicket({
             <AppText style={styles.warn}>{`Waiting on ${waiting.join(", ")} · `}</AppText>
           )}
           {missingPlan(ticket) && <AppText style={styles.warn}>No plan · </AppText>}
-          {card.newest === undefined ? "No agents" : card.newest.role}
+          {card.newest === undefined
+            ? "No agents"
+            : `${card.newest.role} · ${ago(card.newest.updatedAt, now)}`}
         </>
       }
     />

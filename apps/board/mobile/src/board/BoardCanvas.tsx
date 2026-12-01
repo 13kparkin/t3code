@@ -30,6 +30,7 @@ import { Pressable, View } from "react-native";
 import { AppText } from "../AppText";
 import { CardSheet } from "../foryou/CardSheet";
 import { useForYouViews } from "../foryou/useForYouViews";
+import { clearRoute, useRoutedId } from "../notifications/routing";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { canvasFlipsAtom } from "./canvasFilters";
@@ -59,6 +60,8 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   const [ticketKey, setTicketKey] = useState<string | null>(null);
   const [agent, setAgent] = useState<AgentView | null>(null);
   const [card, setCard] = useState<ForYouCard | null>(null);
+  const routedTicket = useRoutedId(choice, "ticket");
+  const routedAgent = useRoutedId(choice, "agent");
   const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
   const shownViews = useMemo(() => views.filter((view) => view.state !== "resolved"), [views]);
   const layout = useMemo(
@@ -96,7 +99,10 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
     TICKET_STAGES.map((stage) => [stage, split.model.lanes[stage].length]),
   ) as Record<(typeof TICKET_STAGES)[number], number>;
   const rows = agentRowCounts(split);
-  const openTicket = ticketKey === null ? undefined : ticketViews.get(ticketKey);
+  const openTicket =
+    (routedTicket === null ? undefined : ticketViews.get(routedTicket)) ??
+    (ticketKey === null ? undefined : ticketViews.get(ticketKey));
+  const shownAgent = routedAgent === null ? agent : { threadId: routedAgent, title: undefined };
   const openCard = views.find((view) => view.card.id === card?.id) ?? null;
   const sections = [
     !hidden.has(sectionFilterId("artifacts")) && "artifacts",
@@ -300,15 +306,21 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
           decisions={files.decisions ?? null}
           agents={openTicket.agents}
           environmentId={choice.project.environmentId}
-          onClose={() => setTicketKey(null)}
+          onClose={() => {
+            setTicketKey(null);
+            clearRoute(registry);
+          }}
         />
       )}
-      {agent !== null && (
+      {shownAgent !== null && (
         <ThreadActivity
           environmentId={choice.project.environmentId}
-          threadId={ThreadId.make(agent.threadId)}
-          title={agent.title}
-          onClose={() => setAgent(null)}
+          threadId={ThreadId.make(shownAgent.threadId)}
+          title={shownAgent.title}
+          onClose={() => {
+            setAgent(null);
+            clearRoute(registry);
+          }}
         />
       )}
       {card !== null && openCard !== null && (

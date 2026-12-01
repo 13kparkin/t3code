@@ -8,18 +8,19 @@ import {
 import * as Schema from "effect/Schema";
 import { Atom, AtomRegistry } from "effect/reactivity";
 
-import { splitCalls } from "../calls/splitCalls";
-import { callsToTranscribe, type Transcription } from "../calls/recorder";
-import { sameTakes, transcribeTakes } from "../calls/transcribe";
+import { splitCalls } from "./splitCalls";
+import { callsToTranscribe, type Transcription } from "./recorder";
+import { sameTakes, transcribeTakes } from "./transcribe";
 import type { RecorderSnapshot } from "../connection/engineState";
 import { BOARDS_DIR, type CallEvent } from "../domain/board";
 import { callNotesMessage, callNotesPath } from "../domain/callNotes";
 import { messageOrchestrator } from "../foryou/actions";
 import type { RecordingFile } from "../domain/recording";
 import { readBoard, type ValidBoard } from "../store/boardFiles";
-import { deleteCall, markRecorded, saveCall } from "./boardCards";
-import { boardEngine, localState, newId, projectBoardsAtom } from "./boards";
-import { environmentProjects } from "./projects";
+import { deleteCall, markRecorded, saveCall } from "../state/boardCards";
+import { localState } from "../store/localState";
+import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
+import { environmentProjects } from "../state/projects";
 import { errorText, modelInstalled, readSpeechStatus, runSpeech, speechStatusAtom } from "./speech";
 
 /** Undefined in `dev:web`, which has no main process to record with. */

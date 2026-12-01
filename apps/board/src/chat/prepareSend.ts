@@ -12,6 +12,7 @@ import { modelSelectionOf, type PickableInstance, selectionOf } from "../provide
 import { uploadAttachments } from "./attachmentUploads";
 import { ensureOrchestratorInstance } from "../state/orchestrator";
 import { attachmentInputs } from "./attachments";
+import type { ChatSubject } from "./chatSubject";
 import type { PendingSend } from "./timeline";
 
 export async function prepareSend(
@@ -21,6 +22,7 @@ export async function prepareSend(
   instances: ReadonlyArray<PickableInstance>,
   thread: { readonly modelSelection: ModelSelection; readonly runtimeMode: RuntimeMode },
   busy: boolean,
+  kind: ChatSubject["kind"],
 ): Promise<
   | {
       selection: ModelSelection | null;
@@ -38,7 +40,10 @@ export async function prepareSend(
   let runtimeMode: RuntimeMode | null = null;
   const picked = selectionOf(instances, pending.shown);
   const base = modelSelectionOf(instances, pending.shown);
-  if (picked !== null && base !== null) {
+  // A free agent stays on the plain instance it picked, with no orchestrator rules and its own mode.
+  if (kind === "agent") {
+    if (pending.overridden) selection = base;
+  } else if (picked !== null && base !== null) {
     try {
       const target = await ensureOrchestratorInstance(registry, environmentId, picked);
       if (pending.overridden || target.instanceId !== thread.modelSelection.instanceId) {

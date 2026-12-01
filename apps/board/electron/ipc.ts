@@ -11,14 +11,17 @@ import { createConnectionLog } from "./connectionLog";
 import { createEngine, type EngineConfig, type TokenStore } from "./engine";
 import { createLocalStateFile } from "./localState";
 import { checkPhoneFirewall } from "./phoneFirewall";
+import { createPhonePush } from "./phonePush";
 import { pickFolder, resolveFolder } from "./pickFolder";
 import { listAgentSkills } from "./agentSkills";
 import { headOnOrigin, listGitWorktrees } from "./gitWorktrees";
 import { migrateLegacyEvidence } from "./legacyEvidence";
 import { ensurePstack } from "./pstack";
+import { createWindowsEditors } from "./windowsEditors";
 import {
   createLinuxHost,
   type LinuxHost,
+  listDistros,
   nodeProcessRunner,
   resolveDistro,
   type RunningProcess,
@@ -34,6 +37,16 @@ const Settings = Schema.Struct({ wslDistro: Schema.optional(Schema.String) });
 const TokenFile = Schema.Record(Schema.String, Schema.String);
 const decodeText = Schema.decodeUnknownOption(Schema.String);
 const decodeTexts = Schema.decodeUnknownOption(Schema.Array(Schema.String));
+const decodeEditorOpen = Schema.decodeUnknownOption(
+  Schema.Tuple([Schema.String, Schema.String, Schema.String]),
+);
+const decodePush = Schema.decodeUnknownOption(
+  Schema.Struct({
+    title: Schema.String,
+    body: Schema.String,
+    data: Schema.NullOr(Schema.Struct({ route: Schema.String, project: Schema.String })),
+  }),
+);
 const decodeSettings = Schema.decodeUnknownOption(Schema.fromJsonString(Settings));
 const decodeTokenFile = Schema.decodeUnknownOption(Schema.fromJsonString(TokenFile));
 
@@ -105,10 +118,25 @@ export function registerEngineIpc(options: {
     env["AGENT_BOARD_WSL_DISTRO"] || readDistroSetting(NodePath.join(userData, "settings.json"));
 
   // A failed distro lookup rejects every host call, which the engine reports as Offline.
-  const hostReady: Promise<LinuxHost> = (
-    platform === "win32" ? resolveDistro(nodeProcessRunner, distroSetting) : Promise.resolve(null)
-  ).then((distro) => createLinuxHost({ platform, distro, runner: nodeProcessRunner }));
+  const distroReady =
+    platform === "win32" ? resolveDistro(nodeProcessRunner, distroSetting) : Promise.resolve(null);
+  const hostReady: Promise<LinuxHost> = distroReady.then((distro) =>
+    createLinuxHost({ platform, distro, runner: nodeProcessRunner }),
+  );
   hostReady.catch(() => undefined);
+  let distroName: Promise<string | null> | undefined;
+  const readDistroName = () => {
+    distroName ??= distroReady.then(
+      async (distro) =>
+        distro ??
+        (await listDistros(nodeProcessRunner)).find((entry) => entry.isDefault)?.name ??
+        null,
+    );
+    // A failed default-distro lookup is asked again on the next open; a failed configured-distro
+    // check stays failed for the run, as it does for the engine's host.
+    distroName.catch(() => (distroName = undefined));
+    return distroName;
+  };
   const host: Pick<LinuxHost, "exec" | "shell"> = {
     exec: async (argv, execOptions) => (await hostReady).exec(argv, execOptions),
     shell: async (script, shellOptions) => (await hostReady).shell(script, shellOptions),
@@ -180,6 +208,21 @@ export function registerEngineIpc(options: {
       Option.getOrElse(decodeText(text), () => ""),
     ),
   );
+  const windowsEditors = createWindowsEditors({
+    platform,
+    env,
+    engineState: engine.state,
+    distro: readDistroName,
+    exists: NodeFS.existsSync,
+    log: (message) => console.log(`board:editor ${message}`),
+  });
+  ipcMain.handle("board:local-editors", () => windowsEditors.list());
+  ipcMain.handle("board:open-local-editor", (_event, editor, path, root) => {
+    const request = Option.getOrUndefined(decodeEditorOpen([editor, path, root]));
+    return request === undefined
+      ? "The editor request was malformed."
+      : windowsEditors.open(...request);
+  });
   const localState = createLocalStateFile(NodePath.join(userData, "local-state.json"));
   ipcMain.handle("board:local-state-read", () => localState.read());
   ipcMain.handle("board:local-state-write", (_event, text) => {
@@ -216,6 +259,33 @@ export function registerEngineIpc(options: {
       Option.getOrElse(decodeTexts(worktrees), () => []),
     ).catch(() => ""),
   );
+  const phonePush = createPhonePush({
+    keyPath: createLocalStateFile(NodePath.join(userData, "phone-push-key")),
+    readFile: (file) => NodeFS.readFileSync(file, "utf8"),
+    fetch: globalThis.fetch,
+    now: Date.now,
+  });
+  ipcMain.handle("board:phone-push-key", () => phonePush.key());
+  ipcMain.handle("board:phone-push-pick-key", async (event) => {
+    const parent = BrowserWindow.fromWebContents(event.sender);
+    const dialogOptions = {
+      title: "Firebase service-account key",
+      properties: ["openFile" as const],
+      filters: [{ name: "JSON", extensions: ["json"] }],
+    };
+    const chosen = parent
+      ? await dialog.showOpenDialog(parent, dialogOptions)
+      : await dialog.showOpenDialog(dialogOptions);
+    const file = chosen.canceled ? undefined : chosen.filePaths[0];
+    return file === undefined ? phonePush.key() : phonePush.setKeyPath(file);
+  });
+  ipcMain.handle("board:phone-push-send", (_event, push, tokens) => {
+    const parsed = Option.getOrUndefined(decodePush(push));
+    const list = Option.getOrUndefined(decodeTexts(tokens));
+    return parsed === undefined || list === undefined
+      ? { ok: false, reason: "The notification was malformed." }
+      : phonePush.send(parsed, list);
+  });
   const connectionLog = createConnectionLog(
     NodePath.join(userData, "logs", "board-connection.log"),
   );

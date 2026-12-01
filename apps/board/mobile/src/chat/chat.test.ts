@@ -2,7 +2,7 @@ import { MessageId, ThreadId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { chatStream, codeSpans, shouldRetryHistory, userTurn } from "./chat";
+import { chatStream, parseMarkdown, shouldRetryHistory, sourceOf, userTurn } from "./chat";
 
 describe("userTurn", () => {
   it("sends the literal text in the thread's own modes", () => {
@@ -68,27 +68,45 @@ describe("shouldRetryHistory", () => {
   });
 });
 
-describe("codeSpans", () => {
-  it.each([
-    ["plain", [{ code: false, text: "plain" }]],
-    [
-      "run `vp test` now",
-      [
-        { code: false, text: "run " },
-        { code: true, text: "vp test" },
-        { code: false, text: " now" },
-      ],
-    ],
-    [
-      "see:\n```ts\nconst a = 1;\n```\ndone",
-      [
-        { code: false, text: "see:\n" },
-        { code: true, text: "const a = 1;" },
-        { code: false, text: "\ndone" },
-      ],
-    ],
-    ["streaming ```ts\nconst a", [{ code: false, text: "streaming ```ts\nconst a" }]],
-  ])("cuts %j", (text, spans) => {
-    expect(codeSpans(text)).toEqual(spans);
+describe("parseMarkdown", () => {
+  it("reads bold, a list, a link and a fenced block as the desktop does", () => {
+    const text =
+      "The run **failed**:\n\n- one\n- [docs](https://example.com)\n\n```ts\nconst a = 1;\n```";
+    expect(parseMarkdown(text)?.children).toMatchObject([
+      { type: "paragraph", children: [{}, { type: "strong" }, {}] },
+      {
+        type: "list",
+        ordered: false,
+        children: [
+          {},
+          { children: [{ children: [{ type: "link", url: "https://example.com" }] }] },
+        ],
+      },
+      { type: "code", lang: "ts", value: "const a = 1;" },
+    ]);
+  });
+
+  it("draws a fence still streaming as code up to the end", () => {
+    expect(parseMarkdown("```ts\nconst a")?.children).toMatchObject([
+      { type: "code", lang: "ts", value: "const a" },
+    ]);
+  });
+
+  it("returns null when nesting runs the parser out of stack, so the reply shows as text", () => {
+    expect(parseMarkdown(`${">".repeat(20_000)} x`)).toBeNull();
+  });
+
+  it("cuts a deep block drawn as written to a bounded length", () => {
+    const text = `deep reply start\n\n${"> ".repeat(2_000)}${"x".repeat(251_000)}`;
+    const [, quote] = parseMarkdown(text)?.children ?? [];
+    expect(text.length).toBeGreaterThan(255_000);
+    expect(quote && sourceOf(quote, text)).toBe(`${text.slice(18, 10_018)}…`);
+  });
+
+  it("keeps a table as its written text", () => {
+    const text = "| a | b |\n| - | - |\n| 1 | 2 |";
+    const [table] = parseMarkdown(text)?.children ?? [];
+    expect(table?.type).toBe("table");
+    expect(table && sourceOf(table, text)).toBe(text);
   });
 });

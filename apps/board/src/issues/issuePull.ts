@@ -5,10 +5,10 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { parseTickets, type Ticket } from "../domain/ticket";
 import { applyOverlay, lockedFields, parseOverlay } from "../domain/ticketOverlay";
-import { ticketIssueRef } from "../issues/issueLinks";
-import { readIssueDetail } from "./issues";
-import { environmentProjects } from "./projects";
-import { boardStoreAtom } from "./orchestrator";
+import { ticketIssueRef } from "./issueLinks";
+import { readIssueDetail } from "./issueAtoms";
+import { environmentProjects } from "../state/projects";
+import { boardStoreAtom } from "../state/orchestrator";
 import { savePulled } from "./ticketEdit";
 
 const PULL_INTERVAL_MS = 120_000;

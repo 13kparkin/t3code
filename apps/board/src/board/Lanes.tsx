@@ -10,7 +10,7 @@ import { usePrContext } from "../state/prStatus";
 import type { TicketChoice } from "../browser/panel";
 import { laneKey, saveFrameOrder, toggleFolded } from "./boardUi";
 import { Tooltip } from "../ui/Tooltip";
-import { ago } from "../ui/ago";
+import { ago } from "../domain/ago";
 import { AdditionBlocks } from "./AdditionBlocks";
 import { activeAgentOf } from "./activeAgent";
 import { CanvasNote } from "./CanvasNote";

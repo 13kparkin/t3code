@@ -407,12 +407,19 @@ export const cardKindLabel = (card: ForYouCard): string =>
 export interface BoardOpenItems {
   readonly projectId: string;
   readonly projectName: string;
+  /** The engine project's workspace root, which the phone keys a board by. */
+  readonly workspaceRoot: string;
   readonly folder: string;
   readonly boardId: string;
   readonly boardName: string;
+  readonly orchestratorThreadId: string | null;
   /** False until the board's files have been read once, so items that were already there do not toast. */
   readonly loaded: boolean;
-  readonly open: ReadonlyArray<{ readonly id: string; readonly title: string }>;
+  readonly open: ReadonlyArray<{
+    readonly id: string;
+    readonly title: string;
+    readonly card: ForYouCard;
+  }>;
 }
 
 export interface ForYouToast {

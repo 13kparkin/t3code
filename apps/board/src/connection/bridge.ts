@@ -14,6 +14,8 @@ type EngineBridge = Pick<
   | "listAgentSkills"
   | "listGitWorktrees"
   | "headOnOrigin"
+  | "localEditors"
+  | "openLocalEditor"
   | "migrateLegacyEvidence"
   | "logConnection"
 >;
@@ -65,6 +67,8 @@ function webBridge(): EngineBridge {
     listAgentSkills: () => Promise.resolve(""),
     listGitWorktrees: () => Promise.resolve(null),
     headOnOrigin: () => Promise.resolve(null),
+    localEditors: () => Promise.resolve([]),
+    openLocalEditor: () => Promise.resolve("Opening a local editor needs the desktop app."),
     migrateLegacyEvidence: () => Promise.resolve(""),
     ensurePstack: () => {
       const dir = import.meta.env.AGENT_BOARD_PSTACK_DIR;
@@ -77,4 +81,5 @@ function webBridge(): EngineBridge {
   };
 }
 
-export const engineBridge: EngineBridge = window.board ?? webBridge();
+// Plain tests load this module without a DOM.
+export const engineBridge: EngineBridge = globalThis.window?.board ?? webBridge();

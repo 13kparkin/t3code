@@ -6,6 +6,8 @@ import { withAppBuildGradle } from "expo/config-plugins";
 process.env.EXPO_NO_TYPESCRIPT_SETUP = "1";
 
 const development = process.env.APP_VARIANT === "development";
+// The operator's own Firebase project. Without it the app builds and runs with notifications off.
+const googleServicesFile = process.env.AGENT_BOARD_PHONE_GOOGLE_SERVICES_FILE;
 
 // The keystore path, alias and passwords are Gradle properties in ~/.gradle/gradle.properties, never in the repo.
 // Without them the release build has no key, never the debug one, and release-phone.mjs stops first.
@@ -57,8 +59,11 @@ export default withReleaseSigning({
   orientation: "default",
   android: {
     package: development ? "dev.agentboard.phone.dev" : "dev.agentboard.phone",
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     // The paired engine's session credential must not leave the phone in a backup.
     allowBackup: false,
+    // AppTheme's window background. The dev client shows it while Metro loads, after the splash has gone.
+    backgroundColor: COLORS.bg,
     versionCode: Number(process.env.AGENT_BOARD_PHONE_VERSION_CODE ?? 1),
     // Expo's template, expo-network and expo-secure-store ask for these; the app draws no overlays, keeps no files,
     // never vibrates, reads no Wi-Fi details and never sets SecureStore's requireAuthentication.
@@ -72,10 +77,12 @@ export default withReleaseSigning({
       "android.permission.USE_FINGERPRINT",
     ],
   },
+  extra: { firebase: Boolean(googleServicesFile) },
   plugins: [
     // A LAN engine is plain http, which Android blocks in release builds by default.
     ["expo-build-properties", { android: { minSdkVersion: 24, usesCleartextTraffic: true } }],
     "expo-secure-store",
+    "expo-notifications",
     // apps/mobile's way to a dark launch window: it holds the splash until React Native draws.
     ["expo-splash-screen", { backgroundColor: COLORS.bg }],
     // One family, so React Native's fontWeight picks the file.

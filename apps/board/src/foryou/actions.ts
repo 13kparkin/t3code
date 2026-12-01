@@ -34,7 +34,7 @@ import { trackerCall } from "../issues/issueLinks";
 import { failureText } from "../settings/failureText";
 import { newId } from "../state/boards";
 import { forYouSentAtom } from "./forYouAtoms";
-import { runTrackerCall } from "../state/issues";
+import { runTrackerCall } from "../issues/issueAtoms";
 import { serverEnvironment } from "../state/server";
 import { environmentThreads, startTurn } from "../state/threads";
 

@@ -1,3 +1,5 @@
+import type { EditorId } from "@t3tools/contracts";
+
 import type { Recording, RecordingFile, RecordRequest, TrackRange } from "../domain/recording";
 import type { PhoneFirewall } from "../settings/phoneFirewall";
 
@@ -61,6 +63,14 @@ export interface BoardBridge {
   readonly listGitWorktrees: (projectRoot: string) => Promise<string | null>;
   /** Whether an `origin` branch holds a worktree's HEAD, or null when it cannot tell. */
   readonly headOnOrigin: (worktree: string) => Promise<boolean | null>;
+  /** The Windows editors the app launches itself. Empty unless the engine is WSL on this PC. */
+  readonly localEditors: () => Promise<ReadonlyArray<EditorId>>;
+  /** Opens `path`, an engine path inside `root`, in a local editor. Null once it started, otherwise the reason. */
+  readonly openLocalEditor: (
+    editor: EditorId,
+    path: string,
+    root: string,
+  ) => Promise<string | null>;
   readonly migrateLegacyEvidence: (
     artifactsDir: string,
     worktrees: ReadonlyArray<string>,
@@ -68,6 +78,7 @@ export interface BoardBridge {
   readonly browser: BrowserHost;
   readonly appUpdate: AppUpdateHost;
   readonly recorder: RecorderHost;
+  readonly phonePush: PhonePushHost;
 }
 
 export type RecorderState =
@@ -132,6 +143,34 @@ export interface AppUpdateHost {
 export type PstackResult =
   | { readonly ok: true; readonly dir: string }
   | { readonly ok: false; readonly reason: string };
+
+/** The service-account key file the main process sends with. Settings shows the problem; the key never leaves main. */
+export interface PhoneKeyState {
+  readonly path: string | null;
+  readonly problem: string | null;
+}
+
+/** One notification, as the phone reads it. `data` is null for a test, which opens the app's first tab. */
+export interface PhonePush {
+  readonly title: string;
+  readonly body: string;
+  readonly data: { readonly route: string; readonly project: string } | null;
+}
+
+/** FCM's answer for one token. `unregistered` means the phone no longer holds it. */
+export type PhoneOutcome = "sent" | "unregistered" | `failed (${string})`;
+
+/** One outcome per token, in order, or why nothing was sent. */
+export type PhoneSendResult =
+  | { readonly ok: true; readonly outcomes: ReadonlyArray<PhoneOutcome> }
+  | { readonly ok: false; readonly reason: string };
+
+export interface PhonePushHost {
+  readonly key: () => Promise<PhoneKeyState>;
+  /** Shows the file dialog and saves the path. The state is unchanged when the user cancels. */
+  readonly pickKey: () => Promise<PhoneKeyState>;
+  readonly send: (push: PhonePush, tokens: ReadonlyArray<string>) => Promise<PhoneSendResult>;
+}
 
 export type FolderResult =
   | { readonly ok: true; readonly path: string }

@@ -7,9 +7,12 @@ import {
 } from "@t3tools/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
+import { engineBridge } from "../connection/bridge";
 import { connectionAtomRuntime } from "../connection/runtime";
+import type { MenuEditor } from "../files/editorChoice";
 import { failureText } from "../settings/failureText";
-import { localState } from "./boards";
+import { localStateField } from "../store/localState";
+import { engineStateAtom } from "./engine";
 
 const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "board:files:list-entries",
@@ -37,20 +40,21 @@ export async function listFolder(
   throw new Error(failureText(result));
 }
 
+const lastEditor = localStateField("lastEditor");
 /** The editor the user opened a file in last. The saved choice replaces null on launch. */
-export const lastEditorAtom = Atom.writable(
-  (get): string | null => {
-    void localState.read().then((state) => get.setSelf(state.lastEditor));
-    return null;
-  },
-  (context, editor: string) => context.setSelf(editor),
-).pipe(Atom.keepAlive, Atom.withLabel("last-editor"));
+export const lastEditorAtom = lastEditor.atom;
 
-/**
- * Opens a file in an editor T3 launches on the engine's host. `path` is absolute, and `root` is the
- * workspace it belongs to. A refusal returns T3's own reason, and a launch returns null.
- */
-export async function openInEditor(
+/** The editors the desktop app launches itself, which main offers only for a WSL engine on this PC. */
+export const localEditorsAtom = Atom.make<ReadonlyArray<EditorId>>((get) => {
+  if (get(engineStateAtom).phase !== "ready") return [];
+  void engineBridge.localEditors().then(
+    (ids) => get.setSelf(ids),
+    () => get.setSelf([]),
+  );
+  return [];
+}).pipe(Atom.withLabel("local-editors"));
+
+async function engineOpen(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
   editor: EditorId,
@@ -63,8 +67,25 @@ export async function openInEditor(
     { environmentId, input: { cwd: path, editor, position: {}, projectRoot: root } },
     { reportFailure: false },
   );
-  if (result._tag !== "Success") return failureText(result);
-  registry.set(lastEditorAtom, editor);
-  void localState.update((state) => ({ ...state, lastEditor: editor }));
-  return null;
+  return result._tag === "Success" ? null : failureText(result);
+}
+
+/**
+ * Opens a file in an editor, launched by T3 on the engine's host or by the desktop app on this PC.
+ * `path` is absolute, and `root` is the workspace it belongs to. A refusal returns the reason, and a
+ * launch returns null.
+ */
+export async function openInEditor(
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  editor: MenuEditor,
+  path: string,
+  root: string,
+): Promise<string | null> {
+  const refusal =
+    editor.via === "engine"
+      ? await engineOpen(registry, environmentId, editor.id, path, root)
+      : await engineBridge.openLocalEditor(editor.id, path, root);
+  if (refusal === null) void lastEditor.change(registry, () => editor.id);
+  return refusal;
 }

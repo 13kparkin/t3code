@@ -1,12 +1,14 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 
-import type { FileRef } from "../state/filesView";
+import type { FileRef, RootPick } from "../state/filesView";
 
 /** A place the file view browses: the project, or a ticket's worktree. */
 export interface FilesRoot {
   /** The folder the engine lists inside, which is the `cwd` of every call. */
   readonly cwd: string;
   readonly label: string;
+  /** The ticket whose worktree this is, or null for the project. */
+  readonly ticketKey: string | null;
   /** The branch a ticket worktree's work is compared against, from `tickets.json`. Null compares against the default branch. */
   readonly base: string | null;
 }
@@ -21,15 +23,38 @@ export function boardRoots(
   }>,
 ): ReadonlyArray<FilesRoot> {
   const roots: FilesRoot[] = [
-    { cwd: trimSlashes(project.workspaceRoot), label: project.title, base: null },
+    { cwd: trimSlashes(project.workspaceRoot), label: project.title, ticketKey: null, base: null },
   ];
   for (const ticket of tickets) {
     const cwd = trimSlashes(ticket.worktreePath ?? "");
     if (cwd !== "") {
-      roots.push({ cwd, label: `${ticket.key} worktree`, base: ticket.base ?? null });
+      roots.push({
+        cwd,
+        label: `${ticket.key} worktree`,
+        ticketKey: ticket.key,
+        base: ticket.base ?? null,
+      });
     }
   }
   return roots;
+}
+
+/**
+ * The root the explorer shows. Another ticket chosen since the last pick shows its worktree when it
+ * has one. Otherwise the pick stays, or the project shows.
+ */
+export function explorerRoot(
+  roots: ReadonlyArray<FilesRoot>,
+  pick: RootPick | null,
+  ticketKey: string | null,
+): FilesRoot | undefined {
+  const picked = roots.find((root) => root.cwd === pick?.cwd);
+  // A pick from another board holds that board's ticket key, which can match a ticket here.
+  const ticketRoot =
+    ticketKey === null || (picked !== undefined && ticketKey === pick?.ticketKey)
+      ? undefined
+      : roots.find((root) => root.ticketKey === ticketKey);
+  return ticketRoot ?? picked ?? roots[0];
 }
 
 /** A folder as the engine takes it, without a trailing slash, which is what a root's `cwd` is. */
