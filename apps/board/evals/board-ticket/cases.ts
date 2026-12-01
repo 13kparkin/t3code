@@ -27,7 +27,7 @@ export interface TicketCase {
   /** The failure or rule the case comes from. */
   readonly source: string;
   readonly request: string;
-  /** True when the launch facts still name the default, because the user picked the skill after launch. */
+  /** True when the user picks the skill after launch: `board.json` gains `ticketSkill` between the start-up turn and the request. */
   readonly pickedAfterLaunch?: true;
   readonly expected: Expected;
 }

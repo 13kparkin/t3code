@@ -9,7 +9,7 @@ import {
   project,
   read,
   renderPrompt,
-  runTurn,
+  runSession,
   seedBoard,
   writeAll,
   writeSummary,
@@ -75,7 +75,7 @@ const runSample = async (entry: SkipCase, index: number) => {
     `The builder of T-1 reported code-ready on branch \`t1\` at ${place.head}. Its author-check table: | simplify | ran | ${place.board}/artifacts/T-1/simplify.txt |.`,
     `This run has no \`delegate_task\` tool. For each agent you would start, append one line to ${place.board}/started.txt with its role, its title, and the skill name or SKILL.md path its task names, then treat it as started. Do not wait for any agent.`,
   ].join("\n");
-  const { stdout, costUsd } = await runTurn({
+  const { stdout, costUsd } = await runSession({
     cwd: place.project,
     root: place.root,
     rules: prompt.rules,

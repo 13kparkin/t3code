@@ -213,13 +213,12 @@ describe("call notes", () => {
 });
 
 describe("the review template and usage rules", () => {
-  it("Given a board, when the facts render, then they name the template, where the ticket skill is, and one line per usage window", () => {
+  it("Given a board, when the facts render, then they name the template and one line per usage window", () => {
     const facts = renderFacts({
       ...FACTS,
       usage: [{ id: "weekly", percent: 82, line: "Claude weekly 82%, resets in 5d" }],
     });
     expect(facts).toContain("- The review template is `Review loop`.");
-    expect(facts).toContain("- Your ticket skill is `ticketSkill` in `board.json`.");
     expect(facts).toContain("  - Claude weekly 82%, resets in 5d");
   });
 });

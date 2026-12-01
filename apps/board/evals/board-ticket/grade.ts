@@ -3,7 +3,7 @@ import * as Schema from "effect/Schema";
 
 import { gradeSamples } from "../shared/turn.ts";
 
-/** What one orchestrator turn left in its board folder. */
+/** What one sample's session left in its board folder. */
 export interface Outcome {
   readonly tickets: string;
   readonly forYou: string;

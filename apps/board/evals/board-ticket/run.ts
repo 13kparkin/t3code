@@ -8,7 +8,7 @@ import {
   project,
   read,
   renderPrompt,
-  runTurn,
+  runSession,
   seedBoard,
   writeSummary,
 } from "../shared/turn.ts";
@@ -58,7 +58,7 @@ const runSample = async (entry: TicketCase, index: number) => {
         },
       ]
     : [{ message: [facts, "", request].join("\n") }];
-  const { stdout, costUsd } = await runTurn({
+  const { stdout, costUsd } = await runSession({
     cwd: place.project,
     root: place.root,
     rules: prompt.rules,

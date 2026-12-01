@@ -1,8 +1,8 @@
 # board-ticket
 
-Runs one orchestrator turn that gets a `New ticket request:` on a board whose ticket skill is a project skill, and checks what the turn writes. It fails when the new ticket has no `description`, when the description skips a section of the skill's outline, or when the turn posts a `tracker_write` item for a board-only ticket, or none for a linked one.
+Runs an orchestrator session that gets a `New ticket request:` on a board whose ticket skill is a project skill, and checks what the turn writes. It fails when the new ticket has no `description`, when the description skips a section of the skill's outline, or when the turn posts a `tracker_write` item for a board-only ticket, or none for a linked one.
 
-Each sample is one `claude -p` run through your local Claude login, set up the way [board-skip](../board-skip/README.md) sets up its runs, with the helpers in `../shared/turn.ts`. The project holds the `acme-ticket` skill in `.claude/skills/`, `board.json` names it as `ticketSkill`, and its outline (`## Context`, `## Done when`, `## Not doing`) is one no model writes by habit.
+Each sample is one `claude -p` run through your local Claude login, set up the way [board-skip](../board-skip/README.md) sets up its runs, with the helpers in `../shared/turn.ts`. The project holds the `acme-ticket` skill in `.claude/skills/`, `board.json` names it as `ticketSkill` (from the second turn in `picked-after-launch`), and its outline (`## Context`, `## Done when`, `## Not doing`) is one no model writes by habit.
 
 ## Grading
 

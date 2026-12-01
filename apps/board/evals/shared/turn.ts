@@ -1,4 +1,4 @@
-// Runs one paid orchestrator turn through the local `claude` CLI, for the model evals' run.ts scripts.
+// Runs a paid orchestrator session through the local `claude` CLI, for the model evals' run.ts scripts.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -123,7 +123,7 @@ const CHILD_ENV = Object.fromEntries(
 
 const ResultEvent = Schema.Struct({
   type: Schema.Literal("result"),
-  total_cost_usd: Schema.Number,
+  total_cost_usd: Schema.optionalKey(Schema.Number),
 });
 const decodeResult = Schema.decodeUnknownOption(Schema.fromJsonString(ResultEvent));
 
@@ -134,7 +134,7 @@ const results = (stdout: string) =>
   });
 
 /** Orchestrator turns in one session in `cwd`, one per message. Resolves to the stream-json output and the cost the CLI reports. */
-export function runTurn(turn: {
+export function runSession(session: {
   readonly cwd: string;
   readonly root: string;
   readonly rules: string;
@@ -148,11 +148,11 @@ export function runTurn(turn: {
     "--input-format",
     "stream-json",
     "--append-system-prompt",
-    turn.rules,
+    session.rules,
     "--model",
-    turn.model,
+    session.model,
     "--effort",
-    turn.effort,
+    session.effort,
     "--output-format",
     "stream-json",
     "--verbose",
@@ -163,7 +163,7 @@ export function runTurn(turn: {
     JSON.stringify({ disableAllHooks: true }),
     "--no-session-persistence",
     "--add-dir",
-    turn.root,
+    session.root,
     "--tools",
     "Read,Write,Edit,Glob,Grep,Bash",
     "--allowedTools",
@@ -186,14 +186,16 @@ export function runTurn(turn: {
   ];
   return new Promise((resolve) => {
     const child = NodeChildProcess.spawn("claude", args, {
-      cwd: turn.cwd,
+      cwd: session.cwd,
       env: CHILD_ENV,
       stdio: ["pipe", "pipe", "pipe"],
     });
+    // A CLI that exits before reading stdin fails its sample through `close`, not the whole run.
+    child.stdin.on("error", () => {});
     let stdout = "";
     let sent = 0;
     const sendNext = () => {
-      const next = turn.turns[sent++];
+      const next = session.turns[sent++];
       if (next === undefined) return child.stdin.end();
       next.before?.();
       const event = { type: "user", message: { role: "user", content: next.message } };
