@@ -45,6 +45,10 @@ export interface ProjectFiles {
 
 export type ValidBoard = Extract<ListedBoard, { readonly ok: true }>;
 
+/** A board that parsed and is not archived. */
+export const isLiveBoard = (listed: ListedBoard): listed is ValidBoard =>
+  listed.ok && !listed.board.archived;
+
 const IGNORE_FILE = `${BOARDS_DIR}/.gitignore`;
 const boardPath = (folder: string) => `${BOARDS_DIR}/${folder}/${BOARD_FILE}`;
 const STORE_FILES = {
@@ -294,7 +298,7 @@ export const placeFreeAgent = (
     ],
   }));
 
-export async function readProject(files: ProjectFiles, cwd: string) {
+async function readProject(files: ProjectFiles, cwd: string) {
   const parsed = parseProjectStore(await files.read(cwd, PROJECT_FILE));
   if (Result.isFailure(parsed)) throw new Error(parsed.failure);
   return parsed.success;
@@ -364,16 +368,15 @@ export const removeCall = (
   id: string,
   judged?: Pick<CallEvent, "start" | "recordedAt">,
 ) =>
-  changeCallList(files, cwd, folder, (list) => {
-    const calls = list.calls ?? [];
+  changeCallList(files, cwd, folder, ({ calls = [], cardStates: states = {} }) => {
     const saved = calls.find((call) => call.id === id);
     if (
       judged !== undefined &&
       (saved?.start !== judged.start || saved.recordedAt !== judged.recordedAt)
     ) {
-      return list;
+      return { calls, cardStates: states };
     }
-    const { [id]: _removed, ...cardStates } = list.cardStates ?? {};
+    const { [id]: _removed, ...cardStates } = states;
     return { calls: calls.filter((call) => call.id !== id), cardStates };
   });
 

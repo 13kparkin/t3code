@@ -80,6 +80,29 @@ describe("project call notes", () => {
     expect(Result.getOrThrow(parseProjectCallNotes(JSON.stringify(NOTES)))).toEqual(NOTES);
   });
 
+  it("Given 4 ticket notes on each of two boards and 6 new work on no board, when parsed, then it passes, since the limits are per board", () => {
+    const notes = (board: string) =>
+      Array.from({ length: 4 }, (_, index) => ({ board, ticket: `T-${index}`, text: "x" }));
+    const full = {
+      ...NOTES,
+      ticketNotes: [...notes("api"), ...notes("web")],
+      newWork: Array.from({ length: 6 }, (_, index) => ({
+        board: null,
+        title: `W${index}`,
+        why: "x",
+      })),
+    };
+    expect(Result.getOrThrow(parseProjectCallNotes(JSON.stringify(full))).ticketNotes).toHaveLength(
+      8,
+    );
+    const seventh = { ...full, newWork: [...full.newWork, { board: null, title: "W6", why: "x" }] };
+    expect(parseProjectCallNotes(JSON.stringify(seventh))).toEqual(
+      Result.fail(
+        "notes.json is invalid: newWork Expected a value with a length of at most 6 (for no board)",
+      ),
+    );
+  });
+
   it("Given a re-route, when items are read, then the item is on its newest board and the first share stays", () => {
     const shares = [
       { id: NOTES.callId, board: "api", items: [{ list: "ticketNotes", index: 0 }], at: "t" },

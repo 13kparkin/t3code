@@ -1,13 +1,12 @@
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import * as SchemaIssue from "effect/SchemaIssue";
 
 import { BOARDS_DIR, CallEvent, CardState, Instant, Text } from "./board";
 import {
   CallNotes,
   callNotesPath,
   NewWork,
-  notesParser,
+  fileParser,
   parseCallNotes,
   TicketNote,
   transcriptPath,
@@ -49,20 +48,11 @@ export type ProjectStore = typeof ProjectStore.Type;
 
 export const EMPTY_PROJECT: ProjectStore = { calls: [] };
 
-const decodeStore = Schema.decodeUnknownResult(Schema.fromJsonString(ProjectStore));
-const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
+const parseStore = fileParser("project.json", ProjectStore);
 
 /** A missing file is an empty store. */
 export const parseProjectStore = (text: string | null): Result.Result<ProjectStore, string> =>
-  text === null
-    ? Result.succeed(EMPTY_PROJECT)
-    : Result.mapError(
-        decodeStore(text, { errors: "all" }),
-        (error) =>
-          `project.json is invalid: ${formatIssues(error.issue)
-            .issues.map((issue) => `${issue.path?.join(".") || "(file)"} ${issue.message}`)
-            .join("; ")}`,
-      );
+  text === null ? Result.succeed(EMPTY_PROJECT) : parseStore(text);
 
 export const serializeProjectStore = (store: ProjectStore) => `${JSON.stringify(store, null, 2)}\n`;
 
@@ -106,7 +96,7 @@ export const shareNotes = (
   }),
 });
 
-const parseShape = notesParser(ProjectCallNotes);
+const parseShape = fileParser("notes.json", ProjectCallNotes);
 
 /** Each board's items, No board's too, must fit one `CallNotes`, so the board-call limits hold per board. */
 export function parseProjectCallNotes(text: string): Result.Result<ProjectCallNotes, string> {

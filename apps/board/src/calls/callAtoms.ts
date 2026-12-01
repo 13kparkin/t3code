@@ -250,7 +250,7 @@ export const routeCallsAtom = Atom.make((get) => {
     const notes = get(routerNotesAtom(routerNotesKey(call.project, call.id)));
     // No in-flight guard: a second run keeps the saved shares and resends the same first shares.
     if (notes?.kind === "ok") {
-      void routeCall(get.registry, call.project, call, notes.notes).catch(() => undefined);
+      void routeCall(get.registry, call.project, call, notes.notes);
     }
   }
 }).pipe(Atom.withLabel("route-calls"));

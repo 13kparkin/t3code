@@ -1,5 +1,4 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { FileAudio, FileText, Folder, NotebookPen, Phone, X } from "lucide-react";
 import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "react";
@@ -12,10 +11,10 @@ import { folderView } from "../domain/artifact";
 import type { CallEvent } from "../domain/board";
 import { callNotesPath, transcriptPath } from "../domain/callNotes";
 import { PROJECT_DIR, type ProjectCall } from "../domain/projectCalls";
-import { boardArtifactsAtom, boardArtifactsKey } from "../state/artifacts";
+import { boardArtifactsAtom, boardArtifactsKey, NO_ARTIFACTS_ATOM } from "../state/artifacts";
 import { setCardState } from "../state/boardCards";
 import { clockAtom } from "../state/prStatus";
-import { useProjectCalls } from "../calls/useProjectCalls";
+import { useBoardCalls } from "../calls/useProjectCalls";
 import { folderArchived } from "../state/cardStates";
 import { changeFileBox, fileBoxesAtom } from "./boardUi";
 import { openRecordingFile, recorderAtom, transcriptionsAtom } from "../calls/callAtoms";
@@ -39,9 +38,6 @@ const NOTICE = {
   missing: "This take is no longer on this PC.",
 } as const;
 const TAKE_FILES = ["me.wav", "them.wav", "recording.json"] as const;
-const NO_LISTING = Atom.make<ReadonlyArray<Artifact> | null>(null).pipe(
-  Atom.withLabel("project-artifacts:none"),
-);
 
 /**
  * The board's files and its finished recorded calls, and the files sections they open. A folder or
@@ -65,14 +61,13 @@ export function ArtifactArea({
   const jobs = useAtomValue(transcriptionsAtom);
   const notesRequests = useAtomValue(callNotesRequestsAtom);
   const now = useAtomValue(clockAtom);
-  const { projectCalls, boards } = useProjectCalls(project.id);
+  const { projectCalls, boards, folderOf } = useBoardCalls(project.id, listed);
   const projectFiles =
     useAtomValue(
-      projectCalls.size === 0
-        ? NO_LISTING
+      !calls.some((call) => projectCalls.has(call.id))
+        ? NO_ARTIFACTS_ATOM
         : boardArtifactsAtom(boardArtifactsKey(project.id, PROJECT_DIR)),
     ) ?? [];
-  const folderOf = (callId: string) => (projectCalls.has(callId) ? PROJECT_DIR : listed.folder);
   const states = listed.board.cardStates ?? {};
   const scale = useViewScale();
   const anchor = useRef<HTMLDivElement>(null);
@@ -188,16 +183,13 @@ export function ArtifactArea({
   };
   const notesCards = (call: ProjectCall, transcript: Artifact) => {
     if (projectCalls.has(call.id)) {
-      const ids = new Set(
-        (call.shares ?? [])
-          .filter((share) => share.board === listed.folder)
-          .map((share) => share.id),
-      );
       return [
         <li key="routing" className="col-span-full min-w-0">
           <RoutingCard project={project} call={call} boards={boards} now={now} />
         </li>,
-        ...[...ids].flatMap((id) => notesCard({ id, title: call.title }, transcript)),
+        ...(call.shares ?? [])
+          .filter((share) => share.board === listed.folder)
+          .flatMap((share) => notesCard({ id: share.id, title: call.title }, transcript)),
       ];
     }
     const filed = notesCard(call, transcript);

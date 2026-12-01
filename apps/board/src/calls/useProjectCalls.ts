@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import type { CallEvent, CardState } from "../domain/board";
 import { EMPTY_PROJECT, PROJECT_DIR } from "../domain/projectCalls";
 import { projectBoardsAtom } from "../state/boards";
-import type { ValidBoard } from "../store/boardFiles";
+import { isLiveBoard, type ValidBoard } from "../store/boardFiles";
 
 /** A project's `project.json`, the ids of its calls, its unarchived boards, and why `project.json` did not parse. */
 export function useProjectCalls(projectId: string) {
@@ -14,12 +14,7 @@ export function useProjectCalls(projectId: string) {
     return {
       store,
       projectCalls: new Set(store.calls.map((call) => call.id)),
-      boards:
-        listing.status === "ready"
-          ? listing.boards.filter(
-              (listed): listed is ValidBoard => listed.ok && !listed.board.archived,
-            )
-          : [],
+      boards: listing.status === "ready" ? listing.boards.filter(isLiveBoard) : [],
       issue: listing.status === "ready" ? listing.projectIssue : null,
     };
   }, [listing]);

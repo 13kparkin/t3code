@@ -57,6 +57,10 @@ const CI_LOCAL_POLL_MS = 5_000;
 const SMOKE_MET_POLL_MS = 30_000;
 
 export const NO_ARTIFACTS: ReadonlyArray<Artifact> = [];
+/** Stands in for `boardArtifactsAtom` where no listing is wanted. */
+export const NO_ARTIFACTS_ATOM = Atom.make<ReadonlyArray<Artifact> | null>(null).pipe(
+  Atom.withLabel("board-artifacts:none"),
+);
 
 const sameList = (left: ReadonlyArray<Artifact>, right: ReadonlyArray<Artifact>) =>
   left.length === right.length &&

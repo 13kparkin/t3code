@@ -116,6 +116,7 @@ vi.mock("../foryou/actions", () => ({
 }));
 
 import { recordNewCall, routeCallsAtom } from "./callAtoms";
+import { callNotesRequestsAtom } from "./notesRequests";
 
 describe("Record a call pressed twice", () => {
   it("Given presses before main says starting, then one call is saved", async () => {
@@ -164,12 +165,19 @@ describe("Routing a project call", () => {
       }),
     );
     // The second PC still lists the call unrouted, as a PC that has not re-read project.json does.
-    AtomRegistry.make().mount(routeCallsAtom);
+    const firstPc = AtomRegistry.make();
+    firstPc.mount(routeCallsAtom);
     await mocks.firstPc.promise;
     AtomRegistry.make().mount(routeCallsAtom);
     await mocks.secondPc.promise;
     vi.useRealTimers();
 
+    // The first share to each board shares the call id, so each board keeps its own request state.
+    expect(Object.keys(firstPc.get(callNotesRequestsAtom)).toSorted()).toEqual([
+      `_project:${CALL.id}`,
+      `api:${CALL.id}`,
+      `web:${CALL.id}`,
+    ]);
     const saved = JSON.parse(mocks.store.get(".agentboard/_project/project.json") ?? "");
     expect(
       saved.calls[0].shares.map((share: { id: string; board: string }) => [share.id, share.board]),

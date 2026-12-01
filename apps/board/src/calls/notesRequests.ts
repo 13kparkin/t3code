@@ -22,12 +22,13 @@ import {
 } from "../domain/projectCalls";
 import { messageOrchestrator } from "../foryou/actions";
 import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
+import { parseTickets } from "../domain/ticket";
 import {
   changeProject,
+  isLiveBoard,
   listBoards,
   type ProjectFiles,
   readBoard,
-  type ValidBoard,
 } from "../store/boardFiles";
 import { errorText } from "./speech";
 
@@ -98,9 +99,7 @@ export async function requestCallNotes(
 }
 
 const unarchivedBoards = async (files: ProjectFiles, cwd: string) =>
-  (await listBoards(files, cwd, false)).filter(
-    (listed): listed is ValidBoard => listed.ok && !listed.board.archived,
-  );
+  (await listBoards(files, cwd, false)).filter(isLiveBoard);
 
 const changeCall = (
   registry: AtomRegistry.AtomRegistry,
@@ -170,31 +169,51 @@ export const deliverShare = (
     shareNotes(notes, share.id, share.items),
   );
 
-/** The first route. Shares are written only while absent, and each first share reuses the call id, so two PCs converge on one set. */
-export async function routeCall(
+/** The first route. Shares are written only while absent, and each first share reuses the call id, so two PCs converge on one set. A failure shows as the routing request's. */
+export const routeCall = (
   registry: AtomRegistry.AtomRegistry,
   project: CallProject,
   call: Pick<CallEvent, "id" | "title">,
   notes: ProjectCallNotes,
+) =>
+  track(registry, notesRequestKey(PROJECT_DIR, call.id), async () => {
+    const boards = await unarchivedBoards(
+      boardEngine(registry, project.environmentId).files,
+      project.workspaceRoot,
+    );
+    const plan = planShares(
+      notes,
+      boards.map((listed) => listed.folder),
+    );
+    const at = new Date().toISOString();
+    const store = await changeCall(registry, project, call.id, (saved) =>
+      saved.shares !== undefined
+        ? saved
+        : { ...saved, shares: plan.shares.map((share) => ({ ...share, id: call.id, at })) },
+    );
+    const shares = store.calls.find((saved) => saved.id === call.id)?.shares ?? [];
+    for (const share of shares.filter((saved) => saved.id === call.id)) {
+      await deliverShare(registry, project, call, share, notes);
+    }
+    return outcome(null);
+  });
+
+/** Each board's ticket keys, for Send to…. A board whose `tickets.json` is missing or broken has none. */
+export async function readTicketKeys(
+  registry: AtomRegistry.AtomRegistry,
+  project: CallProject,
+  folders: ReadonlyArray<string>,
 ) {
-  const boards = await unarchivedBoards(
-    boardEngine(registry, project.environmentId).files,
-    project.workspaceRoot,
-  );
-  const plan = planShares(
-    notes,
-    boards.map((listed) => listed.folder),
-  );
-  const at = new Date().toISOString();
-  const store = await changeCall(registry, project, call.id, (saved) =>
-    saved.shares !== undefined
-      ? saved
-      : { ...saved, shares: plan.shares.map((share) => ({ ...share, id: call.id, at })) },
-  );
-  const shares = store.calls.find((saved) => saved.id === call.id)?.shares ?? [];
-  for (const share of shares.filter((saved) => saved.id === call.id)) {
-    await deliverShare(registry, project, call, share, notes);
+  const { files } = boardEngine(registry, project.environmentId);
+  const keyed = [];
+  for (const folder of folders) {
+    const text = await files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/tickets.json`);
+    const parsed = text === null ? null : parseTickets(text);
+    const keys =
+      parsed !== null && Result.isSuccess(parsed) ? parsed.success.map((ticket) => ticket.key) : [];
+    keyed.push({ folder, keys: new Set(keys) });
   }
+  return keyed;
 }
 
 /** Places or re-routes items as a new share with a fresh id. The board they were on keeps what it filed. Resolves to the failure text, or null. */
@@ -219,12 +238,16 @@ export async function sendItems(
   return null;
 }
 
-export type RouterNotes =
+type RouterNotes =
   | { readonly kind: "missing" }
   | { readonly kind: "invalid"; readonly message: string }
   | { readonly kind: "ok"; readonly notes: ProjectCallNotes };
 
 const ROUTER_POLL_MS = 15_000;
+/** Stands in for `routerNotesAtom` before anyone asked for a route, so nothing polls. */
+export const NO_ROUTER_NOTES = Atom.make<RouterNotes | undefined>({ kind: "missing" }).pipe(
+  Atom.withLabel("call-router-notes:none"),
+);
 const decodeRouterKey = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.String])),
 );
@@ -253,7 +276,8 @@ export const routerNotesAtom = Atom.family((key: string) =>
         (cause): RouterNotes => ({ kind: "invalid", message: errorText(cause) }),
       );
       if (stopped) return;
-      get.setSelf(next);
+      const before = Option.getOrUndefined(get.self<RouterNotes | undefined>());
+      if (JSON.stringify(next) !== JSON.stringify(before)) get.setSelf(next);
       if (next.kind !== "ok") timer = setTimeout(() => void read(), ROUTER_POLL_MS);
     };
     void read();

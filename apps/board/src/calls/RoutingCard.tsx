@@ -1,9 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import * as Result from "effect/Result";
 import { type MouseEvent, useContext, useState } from "react";
 
-import { BOARDS_DIR } from "../domain/board";
 import {
   type ItemRef,
   PROJECT_DIR,
@@ -14,15 +12,16 @@ import {
   routedItems,
   sendTargets,
 } from "../domain/projectCalls";
-import { parseTickets } from "../domain/ticket";
-import { boardEngine } from "../state/boards";
 import type { ValidBoard } from "../store/boardFiles";
 import { ContextMenu } from "../ui/ContextMenu";
 import type { PopMenuItem } from "../ui/MenuList";
 import { ShareRow } from "./ShareRow";
+import { errorText } from "./speech";
 import {
   callNotesRequestsAtom,
+  NO_ROUTER_NOTES,
   notesRequestKey,
+  readTicketKeys,
   requestCallRouting,
   routerNotesAtom,
   routerNotesKey,
@@ -55,7 +54,11 @@ export function RoutingCard({
   now: number;
 }) {
   const registry = useContext(RegistryContext);
-  const notes = useAtomValue(routerNotesAtom(routerNotesKey(project, call.id)));
+  const notes = useAtomValue(
+    call.routing === undefined
+      ? NO_ROUTER_NOTES
+      : routerNotesAtom(routerNotesKey(project, call.id)),
+  );
   const routing = useAtomValue(callNotesRequestsAtom)[notesRequestKey(PROJECT_DIR, call.id)];
   const [menu, setMenu] = useState<{
     at: { x: number; y: number };
@@ -106,23 +109,19 @@ export function RoutingCard({
   const openSendTo = async (
     event: MouseEvent<HTMLButtonElement>,
     item: ItemRef,
-    current: string | null,
+    from: string | null,
   ) => {
     const at = { x: event.clientX, y: event.clientY };
-    const { files } = boardEngine(registry, project.environmentId);
-    const keyed = [];
-    for (const listed of boards) {
-      const text = await files
-        .read(project.workspaceRoot, `${BOARDS_DIR}/${listed.folder}/tickets.json`)
-        .catch(() => null);
-      const parsed = text === null ? null : parseTickets(text);
-      const keys =
-        parsed !== null && Result.isSuccess(parsed)
-          ? parsed.success.map((ticket) => ticket.key)
-          : [];
-      keyed.push({ folder: listed.folder, keys: new Set(keys) });
-    }
-    const targets = sendTargets(routed, item, keyed, current);
+    const keyed = await readTicketKeys(
+      registry,
+      project,
+      boards.map((listed) => listed.folder),
+    ).catch((cause) => {
+      setFailure(errorText(cause));
+      return null;
+    });
+    if (keyed === null) return;
+    const targets = sendTargets(routed, item, keyed, from);
     setMenu({
       at,
       items:
@@ -135,11 +134,11 @@ export function RoutingCard({
             })),
     });
   };
-  const sendTo = (item: ItemRef, current: string | null) => (
+  const sendTo = (item: ItemRef, from: string | null) => (
     <button
       type="button"
       className={BUTTON}
-      onClick={(event) => void openSendTo(event, item, current)}
+      onClick={(event) => void openSendTo(event, item, from)}
     >
       Send to…
     </button>
