@@ -16,34 +16,15 @@ import { Atom } from "effect/reactivity";
 import * as Socket from "effect/socket/Socket";
 import * as ExpoCrypto from "expo-crypto";
 
+import * as DeviceKey from "./deviceKey";
 import * as ConnectionPlatform from "./platform";
 
-const noRelayKey = "T3 Connect is not available in Agent Board.";
-
-// client-runtime requires a relay client. A non-https URL gets the disabled client, and the failing
-// signer sends pairing down the bearer path.
+// client-runtime requires a relay client; a non-https URL gets the disabled one. Its signer is the
+// device key, which onboarding also uses to bind each paired session to this phone.
 const layerRelay = ManagedRelay.layer({
   relayUrl: "http://relay.invalid",
   clientId: RelayMobileClientId,
-}).pipe(
-  Layer.provideMerge(
-    Layer.succeed(
-      ManagedRelay.ManagedRelayDpopSigner,
-      ManagedRelay.ManagedRelayDpopSigner.of({
-        thumbprint: Effect.fail(
-          new ManagedRelay.ManagedRelayDpopKeyLoadError({
-            keyStore: "expo-secure-store",
-            cause: noRelayKey,
-          }),
-        ),
-        createProof: ({ method, url }) =>
-          Effect.fail(
-            new ManagedRelay.ManagedRelayDpopProofCreationError({ method, url, cause: noRelayKey }),
-          ),
-      }),
-    ),
-  ),
-);
+}).pipe(Layer.provideMerge(DeviceKey.layer));
 
 const layerRuntime = layerRelay.pipe(
   Layer.provideMerge(
