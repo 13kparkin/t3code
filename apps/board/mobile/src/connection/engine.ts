@@ -8,6 +8,8 @@ import {
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { createEnvironmentProjectAtoms } from "@t3tools/client-runtime/state/projects";
+import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
+import { createEnvironmentSessionAtoms } from "@t3tools/client-runtime/state/session";
 import {
   type AtomCommandResult,
   createEnvironmentRpcCommand,
@@ -61,9 +63,13 @@ export const boundToPhoneAtom = connectionAtomRuntime
 
 export const environmentShell = createEnvironmentShellAtoms(connectionAtomRuntime);
 export const environmentSnapshot = createEnvironmentSnapshotAtom(environmentShell.stateAtom);
-const environmentProjects = createEnvironmentProjectAtoms({
+export const environmentProjects = createEnvironmentProjectAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: environmentSnapshot,
+});
+export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
+  initialConfigValueAtom:
+    createEnvironmentSessionAtoms(connectionAtomRuntime).initialConfigValueAtom,
 });
 const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "phone:board:list-entries",

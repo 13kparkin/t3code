@@ -23,10 +23,6 @@ export function ChatScreen() {
     );
   }
   return (
-    <Conversation
-      key={shown.key}
-      environmentId={shown.project.environmentId}
-      threadId={ThreadId.make(threadId)}
-    />
+    <Conversation key={shown.key} project={shown.project} threadId={ThreadId.make(threadId)} />
   );
 }

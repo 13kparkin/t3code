@@ -1,3 +1,4 @@
+import { isRunLive } from "@agent-board/app/chat/timeline";
 import type { StartThreadTurnInput } from "@t3tools/client-runtime/operations";
 import type { MessageId, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
@@ -51,13 +52,20 @@ export const shouldRetryHistory = (
   viewport: number,
 ): boolean => history.error !== null && top <= viewport / 2;
 
+export const threadLive = (projection: Parameters<typeof isRunLive>[0] | null): boolean =>
+  projection !== null && isRunLive(projection);
+
+/** `live` queues the message behind the running turn and `fresh` starts a new session, as desktop sends them. */
 export const userTurn = (
   thread: { readonly id: ThreadId } & Pick<StartThreadTurnInput, "runtimeMode" | "interactionMode">,
   messageId: MessageId,
   text: string,
+  { live = false, fresh = false }: { readonly live?: boolean; readonly fresh?: boolean } = {},
 ): StartThreadTurnInput => ({
   threadId: thread.id,
   message: { messageId, role: "user", text, attachments: [] },
   runtimeMode: thread.runtimeMode,
   interactionMode: thread.interactionMode,
+  ...(live ? { dispatchMode: "queue" as const } : {}),
+  ...(fresh ? { freshContext: true } : {}),
 });

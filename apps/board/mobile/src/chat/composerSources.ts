@@ -1,0 +1,19 @@
+import { createTriggerLookup } from "@agent-board/app/chat/triggerLookup";
+import { createWorkspaceSnapshot } from "@agent-board/app/chat/workspaceSnapshot";
+import { createProjectEnvironmentAtoms } from "@t3tools/client-runtime/state/projects";
+import { createPullRequestEnvironmentAtoms } from "@t3tools/client-runtime/state/pull-requests";
+
+import { environmentProjects, serverEnvironment } from "../connection/engine";
+import { connectionAtomRuntime } from "../connection/runtime";
+
+export const useTriggerLookup = createTriggerLookup({
+  searchEntries: createProjectEnvironmentAtoms(connectionAtomRuntime, {
+    projectAtom: environmentProjects.projectAtom,
+  }).searchEntries,
+  pullRequests: createPullRequestEnvironmentAtoms(connectionAtomRuntime),
+});
+
+export const useWorkspaceSnapshot = createWorkspaceSnapshot({
+  providers: serverEnvironment.providersValueAtom,
+  refreshProviders: serverEnvironment.refreshProviders,
+});

@@ -4,7 +4,7 @@ import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/serv
 import { Atom } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";
-import { isBoardInstance } from "../orchestrator/orchestratorInstance";
+import { isBoardInstance } from "../domain/orchestratorInstanceId";
 import { engineEnvironmentIdAtom, environmentCatalog } from "./projects";
 
 export const environmentSession = createEnvironmentSessionAtoms(connectionAtomRuntime);

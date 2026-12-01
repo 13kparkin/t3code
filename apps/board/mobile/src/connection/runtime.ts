@@ -2,6 +2,7 @@ import { Connection, ConnectionOnboarding } from "@t3tools/client-runtime/connec
 import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 import { createEnvironmentCatalogAtoms } from "@t3tools/client-runtime/state/connections";
+import { PullRequestDiffLoader } from "@t3tools/client-runtime/state/pull-requests";
 import { createRuntimeCommand } from "@t3tools/client-runtime/state/runtime";
 import { ShellSnapshotLoader } from "@t3tools/client-runtime/state/shell";
 import {
@@ -39,6 +40,7 @@ const layerSnapshotLoader = Layer.mergeAll(
   BoundedThreadSnapshotLoader.layer,
   ShellSnapshotLoader.layer,
   ThreadHistoryController.layer,
+  PullRequestDiffLoader.layer,
 );
 
 // Hermes has no WebCrypto, so ids come from expo-crypto.

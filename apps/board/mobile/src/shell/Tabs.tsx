@@ -2,14 +2,17 @@ import { type BottomTabBarProps, createBottomTabNavigator } from "@react-navigat
 import { COLORS } from "@agent-board/app/theme/tokens";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
+import { View } from "react-native";
 
 import { forYouOpenCountAtom, startTabAtom } from "../foryou/forYouAtoms";
 import { pushSyncAtom } from "../notifications/register";
 import { ROUTE_TAB } from "../notifications/routes";
 import { notificationRouteAtom, routedBoardAtom } from "../notifications/routing";
+import { styles } from "../styles";
 import { LoadingScreen } from "./LoadingScreen";
 import { PhoneSidebar } from "./PhoneSidebar";
+import { RefusedNotice } from "./RefusedNotice";
 import { PHONE_TABS, type PhoneTab } from "./tabs";
 import { useWide } from "./useWide";
 
@@ -17,6 +20,19 @@ const Tab = createBottomTabNavigator();
 const STARTED = Atom.make(null).pipe(Atom.withLabel("phone-start-tab:started"));
 
 const renderSidebar = (props: BottomTabBarProps) => <PhoneSidebar {...props} />;
+
+const screenLayout: ComponentProps<typeof Tab.Navigator>["screenLayout"] = ({
+  route,
+  navigation,
+  children,
+}) => (
+  <View style={styles.fill}>
+    {route.name !== "Settings" && (
+      <RefusedNotice onOpenSettings={() => navigation.navigate("Settings")} />
+    )}
+    {children}
+  </View>
+);
 
 const tabIcon =
   (TabIcon: PhoneTab["icon"]) =>
@@ -37,6 +53,7 @@ export function Tabs() {
   return (
     <Tab.Navigator
       initialRouteName={initial}
+      screenLayout={screenLayout}
       {...(wide ? { tabBar: renderSidebar } : {})}
       screenOptions={{
         tabBarPosition: wide ? "left" : "bottom",

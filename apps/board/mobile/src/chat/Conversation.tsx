@@ -1,9 +1,10 @@
 import { timelineSource } from "@agent-board/app/chat/projectionSource";
-import { isBrief, isRunLive, timelineRows } from "@agent-board/app/chat/timeline";
+import { isBrief, timelineRows } from "@agent-board/app/chat/timeline";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts";
 import { useIsFocused } from "@react-navigation/native";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
@@ -19,28 +20,28 @@ import { ChatRow } from "./ChatRow";
 import { Composer } from "./Composer";
 
 export function Conversation({
-  environmentId,
+  project,
   threadId,
 }: {
-  environmentId: EnvironmentId;
+  project: EnvironmentProject;
   threadId: ThreadId;
 }) {
   const registry = useContext(RegistryContext);
+  const { environmentId } = project;
+  const focused = useIsFocused();
+  const active = useAtomValue(appActiveAtom);
   const result = useAtomValue(
-    chatStream(
-      environmentThreads.stateAtom(environmentId, threadId),
-      useIsFocused(),
-      useAtomValue(appActiveAtom),
-    ),
+    chatStream(environmentThreads.stateAtom(environmentId, threadId), focused, active),
   );
   const state =
     result === null
       ? EMPTY_ENVIRONMENT_THREAD_STATE
       : AsyncResult.getOrElse(result, () => EMPTY_ENVIRONMENT_THREAD_STATE);
   const projection = Option.getOrNull(state.data);
-  const rows = projection === null ? [] : timelineRows(timelineSource(projection));
+  const source = projection === null ? null : timelineSource(projection);
+  const rows = source === null ? [] : timelineRows(source);
   const failure = Option.getOrNull(state.error);
-  // The keyboard's position is in window coordinates, and this screen starts below the header.
+  // The keyboard's position is in window coordinates, and this screen starts below the status bar.
   const frame = useRef<ViewInstance>(null);
   const [top, setTop] = useState(0);
   const list = useRef<LegendListRef>(null);
@@ -86,9 +87,11 @@ export function Conversation({
           )}
         />
         <Composer
-          environmentId={environmentId}
+          project={project}
           threadId={threadId}
-          live={projection !== null && isRunLive(projection)}
+          projection={projection}
+          source={source}
+          streaming={focused && active}
           // At the end, maintainScrollAtEnd keeps the new message and its streaming reply in view.
           onSend={() => void list.current?.scrollToEnd({ animated: true })}
         />

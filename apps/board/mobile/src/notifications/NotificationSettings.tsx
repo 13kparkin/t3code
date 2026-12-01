@@ -3,7 +3,7 @@ import { useContext } from "react";
 import { Linking, Pressable, ScrollView } from "react-native";
 
 import { AppText } from "../AppText";
-import { BindingSettings } from "../connection/BindingSettings";
+import { PhoneSettings } from "../connection/PhoneSettings";
 import { styles } from "../styles";
 import { type PushState, pushStateAtom, turnOff, turnOn } from "./register";
 
@@ -31,7 +31,7 @@ export function NotificationSettings() {
   const canOff = state.kind === "on" || state.kind === "failed";
   return (
     <ScrollView style={styles.readable} contentContainerStyle={styles.body}>
-      <BindingSettings />
+      <PhoneSettings />
       <AppText style={styles.title}>Notifications</AppText>
       <AppText
         style={state.kind === "failed" ? styles.error : undefined}

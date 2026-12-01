@@ -2,7 +2,14 @@ import { MessageId, ThreadId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { chatStream, parseMarkdown, shouldRetryHistory, sourceOf, userTurn } from "./chat";
+import {
+  chatStream,
+  parseMarkdown,
+  shouldRetryHistory,
+  sourceOf,
+  threadLive,
+  userTurn,
+} from "./chat";
 
 describe("userTurn", () => {
   it("sends the literal text in the thread's own modes", () => {
@@ -19,6 +26,22 @@ describe("userTurn", () => {
       runtimeMode: "approval-required",
       interactionMode: "plan",
     });
+  });
+
+  it("queues a message sent while a turn runs and starts a fresh session after /clear, as desktop does", () => {
+    const thread = {
+      id: ThreadId.make("orch"),
+      runtimeMode: "full-access",
+      interactionMode: "default",
+    } as const;
+    const turn = userTurn(thread, MessageId.make("m2"), "also check the README", {
+      live: true,
+      fresh: true,
+    });
+    expect(turn.dispatchMode).toBe("queue");
+    expect(turn.freshContext).toBe(true);
+    expect(threadLive(null)).toBe(false);
+    expect(threadLive({ runs: [{ status: "running" }] })).toBe(true);
   });
 });
 
