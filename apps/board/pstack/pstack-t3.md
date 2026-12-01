@@ -62,7 +62,7 @@ The bounded outcome and the one writer responsible for it.
 
 Observable results, one per line.
 
-Add `Verify`, `Forbidden`, and `Report` when the assignment is non-trivial. Every brief starts with the instruction to read the role's file and act as that role, as the host rules say. Tell every child not to call `delegate_task` except for the skill steps above, not to ask the user, not to edit outside its scope, and not to claim completion without running its assigned verification. Tell child workers to skip project-wide formatting, linting, and test suites. The root owns shared validation.
+Add `Verify`, `Forbidden`, and `Report` when the assignment is non-trivial. Every brief starts with the instruction to read the role's file and act as that role, as the host rules say. The next line is the `worker.md` line that `$poteto-mode` gives. Tell every child not to call `delegate_task` except for the skill steps above, not to ask the user, not to edit outside its scope, and not to claim completion without running its assigned verification. Tell child workers to skip project-wide formatting, linting, and test suites. The root owns shared validation.
 
 Name a skill in a brief as `$name` at the start of a word, for example `$no-comments`. T3 expands only that form, and only in a message it sends. A skill name inside backticks, or glued to other characters, stays plain text. Both Claude and Codex list the plugin's skills under the plugin's name, so the mention that expands is `$pstack-t3:<name>`, for example `$pstack-t3:no-comments`. The skill files themselves say `$no-comments`. Write the prefixed form in a message you send.
 
