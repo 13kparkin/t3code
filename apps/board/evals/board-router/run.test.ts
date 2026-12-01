@@ -86,7 +86,6 @@ it("Given ten samples, when half fail, then the case fails", () => {
 });
 
 // run.ts reads this file: only Vite can load the role's `?raw` import, so the prompt is rendered here.
-// `rules` is the role text the run used, so a broken run's prompt.json shows what was removed.
 it("Given the role, when the eval renders it, then it carries the routing paths", () => {
   const role = roleFiles.get("call-router.md");
   const message = callRoutingMessage({

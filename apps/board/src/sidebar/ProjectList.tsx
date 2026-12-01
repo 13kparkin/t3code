@@ -25,7 +25,6 @@ function readCollapsed(): ReadonlySet<string> {
   return new Set(stored === null ? [] : Option.getOrElse(decodeCollapsed(stored), () => []));
 }
 
-/** Shown, like the board's Record menu, only when a project call has more than one board to route to. */
 function RecordProjectCallRow({ projectId, onClick }: { projectId: string; onClick: () => void }) {
   const { boards } = useProjectCalls(projectId);
   if (boards.length < 2) return null;
