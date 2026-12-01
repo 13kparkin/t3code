@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => {
     board: { orchestratorThreadId, archived },
   });
   const boards = [board("running", "t-run"), board("stopped", null), board("old", "t-old", true)];
-  const sent: Array<[string, string]> = [];
+  const sent: Array<[string | null, string]> = [];
   return { env: "env", skill, boards, sent };
 });
 
@@ -21,16 +21,11 @@ vi.mock("../store/boardFiles", async (original) => ({
   ...(await original<typeof import("../store/boardFiles")>()),
   projectSkillNames: async () => [],
   listBoards: async () => mocks.boards,
-  updateBoard: async (_files: unknown, _cwd: string, folder: string) =>
+  updateBoard: async (...[, , folder]: Parameters<typeof updateBoard>) =>
     mocks.boards.find((listed) => listed.folder === folder)?.board,
 }));
 vi.mock("../foryou/actions", () => ({
-  messageOrchestrator: async (
-    _registry: unknown,
-    _environmentId: string,
-    threadId: string,
-    text: () => Promise<string>,
-  ) => {
+  messageOrchestrator: async (...[, , threadId, text]: Parameters<typeof messageOrchestrator>) => {
     await Promise.resolve();
     mocks.sent.push([threadId, await text()]);
     return null;
@@ -99,6 +94,8 @@ vi.mock("@t3tools/client-runtime/state/server", async (original) => {
   };
 });
 
+import type { messageOrchestrator } from "../foryou/actions";
+import type { updateBoard } from "../store/boardFiles";
 import { setTicketSkill, templateSkillsAtom } from "./reviews";
 
 it("Given Claude skills on a board instance, when the editor lists skills, then they show with the user's own Claude skills", () => {
