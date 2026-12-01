@@ -38,7 +38,7 @@ it("Unpair forgets the engine, then deletes the push token so the PC drops this 
   expect(fake.calls).toEqual(["removed env-1", "push token deleted"]);
 });
 
-it("Unpair keeps the push token when the engine could not be forgotten, since the phone stays paired", async () => {
+it("Unpair keeps the push token when the phone fails to forget the engine and stays paired", async () => {
   fake.calls.length = 0;
   await unpair(AtomRegistry.make(), EnvironmentId.make("env-unsaved"));
   expect(fake.calls).toEqual([]);

@@ -195,7 +195,8 @@ let launchLinkRead = false;
 export async function unpair(registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) {
   launchLinkRead = true;
   registry.set(pairingInputAtom, "");
-  await runAtomCommand(registry, environmentCatalog.remove, environmentId);
+  const removed = await runAtomCommand(registry, environmentCatalog.remove, environmentId);
+  if (removed._tag === "Failure") return;
   await Notifications.unregisterForNotificationsAsync().catch(() => undefined);
 }
 
