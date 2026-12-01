@@ -202,7 +202,7 @@ A completed agent wakes you. Do not poll it. Start the next work and end your tu
 
 ## The builder cap
 
-Run at most the builder cap of builders at once. A builder is an agent in a role that writes code: `task`, `sonic`, `poteto-agent`, or `egm-bootstrap-orchestrator`. Count each one as one while it runs, on a ticket in any stage. Reviewers, scouts, verifiers, and the other roles do not count against the cap. When the cap is full, leave tickets in `planned` and start the next one as a builder finishes.
+Run at most the builder cap of agents at once. Every running agent counts as one builder against the cap, whatever its role, on a ticket in any stage or on none. Reviewers, scouts, and verifiers count too. When the cap is full, leave tickets in `planned` and start the next agent as a running one finishes.
 
 ## Reviewing a ticket
 

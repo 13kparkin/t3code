@@ -216,17 +216,9 @@ export const allAgents = (model: BoardModel): ReadonlyArray<AgentView> => [
   ...model.unassigned,
 ];
 
-const BUILDER_ROLES: ReadonlySet<string> = new Set(
-  ROLE_SPECS.filter(
-    (role) => role.t3Role === "implementation" || (!role.readOnly && role.isolation === "worktree"),
-  ).map((role) => role.name),
-);
-
-const isLive = (agent: AgentView) => agent.runState === "working" || agent.runState === "waiting";
-
-/** Live builders on any ticket stage or unassigned, which the builder cap limits. */
+/** Live agents of any role on any ticket stage or unassigned, which the builder cap limits. */
 export function countBuilders(model: BoardModel): number {
-  return allAgents(model).filter((agent) => BUILDER_ROLES.has(agent.role) && isLive(agent)).length;
+  return allAgents(model).filter(
+    (agent) => agent.runState === "working" || agent.runState === "waiting",
+  ).length;
 }
-
-export const countRunning = (model: BoardModel): number => allAgents(model).filter(isLive).length;
