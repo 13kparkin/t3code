@@ -68,7 +68,7 @@ describe("readPairingRequest", () => {
 
 describe("pairingErrorText", () => {
   const unreachable =
-    "This phone cannot reach the PC. Check the phone and the PC are on the same Wi-Fi, then check the PC's firewall lets Agent Board in.";
+    "This phone cannot reach the PC. On the PC's network, check the PC's firewall lets Agent Board in. On any other network, pair with the From anywhere link in Settings, Phone.";
   it.each([
     ["a timeout", "timeout", unreachable],
     ["a network failure", "network", unreachable],
