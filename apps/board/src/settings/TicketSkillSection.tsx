@@ -27,11 +27,15 @@ export function TicketSkillSection() {
   ];
   const pick = (name: string) => {
     if (name === (saved?.name ?? "")) return;
-    const row = skills.find((skill) => skill.name === name);
     setProblem(null);
     void setTicketSkill(
       registry,
-      name === "" ? null : { name, projectSkill: (row?.projects.length ?? 0) > 0 },
+      name === ""
+        ? null
+        : {
+            name,
+            projectSkill: skills.some((skill) => skill.name === name && skill.projects.length > 0),
+          },
     ).then(setProblem);
   };
 

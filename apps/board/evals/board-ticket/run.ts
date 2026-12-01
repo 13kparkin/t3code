@@ -4,15 +4,15 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
 import {
+  evalFlags,
   project,
   read,
   renderPrompt,
   runTurn,
   seedBoard,
   writeSummary,
-  evalFlags,
 } from "../shared/turn.ts";
-import { CASES, PLACEHOLDER, PROJECT, type TicketCase } from "./cases.ts";
+import { CASES, PLACEHOLDER, PROJECT, type TicketCase, TICKET_SKILL } from "./cases.ts";
 import { gradeCase, type Outcome } from "./grade.ts";
 
 const flags = evalFlags(CASES);
@@ -34,6 +34,7 @@ const runSample = async (entry: TicketCase, index: number) => {
       orchestratorThreadId: "thread-o",
       createdAt: "2026-12-01T09:00:00.000Z",
       builderCap: 2,
+      ticketSkill: TICKET_SKILL,
     }),
   });
   const facts = prompt.facts

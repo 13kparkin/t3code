@@ -20,7 +20,9 @@ node evals/board-ticket/run.ts --out /tmp/board-ticket/one --case board-only --s
 node evals/board-ticket/run.ts --out /tmp/board-ticket/full
 ```
 
-- `vp run eval:board-ticket --out <dir>` runs the same script. The flags are board-skip's.
+- `vp run eval:board-ticket --out <dir>` runs the same script.
+- Flags: `--out <dir>` (required), `--case <id>` (repeatable), `--samples <n>` (default 10), `--model <slug>` (default `claude-haiku-5-5`), and `--effort <level>` (default `low`).
+- A run writes each sample's stream as `<case>.<n>.jsonl`, the files it graded as `<case>.<n>.outcome.json`, and `summary.md`.
 - CI never runs it. `vp test run` runs only `run.test.ts`, which tests the grader and renders the prompt, for free.
 - Cost, as the CLI reports it: about $0.07 for 10 Haiku samples.
 

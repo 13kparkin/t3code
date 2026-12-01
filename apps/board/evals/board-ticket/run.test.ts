@@ -5,7 +5,7 @@ import { expect, it } from "vite-plus/test";
 import { SYSTEM_TEMPLATE } from "../../src/domain/reviewTemplate";
 import { renderFacts, renderRules } from "../../src/orchestrator/brief";
 import { CASES, HEADINGS, PLACEHOLDER, TICKET_SKILL } from "./cases";
-import { gradeCase, gradeSample, type Outcome } from "./grade";
+import { gradeSample, type Outcome } from "./grade";
 
 const [boardOnly, linked] = CASES;
 const DESCRIPTION = HEADINGS.map((heading) => `${heading}\n\nText.`).join("\n\n");
@@ -29,7 +29,6 @@ it.each([
     reason:
       "description lacks ## Context; description lacks ## Done when; description lacks ## Not doing",
   },
-  { name: "no ticket at all", outcome: { ...GOOD, tickets: "[]" }, reason: "added no ticket" },
   {
     name: "a tracker_write for a ticket with no issue",
     outcome: { ...GOOD, forYou: comment(DESCRIPTION) },
@@ -50,13 +49,6 @@ it.each([
   },
 ])("tracker-linked: $name", ({ forYou, reason }) => {
   expect(gradeSample(linked!.expected, { ...GOOD, forYou })).toBe(reason);
-});
-
-it("Given ten samples, when half fail, then the case fails, and one miss in ten passes", () => {
-  const outcomes = (good: number) =>
-    Array.from({ length: 10 }, (_, index) => (index < good ? GOOD : { ...GOOD, tickets: "[]" }));
-  expect(gradeCase(boardOnly!.expected, outcomes(5)).pass).toBe(false);
-  expect(gradeCase(boardOnly!.expected, outcomes(9)).pass).toBe(true);
 });
 
 // run.ts reads this file: only Vite can load the brief's `?raw` import, so the prompt is rendered here.

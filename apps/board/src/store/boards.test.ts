@@ -244,17 +244,26 @@ describe("saving the builder cap", () => {
     });
   });
 
-  it("Given a saved cap, when a review template is set and then cleared, then the cap stays and the key is removed", async () => {
+  it("Given a saved cap, when a review template and a ticket skill are set and then cleared, then the cap stays and the keys are removed", async () => {
     const { files, store, target } = await boardWith("orchestrator");
     await setBuilderCap(files, CWD, target.folder, 5);
-    await updateBoard(files, CWD, target.folder, { reviewTemplate: "Strict" });
-    expect(savedBoard(store)).toMatchObject({ builderCap: 5, reviewTemplate: "Strict" });
-    await updateBoard(files, CWD, target.folder, { reviewTemplate: undefined });
+    const ticketSkill = { name: "acme-ticket", projectSkill: true };
+    await updateBoard(files, CWD, target.folder, { reviewTemplate: "Strict", ticketSkill });
+    expect(savedBoard(store)).toMatchObject({
+      builderCap: 5,
+      reviewTemplate: "Strict",
+      ticketSkill,
+    });
+    await updateBoard(files, CWD, target.folder, {
+      reviewTemplate: undefined,
+      ticketSkill: undefined,
+    });
     expect(savedBoard(store)).toMatchObject({
       builderCap: 5,
       orchestratorThreadId: "orchestrator",
     });
     expect(store.get(".agentboard/claude-connector/board.json")).not.toContain("reviewTemplate");
+    expect(store.get(".agentboard/claude-connector/board.json")).not.toContain("ticketSkill");
   });
 
   it("Given a cap saved after the board was listed, when the stale board is archived and restored, then the cap stays", async () => {

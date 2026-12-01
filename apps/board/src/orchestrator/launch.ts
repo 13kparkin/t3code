@@ -133,7 +133,10 @@ export async function launchOrchestrator(
     options: selection.options,
     runtimeMode: orchestratorMode(selection.driver),
   });
-  const launched = await updateBoard(ports.files, cwd, folder, { orchestratorThreadId: threadId });
+  const launched = await updateBoard(ports.files, cwd, folder, {
+    orchestratorThreadId: threadId,
+    ticketSkill: ticketSkill ?? undefined,
+  });
 
   for (let waited = 0; waited < SIGNAL_TIMEOUT_MS; waited += POLL_MS) {
     const signal = readLaunchSignal(await ports.projection(threadId));
