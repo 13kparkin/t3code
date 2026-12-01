@@ -116,9 +116,9 @@ async function writeRoles(files: ProjectFiles, cwd: string, folder: string) {
   const raw = await files.read(cwd, `${dir}/${ROLES_MANIFEST}`);
   const written = raw === null ? {} : Option.getOrElse(decodeManifest(raw), () => ({}));
   const next = { ...written };
-  const generated: Array<readonly [string, string | undefined]> = [
+  const generated = [
     ...ROLES.map((role) => [role.file, roleFiles.get(role.file)] as const),
-    [REGISTRY_FILE, REGISTRY_TEXT],
+    [REGISTRY_FILE, REGISTRY_TEXT] as const,
   ];
   for (const [file, text] of generated) {
     if (text === undefined) throw new Error(`The role file ${file} is missing from the app.`);
