@@ -62,7 +62,7 @@ function setup(
 }
 
 describe("createPhonePush", () => {
-  it("posts one HTTP v1 message per phone with the route, project and board-alerts channel", async () => {
+  it("posts one data-only HTTP v1 message per phone, with no notification block or collapse key", async () => {
     const { push, calls } = setup();
     expect(await push.send(MERGE, ["tok-a", "tok-b"])).toEqual({
       ok: true,
@@ -77,10 +77,32 @@ describe("createPhonePush", () => {
     expect(JSON.parse(fcm[0]?.body ?? "")).toEqual({
       message: {
         token: "tok-a",
-        notification: { title: "Merge ready, T-106-3", body: "T3 board" },
-        data: { route: "foryou/t3-board/m1", project: "/home/me/repo" },
-        android: { priority: "HIGH", notification: { channel_id: "board-alerts" } },
+        data: {
+          title: "Merge ready, T-106-3",
+          message: "T3 board",
+          channelId: "board-alerts",
+          route: "foryou/t3-board/m1",
+          project: "/home/me/repo",
+        },
+        android: { priority: "HIGH" },
       },
+    });
+  });
+
+  it("sends Send test, which has no route, as a data-only message too", async () => {
+    const { push, calls } = setup();
+    await push.send(
+      { title: "Agent Board test", body: "Notifications reach this phone.", data: null },
+      ["tok-a"],
+    );
+    expect(JSON.parse(calls.find((call) => call.url.includes("fcm"))?.body ?? "").message).toEqual({
+      token: "tok-a",
+      data: {
+        title: "Agent Board test",
+        message: "Notifications reach this phone.",
+        channelId: "board-alerts",
+      },
+      android: { priority: "HIGH" },
     });
   });
 
