@@ -30,6 +30,8 @@ import {
 
 const BUTTON = "shrink-0 rounded px-1.5 text-faint hover:bg-hover hover:text-fg";
 const STALE_MS = 30 * 60 * 1000;
+/** Grid rows the card spans in a call's section, as the call-notes card does; it scrolls inside. */
+export const ROUTING_ROWS = 6;
 
 const label = (notes: ProjectCallNotes, item: ItemRef) => {
   if (item.list === "ticketNotes") {
@@ -85,7 +87,10 @@ export function RoutingCard({
                   ? `No notes from ${host} yet.`
                   : `Waiting for ${host}'s call-router.`;
     return (
-      <div data-testid="routing-card" className="flex flex-col gap-1 text-[11px]">
+      <div
+        data-testid="routing-card"
+        className="flex h-full flex-col overflow-y-auto gap-1 text-[11px]"
+      >
         <p className="font-semibold text-muted">Routing</p>
         <p role="status" className="break-words text-faint">
           {status}
@@ -157,7 +162,10 @@ export function RoutingCard({
   );
   const unrouted = routedItems(routed, shares).filter((entry) => entry.board === null);
   return (
-    <div data-testid="routing-card" className="flex flex-col gap-1.5 text-[11px]">
+    <div
+      data-testid="routing-card"
+      className="flex h-full flex-col overflow-y-auto gap-1.5 text-[11px]"
+    >
       <p className="font-semibold text-muted">Routing</p>
       {shares.length === 0 && unrouted.length === 0 && (
         <p className="text-faint">The call had nothing for any board.</p>

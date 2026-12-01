@@ -19,7 +19,7 @@ import { folderArchived } from "../state/cardStates";
 import { changeFileBox, fileBoxesAtom } from "./boardUi";
 import { openRecordingFile, recorderAtom, transcriptionsAtom } from "../calls/callAtoms";
 import { callNotesRequestsAtom, notesRequestKey, requestCallNotes } from "../calls/notesRequests";
-import { RoutingCard } from "../calls/RoutingCard";
+import { ROUTING_ROWS, RoutingCard } from "../calls/RoutingCard";
 import type { Artifact } from "../store/artifacts";
 import type { ValidBoard } from "../store/boardFiles";
 import { ContextMenu } from "../ui/ContextMenu";
@@ -184,7 +184,11 @@ export function ArtifactArea({
   const notesCards = (call: ProjectCall, transcript: Artifact) => {
     if (projectCalls.has(call.id)) {
       return [
-        <li key="routing" className="col-span-full min-w-0">
+        <li
+          key="routing"
+          className="col-span-full min-w-0"
+          style={{ gridRow: `span ${ROUTING_ROWS}` }}
+        >
           <RoutingCard project={project} call={call} boards={boards} now={now} />
         </li>,
         ...(call.shares ?? [])
