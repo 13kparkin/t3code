@@ -17,6 +17,7 @@ import {
   uniqueSlug,
   withCardState,
 } from "../domain/board";
+import type { TicketSkill } from "../domain/ticketSkill";
 import { ROLES, roleFiles } from "../orchestrator/roles";
 
 /**
@@ -222,16 +223,23 @@ function changeBoard(
   return run;
 }
 
-/** Writes only the given fields (an undefined review template removes its key) into the board's own file. */
+/** Writes only the given fields (an undefined review template or ticket skill removes its key) into the board's own file. */
 export const updateBoard = (
   files: ProjectFiles,
   cwd: string,
   folder: string,
-  fields: Omit<Partial<Board>, "reviewTemplate"> & { reviewTemplate?: string | undefined },
+  fields: Omit<Partial<Board>, "reviewTemplate" | "ticketSkill"> & {
+    reviewTemplate?: string | undefined;
+    ticketSkill?: TicketSkill | undefined;
+  },
 ) =>
   changeBoard(files, cwd, folder, (current) => {
-    const { reviewTemplate, ...rest } = { ...current, ...fields };
-    return reviewTemplate === undefined ? rest : { ...rest, reviewTemplate };
+    const { reviewTemplate, ticketSkill, ...rest } = { ...current, ...fields };
+    return {
+      ...rest,
+      ...(reviewTemplate === undefined ? {} : { reviewTemplate }),
+      ...(ticketSkill === undefined ? {} : { ticketSkill }),
+    };
   });
 
 /** Moves every board in the project that picked template `from` to `to`, and resolves to those boards as saved. */

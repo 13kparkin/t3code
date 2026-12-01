@@ -2,6 +2,7 @@ import type { ProviderOptionSelection, RuntimeMode } from "@t3tools/contracts";
 
 import { BOARDS_DIR, type Board } from "../domain/board";
 import type { ReviewTemplate } from "../domain/reviewTemplate";
+import type { TicketSkill } from "../domain/ticketSkill";
 import { type ProjectFiles, refreshRoles, updateBoard } from "../store/boardFiles";
 import type { UsageReading } from "../usage/usageNotice";
 import { renderFacts } from "./brief";
@@ -105,11 +106,12 @@ export async function launchOrchestrator(
     readonly project: string;
     /** The board's review template, which `board.reviewTemplate` names. */
     readonly reviewTemplate: ReviewTemplate;
+    readonly ticketSkill: TicketSkill | null;
     readonly usage: ReadonlyArray<UsageReading>;
   },
   selection: OrchestratorSelection,
 ): Promise<Board> {
-  const { cwd, folder, board, project, reviewTemplate, usage } = target;
+  const { cwd, folder, board, project, reviewTemplate, ticketSkill, usage } = target;
   const boardPath = `${BOARDS_DIR}/${folder}`;
   await refreshRoles(ports.files, cwd, folder);
 
@@ -130,7 +132,10 @@ export async function launchOrchestrator(
     options: selection.options,
     runtimeMode: orchestratorMode(selection.driver),
   });
-  const launched = await updateBoard(ports.files, cwd, folder, { orchestratorThreadId: threadId });
+  const launched = await updateBoard(ports.files, cwd, folder, {
+    orchestratorThreadId: threadId,
+    ticketSkill: ticketSkill ?? undefined,
+  });
 
   for (let waited = 0; waited < SIGNAL_TIMEOUT_MS; waited += POLL_MS) {
     const signal = readLaunchSignal(await ports.projection(threadId));

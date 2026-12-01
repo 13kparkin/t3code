@@ -2,6 +2,8 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
+import { TicketSkill } from "./ticketSkill";
+
 export const BOARDS_DIR = ".agentboard";
 export const BOARD_FILE = "board.json";
 
@@ -58,6 +60,8 @@ export const Board = Schema.Struct({
   builderCap: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
   /** The name of the board's review template. No value means the system template. */
   reviewTemplate: Schema.optionalKey(Text),
+  /** The ticket skill from Settings, which the app copies here for the orchestrator. No value means `create-ticket`. Only the app writes this. */
+  ticketSkill: Schema.optionalKey(TicketSkill),
   /** Docs from before `docs.json`. The card shows them until the orchestrator copies them there once, and the schema keeps them so an app write cannot drop them first. */
   docs: Schema.optionalKey(Schema.Array(Doc)),
   /** Nothing reads it; the schema keeps it so an app write cannot drop it. */

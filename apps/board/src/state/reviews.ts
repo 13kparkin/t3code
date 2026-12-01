@@ -12,8 +12,10 @@ import {
   templateFacts,
   withTemplate,
 } from "../domain/reviewTemplate";
+import { DEFAULT_TICKET_SKILL, type TicketSkill } from "../domain/ticketSkill";
 import { messageOrchestrator } from "../foryou/actions";
 import {
+  listBoards,
   projectSkillNames,
   retargetReviewTemplate,
   updateBoard,
@@ -28,6 +30,10 @@ import { engineProvidersAtom, serverEnvironment } from "./server";
 const reviewTemplates = localStateField("reviewTemplates");
 /** The templates the user built on the Reviews page. The saved list replaces the empty one on launch. */
 export const reviewTemplatesAtom = reviewTemplates.atom;
+
+const ticketSkill = localStateField("ticketSkill");
+/** The skill every board writes new ticket details with, picked on the Reviews page; null for the default. */
+export const ticketSkillAtom = ticketSkill.atom;
 
 const NO_SKILLS: ReadonlyArray<string> = [];
 
@@ -162,6 +168,55 @@ export async function editReviewTemplate(
   }
   if (failures.length === 0) return null;
   return [...failures, "To resend to one board, pick its template again on that board."].join("\n");
+}
+
+/**
+ * Saves the ticket skill, where null means the default, writes it into every board's `board.json`,
+ * and tells the orchestrator of each running board not archived. Resolves to the failure text, one
+ * line per failed project or board, or null once all are saved and sent.
+ */
+export async function setTicketSkill(
+  registry: AtomRegistry.AtomRegistry,
+  next: TicketSkill | null,
+): Promise<string | null> {
+  try {
+    await ticketSkill.change(registry, () => next);
+  } catch (failure) {
+    return failure instanceof Error ? failure.message : String(failure);
+  }
+  const failures: string[] = [];
+  for (const project of registry.get(environmentProjects.projectsAtom)) {
+    const files = boardEngine(registry, project.environmentId).files;
+    try {
+      for (const listed of await listBoards(files, project.workspaceRoot, false)) {
+        if (!listed.ok) continue;
+        const board = await updateBoard(files, project.workspaceRoot, listed.folder, {
+          ticketSkill: registry.get(ticketSkillAtom) ?? undefined,
+        });
+        if (board.orchestratorThreadId === null || isArchivedBoard(project, listed)) continue;
+        const failure = await messageOrchestrator(
+          registry,
+          project.environmentId,
+          board.orchestratorThreadId,
+          // Reads the pick at send time, so a quicker second pick is the one every board hears.
+          async () => {
+            const current = registry.get(ticketSkillAtom);
+            if (current === null) return `Ticket skill: ${DEFAULT_TICKET_SKILL} (default)`;
+            return `Ticket skill: ${current.name}${current.projectSkill ? " (project skill)" : ""}`;
+          },
+        );
+        if (failure !== null) failures.push(`${project.title} / ${board.name}: ${failure}`);
+      }
+    } catch (failure) {
+      failures.push(
+        `${project.title}: ${failure instanceof Error ? failure.message : String(failure)}`,
+      );
+    } finally {
+      registry.refresh(projectBoardsAtom(project.id));
+    }
+  }
+  if (failures.length === 0) return null;
+  return [...failures, "To write and send it again, pick the ticket skill again."].join("\n");
 }
 
 /**

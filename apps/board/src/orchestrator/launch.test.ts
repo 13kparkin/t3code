@@ -76,17 +76,20 @@ const target = {
   board: BOARD,
   project: "Connector",
   reviewTemplate: SYSTEM_TEMPLATE,
+  ticketSkill: null,
   usage: [],
 };
 
 describe("launching an orchestrator", () => {
-  it("Given a board, when the orchestrator launches, then the roles are copied, the first message holds only the board facts, it runs on the orchestrator instance, and the thread id is saved", async () => {
+  it("Given a board, when the orchestrator launches, then the roles are copied, the first message holds only the board facts, it runs on the orchestrator instance, and the thread id and ticket skill are saved", async () => {
     const { ports, store, launched } = harness([
       { ...PENDING, messages: [{ role: "assistant", text: "Ready." }] },
     ]);
-    const board = await launchOrchestrator(ports, target, SELECTION);
+    const ticketSkill = { name: "acme-ticket", projectSkill: true };
+    const board = await launchOrchestrator(ports, { ...target, ticketSkill }, SELECTION);
     expect(board.orchestratorThreadId).toBe("thread-1");
     expect(boardJson(store)?.orchestratorThreadId).toBe("thread-1");
+    expect(boardJson(store)?.ticketSkill).toEqual(ticketSkill);
     for (const role of ROLES) {
       expect(store.has(`.agentboard/claude-connector/roles/${role.file}`)).toBe(true);
     }

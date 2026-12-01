@@ -12,6 +12,7 @@ import { buttonClass } from "./controls/buttonClass";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { TemplateEditor } from "./TemplateEditor";
+import { TicketSkillSection } from "./TicketSkillSection";
 
 const summary = (template: ReviewTemplate) =>
   `Author checks: ${template.authorChecks.join(", ") || "none"}. Lanes: ${template.lanes.map((lane) => lane.skill).join(", ") || "none"}.`;
@@ -113,6 +114,7 @@ export function ReviewsPage() {
           </p>
         )}
       </SettingsSection>
+      <TicketSkillSection />
     </div>
   );
 }
