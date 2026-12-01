@@ -17,7 +17,7 @@ export const PROJECT_DIR = "_project";
 /** Relative to the project. Only the app writes it. */
 export const PROJECT_FILE = `${BOARDS_DIR}/${PROJECT_DIR}/project.json`;
 
-const Folder = Schema.String.check(Schema.isPattern(/^[a-z0-9-]{1,64}$/));
+const Folder = Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/));
 
 const ItemRef = Schema.Struct({
   list: Schema.Literals(["ticketNotes", "newWork"]),

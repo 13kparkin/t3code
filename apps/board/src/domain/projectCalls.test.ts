@@ -1,6 +1,7 @@
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
+import { slugify } from "./board";
 import { parseCallNotes } from "./callNotes";
 import {
   parseProjectCallNotes,
@@ -78,6 +79,11 @@ describe("project call notes", () => {
     const evil = { ...NOTES, newWork: [{ board: "../web", title: "x", why: "x" }] };
     expect(Result.isFailure(parseProjectCallNotes(JSON.stringify(evil)))).toBe(true);
     expect(Result.getOrThrow(parseProjectCallNotes(JSON.stringify(NOTES)))).toEqual(NOTES);
+    const longFolder = slugify(
+      "Customer onboarding redesign for the enterprise tier and partner portal",
+    );
+    const long = { ...NOTES, newWork: [{ board: longFolder, title: "x", why: "x" }] };
+    expect(Result.isSuccess(parseProjectCallNotes(JSON.stringify(long)))).toBe(true);
   });
 
   it("Given 4 ticket notes on each of two boards and 6 new work on no board, when parsed, then it passes, since the limits are per board", () => {
