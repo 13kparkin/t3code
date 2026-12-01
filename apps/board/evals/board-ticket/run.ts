@@ -1,0 +1,84 @@
+#!/usr/bin/env node
+// A paid eval script, run by hand: it shells out to git and the local `claude` CLI.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
+import {
+  project,
+  read,
+  renderPrompt,
+  runTurn,
+  seedBoard,
+  writeSummary,
+  evalFlags,
+} from "../shared/turn.ts";
+import { CASES, PLACEHOLDER, PROJECT, type TicketCase } from "./cases.ts";
+import { gradeCase, type Outcome } from "./grade.ts";
+
+const flags = evalFlags(CASES);
+const prompt = renderPrompt(
+  "evals/board-ticket/run.test.ts",
+  "when the eval renders it",
+  "BOARD_TICKET_PROMPT",
+  flags.out,
+);
+
+const runSample = async (entry: TicketCase, index: number) => {
+  const place = project("board-ticket-", PROJECT);
+  seedBoard(place.board, {
+    "board.json": JSON.stringify({
+      id: "b1",
+      slug: "acme",
+      name: "Acme",
+      projectId: "p1",
+      orchestratorThreadId: "thread-o",
+      createdAt: "2026-12-01T09:00:00.000Z",
+      builderCap: 2,
+    }),
+  });
+  const facts = prompt.facts
+    .replaceAll(PLACEHOLDER.board, place.board)
+    .replaceAll(PLACEHOLDER.project, place.project);
+  const message = [
+    facts,
+    "",
+    entry.request,
+    `This run has no \`delegate_task\` tool. Start no agent for the ticket. Leave it in \`todo\`.`,
+  ].join("\n");
+  const { stdout, costUsd } = await runTurn({
+    cwd: place.project,
+    root: place.root,
+    rules: prompt.rules,
+    message,
+    model: flags.model,
+    effort: flags.effort,
+  });
+  const outcome: Outcome = {
+    tickets: read(NodePath.join(place.board, "tickets.json")),
+    forYou: read(NodePath.join(place.board, "foryou.jsonl")),
+  };
+  const name = `${entry.id}.${index}`;
+  NodeFS.writeFileSync(NodePath.join(flags.out, `${name}.jsonl`), stdout);
+  NodeFS.writeFileSync(
+    NodePath.join(flags.out, `${name}.outcome.json`),
+    JSON.stringify(outcome, null, 2),
+  );
+  NodeFS.rmSync(place.root, { recursive: true, force: true });
+  return { outcome, costUsd };
+};
+
+const rows = [];
+for (const entry of flags.selected) {
+  const runs = await Promise.all(
+    Array.from({ length: flags.samples }, (_, index) => runSample(entry, index)),
+  );
+  rows.push({
+    id: entry.id,
+    costUsd: runs.reduce((sum, run) => sum + run.costUsd, 0),
+    result: gradeCase(
+      entry.expected,
+      runs.map((run) => run.outcome),
+    ),
+  });
+}
+writeSummary("board-ticket", flags, rows);

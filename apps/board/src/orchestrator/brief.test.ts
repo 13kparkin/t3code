@@ -12,6 +12,7 @@ const FACTS = {
   project: "slugkit",
   projectDir: "/p",
   reviewTemplate: SYSTEM_TEMPLATE,
+  ticketSkill: null,
   usage: [],
 };
 

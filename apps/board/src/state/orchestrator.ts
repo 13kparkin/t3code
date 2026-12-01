@@ -174,6 +174,7 @@ export async function startBoardOrchestrator(
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
   try {
+    const saved = await localState.read();
     const board = await launchOrchestrator(
       ports,
       {
@@ -181,10 +182,8 @@ export async function startBoardOrchestrator(
         folder: listed.folder,
         board: listed.board,
         project: project.title,
-        reviewTemplate: pickTemplate(
-          listed.board.reviewTemplate,
-          (await localState.read()).reviewTemplates,
-        ),
+        reviewTemplate: pickTemplate(listed.board.reviewTemplate, saved.reviewTemplates),
+        ticketSkill: saved.ticketSkill,
         usage: readingsFor(registry.get(engineProvidersAtom), selection.instanceId, Date.now()),
       },
       selection,

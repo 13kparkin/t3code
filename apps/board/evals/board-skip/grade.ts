@@ -1,3 +1,5 @@
+import { gradeSamples } from "../shared/turn.ts";
+
 /** What one orchestrator turn left in its board folder. */
 export interface Outcome {
   readonly decisions: string;
@@ -37,12 +39,8 @@ export function gradeSample(expected: Expected, project: string, outcome: Outcom
   return problems.length === 0 ? null : problems.join("; ");
 }
 
-/** A case fails when half or more of its samples fail, as `evals/README.md` rules for model output. */
-export function gradeCase(
+/** A case fails when half or more of its samples fail. */
+export const gradeCase = (
   expected: Expected,
   runs: ReadonlyArray<{ readonly project: string; readonly outcome: Outcome }>,
-) {
-  const samples = runs.map((run) => gradeSample(expected, run.project, run.outcome));
-  const passed = samples.filter((reason) => reason === null).length;
-  return { pass: passed * 2 > samples.length, passed, samples };
-}
+) => gradeSamples(runs.map((run) => gradeSample(expected, run.project, run.outcome)));

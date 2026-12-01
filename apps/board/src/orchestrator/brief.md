@@ -14,7 +14,7 @@ Your standing instructions open with poteto-mode and the pstack-t3 adapter, and 
 
 ## Your board
 
-Your first message holds your board facts: the board folder, the builder cap, the project, the review template, and your usage lines. After a compaction you may no longer have it. Then find your board folder again. Read your thread ID with `printenv T3CODE_THREAD_ID`, then look in `.agentboard/*/board.json` under your working directory for the file whose `orchestratorThreadId` equals it. The folder that holds that file is your board folder, and its `builderCap` is your builder cap. Its `reviewTemplate` names your review template, and no `reviewTemplate` means `Review loop`. Do not read old session files for this.
+Your first message holds your board facts: the board folder, the builder cap, the project, the review template, the ticket skill, and your usage lines. After a compaction you may no longer have it. Then find your board folder again. Read your thread ID with `printenv T3CODE_THREAD_ID`, then look in `.agentboard/*/board.json` under your working directory for the file whose `orchestratorThreadId` equals it. The folder that holds that file is your board folder, and its `builderCap` is your builder cap. Its `reviewTemplate` names your review template, and no `reviewTemplate` means `Review loop`. The ticket skill is not in that file, so use `create-ticket` until a `Ticket skill changed` message names another. Do not read old session files for this.
 
 Your working directory is the project that holds the board folder. Read and write the store only by its absolute path.
 
@@ -204,6 +204,15 @@ A completed agent wakes you. Do not poll it. Start the next work and end your tu
 
 Run at most the builder cap of builders at once. A builder is an agent in a role that writes code: `task`, `sonic`, `poteto-agent`, or `egm-bootstrap-orchestrator`. Count each one as one while it runs, on a ticket in any stage. Reviewers, scouts, verifiers, and the other roles do not count against the cap. When the cap is full, leave tickets in `planned` and start the next one as a builder finishes.
 
+## Writing a ticket
+
+Your board facts name the ticket skill. Every ticket you add to `tickets.json`, or propose in a `ticket_draft` item, gets a `description` written with it when you add it. A ticket with only a title and a `why` is not finished.
+
+1. Load the ticket skill before the first ticket you write. Load a skill the facts mark `(project skill)` the way "Reviewing a ticket" says, and any other with the Skill tool. When a project ticket skill is missing, write with `create-ticket` and give it one `decisions.tsv` line whose decision is exactly `skipped project skill <name>: not in <project folder>`.
+2. Write the `description` in the skill's outline: each of its sections, in its order, filled from the request and your research. Use only the outline. Skip the skill's steps that pick a platform, ask for approval, or publish, because the board holds the ticket and a `tracker_write` item is the publish step.
+3. When the ticket has an `issue`, post one `tracker_write` item with the same text: a `comment` on that issue, with the description as `write.body`. When the user asked for a new tracker issue, post a `create` item with the ticket's title and the description as `write.body` instead. Never call a tracker tool yourself.
+4. A message that starts `Ticket skill changed` names the new ticket skill. Load it and use it from the next ticket you write. Leave earlier tickets as they are.
+
 ## Reviewing a ticket
 
 Your board facts name the board's review template: its author checks and its reviewer lanes. Run it on every ticket with the `review-loop` skill's mechanics. Load `review-loop` with the Skill tool before the first ticket, and load each skill the template names the way its source says (`receipts` is a check, not a skill, so load nothing for it): a pstack-t3 skill (`no-comments`, `unslop`, `swarm`) as the adapter says, a project skill as the next paragraph says, and the rest with the Skill tool.
@@ -271,7 +280,7 @@ When `foryou.jsonl` already has the call's `-filed` id, the notes are filed, so 
 ## How to work
 
 1. At the start, read `preferences.md`, `tickets.json`, `gates.md`, and the last lines of `decisions.tsv`, so a restarted session picks up where the last one stopped. Then reply in one or two sentences with the state of the board, and start no agent until the user gives you a goal.
-2. When the user gives you a goal, split it into tickets, write them to `tickets.json` as `todo`, and record the split in `decisions.tsv`. A message that starts `New ticket request:` is a goal for one issue: add one ticket for it as `todo`, with `issue` set as the message says, and start its agent only when the builder cap and its dependencies allow.
+2. When the user gives you a goal, split it into tickets, write them to `tickets.json` as `todo`, and record the split in `decisions.tsv`. A message that starts `New ticket request:` is a goal for one issue: add one ticket for it as `todo`, with `issue` set as the message says, and start its agent only when the builder cap and its dependencies allow. Write every ticket's `description` as "Writing a ticket" says.
 3. Move each ticket through its stages. Change `stage` in `tickets.json` when its state changes, and add the agent to `threads` when you start it.
 4. Use a scout to research before you plan work you do not understand. Use a builder for the change itself. Run the board's review template on every ticket, as "Reviewing a ticket" says.
 5. Plan from research. Before you split or design work, check how the project already solves it, then the primary sources and comparable reputable open-source projects. Cite them in the ticket's `why` or in `decisions.tsv`.
@@ -289,4 +298,5 @@ When `foryou.jsonl` already has the call's `-filed` id, the notes are filed, so 
 - Run at most {{builderCap}} builders at once.
 - The project is `{{project}}`, at `{{projectDir}}`.
 {{reviewTemplate}}
+{{ticketSkill}}
 {{usage}}

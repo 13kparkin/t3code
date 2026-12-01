@@ -76,6 +76,7 @@ const target = {
   board: BOARD,
   project: "Connector",
   reviewTemplate: SYSTEM_TEMPLATE,
+  ticketSkill: null,
   usage: [],
 };
 

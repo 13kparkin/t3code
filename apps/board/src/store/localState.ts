@@ -5,6 +5,7 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { engineBridge } from "../connection/bridge";
 import { ReviewTemplate } from "../domain/reviewTemplate";
+import { TicketSkill } from "../domain/ticketSkill";
 
 const FileBox = Schema.Struct({
   x: Schema.Finite,
@@ -56,6 +57,8 @@ const LocalState = Schema.Struct({
   reviewTemplates: Schema.Array(ReviewTemplate).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed([])),
   ),
+  /** The skill every board writes new ticket details with, set in Settings > Reviews; null for `create-ticket`. */
+  ticketSkill: Schema.NullOr(TicketSkill).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   /** Whether the user accepted the call recording notice. The main process reads it too, and records nothing until it is true. */
   recordingConsent: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   /**
@@ -84,6 +87,7 @@ export const EMPTY_LOCAL_STATE: LocalState = {
   automaticUpdates: {},
   lastEditor: null,
   reviewTemplates: [],
+  ticketSkill: null,
   recordingConsent: false,
   fileBoxes: {},
   defaultOrchestrator: null,

@@ -3,6 +3,7 @@ import * as Result from "effect/Result";
 import { mergeForYou, openCards } from "../domain/forYou";
 import { type ReviewTemplate, templateFacts } from "../domain/reviewTemplate";
 import { parseTickets, type TicketStage } from "../domain/ticket";
+import { type TicketSkill, ticketSkillFacts } from "../domain/ticketSkill";
 import { type UsageReading, usageFacts } from "../usage/usageNotice";
 import template from "./brief.md?raw";
 import { DEFAULT_ROLES, type ResolvedRole } from "./roles";
@@ -16,6 +17,8 @@ export interface BoardFacts {
   /** The project's absolute path, which is the orchestrator's working folder. */
   readonly projectDir: string;
   readonly reviewTemplate: ReviewTemplate;
+  /** The skill new tickets' details are written with; null for the default. */
+  readonly ticketSkill: TicketSkill | null;
   /** The orchestrator's provider's usage windows when the board launched. */
   readonly usage: ReadonlyArray<UsageReading>;
 }
@@ -54,13 +57,14 @@ export function renderRules(roles: ReadonlyArray<ResolvedRole> = DEFAULT_ROLES):
   return RULES.replaceAll("{{roles}}", rolesTable(roles));
 }
 
-/** The board's folder, builder cap, project, review template, and usage. */
+/** The board's folder, builder cap, project, review template, ticket skill, and usage. */
 export function renderFacts(input: BoardFacts): string {
   return FACTS.replaceAll("{{boardDir}}", input.boardDir)
     .replaceAll("{{builderCap}}", String(input.builderCap))
     .replaceAll("{{project}}", input.project)
     .replaceAll("{{projectDir}}", input.projectDir)
     .replaceAll("{{reviewTemplate}}", templateFacts(input.reviewTemplate))
+    .replaceAll("{{ticketSkill}}", ticketSkillFacts(input.ticketSkill))
     .replaceAll("{{usage}}", usageFacts(input.usage));
 }
 

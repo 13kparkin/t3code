@@ -95,6 +95,7 @@ it("Given the brief, when the eval renders it, then the facts mark each project 
       project: "acme",
       projectDir: PLACEHOLDER.project,
       reviewTemplate: TEMPLATE,
+      ticketSkill: null,
       usage: [],
     }),
   };
