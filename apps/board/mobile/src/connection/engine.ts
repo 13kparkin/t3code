@@ -21,6 +21,7 @@ import { parseUrl } from "@t3tools/shared/url";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import * as Notifications from "expo-notifications";
 import { Linking } from "react-native";
 
 import type { ProjectFiles } from "../board/boardAtoms";
@@ -190,11 +191,14 @@ export const pairingInputAtom = Atom.make("").pipe(Atom.keepAlive, Atom.withLabe
 // The launch link stays the initial URL for the whole process, and its one-time code may be spent.
 let launchLinkRead = false;
 
-export const unpair = (registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) => {
+/** Deleting the push token makes the PC's next send find it dead and drop this phone's row. A build without Firebase has none. */
+export async function unpair(registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) {
   launchLinkRead = true;
   registry.set(pairingInputAtom, "");
-  return environmentCatalog.remove.run(registry, environmentId);
-};
+  const removed = await runAtomCommand(registry, environmentCatalog.remove, environmentId);
+  if (removed._tag === "Failure") return;
+  await Notifications.unregisterForNotificationsAsync().catch(() => undefined);
+}
 
 /**
  * Fills an empty pairing field from an `agentboard-phone://pair` link while it is mounted. Any app
