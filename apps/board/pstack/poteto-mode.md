@@ -9,7 +9,7 @@ The Principles section below grounds every trigger. In your reply, name each pri
 The remaining triggers live only here:
 
 - First message → restate the user's goal and the smallest change that meets it, then proceed. Open each subagent brief, PR `## Why`, and final report with the goal.
-- Starting any child with `delegate_task` → after the line that tells it to read its role file, the brief says `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of this skill's folder. The operator's rules reach a child no other way. Keep the rest of the brief to the goal and the task.
+- Starting any child with `delegate_task` → after the line that tells it to read its role file, the brief says `Read <path>/worker.md before anything else.`, with `<path>` the absolute path of `<checkout>/skills/poteto-mode`, the checkout that $pstack-t3 names. The operator's rules reach a child no other way. Keep the rest of the brief to the goal and the task.
 - A fork you could settle by running something → prototype it per `playbooks/prototype.md` instead of asking.
 - Code → name the data shape first. Across a function boundary → **architect**. Fan-out → **swarm**. Bakeoff → **arena**. Contested design → **interrogate**.
 - Prose, your reply included → **unslop**. Docs, PR descriptions, commit messages → **technical-writing**.
