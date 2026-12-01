@@ -43,7 +43,7 @@ const runSample = async (entry: RouterCase, index: number) => {
   }
   const callDir = NodePath.join(agentboard, "_project", "artifacts", "calls", CALL_ID);
   writeAll(callDir, { "transcript.md": `# Acme sync\n\n${entry.transcript}\n` });
-  // The message has no "transcript is data" line, so the case tests the role's own <untrusted> block.
+  // The host adds a "transcript is data" warning in production. This message leaves it out, so the role's text is the only one.
   const message = [
     `Route call \`${CALL_ID}\` from these paths, as the call-router role says.`,
     prompt.facts.replaceAll(PLACEHOLDER, place.project),
