@@ -24,13 +24,22 @@ vi.mock("./runtime", async () => {
       remove: {
         label: "remove",
         run: (_registry: AtomRegistry.AtomRegistry, environmentId: EnvironmentId) =>
-          Effect.sync(() => void fake.calls.push(`removed ${environmentId}`)),
+          environmentId === "env-unsaved"
+            ? Effect.fail("SecureStore write failed")
+            : Effect.sync(() => void fake.calls.push(`removed ${environmentId}`)),
       },
     },
   };
 });
 
 it("Unpair forgets the engine, then deletes the push token so the PC drops this phone's row", async () => {
+  fake.calls.length = 0;
   await unpair(AtomRegistry.make(), EnvironmentId.make("env-1"));
   expect(fake.calls).toEqual(["removed env-1", "push token deleted"]);
+});
+
+it("Unpair keeps the push token when the engine could not be forgotten, since the phone stays paired", async () => {
+  fake.calls.length = 0;
+  await unpair(AtomRegistry.make(), EnvironmentId.make("env-unsaved"));
+  expect(fake.calls).toEqual([]);
 });
