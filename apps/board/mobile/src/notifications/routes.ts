@@ -12,7 +12,7 @@ export const CHANNEL = "board-alerts";
  */
 export interface RouteData {
   readonly route: string;
-  readonly project?: string | undefined;
+  readonly project?: string;
 }
 
 /** `board` is the board's key, so two projects with the same board folder stay apart. */
