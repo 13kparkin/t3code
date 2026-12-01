@@ -5,7 +5,9 @@ import { type MouseEvent, useState } from "react";
 
 import { LANE_HEAD, LANE_WIDTH } from "../board/layout";
 import type { CallEvent, CardState } from "../domain/board";
-import { callNotesRequestsAtom, deleteAudio, recorderAtom, transcriptionsAtom } from "./callAtoms";
+import { PROJECT_DIR } from "../domain/projectCalls";
+import { deleteAudio, recorderAtom, transcriptionsAtom } from "./callAtoms";
+import { callNotesRequestsAtom, notesRequestKey } from "./notesRequests";
 import { CALL_APPS, callAudio, transcribing } from "./recorder";
 import { TranscriptionFailure } from "./TranscriptionFailure";
 
@@ -27,6 +29,8 @@ export function CallCards({
   shown,
   later,
   states,
+  projectCalls,
+  projectIssue,
   onRecord,
   onMenu,
 }: {
@@ -35,7 +39,11 @@ export function CallCards({
   shown: ReadonlyArray<CallEvent>;
   later: ReadonlyArray<CallEvent>;
   states: Readonly<{ [key: string]: CardState }>;
-  onRecord: () => void;
+  /** The ids of the calls recorded for the whole project. */
+  projectCalls: ReadonlySet<string>;
+  /** Why `project.json` did not parse, which hides the project's calls. */
+  projectIssue: string | null;
+  onRecord: (event: MouseEvent) => void;
   onMenu: (event: MouseEvent, call: CallEvent) => void;
 }) {
   const recorder = useAtomValue(recorderAtom);
@@ -85,6 +93,11 @@ export function CallCards({
           data-scroll
           className="flex min-h-0 flex-col gap-1.5 overflow-y-auto px-3 pb-3 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
+          {projectIssue !== null && (
+            <li role="alert" className="text-[11px] break-words text-red-400">
+              Project calls are hidden. {projectIssue}
+            </li>
+          )}
           {listed.length === 0 && <li className="text-[11px] text-faint">No call recording.</li>}
           {listed.map((call) => {
             const done = states[call.id] === "done";
@@ -96,7 +109,9 @@ export function CallCards({
                 ? state.failed
                 : null;
             const audio = recorder === null ? null : callAudio(recorder.recordings, call.id);
-            const request = notes[call.id];
+            const isProject = projectCalls.has(call.id);
+            const callFolder = isProject ? PROJECT_DIR : folder;
+            const request = notes[notesRequestKey(callFolder, call.id)];
             return (
               <li
                 key={call.id}
@@ -107,7 +122,14 @@ export function CallCards({
               >
                 <div className="flex items-center gap-2">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{call.title}</p>
+                    <p className="flex items-center gap-1.5 font-semibold">
+                      <span className="truncate">{call.title}</span>
+                      {isProject && (
+                        <span className="shrink-0 rounded border border-line px-1 text-[10px] leading-4 font-normal text-muted">
+                          Project
+                        </span>
+                      )}
+                    </p>
                     <p className="truncate text-[11px] text-muted">
                       {START.format(new Date(call.start))} · {CALL_APPS[call.app].title}
                       {done ? " · Done" : ""}
@@ -160,7 +182,7 @@ export function CallCards({
                 {job?.status === "failed" && (
                   <TranscriptionFailure
                     project={project}
-                    folder={folder}
+                    folder={callFolder}
                     callId={call.id}
                     job={job}
                   />

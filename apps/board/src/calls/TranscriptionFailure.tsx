@@ -14,7 +14,7 @@ export function TranscriptionFailure({
   callId,
   job,
 }: {
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">;
+  project: Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
   folder: string;
   callId: string;
   job: Extract<Transcription, { status: "failed" }>;

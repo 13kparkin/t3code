@@ -28,7 +28,8 @@ import { issuePullAtom } from "../issues/issuePull";
 import { keptWorktreesAtom } from "../worktrees/mergeCleanupAtoms";
 import type { ValidBoard } from "../store/boardFiles";
 import { openAgentPanel } from "./agentPanel";
-import { deleteAudio, recordNewCall, recorderAtom, splitHere } from "../calls/callAtoms";
+import { deleteAudio, recordMenu, recorderAtom, splitHere } from "../calls/callAtoms";
+import { useBoardCalls } from "../calls/useProjectCalls";
 import {
   deleteCall,
   moveFreeAgent,
@@ -64,7 +65,6 @@ const NO_ORDER = {};
 const NO_BOXES = {};
 const NO_STATES: Readonly<{ [key: string]: CardState }> = {};
 const NO_FREE: ReadonlyArray<FreeAgent> = [];
-const NO_CALLS: ReadonlyArray<CallEvent> = [];
 
 interface CardMenu {
   readonly at: { readonly x: number; readonly y: number };
@@ -107,21 +107,33 @@ export function BoardScreen({
   } = useBoardView(project, listed);
   const cardStates = board.cardStates ?? NO_STATES;
   const freeAgents = board.freeAgents ?? NO_FREE;
-  const calls = board.calls ?? NO_CALLS;
+  const projectCalls = useBoardCalls(project.id, listed);
+  const { calls, callStates, folderOf } = projectCalls;
   const now = useAtomValue(clockAtom);
   const recorder = useAtomValue(recorderAtom);
   // Subscribing loads the saved value; a first registry.get would read the empty default.
   const savedDefault = useAtomValue(defaultOrchestratorAtom);
-  const unarchived = calls.filter((call) => cardStates[call.id] !== "archived");
+  const unarchived = calls.filter((call) => callStates[call.id] !== "archived");
   const callSplit = splitHere(unarchived, now, recorder);
   const cards = useMemo(
     () => splitCards(fullModel, freeAgents, cardStates, now),
     [fullModel, freeAgents, cardStates, now],
   );
   const { model } = cards;
-  const recordCall = () => void recordNewCall(registry, project, listed, setCardError);
   const saveCard = (key: string, state: CardState | null) =>
-    void setCardState(registry, project, listed, key, state).then(setCardError);
+    void setCardState(registry, project, folderOf(key), key, state).then(setCardError);
+  const recordItems = recordMenu(
+    registry,
+    project,
+    listed,
+    projectCalls.boards.length,
+    setCardError,
+  );
+  // With one board in the project, a press records for the board as before.
+  const recordCall = (event: MouseEvent) => {
+    if (recordItems.length === 1) return recordItems[0]!.onSelect();
+    setMenu({ at: { x: event.clientX, y: event.clientY }, label: "Record", items: recordItems });
+  };
   const openCardMenu = (event: MouseEvent, key: string, label: string, ticket: boolean) => {
     event.preventDefault();
     event.stopPropagation();
@@ -173,13 +185,14 @@ export function BoardScreen({
       label: `${call.title} actions`,
       items: [
         { label: "Edit", onSelect: () => setEditing(call) },
-        cardStates[call.id] === "done"
+        callStates[call.id] === "done"
           ? { label: "Move out of Done", onSelect: () => saveCard(call.id, null) }
           : { label: "Move to Done", onSelect: () => saveCard(call.id, "done") },
         { label: "Archive", onSelect: () => saveCard(call.id, "archived") },
         {
           label: "Delete",
-          onSelect: () => void deleteCall(registry, project, listed, call.id).then(setCardError),
+          onSelect: () =>
+            void deleteCall(registry, project, folderOf(call.id), call.id).then(setCardError),
         },
         ...(recorder?.recordings.some((take) => take.callId === call.id) === true
           ? [
@@ -193,8 +206,8 @@ export function BoardScreen({
     });
   };
   const archived = useMemo(
-    () => [...cards.archived, ...archivedBesideLanes(calls, cardStates)],
-    [cards.archived, calls, cardStates],
+    () => [...cards.archived, ...archivedBesideLanes(calls, callStates)],
+    [cards.archived, calls, callStates],
   );
   useAtomValue(issuePullAtom(`${project.id}/${listed.folder}`));
   const order = useAtomValue(frameOrderAtom)[board.id] ?? NO_ORDER;
@@ -315,9 +328,7 @@ export function BoardScreen({
                           setCardError,
                         ),
                     },
-                    ...(recorder === null
-                      ? []
-                      : [{ label: "Record a call", onSelect: recordCall }]),
+                    ...(recorder === null ? [] : recordItems),
                   ],
                 })
               }
@@ -345,7 +356,9 @@ export function BoardScreen({
                     folder={listed.folder}
                     shown={callSplit.shown}
                     later={callSplit.later}
-                    states={cardStates}
+                    states={callStates}
+                    projectCalls={projectCalls.projectCalls}
+                    projectIssue={projectCalls.issue}
                     onRecord={recordCall}
                     onMenu={openCallMenu}
                   />
@@ -468,7 +481,7 @@ export function BoardScreen({
           {editing !== null && (
             <CallEditor
               call={editing}
-              onSave={(call) => saveCall(registry, project, listed, call)}
+              onSave={(call) => saveCall(registry, project, folderOf(call.id), call)}
               onClose={() => setEditing(null)}
             />
           )}

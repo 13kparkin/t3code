@@ -21,7 +21,7 @@ import { UpdateToasts } from "./sidebar/UpdateToasts";
 import { connectionWatchAtom } from "./state/engine";
 import { phonePushAtom } from "./state/phonePush";
 import { agentPanelAtom } from "./board/agentPanel";
-import { autoTranscribeAtom, callSweepAtom, recorderAtom } from "./calls/callAtoms";
+import { autoTranscribeAtom, callSweepAtom, recorderAtom, routeCallsAtom } from "./calls/callAtoms";
 import { settingsPageAtom } from "./settings/settingsPage";
 import { checkOnOpenAtom, updateWatcherAtom } from "./updates/updatesAtoms";
 import { UsageBar } from "./usage/UsageBar";
@@ -42,6 +42,7 @@ export function App() {
   useAtomMount(connectionWatchAtom);
   useAtomMount(callSweepAtom);
   useAtomMount(autoTranscribeAtom);
+  useAtomMount(routeCallsAtom);
   useAtomMount(phonePushAtom);
   return (
     <div className="grid h-full grid-rows-[var(--topbar-height)_minmax(0,1fr)_auto]">

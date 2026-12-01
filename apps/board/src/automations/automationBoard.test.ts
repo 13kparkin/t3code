@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { EMPTY_PROJECT } from "../domain/projectCalls";
 import type { ValidBoard } from "../store/boardFiles";
 import { automationBoards, boardThread, pickedBoard } from "./automationBoard";
 
@@ -25,6 +26,8 @@ const board = (
 describe("automation boards", () => {
   const listed = automationBoards({
     status: "ready",
+    project: EMPTY_PROJECT,
+    projectIssue: null,
     boards: [
       board("old", "thread-old", true),
       { ok: false, folder: "broken", issue: { fields: ["name"], message: "name is missing" } },

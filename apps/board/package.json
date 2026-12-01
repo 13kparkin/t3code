@@ -32,6 +32,7 @@
     "ci:local": "node scripts/ci-local.mjs",
     "phone-push:smoke": "node scripts/phone-push-smoke.mjs",
     "eval:board-lanes": "node evals/board-lanes/run.ts",
+    "eval:board-router": "node evals/board-router/run.ts",
     "eval:board-skip": "node evals/board-skip/run.ts",
     "eval:board-ticket": "node evals/board-ticket/run.ts",
     "standards": "node ../../standards/check-added-diagnostics.mjs",

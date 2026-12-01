@@ -15,6 +15,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
@@ -31,6 +32,12 @@ import { ticketChoiceAtom } from "../browser/panel";
 import { closeAgentPanel } from "../board/agentPanel";
 import { closePage, showBoard } from "./filesView";
 import type { ListedBoard } from "../domain/board";
+import {
+  EMPTY_PROJECT,
+  parseProjectStore,
+  PROJECT_FILE,
+  type ProjectStore,
+} from "../domain/projectCalls";
 import { isThreadWorking } from "../domain/threadWork";
 import { failureText } from "../settings/failureText";
 import {
@@ -180,7 +187,14 @@ export function boardEngine(registry: AtomRegistry.AtomRegistry, environmentId: 
 export type ProjectBoards =
   | { readonly status: "loading" }
   | { readonly status: "failed"; readonly message: string }
-  | { readonly status: "ready"; readonly boards: ReadonlyArray<ListedBoard> };
+  | {
+      readonly status: "ready";
+      readonly boards: ReadonlyArray<ListedBoard>;
+      /** `.agentboard/_project/project.json`, empty when missing or broken. */
+      readonly project: ProjectStore;
+      /** Why `project.json` did not parse. Its calls hide, and app writes refuse to replace it. */
+      readonly projectIssue: string | null;
+    };
 
 const LOADING: ProjectBoards = { status: "loading" };
 
@@ -201,13 +215,18 @@ export const projectBoardsAtom = Atom.family((projectId: string) =>
       .find((entry) => entry.id === projectId);
     if (get(engineConnectedAtom) && environmentId !== null && project !== undefined) {
       // A dev build's seeded projects point at the developer's live checkout, so it lists read-only.
-      listBoards(
-        boardEngine(get.registry, environmentId).files,
-        project.workspaceRoot,
-        !import.meta.env.DEV,
-      )
+      const { files } = boardEngine(get.registry, environmentId);
+      Promise.all([
+        listBoards(files, project.workspaceRoot, !import.meta.env.DEV),
+        files.read(project.workspaceRoot, PROJECT_FILE).then(parseProjectStore),
+      ])
         .then(
-          (boards): ProjectBoards => ({ status: "ready", boards }),
+          ([boards, store]): ProjectBoards => ({
+            status: "ready",
+            boards,
+            project: Result.getOrElse(store, () => EMPTY_PROJECT),
+            projectIssue: Result.isFailure(store) ? store.failure : null,
+          }),
           (error): ProjectBoards => ({
             status: "failed",
             message: error instanceof Error ? error.message : String(error),

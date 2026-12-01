@@ -1,4 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { Atom } from "effect/reactivity";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { FileAudio, FileText, Folder, NotebookPen, Phone, X } from "lucide-react";
 import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "react";
@@ -9,18 +10,17 @@ import { transcribing } from "../calls/recorder";
 import { TranscriptionFailure } from "../calls/TranscriptionFailure";
 import { folderView } from "../domain/artifact";
 import type { CallEvent } from "../domain/board";
-import { callNotesPath } from "../domain/callNotes";
+import { callNotesPath, transcriptPath } from "../domain/callNotes";
+import { PROJECT_DIR, type ProjectCall } from "../domain/projectCalls";
+import { boardArtifactsAtom, boardArtifactsKey } from "../state/artifacts";
 import { setCardState } from "../state/boardCards";
+import { clockAtom } from "../state/prStatus";
+import { useProjectCalls } from "../calls/useProjectCalls";
 import { folderArchived } from "../state/cardStates";
 import { changeFileBox, fileBoxesAtom } from "./boardUi";
-import {
-  callNotesRequestsAtom,
-  openRecordingFile,
-  requestCallNotes,
-  recorderAtom,
-  transcriptionsAtom,
-  transcriptPath,
-} from "../calls/callAtoms";
+import { openRecordingFile, recorderAtom, transcriptionsAtom } from "../calls/callAtoms";
+import { callNotesRequestsAtom, notesRequestKey, requestCallNotes } from "../calls/notesRequests";
+import { RoutingCard } from "../calls/RoutingCard";
 import type { Artifact } from "../store/artifacts";
 import type { ValidBoard } from "../store/boardFiles";
 import { ContextMenu } from "../ui/ContextMenu";
@@ -39,6 +39,9 @@ const NOTICE = {
   missing: "This take is no longer on this PC.",
 } as const;
 const TAKE_FILES = ["me.wav", "them.wav", "recording.json"] as const;
+const NO_LISTING = Atom.make<ReadonlyArray<Artifact> | null>(null).pipe(
+  Atom.withLabel("project-artifacts:none"),
+);
 
 /**
  * The board's files and its finished recorded calls, and the files sections they open. A folder or
@@ -52,7 +55,7 @@ export function ArtifactArea({
 }: {
   project: EnvironmentProject;
   listed: ValidBoard;
-  calls: ReadonlyArray<CallEvent>;
+  calls: ReadonlyArray<ProjectCall>;
 }) {
   const registry = useContext(RegistryContext);
   const { groups } = useArtifacts();
@@ -61,6 +64,15 @@ export function ArtifactArea({
   const snapshot = useAtomValue(recorderAtom);
   const jobs = useAtomValue(transcriptionsAtom);
   const notesRequests = useAtomValue(callNotesRequestsAtom);
+  const now = useAtomValue(clockAtom);
+  const { projectCalls, boards } = useProjectCalls(project.id);
+  const projectFiles =
+    useAtomValue(
+      projectCalls.size === 0
+        ? NO_LISTING
+        : boardArtifactsAtom(boardArtifactsKey(project.id, PROJECT_DIR)),
+    ) ?? [];
+  const folderOf = (callId: string) => (projectCalls.has(callId) ? PROJECT_DIR : listed.folder);
   const states = listed.board.cardStates ?? {};
   const scale = useViewScale();
   const anchor = useRef<HTMLDivElement>(null);
@@ -154,26 +166,46 @@ export function ArtifactArea({
       .filter((take) => take.callId === callId)
       .toSorted((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
   const transcriptOf = (callId: string) =>
-    groups.board.find((file) => file.path === transcriptPath(callId));
-  const notesCards = (call: CallEvent, transcript: Artifact) => {
+    (projectCalls.has(callId) ? projectFiles : groups.board).find(
+      (file) => file.path === transcriptPath(callId),
+    );
+  const notesCard = (call: Pick<CallEvent, "id" | "title">, transcript: Artifact) => {
     const notes = groups.board.find((file) => file.path === callNotesPath(call.id));
-    if (notes !== undefined) {
-      if (states[`file:${notes.path}`] === "archived") return [];
+    if (notes === undefined || states[`file:${notes.path}`] === "archived") return [];
+    return [
+      archivable(
+        `file:${notes.path}`,
+        "Call notes",
+        <CallNotesCard
+          artifact={notes}
+          call={call}
+          transcript={transcript}
+          board={{ projectId: project.id, folder: listed.folder, boardId }}
+        />,
+        CALL_NOTES_ROWS,
+      ),
+    ];
+  };
+  const notesCards = (call: ProjectCall, transcript: Artifact) => {
+    if (projectCalls.has(call.id)) {
+      // This board's shares, each a plain call to the board under its own id.
+      const ids = new Set(
+        (call.shares ?? [])
+          .filter((share) => share.board === listed.folder)
+          .map((share) => share.id),
+      );
       return [
-        archivable(
-          `file:${notes.path}`,
-          "Call notes",
-          <CallNotesCard
-            artifact={notes}
-            call={call}
-            transcript={transcript}
-            board={{ projectId: project.id, folder: listed.folder, boardId }}
-          />,
-          CALL_NOTES_ROWS,
-        ),
+        <li key="routing" className="col-span-full min-w-0">
+          <RoutingCard project={project} call={call} boards={boards} now={now} />
+        </li>,
+        ...[...ids].flatMap((id) => notesCard({ id, title: call.title }, transcript)),
       ];
     }
-    const request = notesRequests[call.id];
+    const filed = notesCard(call, transcript);
+    if (filed.length > 0 || groups.board.some((file) => file.path === callNotesPath(call.id))) {
+      return filed;
+    }
+    const request = notesRequests[notesRequestKey(listed.folder, call.id)];
     return [
       <li key="notes" className="min-w-0">
         <Tile
@@ -188,7 +220,9 @@ export function ArtifactArea({
                   ? "Failed. Press to try again."
                   : "Asks the orchestrator for notes and For you items"
           }
-          onClick={() => void requestCallNotes(registry, project, listed.folder, call)}
+          onClick={() =>
+            void requestCallNotes(registry, project, listed.folder, call, transcript.absolutePath)
+          }
         />
       </li>,
       ...(request?.status === "failed"
@@ -210,6 +244,7 @@ export function ArtifactArea({
     jobs[callId]?.status === "running" ||
     jobs[callId]?.status === "written";
   const callCards = calls.map((call) => {
+    const scope = projectCalls.has(call.id) ? "Project · " : "";
     const takes = takesOf(call.id).length;
     const where =
       takes > 0
@@ -225,12 +260,12 @@ export function ArtifactArea({
       <Tile
         icon={Phone}
         title={call.title}
-        hint={`${START.format(new Date(call.start))}${where}`}
+        hint={`${scope}${START.format(new Date(call.start))}${where}`}
         onClick={show(`call:${call.id}`)}
       />,
     );
   });
-  const callFiles = (call: CallEvent) => {
+  const callFiles = (call: ProjectCall) => {
     const takes = takesOf(call.id);
     const transcript = transcriptOf(call.id);
     const job = jobs[call.id];
@@ -272,7 +307,7 @@ export function ArtifactArea({
               <li key="transcribe-error" className="col-span-full">
                 <TranscriptionFailure
                   project={project}
-                  folder={listed.folder}
+                  folder={folderOf(call.id)}
                   callId={call.id}
                   job={job}
                 />
@@ -376,7 +411,7 @@ export function ArtifactArea({
                   menu.from.nextElementSibling?.querySelector("button") ??
                   menu.from.closest("section")?.querySelector("header");
                 next?.focus();
-                void setCardState(registry, project, listed, menu.key, "archived");
+                void setCardState(registry, project, folderOf(menu.key), menu.key, "archived");
               },
             },
           ]}

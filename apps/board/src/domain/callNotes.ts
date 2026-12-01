@@ -2,10 +2,15 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
-const Line = (max: number) => Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(max));
+export const Line = (max: number) =>
+  Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(max));
+
+// A note is at most 400 so the call title fits beside it in a 500-character text block.
+export const TicketNote = Schema.Struct({ ticket: Line(40), text: Line(400) });
+export const NewWork = Schema.Struct({ title: Line(80), why: Line(300) });
 
 /** What the `call-notes` agent writes to `artifacts/calls/<callId>/notes.json`. */
-const CallNotes = Schema.Struct({
+export const CallNotes = Schema.Struct({
   callId: Line(64),
   asOf: Line(64),
   summary: Line(500),
@@ -14,27 +19,32 @@ const CallNotes = Schema.Struct({
     Schema.Struct({ text: Line(160), who: Schema.Literals(["me", "them"]) }),
   ).check(Schema.isMaxLength(12)),
   // Each attached note keeps an additions.json item, and that file holds 12 for the whole board.
-  // A note is at most 400 so the call title fits beside it in a 500-character text block.
-  ticketNotes: Schema.Array(Schema.Struct({ ticket: Line(40), text: Line(400) })).check(
-    Schema.isMaxLength(4),
-  ),
-  newWork: Schema.Array(Schema.Struct({ title: Line(80), why: Line(300) })).check(
-    Schema.isMaxLength(6),
-  ),
+  ticketNotes: Schema.Array(TicketNote).check(Schema.isMaxLength(4)),
+  newWork: Schema.Array(NewWork).check(Schema.isMaxLength(6)),
 });
 export type CallNotes = typeof CallNotes.Type;
 
-const decode = Schema.decodeUnknownResult(Schema.fromJsonString(CallNotes));
 const formatIssues = SchemaIssue.makeFormatterStandardSchemaV1();
 
-export const parseCallNotes = (text: string): Result.Result<CallNotes, string> =>
-  Result.mapError(
-    decode(text, { errors: "all" }),
-    (error) =>
-      `notes.json is invalid: ${formatIssues(error.issue)
-        .issues.map((issue) => `${issue.path?.join(".") || "(file)"} ${issue.message}`)
-        .join("; ")}`,
-  );
+/** Decodes a notes file's text, naming each field that breaks the shape. */
+export const notesParser = <S extends Schema.Top & { readonly DecodingServices: never }>(
+  schema: S,
+) => {
+  const decode = Schema.decodeUnknownResult(Schema.fromJsonString(schema));
+  return (text: string): Result.Result<S["Type"], string> =>
+    Result.mapError(
+      decode(text, { errors: "all" }),
+      (error) =>
+        `notes.json is invalid: ${formatIssues(error.issue)
+          .issues.map((issue) => `${issue.path?.join(".") || "(file)"} ${issue.message}`)
+          .join("; ")}`,
+    );
+};
+
+export const parseCallNotes = notesParser(CallNotes);
+
+/** Relative to the board folder. */
+export const transcriptPath = (callId: string) => `artifacts/calls/${callId}/transcript.md`;
 
 /** Relative to the board folder. */
 export const callNotesPath = (callId: string) => `artifacts/calls/${callId}/notes.json`;

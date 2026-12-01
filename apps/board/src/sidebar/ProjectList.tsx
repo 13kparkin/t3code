@@ -1,11 +1,12 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { Archive, ArchiveRestore } from "lucide-react";
+import { Archive, ArchiveRestore, Circle } from "lucide-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useContext, useState } from "react";
 
 import { CreateBoard } from "../board/CreateBoard";
+import { recordNewCall, recorderAtom } from "../calls/callAtoms";
 import { environmentProjects, projectEnvironment } from "../state/projects";
 import { BoardList } from "./BoardList";
 import { ProjectHeader } from "./ProjectHeader";
@@ -30,6 +31,8 @@ export function ProjectList() {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [creatingFor, setCreatingFor] = useState<string | null>(null);
+  const [recordFailure, setRecordFailure] = useState<{ key: string; text: string } | null>(null);
+  const recorder = useAtomValue(recorderAtom);
 
   const toggle = (id: string) => {
     const next = new Set(collapsed);
@@ -69,6 +72,19 @@ export function ProjectList() {
                 if (!open) toggle(key);
               }}
             />
+            {menuFor === key && recorder !== null && (
+              <SidebarRow
+                depth={1}
+                icon={<Circle className="size-2.5 fill-red-500 text-red-500" />}
+                title="Record a project call"
+                onClick={() => {
+                  setMenuFor(null);
+                  void recordNewCall(registry, project, null, (failure) =>
+                    setRecordFailure(failure === null ? null : { key, text: failure }),
+                  );
+                }}
+              />
+            )}
             {menuFor === key && (
               <SidebarRow
                 depth={1}
@@ -76,6 +92,11 @@ export function ProjectList() {
                 title="Hide project"
                 onClick={() => setArchived(project, true)}
               />
+            )}
+            {recordFailure?.key === key && (
+              <p role="alert" className="px-2 py-1 text-[11px] break-words text-red-400">
+                {recordFailure.text}
+              </p>
             )}
             {open && (
               <>

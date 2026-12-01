@@ -4,6 +4,7 @@ import { CommandId } from "@t3tools/contracts";
 import type { AtomRegistry } from "effect/reactivity";
 
 import type { Board, CallEvent, CardState, FreeAgent } from "../domain/board";
+import type { ProjectStore } from "../domain/projectCalls";
 import type { PickerValue } from "../domain/picker";
 import { modelSelectionOf, orchestratorPreset, pickableInstances } from "../providers/providers";
 import {
@@ -26,7 +27,7 @@ type BoardProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspace
 async function changeBoardFile(
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
-  change: (files: ProjectFiles) => Promise<Board>,
+  change: (files: ProjectFiles) => Promise<Board | ProjectStore>,
 ): Promise<string | null> {
   try {
     await change(boardEngine(registry, project.environmentId).files);
@@ -41,12 +42,13 @@ async function changeBoardFile(
 export const setCardState = (
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
-  listed: ValidBoard,
+  /** A board folder, or `_project` for a project call. */
+  folder: string,
   key: string,
   state: CardState | null,
 ) =>
   changeBoardFile(registry, project, (files) =>
-    changeCardState(files, project.workspaceRoot, listed.folder, key, state),
+    changeCardState(files, project.workspaceRoot, folder, key, state),
   );
 
 export const moveFreeAgent = (
@@ -62,22 +64,24 @@ export const moveFreeAgent = (
 export const saveCall = (
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
-  listed: ValidBoard,
+  /** A board folder, or `_project` for a project call. */
+  folder: string,
   call: CallEvent,
 ) =>
   changeBoardFile(registry, project, (files) =>
-    putCall(files, project.workspaceRoot, listed.folder, call),
+    putCall(files, project.workspaceRoot, folder, call),
   );
 
 export const deleteCall = (
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
-  listed: ValidBoard,
+  /** A board folder, or `_project` for a project call. */
+  folder: string,
   id: string,
   judged?: Pick<CallEvent, "start" | "recordedAt">,
 ) =>
   changeBoardFile(registry, project, (files) =>
-    removeCall(files, project.workspaceRoot, listed.folder, id, judged),
+    removeCall(files, project.workspaceRoot, folder, id, judged),
   );
 
 export const setBoardBuilderCap = (
@@ -93,12 +97,13 @@ export const setBoardBuilderCap = (
 export const markRecorded = (
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
-  listed: ValidBoard,
+  /** A board folder, or `_project` for a project call. */
+  folder: string,
   id: string,
   recordedAt: string,
 ) =>
   changeBoardFile(registry, project, (files) =>
-    markCallRecorded(files, project.workspaceRoot, listed.folder, id, recordedAt),
+    markCallRecorded(files, project.workspaceRoot, folder, id, recordedAt),
   );
 
 /**
