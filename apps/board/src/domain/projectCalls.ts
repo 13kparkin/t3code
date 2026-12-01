@@ -169,9 +169,16 @@ export const callRoutingMessage = (input: {
   readonly title: string;
   readonly workspaceRoot: string;
   readonly boards: ReadonlyArray<{ readonly folder: string; readonly name: string }>;
+  /** Set when the board moved a bad `notes.json` aside before this ask. */
+  readonly retry?: { readonly at: string; readonly movedTo: string } | undefined;
 }) =>
   [
     `${CALL_ROUTING_MESSAGE} call \`${input.callId}\`, ${input.title}.`,
+    ...(input.retry === undefined
+      ? []
+      : [
+          `Retry at ${input.retry.at}: the last \`notes.json\` broke its shape, so the board moved it to \`${input.workspaceRoot}/${input.retry.movedTo}\`. Start one \`call-router\` agent now.`,
+        ]),
     `Transcript: \`${input.workspaceRoot}/${projectTranscriptPath(input.callId)}\``,
     `Notes: \`${input.workspaceRoot}/${projectNotesPath(input.callId)}\``,
     "Boards:",

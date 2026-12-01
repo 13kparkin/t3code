@@ -124,17 +124,29 @@ export async function requestCallRouting(
   call: Pick<CallEvent, "id" | "title">,
 ) {
   return track(registry, notesRequestKey(PROJECT_DIR, call.id), async () => {
-    const boards = await unarchivedBoards(
-      boardEngine(registry, project.environmentId).files,
-      project.workspaceRoot,
-    );
+    const { files } = boardEngine(registry, project.environmentId);
+    const boards = await unarchivedBoards(files, project.workspaceRoot);
     const host = boards.find((listed) => listed.board.orchestratorThreadId !== null);
     if (host?.board.orchestratorThreadId == null) {
       return outcome("Start an orchestrator on any board in this project, then press Route notes.");
     }
+    const now = new Date();
+    const notesPath = projectNotesPath(call.id);
+    const old = await files.read(project.workspaceRoot, notesPath);
+    let retry: { at: string; movedTo: string } | undefined;
+    if (old !== null && Result.isFailure(parseProjectCallNotes(old))) {
+      retry = {
+        at: now.toISOString(),
+        movedTo: notesPath.replace(/notes\.json$/, `notes.invalid-${now.getTime()}.json`),
+      };
+      await files.write(project.workspaceRoot, retry.movedTo, old);
+      // shortcut: the files API has no remove, so an empty notes.json stands for a missing one; upgrade when it has one.
+      await files.write(project.workspaceRoot, notesPath, "");
+      registry.refresh(routerNotesAtom(routerNotesKey(project, call.id)));
+    }
     await changeCall(registry, project, call.id, (saved) => ({
       ...saved,
-      routing: { host: host.folder, askedAt: new Date().toISOString() },
+      routing: { host: host.folder, askedAt: now.toISOString() },
     }));
     return outcome(
       await messageOrchestrator(
@@ -147,6 +159,7 @@ export async function requestCallRouting(
             title: call.title,
             workspaceRoot: project.workspaceRoot,
             boards: boards.map((listed) => ({ folder: listed.folder, name: listed.board.name })),
+            retry,
           }),
       ),
     );
@@ -268,7 +281,7 @@ export const routerNotesAtom = Atom.family((key: string) =>
     const read = async () => {
       const next: RouterNotes = await files.read(workspaceRoot, projectNotesPath(callId)).then(
         (text) => {
-          if (text === null) return { kind: "missing" };
+          if (!text) return { kind: "missing" };
           const parsed = parseProjectCallNotes(text);
           return Result.isSuccess(parsed)
             ? { kind: "ok", notes: parsed.success }

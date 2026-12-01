@@ -217,13 +217,9 @@ describe("call notes", () => {
     );
   });
 
-  it("Given the rules, when a project call's notes.json already exists, then the host checks its shape and starts the router again if it breaks", () => {
-    const rules = renderRules();
-    expect(rules).toContain(
-      "Check with a tool call whether that `notes.json` exists, even if you checked before. When it exists, start no agent and go to step 2.",
-    );
-    expect(rules).toContain(
-      "If it is missing or breaks the shape in `roles/call-router.md`, start the agent once more with what was wrong.",
+  it("Given the rules, when a Call routing message has a Retry at line, then the host starts the router though notes.json exists", () => {
+    expect(renderRules()).toContain(
+      "When that `notes.json` exists and the message has no `Retry at` line, start nothing either.",
     );
   });
 });
