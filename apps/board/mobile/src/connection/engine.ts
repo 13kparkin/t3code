@@ -3,6 +3,8 @@ import {
   AVAILABLE_CONNECTION_STATE,
   ConnectionBlockedError,
   ConnectionTransientError,
+  credentialConnectionId,
+  CredentialStore,
 } from "@t3tools/client-runtime/connection";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { createEnvironmentProjectAtoms } from "@t3tools/client-runtime/state/projects";
@@ -18,6 +20,7 @@ import {
 } from "@t3tools/client-runtime/state/shell";
 import { type EnvironmentId, ProjectListEntriesError, WS_METHODS } from "@t3tools/contracts";
 import { parseUrl } from "@t3tools/shared/url";
+import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
@@ -28,7 +31,7 @@ import type { ProjectFiles } from "../board/boardAtoms";
 import { type BoardProject, foldBoardScan } from "./boardScan";
 import { pairingErrorText, readPairingRequest } from "./pairing";
 import { connectionAtomRuntime, connectPairingUrl, environmentCatalog } from "./runtime";
-import { type EngineStatus, pairedEngineStatus } from "./status";
+import { type EngineStatus, isBoundToPhone, pairedEngineStatus } from "./status";
 
 /** The one engine the phone is paired with, and how its connection is doing. */
 export const engineStatusAtom = Atom.make((get): EngineStatus => {
@@ -43,6 +46,18 @@ export const engineStatusAtom = Atom.make((get): EngineStatus => {
   );
   return pairedEngineStatus(environmentId, label, state);
 }).pipe(Atom.withLabel("engine-status"));
+
+export const boundToPhoneAtom = connectionAtomRuntime
+  .atom((get) =>
+    Effect.gen(function* () {
+      const [entry] = get(environmentCatalog.catalogValueAtom).entries.values();
+      if (entry?.target._tag !== "BearerConnectionTarget") return null;
+      const credentials = yield* CredentialStore.ConnectionCredentialStore;
+      const credential = yield* credentials.get(credentialConnectionId(entry.target.connectionId));
+      return Option.match(credential, { onNone: () => null, onSome: isBoundToPhone });
+    }),
+  )
+  .pipe(Atom.withLabel("bound-to-phone"));
 
 export const environmentShell = createEnvironmentShellAtoms(connectionAtomRuntime);
 export const environmentSnapshot = createEnvironmentSnapshotAtom(environmentShell.stateAtom);

@@ -5,17 +5,29 @@ import * as DateTime from "effect/DateTime";
 import { AsyncResult } from "effect/reactivity";
 import { useContext, useState } from "react";
 
-import { authEnvironment } from "../state/auth";
+import { authEnvironment, readTunnelHostname } from "../state/auth";
 import { serverEnvironment } from "../state/server";
 import { buttonClass } from "./controls/buttonClass";
 import { failureText } from "./failureText";
 import { FirewallRow } from "./FirewallRow";
 import { NetworkAccessRow } from "./NetworkAccessRow";
-import { endpointPort, isPhone, PHONE_LABEL, phoneEndpoint, phonePairingUrl } from "./phonePairing";
+import {
+  endpointPort,
+  isPhone,
+  PHONE_LABEL,
+  phoneEndpoint,
+  phonePairingUrl,
+  tunnelBaseUrl,
+} from "./phonePairing";
 import { PairingLink } from "./PairingLink";
 import { PhoneNotifications } from "./PhoneNotifications";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
+
+type PairingRoute = "local" | "anywhere";
+
+const NO_TUNNEL =
+  "The engine has no T3 Connect address. Turn on T3 Connect with t3 up --connect in WSL, sign in with the link it prints, then try again.";
 
 export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
   const registry = useContext(RegistryContext);
@@ -24,29 +36,53 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
   const snapshot = event?.type === "snapshot" ? event.payload : null;
   const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
   const endpoint = phoneEndpoint(config?.directEndpoints);
-  // The credential stays in this page's memory only: never logged, stored, or written to a board file.
+  // The link stays in this page's memory only: never logged, stored, or written to a board file.
   const [created, setCreated] = useState<{
     id: string;
-    credential: string;
+    baseUrl: string;
+    url: string;
     expiresAt: number;
+    route: PairingRoute;
   } | null>(null);
-  const [pairing, setPairing] = useState(false);
+  const [pairing, setPairing] = useState<PairingRoute | null>(null);
   const [revoking, setRevoking] = useState<AuthSessionId | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
-  // The engine drops the link from the snapshot once a phone uses it.
-  const live = created !== null && snapshot?.pairingLinks.some((link) => link.id === created.id);
+  // The engine drops the link once a phone uses it, and a local link dies with the address it was made on.
+  const live =
+    created !== null &&
+    snapshot?.pairingLinks.some((link) => link.id === created.id) &&
+    (created.route === "anywhere" || endpoint?.httpBaseUrl === created.baseUrl);
   const phones = snapshot?.clientSessions.filter(isPhone) ?? [];
 
-  const pair = async () => {
-    setPairing(true);
+  const pair = async (route: PairingRoute) => {
+    setPairing(route);
     setFailure(null);
+    let baseUrl = endpoint?.httpBaseUrl;
+    if (route === "anywhere") {
+      const tunnel = await runAtomCommand(
+        registry,
+        readTunnelHostname,
+        { environmentId, input: null },
+        { reportFailure: false },
+      );
+      if (tunnel._tag !== "Success" || tunnel.value === undefined) {
+        setPairing(null);
+        setFailure(tunnel._tag === "Success" ? NO_TUNNEL : failureText(tunnel));
+        return;
+      }
+      baseUrl = tunnelBaseUrl(tunnel.value);
+    }
+    if (baseUrl === undefined) {
+      setPairing(null);
+      return;
+    }
     const result = await runAtomCommand(
       registry,
       authEnvironment.createPairingCredential,
       { environmentId, input: { label: PHONE_LABEL } },
       { reportFailure: false },
     );
-    setPairing(false);
+    setPairing(null);
     if (result._tag === "Success") {
       // The page shows only the newest link, so the one it replaces stops working too.
       if (created !== null) {
@@ -59,8 +95,10 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
       }
       setCreated({
         id: result.value.id,
-        credential: result.value.credential,
+        baseUrl,
+        url: phonePairingUrl(baseUrl, result.value.credential),
         expiresAt: DateTime.toEpochMillis(result.value.expiresAt),
+        route,
       });
     } else setFailure(failureText(result));
   };
@@ -77,6 +115,19 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
     setRevoking(null);
     if (result._tag !== "Success") setFailure(failureText(result));
   };
+
+  const pairButtonText = (route: PairingRoute, idle: string) =>
+    pairing === route ? "Creating…" : live && created.route === route ? "New link" : idle;
+  const linkFor = (route: PairingRoute) =>
+    live &&
+    created.route === route && (
+      <PairingLink
+        key={created.id}
+        url={created.url}
+        expiresAt={created.expiresAt}
+        onFailure={setFailure}
+      />
+    );
 
   return (
     <div className="flex flex-col gap-6">
@@ -99,28 +150,37 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
           control={
             <button
               type="button"
-              disabled={pairing || endpoint === undefined}
-              onClick={() => void pair()}
+              disabled={pairing !== null || endpoint === undefined}
+              onClick={() => void pair("local")}
               className={buttonClass}
             >
-              {pairing ? "Creating…" : live ? "New link" : "Pair a phone"}
+              {pairButtonText("local", "Pair a phone")}
             </button>
           }
         >
-          {live && endpoint !== undefined && (
-            <PairingLink
-              key={created.id}
-              url={phonePairingUrl(endpoint, created.credential)}
-              expiresAt={created.expiresAt}
-              onFailure={setFailure}
-            />
-          )}
-          {failure !== null && (
-            <p role="alert" className="text-xs break-words text-red-400">
-              {failure}
-            </p>
-          )}
+          {linkFor("local")}
         </SettingsRow>
+        <SettingsRow
+          title="From anywhere"
+          description="Makes a one-time link on the engine's T3 Connect address, which the phone reaches from any network. It needs T3 Connect turned on for the engine. The link and the phone's session are encrypted on the way to Cloudflare's edge and on through its tunnel to this PC, but not end to end."
+          control={
+            <button
+              type="button"
+              disabled={pairing !== null}
+              onClick={() => void pair("anywhere")}
+              className={buttonClass}
+            >
+              {pairButtonText("anywhere", "Pair from anywhere")}
+            </button>
+          }
+        >
+          {linkFor("anywhere")}
+        </SettingsRow>
+        {failure !== null && (
+          <p role="alert" className="px-3 py-2.5 text-xs break-words text-red-400">
+            {failure}
+          </p>
+        )}
         {endpoint !== undefined && <FirewallRow port={endpointPort(endpoint.httpBaseUrl)} />}
       </SettingsSection>
       <SettingsSection title="Paired phones">

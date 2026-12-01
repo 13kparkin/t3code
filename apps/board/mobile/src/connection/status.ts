@@ -1,4 +1,7 @@
-import type { SupervisorConnectionState } from "@t3tools/client-runtime/connection";
+import type {
+  ConnectionCredential,
+  SupervisorConnectionState,
+} from "@t3tools/client-runtime/connection";
 import type { EnvironmentId } from "@t3tools/contracts";
 
 export type EngineStatus =
@@ -39,3 +42,6 @@ export function pairedEngineStatus(
       return { kind: "connecting", environmentId, label };
   }
 }
+
+export const isBoundToPhone = (credential: ConnectionCredential) =>
+  credential._tag === "DpopConnectionCredential";

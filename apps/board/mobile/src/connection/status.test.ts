@@ -1,12 +1,14 @@
 import {
   AVAILABLE_CONNECTION_STATE,
+  BearerConnectionCredential,
   ConnectionBlockedError,
+  DpopConnectionCredential,
   type SupervisorConnectionPhase,
 } from "@t3tools/client-runtime/connection";
 import { EnvironmentId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { pairedEngineStatus } from "./status";
+import { isBoundToPhone, pairedEngineStatus } from "./status";
 
 const environmentId = EnvironmentId.make("desk");
 const revoked = new ConnectionBlockedError({
@@ -30,5 +32,18 @@ describe("pairedEngineStatus", () => {
         lastFailure,
       }),
     ).toEqual({ environmentId, label: "Desk PC", ...expected });
+  });
+});
+
+describe("isBoundToPhone", () => {
+  it.each([
+    [
+      "a DPoP session",
+      true,
+      new DpopConnectionCredential({ accessToken: "a", expiresAtEpochMs: 0 }),
+    ],
+    ["a bearer session", false, new BearerConnectionCredential({ token: "t" })],
+  ])("reads %s as bound: %s", (_name, bound, credential) => {
+    expect(isBoundToPhone(credential)).toBe(bound);
   });
 });

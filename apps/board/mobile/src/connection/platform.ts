@@ -52,16 +52,52 @@ const layerConnectivity = Connectivity.layer({
   ),
 });
 
+/** Online/offline misses a Wi-Fi to cellular move, so this also watches the connection type. */
+const networkPathChanges = Stream.callback<"network-changed">((queue) =>
+  Effect.acquireRelease(
+    Effect.sync(() => {
+      let active = true;
+      let previous: Network.NetworkStateType | undefined;
+      const record = (state: Network.NetworkState) => {
+        const type = state.isConnected === true ? state.type : undefined;
+        if (previous !== undefined && type !== undefined && type !== previous) {
+          Queue.offerUnsafe(queue, "network-changed");
+        }
+        previous = type ?? previous;
+      };
+      // Seed the current type: the listener reports only changes and would miss the first move.
+      void Network.getNetworkStateAsync()
+        .then((state) => {
+          if (active && previous === undefined && state.isConnected === true) {
+            previous = state.type;
+          }
+        })
+        .catch(() => undefined);
+      const subscription = Network.addNetworkStateListener(record);
+      return {
+        remove: () => {
+          active = false;
+          subscription.remove();
+        },
+      };
+    }),
+    (subscription) => Effect.sync(() => subscription.remove()),
+  ).pipe(Effect.asVoid),
+);
+
 const layerWakeups = Wakeups.layer({
-  changes: Stream.callback<Wakeups.ConnectionWakeup>((queue) =>
-    Effect.acquireRelease(
-      Effect.sync(() =>
-        AppState.addEventListener("change", (state) => {
-          if (state === "active") Queue.offerUnsafe(queue, "application-active");
-        }),
-      ),
-      (subscription) => Effect.sync(() => subscription.remove()),
-    ).pipe(Effect.asVoid),
+  changes: Stream.merge(
+    Stream.callback<Wakeups.ConnectionWakeup>((queue) =>
+      Effect.acquireRelease(
+        Effect.sync(() =>
+          AppState.addEventListener("change", (state) => {
+            if (state === "active") Queue.offerUnsafe(queue, "application-active");
+          }),
+        ),
+        (subscription) => Effect.sync(() => subscription.remove()),
+      ).pipe(Effect.asVoid),
+    ),
+    networkPathChanges,
   ),
 });
 

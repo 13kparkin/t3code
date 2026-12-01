@@ -56,7 +56,7 @@ function unwrapAppLink(value: string): string {
 type FailureReason = ConnectionTransientReason | ConnectionBlockedReason;
 
 const UNREACHABLE =
-  "This phone cannot reach the PC. Check the phone and the PC are on the same Wi-Fi, then check the PC's firewall lets Agent Board in.";
+  "This phone cannot reach the PC. On the PC's network, check the PC's firewall lets Agent Board in. On any other network, pair with the From anywhere link in Settings, Phone.";
 const RETRY =
   "Pairing did not finish. Make a new link on the PC in Settings, Phone, and try again.";
 
