@@ -1,12 +1,18 @@
+import type { Notification, NotificationRequestInput } from "expo-notifications";
+
 import { boardKey } from "../board/boardAtoms";
+
+/** phonePush.ts and BoardMessagingService.kt repeat this id as a literal. */
+export const CHANNEL = "board-alerts";
 
 /**
  * A notification's data: `route` is `foryou/<board folder>/<id>`, `ticket/<board folder>/<key>` or
  * `agent/<board folder>/<threadId>`, and `project` is the project's workspace root on the PC.
+ * The phone's own "You missed some board events" notification has the bare route `foryou` and no project.
  */
 export interface RouteData {
   readonly route: string;
-  readonly project: string;
+  readonly project?: string;
 }
 
 /** `board` is the board's key, so two projects with the same board folder stay apart. */
@@ -25,7 +31,11 @@ export const ROUTE_TAB = {
 const isRouteKind = (kind: string): kind is NotificationRoute["kind"] =>
   Object.hasOwn(ROUTE_TAB, kind);
 
-export function parseRoute({ route, project }: RouteData): NotificationRoute | null {
+// An empty board key matches no board, so this opens the For you tab with nothing selected.
+const FOR_YOU_TAB: NotificationRoute = { kind: "foryou", board: "", id: "" };
+
+export function parseRoute({ route, project = "" }: RouteData): NotificationRoute | null {
+  if (route === "foryou") return FOR_YOU_TAB;
   const [kind = "", folder = "", ...rest] = route.split("/");
   const id = rest.join("/");
   return isRouteKind(kind) && project !== "" && folder !== "" && id !== ""
@@ -38,3 +48,18 @@ export const routeText = ({ kind, board, id }: NotificationRoute) => `${kind}/${
 /** T3 mobile's foreground rule: show every notification except one for the item already on screen. */
 export const shouldShow = (route: NotificationRoute | null, onScreen: ReadonlySet<string>) =>
   route === null || !onScreen.has(routeText(route));
+
+/**
+ * expo shows a data-only push itself while the app is not in front, and in front only reports it.
+ * The copy goes through the notification handler, so `shouldShow` still decides. A copy is not a push, so it is not copied again.
+ */
+export function foregroundCopy({ request }: Notification): NotificationRequestInput | null {
+  const { trigger, content } = request;
+  const remote = trigger !== null && "remoteMessage" in trigger ? trigger.remoteMessage : undefined;
+  if (remote?.notification !== null) return null;
+  return {
+    identifier: request.identifier,
+    content: { title: content.title, body: content.body, data: content.data },
+    trigger: { channelId: CHANNEL },
+  };
+}

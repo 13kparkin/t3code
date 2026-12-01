@@ -1,6 +1,11 @@
+import type {
+  FirebaseRemoteMessageNotification,
+  Notification,
+  NotificationTrigger,
+} from "expo-notifications";
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseRoute, ROUTE_TAB, shouldShow } from "./routes";
+import { foregroundCopy, parseRoute, ROUTE_TAB, shouldShow } from "./routes";
 
 const ROOT = "/home/me/repo";
 const BOARD = "/home/me/repo/.agentboard/t3-board";
@@ -20,6 +25,10 @@ describe("parseRoute", () => {
     expect(parseRoute({ route: "ticket/t3-board/T-1", project: "/home/me/clone" })?.board).toBe(
       "/home/me/clone/.agentboard/t3-board",
     );
+  });
+
+  it("opens the For you tab and no item for the missed-events notification, which has no project", () => {
+    expect(parseRoute({ route: "foryou" })).toEqual({ kind: "foryou", board: "", id: "" });
   });
 
   it.each([
@@ -48,5 +57,92 @@ describe("shouldShow", () => {
     ["a notification with no route", null, [`foryou/${BOARD}/q-merge-7`], true],
   ])("for %s", (_, route, onScreen, shown) => {
     expect(shouldShow(route, new Set(onScreen))).toBe(shown);
+  });
+});
+
+describe("foregroundCopy", () => {
+  const ID = "0:1733000000000%abc";
+  const DATA = {
+    title: "Merge ready, T-1",
+    message: "T3 board",
+    channelId: "board-alerts",
+    route: "foryou/t3-board/m1",
+    project: ROOT,
+  };
+  const SHOWN: FirebaseRemoteMessageNotification = {
+    body: "T3 board",
+    bodyLocalizationArgs: null,
+    bodyLocalizationKey: null,
+    channelId: "board-alerts",
+    clickAction: null,
+    color: null,
+    usesDefaultLightSettings: false,
+    usesDefaultSound: true,
+    usesDefaultVibrateSettings: false,
+    eventTime: null,
+    icon: null,
+    imageUrl: null,
+    lightSettings: null,
+    link: null,
+    localOnly: false,
+    notificationCount: null,
+    notificationPriority: null,
+    sound: null,
+    sticky: false,
+    tag: null,
+    ticker: null,
+    title: "Merge ready, T-1",
+    titleLocalizationArgs: null,
+    titleLocalizationKey: null,
+    vibrateTimings: null,
+    visibility: null,
+  };
+  const push = (notification: FirebaseRemoteMessageNotification | null): NotificationTrigger => ({
+    type: "push",
+    remoteMessage: {
+      collapseKey: null,
+      data: DATA,
+      from: null,
+      messageId: ID,
+      messageType: null,
+      originalPriority: 1,
+      priority: 1,
+      sentTime: 0,
+      to: null,
+      ttl: 0,
+      notification,
+    },
+  });
+  // expo's NotificationSerializer puts an FCM message's whole data map in content.data.
+  const received = (trigger: NotificationTrigger): Notification => ({
+    date: 0,
+    request: {
+      identifier: ID,
+      content: {
+        title: DATA.title,
+        subtitle: null,
+        body: DATA.message,
+        data: DATA,
+        categoryIdentifier: null,
+        sound: null,
+        threadIdentifier: null,
+      },
+      trigger,
+    },
+  });
+
+  it("copies a data-only push with its title, body, route data and the board channel", () => {
+    expect(foregroundCopy(received(push(null)))).toEqual({
+      identifier: ID,
+      content: { title: "Merge ready, T-1", body: "T3 board", data: DATA },
+      trigger: { channelId: "board-alerts" },
+    });
+  });
+
+  it.each([
+    ["a notification push, which expo already shows", push(SHOWN)],
+    ["its own local copy", { channelId: "board-alerts" }],
+  ] satisfies ReadonlyArray<[string, NotificationTrigger]>)("leaves %s alone", (_, trigger) => {
+    expect(foregroundCopy(received(trigger))).toBeNull();
   });
 });

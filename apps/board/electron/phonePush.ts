@@ -71,12 +71,13 @@ export function assertion(account: Account, issuedAt: number): string {
   return `${unsigned}.${signature}`;
 }
 
+// Data-only, because FCM keeps only the newest notification message for an offline phone and up to 100 data messages.
+// expo-notifications shows it from data.title and data.message on data.channelId when the app is not in front.
 const message = (token: string, push: PhonePush) => ({
   message: {
     token,
-    notification: { title: push.title, body: push.body },
-    data: push.data ?? {},
-    android: { priority: "HIGH", notification: { channel_id: "board-alerts" } },
+    data: { title: push.title, message: push.body, channelId: "board-alerts", ...push.data },
+    android: { priority: "HIGH" },
   },
 });
 

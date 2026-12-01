@@ -6,7 +6,14 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 import * as Notifications from "expo-notifications";
 
 import { type BoardChoice, boardListAtom, pickedBoardAtom, shownBoardAtom } from "../board/files";
-import { type NotificationRoute, parseRoute, ROUTE_TAB, routeText, shouldShow } from "./routes";
+import {
+  foregroundCopy,
+  type NotificationRoute,
+  parseRoute,
+  ROUTE_TAB,
+  routeText,
+  shouldShow,
+} from "./routes";
 
 export const navigationRef =
   createNavigationContainerRef<Record<(typeof ROUTE_TAB)[NotificationRoute["kind"]], undefined>>();
@@ -44,7 +51,7 @@ export const clearRoute = (registry: AtomRegistry.AtomRegistry) =>
   registry.set(notificationRouteAtom, null);
 
 const decodeRouteData = Schema.decodeUnknownOption(
-  Schema.Struct({ route: Schema.String, project: Schema.String }),
+  Schema.Struct({ route: Schema.String, project: Schema.optionalKey(Schema.String) }),
 );
 
 // A message sent straight from FCM carries its data payload in content.data, for a tap too.
@@ -80,6 +87,13 @@ export const notificationRoutingAtom = Atom.make((get) => {
     if (navigationRef.isReady()) navigationRef.navigate(ROUTE_TAB[route.kind]);
   };
   const subscription = Notifications.addNotificationResponseReceivedListener(open);
+  const received = Notifications.addNotificationReceivedListener((notification) => {
+    const copy = foregroundCopy(notification);
+    if (copy === null) return;
+    Notifications.scheduleNotificationAsync(copy).catch((cause: unknown) =>
+      console.warn("[notifications] foreground push not shown", cause),
+    );
+  });
   void Notifications.getLastNotificationResponseAsync()
     .then((response) => {
       if (response === null) return;
@@ -89,6 +103,7 @@ export const notificationRoutingAtom = Atom.make((get) => {
     .catch((cause: unknown) => console.warn("[notifications] cold-start tap not read", cause));
   get.addFinalizer(() => {
     subscription.remove();
+    received.remove();
     Notifications.setNotificationHandler(null);
   });
 }).pipe(Atom.withLabel("phone-notification-routing"));

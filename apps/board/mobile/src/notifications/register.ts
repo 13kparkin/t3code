@@ -13,12 +13,12 @@ import {
   writeEngineFile,
 } from "../connection/engine";
 import { nextPhones, PHONES_PATH, type PhoneRow } from "@agent-board/app/domain/phones";
+import { CHANNEL } from "./routes";
 
 export type PushState =
   | { readonly kind: "no-firebase" | "working" | "off" | "on" | "denied" }
   | { readonly kind: "failed"; readonly detail: string };
 
-const CHANNEL = "board-alerts";
 // The user's choice lives on the phone: a project that missed Turn off must not turn it back on.
 const ENABLED_KEY = "agentboard.push-enabled";
 const FIREBASE = Constants.expoConfig?.extra?.firebase === true;
