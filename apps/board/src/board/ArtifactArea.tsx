@@ -188,7 +188,6 @@ export function ArtifactArea({
   };
   const notesCards = (call: ProjectCall, transcript: Artifact) => {
     if (projectCalls.has(call.id)) {
-      // This board's shares, each a plain call to the board under its own id.
       const ids = new Set(
         (call.shares ?? [])
           .filter((share) => share.board === listed.folder)

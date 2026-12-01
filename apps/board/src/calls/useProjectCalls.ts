@@ -36,7 +36,6 @@ export function useBoardCalls(projectId: string, listed: ValidBoard) {
     () => ({
       ...project,
       calls: [...calls, ...project.store.calls],
-      // A project call's Done and Archive states are in project.json, so every board shows the same.
       callStates: { ...cardStates, ...project.store.cardStates },
       folderOf: (key: string) => (project.projectCalls.has(key) ? PROJECT_DIR : listed.folder),
     }),

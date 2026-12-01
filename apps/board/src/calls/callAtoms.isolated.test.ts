@@ -90,7 +90,6 @@ vi.mock("../state/boards", () => ({
     return () => `call-${++n}`;
   })(),
   boardEngine: () => ({ files: mocks.files }),
-  // As another PC sees it: routed by nobody yet.
   projectBoardsAtom: () =>
     Atom.make({
       status: "ready",

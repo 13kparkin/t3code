@@ -270,7 +270,7 @@ export async function retargetReviewTemplate(
   return moved;
 }
 
-/** Sets one card's state; null puts it back on the canvas. A project call's state is in `project.json`, so every board shows it. */
+/** Sets one card's state; null puts it back on the canvas. */
 export const changeCardState = (
   files: ProjectFiles,
   cwd: string,

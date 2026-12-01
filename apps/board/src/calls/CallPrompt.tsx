@@ -64,7 +64,6 @@ export function CallPrompt() {
               onClick={() => {
                 close();
                 const listing = registry.get(projectBoardsAtom(running.project.id));
-                // A project call opens on the project's first board.
                 const folder =
                   running.folder !== PROJECT_DIR
                     ? running.folder

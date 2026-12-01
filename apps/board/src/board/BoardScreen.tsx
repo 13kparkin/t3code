@@ -129,7 +129,6 @@ export function BoardScreen({
     projectCalls.boards.length,
     setCardError,
   );
-  // With one board in the project, a press records for the board as before.
   const recordCall = (event: MouseEvent) => {
     if (recordItems.length === 1) return recordItems[0]!.onSelect();
     setMenu({ at: { x: event.clientX, y: event.clientY }, label: "Record", items: recordItems });
