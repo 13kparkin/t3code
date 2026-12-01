@@ -64,10 +64,10 @@ const threadCommands = createThreadEnvironmentAtoms(
 
 const quiet = { reportFailure: false } as const;
 
+/** The failure text, or null when the engine accepts the command. */
 const failureText = (result: Awaited<ReturnType<typeof runAtomCommand>>) =>
   result._tag === "Success" ? null : commandError(result).message;
 
-/** Each resolves to the failure text, or null when the engine accepts the command. */
 export const stopTurn = async (
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,

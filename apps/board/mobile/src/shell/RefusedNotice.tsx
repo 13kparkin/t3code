@@ -5,7 +5,7 @@ import { AppText } from "../AppText";
 import { engineStatusAtom } from "../connection/engine";
 import { styles } from "../styles";
 
-/** Tells the other tabs that the PC refused this phone, since the status now lives in Settings. */
+/** Tells the other tabs that the PC refused this phone; the status lives in Settings. */
 export function RefusedNotice({ onOpenSettings }: { onOpenSettings: () => void }) {
   const status = useAtomValue(engineStatusAtom);
   if (status.kind !== "refused") return null;

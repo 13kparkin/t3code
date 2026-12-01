@@ -8,7 +8,6 @@ import { createEnvironmentSessionAtoms } from "@t3tools/client-runtime/state/ses
 import { environmentProjects } from "../connection/engine";
 import { connectionAtomRuntime } from "../connection/runtime";
 
-/** The engine reads behind the composer's menus, built on the phone's connection as desktop builds them on its own. */
 export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
   initialConfigValueAtom:
     createEnvironmentSessionAtoms(connectionAtomRuntime).initialConfigValueAtom,
