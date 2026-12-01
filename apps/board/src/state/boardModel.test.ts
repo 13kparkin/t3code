@@ -166,7 +166,7 @@ describe("counting builders", () => {
         row("th-g", "[T-2] egm-synthesizer", { status: "running" }),
         row("th-h", "[T-1] task"),
         row("th-i", "[T-1] task A", { status: "running" }),
-        row("th-j", "[T-1] reviewer", { status: "running", parent: "th-a" }),
+        row("th-j", "[T-1] reviewer", { status: "running", parent: "th-archived" }),
       ],
       orchestratorThreadId: ORCHESTRATOR,
       driverOf,

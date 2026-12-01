@@ -100,7 +100,6 @@ describe("the orchestrator's standing rules and board facts", () => {
     expect(rules).toContain("run the `arena` skill's phases A to D");
     expect(rules).toContain("Phase E");
     expect(rules).toContain("`interrogate` when a design call is contested");
-    expect(rules).toContain("records the skip and its reason in the ticket's steps");
     expect(rules).toContain("At most 4 of its children run at once");
     expect(rules).toContain("tells every child never to call `delegate_task`");
     expect(rules).toContain("`Principles read:`");

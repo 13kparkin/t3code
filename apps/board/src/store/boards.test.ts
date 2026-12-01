@@ -83,7 +83,7 @@ describe("boards in a project", () => {
     expect(store.get(`${roles}/reviewer.md`)).toBe("my reviewer edits");
     expect(store.get(`${roles}/scout.md`)).toBe(roleFiles.get("scout.md"));
 
-    const registry = store.get(`${roles}/registry.md`) ?? "";
+    const registry = store.get(`${roles}/${REGISTRY_FILE}`) ?? "";
     expect(ROLE_SPECS.filter((role) => !registry.includes(`| \`${role.name}\` |`))).toEqual([]);
     expect(registry).toMatch(/\| `comment-sicko` \|.*"model":"claude-opus-5-5"/);
     expect(registry).not.toContain("providerInstanceId");

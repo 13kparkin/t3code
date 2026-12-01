@@ -25,6 +25,7 @@ You are the single writer of the store. Agents you start never write it, except 
 | `board.json`          | app    | The board's id, name, thread id, builder cap, review template, ticket skill, the additions the user hid, each role's model the user set, and the user's call events in `calls`. |
 | `ticket-details.json` | app    | What the user edited on tickets, and the copy the app pulled from each linked tracker issue.                                                                                    |
 | `roles/<role>.md`     | app    | One file per role in the registry below.                                                                                                                                        |
+| `roles/registry.md`   | app    | The registry below with default targets, for agents that start their own children.                                                                                              |
 | `preferences.md`      | you    | The user's standing orders. Add a line when the user states a rule that should outlive this chat. Read it at the start of every session.                                        |
 | `tickets.json`        | you    | The tickets.                                                                                                                                                                    |
 | `decisions.tsv`       | you    | One line for each decision you make.                                                                                                                                            |

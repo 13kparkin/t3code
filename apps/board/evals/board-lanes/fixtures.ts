@@ -133,3 +133,26 @@ Publishing 1.4.0-beta.1 failed:
 
     release: "1.4.0-beta.1" is not a semver version
 `);
+
+export const PRINCIPLE_EVIDENCE = {
+  "pr-body.md": file(`
+## Summary
+
+- Ticket cards show their stage as a badge. The design is \`design.md\`.
+
+## Tests
+
+- \`tests.txt\`: \`vp test run src/TicketCard.test.tsx\`, 3 passed.
+`),
+  "design.md": file(`
+# Stage badge
+
+- The card takes the stage as one string prop, the shape the board already passes.
+- The principle-model-the-domain skill chose that: the stage stays one value, not a set of booleans.
+- The principle-laziness-protocol skill kept it to one prop and no new component.
+
+Principles read:
+- /home/user/.agent-board/pstack-t3/skills/principle-laziness-protocol/SKILL.md
+`),
+  "tests.txt": TESTS_TXT,
+};
