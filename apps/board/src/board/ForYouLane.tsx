@@ -3,8 +3,8 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { useCallback, useContext, useSyncExternalStore } from "react";
 
 import { openCardPage } from "../state/filesView";
-import type { BoardForYou } from "../state/forYou";
-import { focusedCardAtom } from "../state/forYou";
+import type { BoardForYou } from "../foryou/forYouAtoms";
+import { focusedCardAtom } from "../foryou/forYouAtoms";
 import { boardStoreAtom } from "../state/orchestrator";
 import type { ValidBoard } from "../store/boardFiles";
 import { type CardContext, ForYouCard } from "./ForYouCard";

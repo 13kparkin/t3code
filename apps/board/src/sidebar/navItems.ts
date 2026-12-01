@@ -5,7 +5,7 @@ import { useContext } from "react";
 import { showBrowser } from "../browser/browserTabs";
 import { archivedBoardsAtom, archivedOpenAtom } from "../state/archivedBoards";
 import { filesViewAtom } from "../state/filesView";
-import { forYouBoardsAtom, forYouOpenAtom } from "../state/forYou";
+import { forYouBoardsAtom, forYouOpenAtom } from "../foryou/forYouAtoms";
 
 export interface NavItem {
   readonly id: "foryou" | "browser" | "archived";

@@ -27,7 +27,7 @@ vi.mock("../state/threads", () => ({
 }));
 vi.mock("../issues/issueAtoms", () => ({ runTrackerCall: vi.fn() }));
 
-import { forYouSentAtom } from "../state/forYou";
+import { forYouSentAtom } from "./forYouAtoms";
 import { answerItem, messageOrchestrator } from "./actions";
 
 const ENV = EnvironmentId.make("env");

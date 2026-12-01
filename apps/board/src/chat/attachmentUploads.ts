@@ -15,11 +15,11 @@ import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { AtomRegistry } from "effect/reactivity";
 
-import { attachmentInputs, sentAttachment } from "../chat/attachments";
+import { attachmentInputs, sentAttachment } from "./attachments";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { messageOrchestrator } from "../foryou/actions";
 import type { ValidBoard } from "../store/boardFiles";
-import { environmentSession } from "./server";
+import { environmentSession } from "../state/server";
 
 const attachmentEnvironment = createAttachmentEnvironmentAtoms(connectionAtomRuntime);
 

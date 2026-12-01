@@ -19,10 +19,14 @@ import {
   type ToastState,
 } from "../domain/forYou";
 import type { ValidBoard } from "../store/boardFiles";
-import { useThreadFamily } from "./family";
-import { projectBoardsAtom } from "./boards";
-import { boardStoreAtom } from "./orchestrator";
-import { engineEnvironmentIdAtom, environmentProjects, environmentSnapshotAtom } from "./projects";
+import { useThreadFamily } from "../state/family";
+import { projectBoardsAtom } from "../state/boards";
+import { boardStoreAtom } from "../state/orchestrator";
+import {
+  engineEnvironmentIdAtom,
+  environmentProjects,
+  environmentSnapshotAtom,
+} from "../state/projects";
 
 type SentByBoard = Readonly<Record<string, ReadonlyMap<string, SentCard>>>;
 

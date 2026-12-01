@@ -5,7 +5,7 @@ import { useContext } from "react";
 import { EmptyFiles } from "../files/EmptyFiles";
 import { filesViewAtom } from "../state/filesView";
 import { CARD_STATE, cardKindLabel, cardTitle } from "../domain/forYou";
-import type { BoardForYou } from "../state/forYou";
+import type { BoardForYou } from "../foryou/forYouAtoms";
 import type { ValidBoard } from "../store/boardFiles";
 import { DocPage } from "../ui/DocPage";
 import { ForYouCard } from "./ForYouCard";

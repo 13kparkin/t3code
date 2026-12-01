@@ -11,7 +11,7 @@ import {
 } from "../domain/phoneEvents";
 import { PHONES_PATH, type PhoneRow, readPhones, withoutTokens } from "../domain/phones";
 import { boardEngine } from "./boards";
-import { forYouBoardsAtom } from "./forYou";
+import { forYouBoardsAtom } from "../foryou/forYouAtoms";
 import { engineEnvironmentIdAtom, environmentSnapshotAtom } from "./projects";
 
 const bridge = window.board?.phonePush;

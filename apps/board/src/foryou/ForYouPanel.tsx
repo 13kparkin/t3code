@@ -3,7 +3,7 @@ import { X } from "lucide-react";
 import { useContext } from "react";
 
 import { iconButton } from "../browser/styles";
-import { forYouBoardsAtom, forYouOpenAtom } from "../state/forYou";
+import { forYouBoardsAtom, forYouOpenAtom } from "./forYouAtoms";
 import { ForYouPanelRow } from "./ForYouPanelRow";
 
 export function ForYouPanel() {
