@@ -27,6 +27,8 @@ export interface TicketCase {
   /** The failure or rule the case comes from. */
   readonly source: string;
   readonly request: string;
+  /** True when the launch facts still name the default, because the user picked the skill after launch. */
+  readonly pickedAfterLaunch?: true;
   readonly expected: Expected;
 }
 
@@ -45,5 +47,13 @@ export const CASES: ReadonlyArray<TicketCase> = [
     request:
       'New ticket request: Add a dark mode toggle to the settings page. Set its `issue` to `{"tracker":"github","key":"acme/app#12"}`.',
     expected: { headings: HEADINGS, trackerKey: "12" },
+  },
+  {
+    id: "picked-after-launch",
+    source:
+      "T-170 acceptance: choosing another skill changes what the orchestrator loads, also after a compaction drops the launch facts",
+    request: "New ticket request: Add a dark mode toggle to the settings page. It has no issue.",
+    pickedAfterLaunch: true,
+    expected: { headings: HEADINGS, trackerKey: null },
   },
 ];

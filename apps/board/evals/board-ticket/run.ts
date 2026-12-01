@@ -12,6 +12,7 @@ import {
   seedBoard,
   writeSummary,
 } from "../shared/turn.ts";
+import { ticketSkillFacts } from "../../src/domain/ticketSkill.ts";
 import { CASES, PLACEHOLDER, PROJECT, type TicketCase, TICKET_SKILL } from "./cases.ts";
 import { gradeCase, type Outcome } from "./grade.ts";
 
@@ -37,7 +38,10 @@ const runSample = async (entry: TicketCase, index: number) => {
       ticketSkill: TICKET_SKILL,
     }),
   });
-  const facts = prompt.facts
+  const launched = entry.pickedAfterLaunch
+    ? prompt.facts.replace(ticketSkillFacts(TICKET_SKILL), ticketSkillFacts(null))
+    : prompt.facts;
+  const facts = launched
     .replaceAll(PLACEHOLDER.board, place.board)
     .replaceAll(PLACEHOLDER.project, place.project);
   const message = [
