@@ -90,6 +90,27 @@ describe("the orchestrator's standing rules and board facts", () => {
     );
     expect(rules).toContain("- `role_target`:");
     expect(rules).toContain("Never edit `board.json` or `roles/` to change a role's model.");
+    expect(rules).toContain(
+      "Children your agents start take their targets from `<board folder>/roles/registry.md`, with the same `roleTargets` rule. Never write a child role's target into an agent's brief.",
+    );
+    expect(rules).toContain(
+      "The agent reads each child's role and target from `<board folder>/roles/registry.md` and any `roleTargets` override in `board.json` itself, right before it starts that child. It uses a target its brief gives only for the role the brief names with it.",
+    );
+  });
+
+  it("Given the rules, when they render, then design-heavy tickets get an arena, agents may start the children their skills name, and builders list the principles they read", () => {
+    const rules = renderRules();
+    expect(rules).toContain("run the `arena` skill's phases A to D");
+    expect(rules).toContain("Phase E");
+    expect(rules).toContain("`interrogate` when a design call is contested");
+    expect(rules).toContain("At most 4 of its children run at once");
+    expect(rules).toContain("tells every child never to call `delegate_task`");
+    expect(rules).toContain(
+      "to make `Principles read:`, with the absolute path of each file it read, the last section of its report and of any `design.md`.",
+    );
+    expect(rules).toContain(
+      "The receipts lane also flags, as P2, each principle the work cites that is missing from the agent's `Principles read:` list.",
+    );
   });
 
   it("Given an instance that lacks a model, when the rules render, then the fallback is stated under the table", () => {
@@ -121,9 +142,8 @@ describe("the orchestrator's standing rules and board facts", () => {
     expect(rules).toContain("start every bug-fix round whose finding can fail when run");
     expect(rules).toContain("`repro-before-N.txt` for fix round N");
     expect(rules).toContain("Put this in each fix-round send too");
-    expect(rules).toContain(
-      "Every running agent counts as one builder against the cap, whatever its role",
-    );
+    expect(rules).toContain("Every agent you start counts as one builder, whatever its role");
+    expect(rules).toContain("Children an agent starts itself do not count.");
   });
 
   it("Given the rules, when they render, then they start a sonic local CI run and state its file format", () => {
@@ -156,7 +176,7 @@ describe("the orchestrator's standing rules and board facts", () => {
     expect(rules).toContain("Never use T3's `pull_request_create`");
     expect(rules).toContain("Confirm the pull request's repo afterwards.");
     expect(rules).toContain("`gh pr edit --attach`");
-    expect(rules).toContain("run `how` and `architect` before it writes code, and `interrogate`");
+    expect(rules).toContain("run `how` and `architect` before it writes code");
     expect(rules).toContain("records the skip and its reason in the ticket's steps");
     expect(rules).toContain("T3's built-in browser through its `preview_*` tools");
     expect(rules).toContain("save each screenshot with `preview_snapshot` and `save=true`");

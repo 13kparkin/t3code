@@ -229,7 +229,10 @@ export function BoardScreen({
     now,
   ]);
   const family = useThreadFamily(project.environmentId, board.orchestratorThreadId);
-  const builders = useMemo(() => countBuilders(fullModel), [fullModel]);
+  const builders = useMemo(
+    () => countBuilders(fullModel, board.orchestratorThreadId ?? ""),
+    [fullModel, board.orchestratorThreadId],
+  );
   const tickets = useMemo(() => Object.values(fullModel.lanes).flat(), [fullModel]);
   const keptWorktrees = useAtomValue(keptWorktreesAtom(`${project.id}/${listed.folder}`));
   const prContext = useMemo(() => {

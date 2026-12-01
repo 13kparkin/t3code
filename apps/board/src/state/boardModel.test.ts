@@ -150,7 +150,7 @@ describe("joining tickets with the thread family", () => {
 });
 
 describe("counting builders", () => {
-  it("Given running agents in every role and one whose title is not a role name, plus an idle builder, when counted, then every running agent counts", () => {
+  it("Given running agents in every role and one whose title is not a role name, plus an idle builder, when counted, then every running agent the orchestrator started counts and an agent's own child does not", () => {
     const model = joinBoard({
       tickets: [
         { key: "T-1", title: "a", stage: "building" },
@@ -166,11 +166,12 @@ describe("counting builders", () => {
         row("th-g", "[T-2] egm-synthesizer", { status: "running" }),
         row("th-h", "[T-1] task"),
         row("th-i", "[T-1] task A", { status: "running" }),
+        row("th-j", "[T-1] reviewer", { status: "running", parent: "th-archived" }),
       ],
       orchestratorThreadId: ORCHESTRATOR,
       driverOf,
     });
-    expect(countBuilders(model)).toBe(8);
+    expect(countBuilders(model, ORCHESTRATOR)).toBe(8);
   });
 });
 

@@ -2,6 +2,7 @@ import * as NodeFS from "node:fs";
 
 import { type ReviewTemplate, SYSTEM_TEMPLATE } from "../../src/domain/reviewTemplate";
 import { renderFacts, renderRules } from "../../src/orchestrator/brief";
+import { REGISTRY_FILE } from "../../src/orchestrator/roles";
 import { ROLE_SPECS } from "../../src/orchestrator/roleSpecs";
 import type { PromptInput } from "./check";
 
@@ -26,7 +27,7 @@ const promptFor = (reviewTemplate: ReviewTemplate) =>
 
 const BOARD: PromptInput = {
   roleNames: ROLE_SPECS.map((role) => role.name),
-  roleFiles: filesIn("roles"),
+  roleFiles: new Set([...filesIn("roles"), REGISTRY_FILE]),
   pstackFiles: filesIn("pstack"),
   prompt: promptFor(SYSTEM_TEMPLATE),
 };

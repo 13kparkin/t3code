@@ -18,7 +18,7 @@ import {
   withCardState,
 } from "../domain/board";
 import type { TicketSkill } from "../domain/ticketSkill";
-import { ROLES, roleFiles } from "../orchestrator/roles";
+import { REGISTRY_FILE, REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
 
 /**
  * The engine's project file calls. Every path is relative to the project, because
@@ -116,19 +116,22 @@ async function writeRoles(files: ProjectFiles, cwd: string, folder: string) {
   const raw = await files.read(cwd, `${dir}/${ROLES_MANIFEST}`);
   const written = raw === null ? {} : Option.getOrElse(decodeManifest(raw), () => ({}));
   const next = { ...written };
-  for (const role of ROLES) {
-    const text = roleFiles.get(role.file);
-    if (text === undefined) throw new Error(`The role file ${role.file} is missing from the app.`);
-    const path = `${dir}/roles/${role.file}`;
+  const generated = [
+    ...ROLES.map((role) => [role.file, roleFiles.get(role.file)] as const),
+    [REGISTRY_FILE, REGISTRY_TEXT] as const,
+  ];
+  for (const [file, text] of generated) {
+    if (text === undefined) throw new Error(`The role file ${file} is missing from the app.`);
+    const path = `${dir}/roles/${file}`;
     const current = await files.read(cwd, path);
     const appHash = await sha256(text);
     if (current !== text) {
-      if (current !== null && (await sha256(current)) !== written[role.file]) {
+      if (current !== null && (await sha256(current)) !== written[file]) {
         continue;
       }
       await files.write(cwd, path, text);
     }
-    next[role.file] = appHash;
+    next[file] = appHash;
   }
   if (JSON.stringify(next) !== JSON.stringify(written)) {
     await files.write(cwd, `${dir}/${ROLES_MANIFEST}`, JSON.stringify(next, null, 2));

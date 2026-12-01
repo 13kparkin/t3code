@@ -16,7 +16,8 @@ import {
   sha256,
   updateBoard,
 } from "./boardFiles";
-import { roleFiles } from "../orchestrator/roles";
+import { REGISTRY_FILE, REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
+import { ROLE_SPECS } from "../orchestrator/roleSpecs";
 import type { RoleTargetWrite } from "../domain/forYou";
 import { applyRoleTargetRequests, setRoleTarget } from "./roleTargets";
 
@@ -82,6 +83,12 @@ describe("boards in a project", () => {
     expect(store.get(`${roles}/reviewer.md`)).toBe("my reviewer edits");
     expect(store.get(`${roles}/scout.md`)).toBe(roleFiles.get("scout.md"));
 
+    const registry = store.get(`${roles}/${REGISTRY_FILE}`) ?? "";
+    expect(ROLE_SPECS.filter((role) => !registry.includes(`| \`${role.name}\` |`))).toEqual([]);
+    expect(registry).toMatch(/\| `comment-sicko` \|.*"model":"claude-opus-5-5"/);
+    expect(registry).not.toContain("providerInstanceId");
+    expect(registry).toContain("roleTargets");
+
     const writes: string[] = [];
     await listBoards({ ...files, write: async (_c, p) => void writes.push(p) }, CWD, true);
     expect(writes).toEqual([]);
@@ -97,7 +104,7 @@ describe("boards in a project", () => {
     };
     await Promise.all([refreshRoles(counted, CWD, created.folder), listBoards(counted, CWD, true)]);
     const roleWrites = writes.filter((path) => path.endsWith(".md"));
-    expect(roleWrites).toHaveLength(roleFiles.size);
+    expect(roleWrites).toHaveLength(roleFiles.size + 1);
   });
 
   it("Given a dev build, when a board in a project outside the dev state is listed, then nothing is written into its .agentboard", async () => {
@@ -115,6 +122,7 @@ describe("boards in a project", () => {
     const roles = `.agentboard/${created.folder}/roles`;
     store.set(`${roles}/.app-written.json`, "null");
     for (const [name, text] of roleFiles) store.set(`${roles}/${name}`, text);
+    store.set(`${roles}/${REGISTRY_FILE}`, REGISTRY_TEXT);
     store.set(`${roles}/task.md`, "older task role");
     const writes: string[] = [];
     await listBoards(

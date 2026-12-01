@@ -216,9 +216,11 @@ export const allAgents = (model: BoardModel): ReadonlyArray<AgentView> => [
   ...model.unassigned,
 ];
 
-/** Live agents of any role on any ticket stage or unassigned, which the builder cap limits. */
-export function countBuilders(model: BoardModel): number {
+/** Live agents the orchestrator started, of any role, which the builder cap limits. */
+export function countBuilders(model: BoardModel, orchestratorThreadId: string): number {
   return allAgents(model).filter(
-    (agent) => agent.runState === "working" || agent.runState === "waiting",
+    (agent) =>
+      agent.parentThreadId === orchestratorThreadId &&
+      (agent.runState === "working" || agent.runState === "waiting"),
   ).length;
 }
