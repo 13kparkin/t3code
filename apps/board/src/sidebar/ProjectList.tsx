@@ -1,17 +1,17 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { Archive, ArchiveRestore, Circle } from "lucide-react";
+import { Archive, ArchiveRestore } from "lucide-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { useContext, useState } from "react";
 
 import { CreateBoard } from "../board/CreateBoard";
 import { recordNewCall, recorderAtom } from "../calls/callAtoms";
-import { useProjectCalls } from "../calls/useProjectCalls";
 import { environmentProjects, projectEnvironment } from "../state/projects";
 import { BoardList } from "./BoardList";
 import { ProjectHeader } from "./ProjectHeader";
 import { PillRow } from "./PillRow";
+import { RecordProjectCallRow } from "./RecordProjectCallRow";
 import { SidebarRow } from "./SidebarRow";
 
 const COLLAPSED_KEY = "board:sidebar:collapsed-projects";
@@ -23,19 +23,6 @@ const decodeCollapsed = Schema.decodeUnknownOption(
 function readCollapsed(): ReadonlySet<string> {
   const stored = localStorage.getItem(COLLAPSED_KEY);
   return new Set(stored === null ? [] : Option.getOrElse(decodeCollapsed(stored), () => []));
-}
-
-function RecordProjectCallRow({ projectId, onClick }: { projectId: string; onClick: () => void }) {
-  const { boards } = useProjectCalls(projectId);
-  if (boards.length < 2) return null;
-  return (
-    <SidebarRow
-      depth={1}
-      icon={<Circle className="size-2.5 fill-red-500 text-red-500" />}
-      title="Record a project call"
-      onClick={onClick}
-    />
-  );
 }
 
 export function ProjectList() {
