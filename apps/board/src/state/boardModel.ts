@@ -216,7 +216,7 @@ export const allAgents = (model: BoardModel): ReadonlyArray<AgentView> => [
   ...model.unassigned,
 ];
 
-/** Live agents the orchestrator started, of any role, which the builder cap limits. Their own children do not count. */
+/** Live agents the orchestrator started, of any role, which the builder cap limits. */
 export function countBuilders(model: BoardModel, orchestratorThreadId: string): number {
   return allAgents(model).filter(
     (agent) =>
