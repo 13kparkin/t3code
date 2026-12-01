@@ -2,7 +2,7 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Ticket } from "../domain/ticket";
-import { countBuilders, type FamilyRow, joinBoard } from "./boardModel";
+import { countBuilders, countRunning, type FamilyRow, joinBoard } from "./boardModel";
 
 const ORCHESTRATOR = "th-orch";
 
@@ -170,6 +170,7 @@ describe("counting builders", () => {
       driverOf,
     });
     expect(countBuilders(model)).toBe(4);
+    expect(countRunning(model)).toBe(7);
   });
 });
 

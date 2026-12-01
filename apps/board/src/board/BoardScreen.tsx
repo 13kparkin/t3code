@@ -20,7 +20,7 @@ import { useThreadFamily } from "../state/family";
 import { clockAtom, PrProvider } from "../state/prStatus";
 import { focusedCardAtom, useBoardForYou } from "../state/forYou";
 import { addDocs } from "../state/attachmentUploads";
-import { allAgents, countBuilders } from "../state/boardModel";
+import { allAgents, countBuilders, countRunning } from "../state/boardModel";
 import { FreeAgents } from "./FreeAgents";
 import { useBoardView } from "../state/boardView";
 import { defaultOrchestratorAtom } from "../state/defaultOrchestrator";
@@ -230,6 +230,7 @@ export function BoardScreen({
   ]);
   const family = useThreadFamily(project.environmentId, board.orchestratorThreadId);
   const builders = useMemo(() => countBuilders(fullModel), [fullModel]);
+  const running = useMemo(() => countRunning(fullModel), [fullModel]);
   const tickets = useMemo(() => Object.values(fullModel.lanes).flat(), [fullModel]);
   const keptWorktrees = useAtomValue(keptWorktreesAtom(`${project.id}/${listed.folder}`));
   const prContext = useMemo(() => {
@@ -332,6 +333,7 @@ export function BoardScreen({
                     listed={listed}
                     stats={{ ...stats, forYouOpen: forYou.open }}
                     builders={builders}
+                    running={running}
                     hidden={hidden}
                     docs={docs}
                     doneCount={

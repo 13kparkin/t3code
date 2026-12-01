@@ -222,11 +222,11 @@ const BUILDER_ROLES: ReadonlySet<string> = new Set(
   ).map((role) => role.name),
 );
 
+const isLive = (agent: AgentView) => agent.runState === "working" || agent.runState === "waiting";
+
 /** Live builders on any ticket stage or unassigned, which the builder cap limits. */
 export function countBuilders(model: BoardModel): number {
-  return allAgents(model).filter(
-    (agent) =>
-      BUILDER_ROLES.has(agent.role) &&
-      (agent.runState === "working" || agent.runState === "waiting"),
-  ).length;
+  return allAgents(model).filter((agent) => BUILDER_ROLES.has(agent.role) && isLive(agent)).length;
 }
+
+export const countRunning = (model: BoardModel): number => allAgents(model).filter(isLive).length;

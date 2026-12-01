@@ -50,6 +50,7 @@ export function OrchestratorCard({
   listed,
   stats,
   builders,
+  running,
   hidden,
   docs,
   doneCount,
@@ -60,6 +61,7 @@ export function OrchestratorCard({
   listed: ValidBoard;
   stats: OrchestratorStats;
   builders: number;
+  running: number;
   /** The filter ids whose cards or lane the canvas hides. */
   hidden: ReadonlySet<string>;
   /** The orchestrator's `docs.json` entries. */
@@ -191,7 +193,11 @@ export function OrchestratorCard({
       )}
       <div className="mt-3 flex items-start justify-end gap-3 border-t border-line pt-2">
         <span className="text-muted">
-          Builders <BuilderCap project={project} listed={listed} builders={builders} />
+          Builders <BuilderCap project={project} listed={listed} builders={builders} /> ·{" "}
+          <span data-testid="running" className="text-fg">
+            {running}
+          </span>{" "}
+          running
         </span>
       </div>
       <p
