@@ -53,7 +53,7 @@ export function AutomationEditor({
   onClose,
 }: {
   environmentId: EnvironmentId;
-  projects: ReadonlyArray<{ id: ProjectId; title: string; workspaceRoot: string }>;
+  projects: ReadonlyArray<{ id: ProjectId; title: string }>;
   task: ScheduledTask | null;
   onClose: () => void;
 }) {
@@ -255,21 +255,21 @@ export function AutomationEditor({
           </label>
           <label className={label}>
             Board
-            {board === undefined ? (
-              <span className="py-1 text-faint">
-                {boardsState.status === "loading"
-                  ? "Loading boards"
-                  : boardsState.status === "failed"
-                    ? boardsState.message
-                    : "No boards in this project"}
-              </span>
-            ) : (
+            {board !== undefined ? (
               <Select
                 label="Board"
                 value={board.folder}
                 options={boards.map((entry) => ({ value: entry.folder, title: entry.board.name }))}
                 onChange={setFolder}
               />
+            ) : boardsState.status === "failed" ? (
+              <span role="alert" className="py-1 break-words text-red-400">
+                {boardsState.message}
+              </span>
+            ) : (
+              <span className="py-1 text-faint">
+                {boardsState.status === "loading" ? "Loading boards" : "No boards yet"}
+              </span>
             )}
           </label>
         </div>

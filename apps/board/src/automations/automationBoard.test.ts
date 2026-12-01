@@ -13,7 +13,7 @@ const board = (
   board: {
     id: folder,
     slug: folder,
-    name: folder,
+    name: `${folder} board`,
     projectId: "project",
     orchestratorThreadId,
     createdAt: "2026-12-01T00:00:00.000Z",
@@ -44,7 +44,7 @@ describe("automation boards", () => {
     expect(boardThread(pickedBoard(listed, null))).toEqual({ threadId: "thread-api" });
     expect(boardThread(pickedBoard(listed, "gone"))).toEqual({ threadId: "thread-api" });
     expect(boardThread(pickedBoard(listed, "fresh"))).toEqual({
-      problem: "Start fresh's orchestrator first.",
+      problem: "Start fresh board's orchestrator first.",
     });
     expect(boardThread(pickedBoard([], null))).toEqual({ problem: "Pick a board." });
   });
