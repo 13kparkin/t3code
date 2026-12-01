@@ -91,7 +91,10 @@ describe("the orchestrator's standing rules and board facts", () => {
     expect(rules).toContain("- `role_target`:");
     expect(rules).toContain("Never edit `board.json` or `roles/` to change a role's model.");
     expect(rules).toContain(
-      "Children your agents start take their targets from `<board folder>/roles/registry.md`, with the same `roleTargets` rule.",
+      "Children your agents start take their targets from `<board folder>/roles/registry.md`, with the same `roleTargets` rule. Never write a child role's target into an agent's brief.",
+    );
+    expect(rules).toContain(
+      "The agent reads each child's role and target from `<board folder>/roles/registry.md` and any `roleTargets` override in `board.json` itself, right before it starts that child. It uses a target its brief gives only for the role the brief names with it.",
     );
   });
 
@@ -102,7 +105,9 @@ describe("the orchestrator's standing rules and board facts", () => {
     expect(rules).toContain("`interrogate` when a design call is contested");
     expect(rules).toContain("At most 4 of its children run at once");
     expect(rules).toContain("tells every child never to call `delegate_task`");
-    expect(rules).toContain("`Principles read:`");
+    expect(rules).toContain(
+      "to make `Principles read:`, with the absolute path of each file it read, the last section of its report and of any `design.md`.",
+    );
     expect(rules).toContain(
       "The receipts lane also flags, as P2, each principle the work cites that is missing from the agent's `Principles read:` list.",
     );
