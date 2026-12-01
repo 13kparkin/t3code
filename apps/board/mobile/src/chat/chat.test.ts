@@ -21,14 +21,18 @@ describe("userTurn", () => {
     });
   });
 
-  it("queues a message sent while a turn runs, as desktop does", () => {
-    const turn = userTurn(
-      { id: ThreadId.make("orch"), runtimeMode: "full-access", interactionMode: "default" },
-      MessageId.make("m2"),
-      "also check the README",
-      { live: true },
-    );
+  it("queues a message sent while a turn runs and starts a fresh session after /clear, as desktop does", () => {
+    const thread = {
+      id: ThreadId.make("orch"),
+      runtimeMode: "full-access",
+      interactionMode: "default",
+    } as const;
+    const turn = userTurn(thread, MessageId.make("m2"), "also check the README", {
+      live: true,
+      fresh: true,
+    });
     expect(turn.dispatchMode).toBe("queue");
+    expect(turn.freshContext).toBe(true);
   });
 });
 

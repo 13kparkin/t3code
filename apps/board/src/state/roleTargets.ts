@@ -3,7 +3,7 @@ import type { OrchestrationV2ThreadShell, ServerProvider } from "@t3tools/contra
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import type { RoleOverride } from "../domain/board";
-import { baseInstanceId } from "../orchestrator/orchestratorInstance";
+import { baseInstanceId } from "../domain/orchestratorInstanceId";
 import { defaultPick, type PickableInstance, pickableInstances } from "../providers/providers";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
 import { applyRoleTargetRequests, setRoleTarget } from "../store/roleTargets";

@@ -9,12 +9,12 @@ import { forYouOpenCountAtom, startTabAtom } from "../foryou/forYouAtoms";
 import { pushSyncAtom } from "../notifications/register";
 import { ROUTE_TAB } from "../notifications/routes";
 import { notificationRouteAtom, routedBoardAtom } from "../notifications/routing";
+import { styles } from "../styles";
 import { LoadingScreen } from "./LoadingScreen";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { RefusedNotice } from "./RefusedNotice";
 import { PHONE_TABS, type PhoneTab } from "./tabs";
 import { useWide } from "./useWide";
-import { styles } from "../styles";
 
 const Tab = createBottomTabNavigator();
 const STARTED = Atom.make(null).pipe(Atom.withLabel("phone-start-tab:started"));

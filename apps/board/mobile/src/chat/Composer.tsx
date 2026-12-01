@@ -8,6 +8,7 @@ import {
 } from "@agent-board/app/chat/slash";
 import { isRunLive, type TimelineSource } from "@agent-board/app/chat/timeline";
 import { emptyText } from "@agent-board/app/chat/triggerLookup.logic";
+import { baseInstanceId } from "@agent-board/app/domain/orchestratorInstanceId";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   resolveProviderSkillsForCwd,
@@ -17,16 +18,17 @@ import {
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
-import { useContext, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { AppTextInput } from "../AppTextInput";
 import { connectedEnvironmentAtom } from "../board/files";
+import { serverEnvironment } from "../connection/engine";
 import { ChoiceButton } from "../foryou/ChoiceButton";
 import { cancelQueuedTurn, sendTurn, steerQueuedTurn, stopTurn } from "../state/threads";
 import { styles } from "../styles";
-import { serverEnvironment, useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
+import { useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
 import { QueueStrip } from "./QueueStrip";
 import { TriggerMenu } from "./TriggerMenu";
 
@@ -38,23 +40,30 @@ export function Composer({
   project,
   projection,
   source,
+  streaming,
   onSend,
 }: {
   project: EnvironmentProject;
   projection: OrchestrationV2ThreadProjection;
   source: TimelineSource;
+  /** False while the Chat tab is hidden or the app is in the background, as for the thread's stream. */
+  streaming: boolean;
   onSend: () => void;
 }) {
   const registry = useContext(RegistryContext);
   const { environmentId, workspaceRoot: cwd } = project;
   const { thread } = projection;
   const live = isRunLive(projection);
-  const workflow = deriveThreadQueueWorkflowState(projection);
-  const queue = queueRows(
-    source,
-    workflow.queuedRuns.map(({ messageId, text, run }) => ({ messageId, text, runId: run.id })),
-    [],
-    live,
+  const workflow = useMemo(() => deriveThreadQueueWorkflowState(projection), [projection]);
+  const queue = useMemo(
+    () =>
+      queueRows(
+        source,
+        workflow.queuedRuns.map(({ messageId, text, run }) => ({ messageId, text, runId: run.id })),
+        [],
+        live,
+      ),
+    [source, workflow, live],
   );
   // The running turn a queued message can be steered into, or null when none can take one.
   const steer = workflow.canPromoteToSteer ? (workflow.activeRun?.id ?? null) : null;
@@ -67,9 +76,9 @@ export function Composer({
   const [error, setError] = useState<string | null>(null);
   const text = draft.trim();
 
-  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const config = useAtomValue(serverEnvironment.configValueAtom(streaming ? environmentId : null));
   const provider = resolveProvidersForCwd(config?.providers ?? [], cwd).find(
-    (entry) => entry.instanceId === thread.modelSelection.instanceId,
+    (entry) => entry.instanceId === baseInstanceId(thread.modelSelection.instanceId),
   );
   const { refresh } = useWorkspaceSnapshot(environmentId, provider?.instanceId, cwd);
   const canFresh =

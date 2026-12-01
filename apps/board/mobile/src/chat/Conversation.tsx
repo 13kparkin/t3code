@@ -28,12 +28,10 @@ export function Conversation({
 }) {
   const registry = useContext(RegistryContext);
   const { environmentId } = project;
+  const focused = useIsFocused();
+  const active = useAtomValue(appActiveAtom);
   const result = useAtomValue(
-    chatStream(
-      environmentThreads.stateAtom(environmentId, threadId),
-      useIsFocused(),
-      useAtomValue(appActiveAtom),
-    ),
+    chatStream(environmentThreads.stateAtom(environmentId, threadId), focused, active),
   );
   const state =
     result === null
@@ -93,6 +91,7 @@ export function Conversation({
             project={project}
             projection={projection}
             source={source}
+            streaming={focused && active}
             // At the end, maintainScrollAtEnd keeps the new message and its streaming reply in view.
             onSend={() => void list.current?.scrollToEnd({ animated: true })}
           />

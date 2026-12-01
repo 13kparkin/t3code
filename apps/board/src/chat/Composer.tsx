@@ -27,7 +27,7 @@ import {
   useState,
 } from "react";
 
-import { baseInstanceId } from "../orchestrator/orchestratorInstance";
+import { baseInstanceId } from "../domain/orchestratorInstanceId";
 import type { PickerValue } from "../domain/picker";
 import { NO_PICK, pickableInstances, pickOf } from "../providers/providers";
 import { failureText } from "../settings/failureText";
