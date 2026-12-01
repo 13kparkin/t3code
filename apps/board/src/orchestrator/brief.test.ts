@@ -212,6 +212,19 @@ describe("call notes", () => {
     expect(rules).toContain("sends you a message that starts `Call notes:`");
     expect(rules).toContain("copied verbatim from `notes.json`, without rewording");
     expect(rules).toContain("longer than the longest run of backticks in the text");
+    expect(rules).toContain(
+      "A share the user sent with Send to… has its own call id, and a `Project call:` line names the call whose transcript it uses.",
+    );
+  });
+
+  it("Given the rules, when a project call's notes.json already exists, then the host checks its shape and starts the router again if it breaks", () => {
+    const rules = renderRules();
+    expect(rules).toContain(
+      "Check with a tool call whether that `notes.json` exists, even if you checked before. When it exists, start no agent and go to step 2.",
+    );
+    expect(rules).toContain(
+      "If it is missing or breaks the shape in `roles/call-router.md`, start the agent once more with what was wrong.",
+    );
   });
 });
 

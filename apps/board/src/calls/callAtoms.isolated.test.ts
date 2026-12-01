@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Result from "effect/Result";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts";
 
 import type { RecorderSnapshot } from "../connection/engineState";
 
@@ -115,8 +117,9 @@ vi.mock("../foryou/actions", () => ({
   },
 }));
 
+import { parseProjectCallNotes } from "../domain/projectCalls";
 import { recordNewCall, routeCallsAtom } from "./callAtoms";
-import { callNotesRequestsAtom } from "./notesRequests";
+import { callNotesRequestsAtom, sendItems } from "./notesRequests";
 
 describe("Record a call pressed twice", () => {
   it("Given presses before main says starting, then one call is saved", async () => {
@@ -201,5 +204,19 @@ describe("Routing a project call", () => {
     expect(mocks.sent[0]?.text).toContain(
       `Transcript: \`/home/user/acme/.agentboard/_project/artifacts/calls/${CALL.id}/transcript.md\``,
     );
+
+    // Send to… makes a share with its own id, so its message must name the call the transcript is under.
+    const notes = parseProjectCallNotes(
+      mocks.store.get(`.agentboard/_project/artifacts/calls/${CALL.id}/notes.json`) ?? "",
+    );
+    if (Result.isFailure(notes)) throw new Error(notes.failure);
+    const project = {
+      id: ProjectId.make("p1"),
+      environmentId: EnvironmentId.make("e1"),
+      workspaceRoot: fixture.PROJECT.workspaceRoot,
+    };
+    const items = [{ list: "newWork" as const, index: 0 }];
+    expect(await sendItems(firstPc, project, CALL, items, "api", notes.success)).toBeNull();
+    expect(mocks.sent.at(-1)?.text.split("\n")[1]).toBe(`Project call: \`${CALL.id}\``);
   });
 });
