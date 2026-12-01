@@ -1,4 +1,4 @@
-import { cancelTarget, type QueueRow } from "@agent-board/app/chat/queue";
+import { cancelTarget, type QueueRow, queueRows } from "@agent-board/app/chat/queue";
 import {
   detectSlashTrigger,
   itemsForTrigger,
@@ -6,6 +6,7 @@ import {
   type SlashItem,
   slashMessage,
 } from "@agent-board/app/chat/slash";
+import { isRunLive, type TimelineSource } from "@agent-board/app/chat/timeline";
 import { emptyText } from "@agent-board/app/chat/triggerLookup.logic";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
@@ -14,7 +15,8 @@ import {
   resolveProvidersForCwd,
 } from "@t3tools/client-runtime/providerSkills";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import type { OrchestrationV2ThreadProjection, RunId } from "@t3tools/contracts";
+import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
 import { useContext, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -35,22 +37,27 @@ import { TriggerMenu } from "./TriggerMenu";
 export function Composer({
   project,
   projection,
-  live,
-  queue,
-  steer,
+  source,
   onSend,
 }: {
   project: EnvironmentProject;
   projection: OrchestrationV2ThreadProjection;
-  live: boolean;
-  queue: ReadonlyArray<QueueRow>;
-  /** The running turn a queued message can be steered into, or null when none can take one. */
-  steer: RunId | null;
+  source: TimelineSource;
   onSend: () => void;
 }) {
   const registry = useContext(RegistryContext);
   const { environmentId, workspaceRoot: cwd } = project;
   const { thread } = projection;
+  const live = isRunLive(projection);
+  const workflow = deriveThreadQueueWorkflowState(projection);
+  const queue = queueRows(
+    source,
+    workflow.queuedRuns.map(({ messageId, text, run }) => ({ messageId, text, runId: run.id })),
+    [],
+    live,
+  );
+  // The running turn a queued message can be steered into, or null when none can take one.
+  const steer = workflow.canPromoteToSteer ? (workflow.activeRun?.id ?? null) : null;
   const connected = useAtomValue(connectedEnvironmentAtom) === environmentId;
   const [draft, setDraft] = useState("");
   const [cursor, setCursor] = useState(0);
