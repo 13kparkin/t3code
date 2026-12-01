@@ -1,10 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { scheduledTaskWorktreeBaseRef } from "@t3tools/client-runtime/scheduled-task-worktree";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import {
   clampManagedRuntimeMode,
   type EnvironmentId,
-  type OrchestrationV2ThreadLaunchWorkspaceStrategy,
   type ProjectId,
   type ScheduledTask,
   type ScheduledTaskUpsertInput,
@@ -23,9 +21,10 @@ import { buttonClass } from "../settings/controls/buttonClass";
 import { fieldClass } from "../settings/controls/fieldClass";
 import { Select } from "../settings/controls/Select";
 import { failureText } from "../settings/failureText";
+import { projectBoardsAtom } from "../state/boards";
 import { defaultOrchestratorAtom } from "../state/defaultOrchestrator";
 import { engineProvidersAtom, serverEnvironment } from "../state/server";
-import { vcsEnvironment } from "../worktrees/vcsAtoms";
+import { automationBoards, boardThread, pickedBoard } from "./automationBoard";
 import {
   type AutomationDraft,
   EMPTY_DRAFT,
@@ -35,22 +34,18 @@ import {
   weekdayLabel,
 } from "./automationDraft";
 
-type Workspace = "worktree" | "root";
-
 const SCHEDULE_MODES = [
   { value: "fixed", title: "At a time of day" },
   { value: "interval", title: "On an interval" },
   { value: "once", title: "Once" },
 ] as const satisfies ReadonlyArray<{ value: ScheduleMode; title: string }>;
 
-const WORKSPACES = [
-  { value: "worktree", title: "A new worktree from the default branch" },
-  { value: "root", title: "The project folder" },
-] as const satisfies ReadonlyArray<{ value: Workspace; title: string }>;
-
 const label = "flex flex-col gap-1 text-xs text-muted";
 
-/** An edit changes the name, prompt, schedule and model. Other fields keep what the engine stored. */
+/**
+ * A new automation runs in a board's orchestrator thread, which picks its own model. An edit
+ * changes the name, prompt, schedule and model. Other fields keep what the engine stored.
+ */
 export function AutomationEditor({
   environmentId,
   projects,
@@ -58,7 +53,7 @@ export function AutomationEditor({
   onClose,
 }: {
   environmentId: EnvironmentId;
-  projects: ReadonlyArray<{ id: ProjectId; title: string; workspaceRoot: string }>;
+  projects: ReadonlyArray<{ id: ProjectId; title: string }>;
   task: ScheduledTask | null;
   onClose: () => void;
 }) {
@@ -73,53 +68,34 @@ export function AutomationEditor({
   const [pick, setPick] = useState<PickerValue | null>(null);
   const shownPick = pick ?? (task === null ? preset.value : pickOf(instances, task.modelSelection));
   const [projectId, setProjectId] = useState(projects[0]?.id ?? "");
-  const [workspace, setWorkspace] = useState<Workspace>("worktree");
+  const boardsState = useAtomValue(projectBoardsAtom(projectId));
+  const boards = automationBoards(boardsState);
+  const [folder, setFolder] = useState<string | null>(null);
+  const board = pickedBoard(boards, folder);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const change = (next: Partial<AutomationDraft>) => setDraft({ ...draft, ...next });
 
-  const newWorktree = async (
-    cwd: string,
-  ): Promise<{ strategy: OrchestrationV2ThreadLaunchWorkspaceStrategy } | { problem: string }> => {
-    const refs = await runAtomCommand(
-      registry,
-      vcsEnvironment.readRefs,
-      { environmentId, input: { cwd } },
-      { reportFailure: false },
-    );
-    if (refs._tag === "Failure") return { problem: failureText(refs) };
-    return {
-      strategy: {
-        type: "worktree",
-        baseRef: scheduledTaskWorktreeBaseRef("", refs.value.refs),
-        startFromOrigin: true,
-      },
-    };
-  };
-
-  const newInput = async (
+  const newInput = (
     shared: Omit<
       ScheduledTaskUpsertInput,
       "enabled" | "projectId" | "workspaceStrategy" | "runtimeMode" | "interactionMode"
     >,
-  ): Promise<{ input: ScheduledTaskUpsertInput } | { problem: string }> => {
+  ): { input: ScheduledTaskUpsertInput } | { problem: string } => {
     const project = projects.find((entry) => entry.id === projectId);
     if (project === undefined) return { problem: "Pick a project." };
-    const workspaceStrategy =
-      workspace === "root"
-        ? { strategy: { type: "root" } as const }
-        : await newWorktree(project.workspaceRoot);
-    if ("problem" in workspaceStrategy) return workspaceStrategy;
+    const target = boardThread(board);
+    if ("problem" in target) return target;
     return {
       input: {
         ...shared,
         enabled: true,
         projectId: project.id,
-        workspaceStrategy: workspaceStrategy.strategy,
-        // One thread for every run, started by the first, so each run links to it.
+        threadId: target.threadId,
         threadMode: "continue",
-        // The engine refuses an enabled task above the policy ceiling.
+        // A bound run ignores the workspace, but the contract needs one.
+        workspaceStrategy: { type: "root" },
         runtimeMode: clampManagedRuntimeMode(policy, "full-access") ?? "full-access",
         interactionMode: "default",
       },
@@ -143,7 +119,7 @@ export function AutomationEditor({
     // An edit omits the thread and its mode, so the engine keeps the thread a run bound.
     const built =
       task === null
-        ? await newInput(shared)
+        ? newInput(shared)
         : {
             input: {
               ...shared,
@@ -278,28 +254,40 @@ export function AutomationEditor({
             />
           </label>
           <label className={label}>
-            Runs in
-            <Select
-              label="Runs in"
-              value={workspace}
-              options={WORKSPACES}
-              onChange={setWorkspace}
-            />
+            Board
+            {board !== undefined ? (
+              <Select
+                label="Board"
+                value={board.folder}
+                options={boards.map((entry) => ({ value: entry.folder, title: entry.board.name }))}
+                onChange={setFolder}
+              />
+            ) : boardsState.status === "failed" ? (
+              <span role="alert" className="py-1 break-words text-red-400">
+                {boardsState.message}
+              </span>
+            ) : (
+              <span className="py-1 text-faint">
+                {boardsState.status === "loading" ? "Loading boards" : "No boards yet"}
+              </span>
+            )}
           </label>
         </div>
       )}
-      <div className={label}>
-        Model
-        <ModelPicker
-          dropDown
-          instances={instances}
-          value={shownPick}
-          onChange={setPick}
-          switchBlocked={null}
-          open={pickerOpen}
-          onOpenChange={setPickerOpen}
-        />
-      </div>
+      {task !== null && (
+        <div className={label}>
+          Model
+          <ModelPicker
+            dropDown
+            instances={instances}
+            value={shownPick}
+            onChange={setPick}
+            switchBlocked={null}
+            open={pickerOpen}
+            onOpenChange={setPickerOpen}
+          />
+        </div>
+      )}
       {problem !== null && (
         <p role="alert" className="text-xs break-words text-red-400">
           {problem}
