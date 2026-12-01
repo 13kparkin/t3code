@@ -86,16 +86,15 @@ export function Conversation({
             <ChatRow row={item} brief={isBrief(item, index, state.history.hasMoreHistory)} />
           )}
         />
-        {projection !== null && source !== null && (
-          <Composer
-            project={project}
-            projection={projection}
-            source={source}
-            streaming={focused && active}
-            // At the end, maintainScrollAtEnd keeps the new message and its streaming reply in view.
-            onSend={() => void list.current?.scrollToEnd({ animated: true })}
-          />
-        )}
+        <Composer
+          project={project}
+          threadId={threadId}
+          projection={projection}
+          source={source}
+          streaming={focused && active}
+          // At the end, maintainScrollAtEnd keeps the new message and its streaming reply in view.
+          onSend={() => void list.current?.scrollToEnd({ animated: true })}
+        />
       </KeyboardAvoidingView>
     </View>
   );

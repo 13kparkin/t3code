@@ -2,7 +2,14 @@ import { MessageId, ThreadId } from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { chatStream, parseMarkdown, shouldRetryHistory, sourceOf, userTurn } from "./chat";
+import {
+  chatStream,
+  parseMarkdown,
+  shouldRetryHistory,
+  sourceOf,
+  threadLive,
+  userTurn,
+} from "./chat";
 
 describe("userTurn", () => {
   it("sends the literal text in the thread's own modes", () => {
@@ -33,6 +40,8 @@ describe("userTurn", () => {
     });
     expect(turn.dispatchMode).toBe("queue");
     expect(turn.freshContext).toBe(true);
+    expect(threadLive(null)).toBe(false);
+    expect(threadLive({ runs: [{ status: "running" }] })).toBe(true);
   });
 });
 

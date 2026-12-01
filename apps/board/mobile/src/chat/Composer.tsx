@@ -6,7 +6,7 @@ import {
   type SlashItem,
   slashMessage,
 } from "@agent-board/app/chat/slash";
-import { isRunLive, type TimelineSource } from "@agent-board/app/chat/timeline";
+import type { TimelineSource } from "@agent-board/app/chat/timeline";
 import { emptyText } from "@agent-board/app/chat/triggerLookup.logic";
 import { baseInstanceId } from "@agent-board/app/domain/orchestratorInstanceId";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -17,7 +17,7 @@ import {
 } from "@t3tools/client-runtime/providerSkills";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadProjection, ThreadId } from "@t3tools/contracts";
 import { useContext, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -26,47 +26,66 @@ import { AppTextInput } from "../AppTextInput";
 import { connectedEnvironmentAtom } from "../board/files";
 import { serverEnvironment } from "../connection/engine";
 import { ChoiceButton } from "../foryou/ChoiceButton";
-import { cancelQueuedTurn, sendTurn, steerQueuedTurn, stopTurn } from "../state/threads";
+import {
+  cancelQueuedTurn,
+  forYouEngine,
+  sendTurn,
+  steerQueuedTurn,
+  stopTurn,
+} from "../state/threads";
 import { styles } from "../styles";
 import { useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
+import { threadLive } from "./chat";
 import { QueueStrip } from "./QueueStrip";
 import { TriggerMenu } from "./TriggerMenu";
 
 /**
  * The desktop composer on the phone: send, which queues behind a running turn, Stop on an empty
- * box while it runs, the queue, and the `/`, `$`, `@` and `#` menu.
+ * box while it runs, the queue, and the `/`, `$`, `@` and `#` menu. Before the thread's data
+ * arrives it sends a plain turn and shows no queue or menu items.
  */
 export function Composer({
   project,
+  threadId,
   projection,
   source,
   streaming,
   onSend,
 }: {
   project: EnvironmentProject;
-  projection: OrchestrationV2ThreadProjection;
-  source: TimelineSource;
+  threadId: ThreadId;
+  projection: OrchestrationV2ThreadProjection | null;
+  source: TimelineSource | null;
   /** False while the Chat tab is hidden or the app is in the background, as for the thread's stream. */
   streaming: boolean;
   onSend: () => void;
 }) {
   const registry = useContext(RegistryContext);
   const { environmentId, workspaceRoot: cwd } = project;
-  const { thread } = projection;
-  const live = isRunLive(projection);
-  const workflow = useMemo(() => deriveThreadQueueWorkflowState(projection), [projection]);
+  const thread = projection?.thread ?? null;
+  const live = threadLive(projection);
+  const workflow = useMemo(
+    () => (projection === null ? null : deriveThreadQueueWorkflowState(projection)),
+    [projection],
+  );
   const queue = useMemo(
     () =>
-      queueRows(
-        source,
-        workflow.queuedRuns.map(({ messageId, text, run }) => ({ messageId, text, runId: run.id })),
-        [],
-        live,
-      ),
+      source === null || workflow === null
+        ? []
+        : queueRows(
+            source,
+            workflow.queuedRuns.map(({ messageId, text, run }) => ({
+              messageId,
+              text,
+              runId: run.id,
+            })),
+            [],
+            live,
+          ),
     [source, workflow, live],
   );
   // The running turn a queued message can be steered into, or null when none can take one.
-  const steer = workflow.canPromoteToSteer ? (workflow.activeRun?.id ?? null) : null;
+  const steer = workflow?.canPromoteToSteer ? (workflow.activeRun?.id ?? null) : null;
   const connected = useAtomValue(connectedEnvironmentAtom) === environmentId;
   const [draft, setDraft] = useState("");
   const [cursor, setCursor] = useState(0);
@@ -77,12 +96,16 @@ export function Composer({
   const text = draft.trim();
 
   const config = useAtomValue(serverEnvironment.configValueAtom(streaming ? environmentId : null));
-  const provider = resolveProvidersForCwd(config?.providers ?? [], cwd).find(
-    (entry) => entry.instanceId === baseInstanceId(thread.modelSelection.instanceId),
-  );
+  const provider =
+    thread === null
+      ? undefined
+      : resolveProvidersForCwd(config?.providers ?? [], cwd).find(
+          (entry) => entry.instanceId === baseInstanceId(thread.modelSelection.instanceId),
+        );
   const { refresh } = useWorkspaceSnapshot(environmentId, provider?.instanceId, cwd);
   const canFresh =
-    config?.environment.capabilities.freshContext === true && projection.messages.length > 0;
+    config?.environment.capabilities.freshContext === true &&
+    (projection?.messages.length ?? 0) > 0;
   const trigger = detectSlashTrigger(draft, cursor);
   const found = useTriggerLookup(project, trigger);
   // Switching models needs the PC's pstack folder, which only the desktop app reaches.
@@ -135,7 +158,10 @@ export function Composer({
   const send = () => {
     onSend();
     void run(
-      () => sendTurn(registry, environmentId, thread, text, { live, fresh }),
+      () =>
+        thread === null
+          ? forYouEngine(registry, environmentId, threadId).message(async () => text)
+          : sendTurn(registry, environmentId, thread, text, { live, fresh }),
       () => {
         setDraft("");
         setFresh(false);
@@ -146,13 +172,13 @@ export function Composer({
   const remove = (row: QueueRow) => {
     const target = cancelTarget(row);
     if (target?.kind === "run")
-      void run(() => cancelQueuedTurn(registry, environmentId, thread.id, target.runId));
+      void run(() => cancelQueuedTurn(registry, environmentId, threadId, target.runId));
   };
 
   const steerNow = (row: QueueRow) => {
     const queued = row.runId;
     if (steer !== null && queued !== null)
-      void run(() => steerQueuedTurn(registry, environmentId, thread.id, queued, steer));
+      void run(() => steerQueuedTurn(registry, environmentId, threadId, queued, steer));
   };
 
   return (
@@ -195,7 +221,7 @@ export function Composer({
           <ChoiceButton
             primary
             disabled={busy}
-            onPress={() => void run(() => stopTurn(registry, environmentId, thread.id))}
+            onPress={() => void run(() => stopTurn(registry, environmentId, threadId))}
           >
             Stop
           </ChoiceButton>
