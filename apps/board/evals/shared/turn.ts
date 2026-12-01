@@ -127,18 +127,26 @@ const ResultEvent = Schema.Struct({
 });
 const decodeResult = Schema.decodeUnknownOption(Schema.fromJsonString(ResultEvent));
 
-/** One orchestrator turn in `cwd`. Resolves to its stream-json output and the cost the CLI reports. */
+const results = (stdout: string) =>
+  stdout.split("\n").flatMap((line) => {
+    const result = decodeResult(line);
+    return result._tag === "Some" ? [result.value] : [];
+  });
+
+/** Orchestrator turns in one session in `cwd`, one per message. Resolves to the stream-json output and the cost the CLI reports. */
 export function runTurn(turn: {
   readonly cwd: string;
   readonly root: string;
   readonly rules: string;
-  readonly message: string;
+  /** `before` runs just before its message is sent, after the previous turn ended. */
+  readonly turns: ReadonlyArray<{ readonly message: string; readonly before?: () => void }>;
   readonly model: string;
   readonly effort: string;
 }): Promise<{ readonly stdout: string; readonly costUsd: number }> {
   const args = [
     "-p",
-    turn.message,
+    "--input-format",
+    "stream-json",
     "--append-system-prompt",
     turn.rules,
     "--model",
@@ -180,17 +188,26 @@ export function runTurn(turn: {
     const child = NodeChildProcess.spawn("claude", args, {
       cwd: turn.cwd,
       env: CHILD_ENV,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
-    child.stdout.on("data", (chunk) => (stdout += chunk));
-    child.on("close", () => {
-      const result = stdout
-        .split("\n")
-        .map((line) => decodeResult(line))
-        .find((option) => option._tag === "Some");
-      resolve({ stdout, costUsd: result?._tag === "Some" ? result.value.total_cost_usd : 0 });
+    let sent = 0;
+    const sendNext = () => {
+      const next = turn.turns[sent++];
+      if (next === undefined) return child.stdin.end();
+      next.before?.();
+      const event = { type: "user", message: { role: "user", content: next.message } };
+      child.stdin.write(`${JSON.stringify(event)}\n`);
+    };
+    sendNext();
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+      if (results(stdout).length === sent) sendNext();
     });
+    // The CLI reports the session's running total, so the last result holds the whole cost.
+    child.on("close", () =>
+      resolve({ stdout, costUsd: results(stdout).at(-1)?.total_cost_usd ?? 0 }),
+    );
   });
 }
 

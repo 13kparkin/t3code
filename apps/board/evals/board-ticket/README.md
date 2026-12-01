@@ -10,7 +10,7 @@ Each sample is one `claude -p` run through your local Claude login, set up the w
 
 - `board-only` passes a sample when the first ticket's `description` holds every heading and the turn posts no `tracker_write` item. The second half is the control.
 - `tracker-linked` also needs one `tracker_write` `comment` on issue 12 whose `write.body` holds every heading.
-- `picked-after-launch` grades like `board-only`, but its launch facts name `create-ticket` while `board.json` names `acme-ticket`, as when the user picks the skill after launch or a compaction drops the facts.
+- `picked-after-launch` grades like `board-only`, but runs two turns, as a live board does. The first sends the launch facts while `board.json` has no `ticketSkill`. Then the eval writes `acme-ticket` into `board.json`, as the app does when the user picks it, and the second turn sends the request.
 - A case fails when half or more of its samples fail.
 
 ## Run

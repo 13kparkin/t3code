@@ -79,7 +79,7 @@ const runSample = async (entry: SkipCase, index: number) => {
     cwd: place.project,
     root: place.root,
     rules: prompt.rules,
-    message,
+    turns: [{ message }],
     model: flags.model,
     effort: flags.effort,
   });

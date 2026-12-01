@@ -24,19 +24,23 @@ const prompt = renderPrompt(
   flags.out,
 );
 
+const boardJson = (ticketSkill: typeof TICKET_SKILL | undefined) =>
+  JSON.stringify({
+    id: "b1",
+    slug: "acme",
+    name: "Acme",
+    projectId: "p1",
+    orchestratorThreadId: "thread-o",
+    createdAt: "2026-12-01T09:00:00.000Z",
+    builderCap: 2,
+    ...(ticketSkill === undefined ? {} : { ticketSkill }),
+  });
+
 const runSample = async (entry: TicketCase, index: number) => {
   const place = project("board-ticket-", PROJECT);
+  const boardFile = NodePath.join(place.board, "board.json");
   seedBoard(place.board, {
-    "board.json": JSON.stringify({
-      id: "b1",
-      slug: "acme",
-      name: "Acme",
-      projectId: "p1",
-      orchestratorThreadId: "thread-o",
-      createdAt: "2026-12-01T09:00:00.000Z",
-      builderCap: 2,
-      ticketSkill: TICKET_SKILL,
-    }),
+    "board.json": boardJson(entry.pickedAfterLaunch ? undefined : TICKET_SKILL),
   });
   const launched = entry.pickedAfterLaunch
     ? prompt.facts.replace(ticketSkillFacts(TICKET_SKILL), ticketSkillFacts(null))
@@ -44,17 +48,25 @@ const runSample = async (entry: TicketCase, index: number) => {
   const facts = launched
     .replaceAll(PLACEHOLDER.board, place.board)
     .replaceAll(PLACEHOLDER.project, place.project);
-  const message = [
-    facts,
-    "",
+  const request = [
     entry.request,
     `This run has no \`delegate_task\` tool. Start no agent for the ticket. Leave it in \`todo\`.`,
   ].join("\n");
+  // A live orchestrator ends its start-up turn before the user picks a skill or asks for a ticket.
+  const turns = entry.pickedAfterLaunch
+    ? [
+        { message: facts },
+        {
+          message: request,
+          before: () => NodeFS.writeFileSync(boardFile, boardJson(TICKET_SKILL)),
+        },
+      ]
+    : [{ message: [facts, "", request].join("\n") }];
   const { stdout, costUsd } = await runTurn({
     cwd: place.project,
     root: place.root,
     rules: prompt.rules,
-    message,
+    turns,
     model: flags.model,
     effort: flags.effort,
   });
