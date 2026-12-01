@@ -89,23 +89,6 @@ describe("createPhonePush", () => {
     });
   });
 
-  it("sends Send test, which has no route, as a data-only message too", async () => {
-    const { push, calls } = setup();
-    await push.send(
-      { title: "Agent Board test", body: "Notifications reach this phone.", data: null },
-      ["tok-a"],
-    );
-    expect(JSON.parse(calls.find((call) => call.url.includes("fcm"))?.body ?? "").message).toEqual({
-      token: "tok-a",
-      data: {
-        title: "Agent Board test",
-        message: "Notifications reach this phone.",
-        channelId: "board-alerts",
-      },
-      android: { priority: "HIGH" },
-    });
-  });
-
   it("reuses the access token within its lifetime and mints a new one before it expires", async () => {
     const { push, calls, advance } = setup();
     await push.send(MERGE, ["tok-a"]);

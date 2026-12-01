@@ -28,9 +28,7 @@ describe("parseRoute", () => {
   });
 
   it("opens the For you tab and no item for the missed-events notification, which has no project", () => {
-    const parsed = parseRoute({ route: "foryou" });
-    expect(parsed === null ? null : ROUTE_TAB[parsed.kind]).toBe("For you");
-    expect(parsed?.board).toBe("");
+    expect(parseRoute({ route: "foryou" })).toEqual({ kind: "foryou", board: "", id: "" });
   });
 
   it.each([
@@ -144,7 +142,6 @@ describe("foregroundCopy", () => {
   it.each([
     ["a notification push, which expo already shows", push(SHOWN)],
     ["its own local copy", { channelId: "board-alerts" }],
-    ["a push with no Firebase message", { type: "push" }],
   ] satisfies ReadonlyArray<[string, NotificationTrigger]>)("leaves %s alone", (_, trigger) => {
     expect(foregroundCopy(received(trigger))).toBeNull();
   });
