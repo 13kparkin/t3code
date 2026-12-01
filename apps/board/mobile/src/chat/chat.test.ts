@@ -20,6 +20,16 @@ describe("userTurn", () => {
       interactionMode: "plan",
     });
   });
+
+  it("queues a message sent while a turn runs, as desktop does", () => {
+    const turn = userTurn(
+      { id: ThreadId.make("orch"), runtimeMode: "full-access", interactionMode: "default" },
+      MessageId.make("m2"),
+      "also check the README",
+      { live: true },
+    );
+    expect(turn.dispatchMode).toBe("queue");
+  });
 });
 
 describe("chatStream", () => {

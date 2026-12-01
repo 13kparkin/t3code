@@ -51,13 +51,17 @@ export const shouldRetryHistory = (
   viewport: number,
 ): boolean => history.error !== null && top <= viewport / 2;
 
+/** `live` queues the message behind the running turn and `fresh` starts a new session, as desktop sends them. */
 export const userTurn = (
   thread: { readonly id: ThreadId } & Pick<StartThreadTurnInput, "runtimeMode" | "interactionMode">,
   messageId: MessageId,
   text: string,
+  { live = false, fresh = false }: { readonly live?: boolean; readonly fresh?: boolean } = {},
 ): StartThreadTurnInput => ({
   threadId: thread.id,
   message: { messageId, role: "user", text, attachments: [] },
   runtimeMode: thread.runtimeMode,
   interactionMode: thread.interactionMode,
+  ...(live ? { dispatchMode: "queue" as const } : {}),
+  ...(fresh ? { freshContext: true } : {}),
 });

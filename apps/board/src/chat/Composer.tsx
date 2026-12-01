@@ -60,9 +60,8 @@ import { MARK_SLASH, SlashMenu, slashOptionId } from "./SlashMenu";
 import { cancelTarget, type QueueRow } from "./queue";
 import { QueueStrip } from "./QueueStrip";
 import type { PendingSend } from "./timeline";
-import { useTriggerLookup } from "./triggerLookup";
+import { useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
 import { emptyText } from "./triggerLookup.logic";
-import { useWorkspaceSnapshot } from "./workspaceSnapshot";
 
 const SLIDE = "transition-[width,transform] duration-200 ease-out motion-reduce:transition-none";
 const PLACEMENT_CLASS = {

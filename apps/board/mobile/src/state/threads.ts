@@ -1,5 +1,7 @@
 import {
+  cancelQueuedRun,
   interruptThreadTurn,
+  promoteQueuedRun,
   respondToThreadApproval,
   startThreadTurn,
 } from "@t3tools/client-runtime/operations";
@@ -9,7 +11,13 @@ import {
   createEnvironmentThreadStateAtoms,
   createThreadEnvironmentAtoms,
 } from "@t3tools/client-runtime/state/threads";
-import { type EnvironmentId, MessageId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  MessageId,
+  type RunId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@t3tools/contracts";
 import type { AtomRegistry } from "effect/reactivity";
 import * as ExpoCrypto from "expo-crypto";
 
@@ -26,6 +34,16 @@ const startTurn = createEnvironmentCommand(connectionAtomRuntime, {
 const interruptTurn = createEnvironmentCommand(connectionAtomRuntime, {
   label: "phone:thread:interrupt-turn",
   execute: interruptThreadTurn,
+});
+
+const cancelQueued = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "phone:thread:cancel-queued-run",
+  execute: cancelQueuedRun,
+});
+
+const steerQueued = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "phone:thread:promote-queued-run",
+  execute: promoteQueuedRun,
 });
 
 const respondApproval = createEnvironmentCommand(connectionAtomRuntime, {
@@ -46,20 +64,60 @@ const threadCommands = createThreadEnvironmentAtoms(
 
 const quiet = { reportFailure: false } as const;
 
-/** Resolves to the failure text, or null when the engine accepts the interrupt. */
-export async function stopTurn(
+const failureText = (result: Awaited<ReturnType<typeof runAtomCommand>>) =>
+  result._tag === "Success" ? null : commandError(result).message;
+
+/** Each resolves to the failure text, or null when the engine accepts the command. */
+export const stopTurn = async (
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
   threadId: ThreadId,
-): Promise<string | null> {
-  const result = await runAtomCommand(
-    registry,
-    interruptTurn,
-    { environmentId, input: { threadId } },
-    quiet,
+) =>
+  failureText(
+    await runAtomCommand(registry, interruptTurn, { environmentId, input: { threadId } }, quiet),
   );
-  return result._tag === "Success" ? null : commandError(result).message;
-}
+
+export const sendTurn = async (
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  thread: Parameters<typeof userTurn>[0],
+  text: string,
+  options?: Parameters<typeof userTurn>[3],
+) => {
+  const input = userTurn(thread, MessageId.make(ExpoCrypto.randomUUID()), text, options);
+  return failureText(await runAtomCommand(registry, startTurn, { environmentId, input }, quiet));
+};
+
+export const cancelQueuedTurn = async (
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  runId: RunId,
+) =>
+  failureText(
+    await runAtomCommand(
+      registry,
+      cancelQueued,
+      { environmentId, input: { threadId, runId } },
+      quiet,
+    ),
+  );
+
+export const steerQueuedTurn = async (
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  queuedRunId: RunId,
+  targetRunId: RunId,
+) =>
+  failureText(
+    await runAtomCommand(
+      registry,
+      steerQueued,
+      { environmentId, input: { threadId, queuedRunId, targetRunId } },
+      quiet,
+    ),
+  );
 
 /** Pages older turns into a thread that the engine sent bounded. */
 export const loadEarlier = (
@@ -88,16 +146,7 @@ export function forYouEngine(
         ?.threads.find((row) => row.id === orchestratorThreadId);
       if (thread === undefined)
         return "The orchestrator has not loaded yet. Try again in a moment.";
-      const result = await runAtomCommand(
-        registry,
-        startTurn,
-        {
-          environmentId,
-          input: userTurn(thread, MessageId.make(ExpoCrypto.randomUUID()), await text()),
-        },
-        quiet,
-      );
-      return result._tag === "Success" ? null : commandError(result).message;
+      return sendTurn(registry, environmentId, thread, await text());
     },
     respondApproval: async (request, decision) => {
       const result = await runAtomCommand(
@@ -113,7 +162,7 @@ export function forYouEngine(
         },
         quiet,
       );
-      return result._tag === "Success" ? null : commandError(result).message;
+      return failureText(result);
     },
     trackerCall: async (call) => {
       switch (call.operation) {

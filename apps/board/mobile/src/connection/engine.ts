@@ -61,7 +61,7 @@ export const boundToPhoneAtom = connectionAtomRuntime
 
 export const environmentShell = createEnvironmentShellAtoms(connectionAtomRuntime);
 export const environmentSnapshot = createEnvironmentSnapshotAtom(environmentShell.stateAtom);
-const environmentProjects = createEnvironmentProjectAtoms({
+export const environmentProjects = createEnvironmentProjectAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: environmentSnapshot,
 });

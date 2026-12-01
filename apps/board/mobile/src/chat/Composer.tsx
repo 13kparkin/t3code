@@ -1,37 +1,92 @@
+import { cancelTarget, type QueueRow } from "@agent-board/app/chat/queue";
+import {
+  detectSlashTrigger,
+  itemsForTrigger,
+  replaceTrigger,
+  type SlashItem,
+  slashMessage,
+} from "@agent-board/app/chat/slash";
+import { emptyText } from "@agent-board/app/chat/triggerLookup.logic";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  resolveProviderSkillsForCwd,
+  resolveProviderSlashCommandsForCwd,
+  resolveProvidersForCwd,
+} from "@t3tools/client-runtime/providerSkills";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import type { OrchestrationV2ThreadProjection, RunId } from "@t3tools/contracts";
 import { useContext, useState } from "react";
-import { View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { AppTextInput } from "../AppTextInput";
 import { connectedEnvironmentAtom } from "../board/files";
 import { ChoiceButton } from "../foryou/ChoiceButton";
-import { forYouEngine, stopTurn } from "../state/threads";
+import { cancelQueuedTurn, sendTurn, steerQueuedTurn, stopTurn } from "../state/threads";
 import { styles } from "../styles";
+import { serverEnvironment, useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
+import { QueueStrip } from "./QueueStrip";
+import { TriggerMenu } from "./TriggerMenu";
 
+/**
+ * The desktop composer on the phone: send, which queues behind a running turn, Stop on an empty
+ * box while it runs, the queue, and the `/`, `$`, `@` and `#` menu.
+ */
 export function Composer({
-  environmentId,
-  threadId,
+  project,
+  projection,
   live,
+  queue,
+  steer,
   onSend,
 }: {
-  environmentId: EnvironmentId;
-  threadId: ThreadId;
+  project: EnvironmentProject;
+  projection: OrchestrationV2ThreadProjection;
   live: boolean;
+  queue: ReadonlyArray<QueueRow>;
+  /** The running turn a queued message can be steered into, or null when none can take one. */
+  steer: RunId | null;
   onSend: () => void;
 }) {
   const registry = useContext(RegistryContext);
+  const { environmentId, workspaceRoot: cwd } = project;
+  const { thread } = projection;
   const connected = useAtomValue(connectedEnvironmentAtom) === environmentId;
   const [draft, setDraft] = useState("");
+  const [cursor, setCursor] = useState(0);
+  const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
+  const [fresh, setFresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = draft.trim();
 
+  const config = useAtomValue(serverEnvironment.configValueAtom(environmentId));
+  const provider = resolveProvidersForCwd(config?.providers ?? [], cwd).find(
+    (entry) => entry.instanceId === thread.modelSelection.instanceId,
+  );
+  const { refresh } = useWorkspaceSnapshot(environmentId, provider?.instanceId, cwd);
+  const canFresh =
+    config?.environment.capabilities.freshContext === true && projection.messages.length > 0;
+  const trigger = detectSlashTrigger(draft, cursor);
+  const found = useTriggerLookup(project, trigger);
+  // Switching models needs the PC's pstack folder, which only the desktop app reaches.
+  const items =
+    trigger === null || provider === undefined
+      ? []
+      : itemsForTrigger({
+          trigger,
+          restIsBlank: draft.slice(cursor).trim() === "",
+          commands: resolveProviderSlashCommandsForCwd(provider, cwd),
+          skills: resolveProviderSkillsForCwd(provider, cwd),
+          canClear: canFresh,
+          files: found.files,
+          pullRequests: found.pullRequests,
+        }).filter((item) => item.action !== "model");
+
   // A command sent over a dropped socket waits for it with no sign, so the composer refuses it up front.
   const run = async (action: () => Promise<string | null>, onDone?: () => void) => {
     if (!connected) {
-      setError("Not connected to the engine. Try again once the header reads Connected.");
+      setError("Not connected to the engine. Try again once Settings shows Connected.");
       return;
     }
     setBusy(true);
@@ -42,47 +97,98 @@ export function Composer({
     else setError(failure);
   };
 
+  const edit = (value: string) => {
+    const next = detectSlashTrigger(value, cursor + value.length - draft.length);
+    if (trigger === null && (next?.kind === "command" || next?.kind === "skill")) refresh();
+    setDraft(value);
+  };
+
+  const pick = (item: SlashItem) => {
+    if (trigger === null) return;
+    const next = replaceTrigger(
+      draft,
+      trigger,
+      item.action === null ? `${slashMessage(item, "")} ` : "",
+    );
+    if (item.action === "clear") setFresh(true);
+    setDraft(next.text);
+    setCursor(next.cursor);
+    setSelection({ start: next.cursor, end: next.cursor });
+  };
+
+  const send = () => {
+    onSend();
+    void run(
+      () => sendTurn(registry, environmentId, thread, text, { live, fresh }),
+      () => {
+        setDraft("");
+        setFresh(false);
+      },
+    );
+  };
+
+  const remove = (row: QueueRow) => {
+    const target = cancelTarget(row);
+    if (target?.kind === "run")
+      void run(() => cancelQueuedTurn(registry, environmentId, thread.id, target.runId));
+  };
+
+  const steerNow = (row: QueueRow) => {
+    const queued = row.runId;
+    if (steer !== null && queued !== null)
+      void run(() => steerQueuedTurn(registry, environmentId, thread.id, queued, steer));
+  };
+
   return (
     <View style={styles.composer}>
+      {trigger !== null && (
+        <TriggerMenu items={items} empty={emptyText(found.status, trigger.kind)} onPick={pick} />
+      )}
+      <QueueStrip rows={queue} canSteer={steer !== null} onDelete={remove} onSteer={steerNow} />
+      {fresh && (
+        <View style={styles.cardRow}>
+          <AppText style={[styles.muted, styles.fill]}>
+            The next message starts a fresh session.
+          </AppText>
+          <Pressable accessibilityRole="button" onPress={() => setFresh(false)} hitSlop={8}>
+            <AppText style={styles.link}>Cancel</AppText>
+          </Pressable>
+        </View>
+      )}
+      {error !== null && (
+        <AppText accessibilityRole="alert" style={styles.error}>
+          {error}
+        </AppText>
+      )}
       <View style={styles.composerRow}>
         <AppTextInput
           value={draft}
-          onChangeText={setDraft}
+          onChangeText={edit}
+          selection={selection}
+          onSelectionChange={({ nativeEvent }) => {
+            setCursor(nativeEvent.selection.end);
+            setSelection(undefined);
+          }}
           editable={!busy}
           multiline
           placeholder="Message the orchestrator"
           accessibilityLabel="Message the orchestrator"
           style={styles.composerInput}
         />
-        {live ? (
+        {live && text === "" ? (
           <ChoiceButton
             primary
             disabled={busy}
-            onPress={() => void run(() => stopTurn(registry, environmentId, threadId))}
+            onPress={() => void run(() => stopTurn(registry, environmentId, thread.id))}
           >
             Stop
           </ChoiceButton>
         ) : (
-          <ChoiceButton
-            primary
-            disabled={busy || text === ""}
-            onPress={() => {
-              onSend();
-              void run(
-                () => forYouEngine(registry, environmentId, threadId).message(async () => text),
-                () => setDraft(""),
-              );
-            }}
-          >
+          <ChoiceButton primary disabled={busy || text === ""} onPress={send}>
             {busy ? "Sending" : "Send"}
           </ChoiceButton>
         )}
       </View>
-      {error !== null && (
-        <AppText accessibilityRole="alert" style={styles.error}>
-          {error}
-        </AppText>
-      )}
     </View>
   );
 }
