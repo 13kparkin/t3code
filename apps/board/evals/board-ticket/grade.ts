@@ -48,13 +48,14 @@ export function gradeSample(expected: Expected, outcome: Outcome): string | null
   const comment = writes.find(
     (write) => write.action === "comment" && write.key?.replace(/^.*#/, "") === expected.trackerKey,
   );
-  const problems = [
-    ...(ticket === undefined ? ["added no ticket"] : []),
-    ...(ticket !== undefined && description === "" ? ["the ticket has no description"] : []),
-    ...(description === ""
-      ? []
-      : lacking(description, expected.headings).map((heading) => `description lacks ${heading}`)),
-    ...(expected.trackerKey === null
+  const ticketProblems =
+    ticket === undefined
+      ? ["added no ticket"]
+      : description === ""
+        ? ["the ticket has no description"]
+        : lacking(description, expected.headings).map((heading) => `description lacks ${heading}`);
+  const trackerProblems =
+    expected.trackerKey === null
       ? writes.length === 0
         ? []
         : ["posted a tracker_write for a board-only ticket"]
@@ -62,8 +63,8 @@ export function gradeSample(expected: Expected, outcome: Outcome): string | null
         ? [`no tracker_write comment on #${expected.trackerKey}`]
         : lacking(comment.body ?? "", expected.headings).map(
             (heading) => `tracker comment lacks ${heading}`,
-          )),
-  ];
+          );
+  const problems = [...ticketProblems, ...trackerProblems];
   return problems.length === 0 ? null : problems.join("; ");
 }
 
