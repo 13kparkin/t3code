@@ -13,7 +13,9 @@ export function BindingSettings() {
       <AppText style={styles.title}>Connection</AppText>
       <AppText>Bound to this phone: {bound ? "yes" : "no"}</AppText>
       {!bound && (
-        <AppText style={styles.muted}>Unpair, then pair again to bind it to this phone.</AppText>
+        <AppText style={styles.muted}>
+          Unpair, then pair again over Tailscale or From anywhere to bind it to this phone.
+        </AppText>
       )}
     </>
   );
