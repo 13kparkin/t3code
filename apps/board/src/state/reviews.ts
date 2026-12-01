@@ -12,8 +12,11 @@ import {
   templateFacts,
   withTemplate,
 } from "../domain/reviewTemplate";
+import { type TicketSkill, ticketSkillFacts } from "../domain/ticketSkill";
 import { messageOrchestrator } from "../foryou/actions";
 import {
+  listBoards,
+  type ProjectFiles,
   projectSkillNames,
   retargetReviewTemplate,
   updateBoard,
@@ -28,6 +31,10 @@ import { engineProvidersAtom, serverEnvironment } from "./server";
 const reviewTemplates = localStateField("reviewTemplates");
 /** The templates the user built on the Reviews page. The saved list replaces the empty one on launch. */
 export const reviewTemplatesAtom = reviewTemplates.atom;
+
+const ticketSkill = localStateField("ticketSkill");
+/** The skill every board writes new ticket details with, picked on the Reviews page; null for the default. */
+export const ticketSkillAtom = ticketSkill.atom;
 
 const NO_SKILLS: ReadonlyArray<string> = [];
 
@@ -98,19 +105,57 @@ export async function setBoardReviewTemplate(
   return announceTemplate(registry, project.environmentId, board.orchestratorThreadId, template);
 }
 
+const templateChange = (template: ReviewTemplate) =>
+  `Review template changed to \`${template.name}\`. It applies from the next ticket.\n${templateFacts(template)}`;
+
 function announceTemplate(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
   orchestratorThreadId: string,
   template: ReviewTemplate,
 ) {
-  return messageOrchestrator(
-    registry,
-    environmentId,
-    orchestratorThreadId,
-    async () =>
-      `Review template changed to \`${template.name}\`. It applies from the next ticket.\n${templateFacts(template)}`,
+  return messageOrchestrator(registry, environmentId, orchestratorThreadId, async () =>
+    templateChange(template),
   );
+}
+
+/**
+ * Sends `text` to the orchestrator of each board `boardsOf` returns in every project. Resolves to
+ * one line per failed board or project.
+ */
+async function tellOrchestrators(
+  registry: AtomRegistry.AtomRegistry,
+  boardsOf: (files: ProjectFiles, cwd: string) => Promise<ReadonlyArray<ValidBoard>>,
+  text: string,
+): Promise<ReadonlyArray<string>> {
+  const failures: string[] = [];
+  for (const project of registry.get(environmentProjects.projectsAtom)) {
+    try {
+      const boards = await boardsOf(
+        boardEngine(registry, project.environmentId).files,
+        project.workspaceRoot,
+      );
+      // An archived board keeps its settings for a restore, but its stopped orchestrator gets no turn.
+      for (const listed of boards) {
+        const { board } = listed;
+        if (board.orchestratorThreadId === null || isArchivedBoard(project, listed)) continue;
+        const failure = await messageOrchestrator(
+          registry,
+          project.environmentId,
+          board.orchestratorThreadId,
+          async () => text,
+        );
+        if (failure !== null) failures.push(`${project.title} / ${board.name}: ${failure}`);
+      }
+    } catch (failure) {
+      failures.push(
+        `${project.title}: ${failure instanceof Error ? failure.message : String(failure)}`,
+      );
+    } finally {
+      registry.refresh(projectBoardsAtom(project.id));
+    }
+  }
+  return failures;
 }
 
 /**
@@ -131,37 +176,36 @@ export async function editReviewTemplate(
   } catch (failure) {
     return failure instanceof Error ? failure.message : String(failure);
   }
-  const failures: string[] = [];
-  for (const project of registry.get(environmentProjects.projectsAtom)) {
-    try {
-      const boards = await retargetReviewTemplate(
-        boardEngine(registry, project.environmentId).files,
-        project.workspaceRoot,
-        editing,
-        next.name,
-      );
-      // Archived boards keep their pick, so a restore keeps it, but their stopped orchestrators get no turn.
-      for (const listed of boards) {
-        const { board } = listed;
-        if (board.orchestratorThreadId === null || isArchivedBoard(project, listed)) continue;
-        const failure = await announceTemplate(
-          registry,
-          project.environmentId,
-          board.orchestratorThreadId,
-          next,
-        );
-        if (failure !== null) failures.push(`${project.title} / ${board.name}: ${failure}`);
-      }
-    } catch (failure) {
-      failures.push(
-        `${project.title}: ${failure instanceof Error ? failure.message : String(failure)}`,
-      );
-    } finally {
-      registry.refresh(projectBoardsAtom(project.id));
-    }
-  }
+  const failures = await tellOrchestrators(
+    registry,
+    (files, cwd) => retargetReviewTemplate(files, cwd, editing, next.name),
+    templateChange(next),
+  );
   if (failures.length === 0) return null;
   return [...failures, "To resend to one board, pick its template again on that board."].join("\n");
+}
+
+/**
+ * Saves the ticket skill, where null means the default, and tells the orchestrator of every board
+ * not archived. Resolves to the failure text, one line per failed board, or null once all are sent.
+ */
+export async function setTicketSkill(
+  registry: AtomRegistry.AtomRegistry,
+  next: TicketSkill | null,
+): Promise<string | null> {
+  try {
+    await ticketSkill.change(registry, () => next);
+  } catch (failure) {
+    return failure instanceof Error ? failure.message : String(failure);
+  }
+  const failures = await tellOrchestrators(
+    registry,
+    async (files, cwd) =>
+      (await listBoards(files, cwd, false)).filter((listed): listed is ValidBoard => listed.ok),
+    `Ticket skill changed. It applies from the next ticket.\n${ticketSkillFacts(next)}`,
+  );
+  if (failures.length === 0) return null;
+  return [...failures, "To resend, pick the ticket skill again."].join("\n");
 }
 
 /**

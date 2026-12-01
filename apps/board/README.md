@@ -265,6 +265,8 @@ The role files port omp's `task`, `scout`, `reviewer`, `security-reviewer`, and 
 
 Every ticket runs the board's review template with the `review-loop` skill's mechanics. A template names the author checks the builder runs before it reports code-ready and the reviewer lanes the orchestrator starts after, each as its own `delegate_task` child. The system template, **Review loop**, is the `review-loop` skill as written, and every board starts on it. **Settings, Reviews** lists the templates and builds custom ones from the skills the Claude instances report, saved in `local-state.json` under `reviewTemplates`. The orchestrator card's **Review** button shows the Review section, which lists the templates and picks the board's template, which `board.json` stores as `reviewTemplate`, and a pick during a run sends the orchestrator one message.
 
+**Settings, Reviews** also picks the ticket skill, saved in `local-state.json` under `ticketSkill`. The orchestrator writes every new ticket's `description` in that skill's outline, and posts the same text as a `tracker_write` item for a ticket linked to a tracker issue. No pick means `create-ticket`. A change sends every running orchestrator one message.
+
 The launch facts carry one line per usage window of the orchestrator's provider, such as `Claude weekly 82%, resets in 5d 22h`. While the card is on screen, a window that passes 50, 80, or 95 percent sends the orchestrator one `Usage notice:` message with that line. For you card bodies render as markdown, with images shown as their alt text.
 
 ### Sign-in
