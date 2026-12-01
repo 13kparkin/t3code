@@ -119,7 +119,7 @@ vi.mock("../foryou/actions", () => ({
 
 import { parseProjectCallNotes } from "../domain/projectCalls";
 import { recordNewCall, routeCallsAtom } from "./callAtoms";
-import { callNotesRequestsAtom, sendItems } from "./notesRequests";
+import { callNotesRequestsAtom, requestCallRouting, sendItems } from "./notesRequests";
 
 describe("Record a call pressed twice", () => {
   it("Given presses before main says starting, then one call is saved", async () => {
@@ -218,5 +218,27 @@ describe("Routing a project call", () => {
     const items = [{ list: "newWork" as const, index: 0 }];
     expect(await sendItems(firstPc, project, CALL, items, "api", notes.success)).toBeNull();
     expect(mocks.sent.at(-1)?.text.split("\n")[1]).toBe(`Project call: \`${CALL.id}\``);
+  });
+
+  it("Given a router notes.json that breaks its shape, when Route notes is pressed, then the board moves it aside and asks the host to retry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T11:00:00.000Z") });
+    const callDir = `.agentboard/_project/artifacts/calls/${CALL.id}`;
+    const bad = JSON.stringify({ callId: CALL.id, ticketNotes: [{ board: "/abs/api" }] });
+    mocks.store.set(`${callDir}/notes.json`, bad);
+    const project = {
+      id: ProjectId.make("p1"),
+      environmentId: EnvironmentId.make("e1"),
+      workspaceRoot: fixture.PROJECT.workspaceRoot,
+    };
+    await requestCallRouting(AtomRegistry.make(), project, CALL);
+    vi.useRealTimers();
+
+    const aside = `${callDir}/notes.invalid-${Date.parse("2026-12-01T11:00:00.000Z")}.json`;
+    expect(mocks.store.get(aside)).toBe(bad);
+    expect(mocks.store.get(`${callDir}/notes.json`)).toBe("");
+    expect(mocks.sent.at(-1)?.thread).toBe("thread-api");
+    expect(mocks.sent.at(-1)?.text.split("\n")[1]).toBe(
+      `Retry at 2026-12-01T11:00:00.000Z: the last \`notes.json\` broke its shape, so the board moved it to \`${fixture.PROJECT.workspaceRoot}/${aside}\`. Start one \`call-router\` agent now.`,
+    );
   });
 });
