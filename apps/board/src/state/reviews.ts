@@ -191,7 +191,7 @@ export async function setTicketSkill(
       for (const listed of await listBoards(files, project.workspaceRoot, false)) {
         if (!listed.ok) continue;
         const board = await updateBoard(files, project.workspaceRoot, listed.folder, {
-          ticketSkill: next ?? undefined,
+          ticketSkill: registry.get(ticketSkillAtom) ?? undefined,
         });
         if (board.orchestratorThreadId === null || isArchivedBoard(project, listed)) continue;
         const failure = await messageOrchestrator(

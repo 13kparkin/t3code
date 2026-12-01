@@ -12,20 +12,34 @@ const mocks = vi.hoisted(() => {
     folder,
     board: { orchestratorThreadId, archived },
   });
-  const boards = [board("running", "t-run"), board("stopped", null), board("old", "t-old", true)];
+  const boards = [
+    board("running", "t-run"),
+    board("running2", "t-run2"),
+    board("stopped", null),
+    board("old", "t-old", true),
+  ];
   const sent: Array<[string | null, string]> = [];
-  return { env: "env", skill, boards, sent };
+  const written = new Map<string, unknown>();
+  const holds: Array<{ reached: () => void; release: Promise<void> }> = [];
+  return { env: "env", skill, boards, sent, written, holds };
 });
 
 vi.mock("../store/boardFiles", async (original) => ({
   ...(await original<typeof import("../store/boardFiles")>()),
   projectSkillNames: async () => [],
   listBoards: async () => mocks.boards,
-  updateBoard: async (...[, , folder]: Parameters<typeof updateBoard>) =>
-    mocks.boards.find((listed) => listed.folder === folder)?.board,
+  updateBoard: async (...[, , folder, fields]: Parameters<typeof updateBoard>) => {
+    mocks.written.set(folder, fields.ticketSkill);
+    return mocks.boards.find((listed) => listed.folder === folder)?.board;
+  },
 }));
 vi.mock("../foryou/actions", () => ({
   messageOrchestrator: async (...[, , threadId, text]: Parameters<typeof messageOrchestrator>) => {
+    const hold = mocks.holds.shift();
+    if (hold) {
+      hold.reached();
+      await hold.release;
+    }
     await Promise.resolve();
     mocks.sent.push([threadId, await text()]);
     return null;
@@ -105,17 +119,31 @@ it("Given Claude skills on a board instance, when the editor lists skills, then 
   ]);
 });
 
-it("Given a running and a stopped board, when the ticket skill is cleared and then changed twice quickly, then only the running orchestrator hears each pick current at send time", async () => {
+it("Given two running boards, a stopped and an archived board, when the ticket skill is cleared and a second pick finishes while the first is still sending, then each running orchestrator hears the pick current at send time and every board.json ends on the second pick", async () => {
   mocks.sent.length = 0;
   const registry = AtomRegistry.make();
   expect(await setTicketSkill(registry, null)).toBeNull();
-  await Promise.all([
-    setTicketSkill(registry, { name: "first-ticket", projectSkill: false }),
-    setTicketSkill(registry, { name: "acme-ticket", projectSkill: true }),
-  ]);
+  const reached = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  mocks.holds.push({ reached: reached.resolve, release: release.promise });
+  const acme = { name: "acme-ticket", projectSkill: true };
+  const first = setTicketSkill(registry, { name: "first-ticket", projectSkill: false });
+  await reached.promise;
+  expect(await setTicketSkill(registry, acme)).toBeNull();
+  release.resolve();
+  expect(await first).toBeNull();
   expect(mocks.sent).toEqual([
     ["t-run", "Ticket skill: create-ticket (default)"],
+    ["t-run2", "Ticket skill: create-ticket (default)"],
     ["t-run", "Ticket skill: acme-ticket (project skill)"],
+    ["t-run2", "Ticket skill: acme-ticket (project skill)"],
     ["t-run", "Ticket skill: acme-ticket (project skill)"],
+    ["t-run2", "Ticket skill: acme-ticket (project skill)"],
   ]);
+  expect(Object.fromEntries(mocks.written)).toEqual({
+    running: acme,
+    running2: acme,
+    stopped: acme,
+    old: acme,
+  });
 });
