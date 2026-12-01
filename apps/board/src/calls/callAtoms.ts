@@ -13,10 +13,18 @@ import { callsToTranscribe, type Transcription } from "./recorder";
 import { sameTakes, transcribeTakes } from "./transcribe";
 import type { RecorderSnapshot } from "../connection/engineState";
 import { BOARDS_DIR, type CallEvent } from "../domain/board";
-import { callNotesMessage, callNotesPath } from "../domain/callNotes";
-import { messageOrchestrator } from "../foryou/actions";
+import { transcriptPath } from "../domain/callNotes";
+import { PROJECT_DIR, type ProjectCall } from "../domain/projectCalls";
 import type { RecordingFile } from "../domain/recording";
-import { readBoard, type ValidBoard } from "../store/boardFiles";
+import type { ValidBoard } from "../store/boardFiles";
+import {
+  type CallProject,
+  requestCallNotes,
+  requestCallRouting,
+  routeCall,
+  routerNotesAtom,
+  routerNotesKey,
+} from "./notesRequests";
 import { deleteCall, markRecorded, saveCall } from "../state/boardCards";
 import { localState } from "../store/localState";
 import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
@@ -49,24 +57,31 @@ export const secondAtom = Atom.make((get): number => {
   return Date.now();
 }).pipe(Atom.withLabel("recorder-second"));
 
-export interface BoardCall extends CallEvent {
+export interface BoardCall extends ProjectCall {
   readonly project: EnvironmentProject;
-  readonly listed: ValidBoard;
+  /** The board folder that holds the call, or `_project` for a project call. */
+  readonly folder: string;
 }
 
-/** The calls on every board the sidebar lists, without archived ones. */
+/** The calls on every board the sidebar lists, and each project's calls once, without archived ones. */
 export const boardCallsAtom = Atom.make((get): ReadonlyArray<BoardCall> =>
   get(environmentProjects.projectsAtom)
     .filter((project) => project.archivedAt == null)
     .flatMap((project) => {
       const boards = get(projectBoardsAtom(project.id));
       if (boards.status !== "ready") return [];
-      return boards.boards.flatMap((listed) => {
-        if (!listed.ok || listed.board.archived) return [];
-        return (listed.board.calls ?? [])
-          .filter((call) => listed.board.cardStates?.[call.id] !== "archived")
-          .map((call) => ({ ...call, project, listed }));
-      });
+      const projectCalls = boards.project.calls
+        .filter((call) => boards.project.cardStates?.[call.id] !== "archived")
+        .map((call) => ({ ...call, project, folder: PROJECT_DIR }));
+      return [
+        ...boards.boards.flatMap((listed) => {
+          if (!listed.ok || listed.board.archived) return [];
+          return (listed.board.calls ?? [])
+            .filter((call) => listed.board.cardStates?.[call.id] !== "archived")
+            .map((call) => ({ ...call, project, folder: listed.folder }));
+        }),
+        ...projectCalls,
+      ];
     }),
 ).pipe(Atom.withLabel("board-calls"));
 
@@ -106,13 +121,13 @@ export const callSweepAtom = Atom.make((get) => {
   const split = splitHere(get(boardCallsAtom), Date.now(), snapshot);
   for (const call of split.mark) {
     if (once(`mark ${call.id}`)) {
-      void markRecorded(get.registry, call.project, call.listed, call.id, call.recordedAt);
+      void markRecorded(get.registry, call.project, call.folder, call.id, call.recordedAt);
     }
   }
   // A dev build's seeded projects point at the developer's live checkout, as in projectBoardsAtom.
   for (const call of import.meta.env.DEV ? [] : split.stale) {
     if (once(`remove ${call.id}`)) {
-      void deleteCall(get.registry, call.project, call.listed, call.id, call);
+      void deleteCall(get.registry, call.project, call.folder, call.id, call);
     }
   }
 }).pipe(Atom.withLabel("call-sweep"));
@@ -122,18 +137,18 @@ export const callPromptAtom = Atom.make<
   | {
       readonly kind: "consent";
       readonly project: EnvironmentProject;
-      readonly listed: ValidBoard;
+      readonly listed: ValidBoard | null;
       readonly report: (failure: string | null) => void;
     }
   | { readonly kind: "busy" }
   | null
 >(null).pipe(Atom.keepAlive, Atom.withLabel("call-prompt"));
 
-/** Adds a call that starts now and records it. `report` gets the failure text, or null. */
+/** Adds a call that starts now and records it, on `listed`, or for the whole project when null. `report` gets the failure text, or null. */
 export async function recordNewCall(
   registry: AtomRegistry.AtomRegistry,
   project: EnvironmentProject,
-  listed: ValidBoard,
+  listed: ValidBoard | null,
   report: (failure: string | null) => void,
 ) {
   if (recorder === undefined || starting) return;
@@ -153,12 +168,13 @@ export async function recordNewCall(
       start: new Date().toISOString(),
       app: "chrome",
     };
-    const failure = await saveCall(registry, project, listed, call);
+    const failure = await saveCall(registry, project, listed?.folder ?? PROJECT_DIR, call);
     if (failure === null) {
       sent = true;
       recorder.start({
         callId: call.id,
-        boardId: listed.board.id,
+        // Nothing reads it, so a project call names the project.
+        boardId: listed?.board.id ?? `project:${project.id}`,
         title: call.title,
         app: call.app,
       });
@@ -169,6 +185,25 @@ export async function recordNewCall(
   }
 }
 
+/** Record a call, and Record a project call when the project has more than one board. */
+export const recordMenu = (
+  registry: AtomRegistry.AtomRegistry,
+  project: EnvironmentProject,
+  listed: ValidBoard,
+  boards: number,
+  report: (failure: string | null) => void,
+) => [
+  { label: "Record a call", onSelect: () => void recordNewCall(registry, project, listed, report) },
+  ...(boards > 1
+    ? [
+        {
+          label: "Record a project call",
+          onSelect: () => void recordNewCall(registry, project, null, report),
+        },
+      ]
+    : []),
+];
+
 export const acceptConsent = () =>
   localState.update((state) => ({ ...state, recordingConsent: true }));
 
@@ -177,9 +212,6 @@ export const openRecordingFile = (file: RecordingFile) =>
   recorder?.openFile(file) ?? Promise.resolve("missing" as const);
 export const deleteAudio = (callId: string) =>
   recorder?.deleteAudio(callId) ?? Promise.resolve(false);
-
-/** Relative to the board folder. */
-export const transcriptPath = (callId: string) => `artifacts/calls/${callId}/transcript.md`;
 
 /** By call id, on this PC only. */
 export const transcriptionsAtom = Atom.make<Readonly<Record<string, Transcription>>>({}).pipe(
@@ -206,57 +238,22 @@ function failure(cause: unknown, model: string) {
   return errorText(cause);
 }
 
-type NotesRequest =
-  | { readonly status: "sending" | "sent" }
-  | { readonly status: "failed"; readonly message: string };
+const ROUTING_WINDOW_MS = 24 * 60 * 60 * 1000;
 
-/** By call id, on this PC only. The notes card itself comes from `notes.json`. */
-export const callNotesRequestsAtom = Atom.make<Readonly<Record<string, NotesRequest>>>({}).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("call-notes-requests"),
-);
-
-export async function requestCallNotes(
-  registry: AtomRegistry.AtomRegistry,
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
-  folder: string,
-  call: Pick<CallEvent, "id" | "title">,
-) {
-  if (registry.get(callNotesRequestsAtom)[call.id]?.status === "sending") return;
-  const set = (request: NotesRequest) =>
-    registry.update(callNotesRequestsAtom, (all) => ({ ...all, [call.id]: request }));
-  set({ status: "sending" });
-  const dir = `${project.workspaceRoot}/${BOARDS_DIR}/${folder}`;
-  try {
-    // Read fresh, since the orchestrator may have started while the transcript was written.
-    const { orchestratorThreadId } = await readBoard(
-      boardEngine(registry, project.environmentId).files,
-      project.workspaceRoot,
-      folder,
-    );
-    if (orchestratorThreadId === null) {
-      return set({
-        status: "failed",
-        message: "Start this board's orchestrator, then press Write call notes.",
-      });
+/** Splits each asked project call's notes into shares once the router's file parses, while the ask is under a day old. */
+export const routeCallsAtom = Atom.make((get) => {
+  for (const call of get(boardCallsAtom)) {
+    if (call.folder !== PROJECT_DIR || call.routing === undefined || call.shares !== undefined) {
+      continue;
     }
-    const failure = await messageOrchestrator(
-      registry,
-      project.environmentId,
-      orchestratorThreadId,
-      async () =>
-        callNotesMessage({
-          callId: call.id,
-          title: call.title,
-          transcript: `${dir}/${transcriptPath(call.id)}`,
-          notes: `${dir}/${callNotesPath(call.id)}`,
-        }),
-    );
-    set(failure === null ? { status: "sent" } : { status: "failed", message: failure });
-  } catch (cause) {
-    set({ status: "failed", message: errorText(cause) });
+    if (Date.now() - Date.parse(call.routing.askedAt) > ROUTING_WINDOW_MS) continue;
+    const notes = get(routerNotesAtom(routerNotesKey(call.project, call.id)));
+    // No in-flight guard: a second run keeps the saved shares and resends the same first shares.
+    if (notes?.kind === "ok") {
+      void routeCall(get.registry, call.project, call, notes.notes);
+    }
   }
-}
+}).pipe(Atom.withLabel("route-calls"));
 
 /** Runs each call whose takes on this PC have all ended, once, and again when its missing model is installed. */
 export const autoTranscribeAtom = Atom.make((get) => {
@@ -270,16 +267,14 @@ export const autoTranscribeAtom = Atom.make((get) => {
   );
   // A run writes the jobs this atom reads, so it starts after the read.
   for (const call of due) {
-    queueMicrotask(
-      () => void transcribeCall(get.registry, call.project, call.listed.folder, call.id),
-    );
+    queueMicrotask(() => void transcribeCall(get.registry, call.project, call.folder, call.id));
   }
 }).pipe(Atom.withLabel("auto-transcribe"));
 
 /** Uses the engine's selected speech model. A failure keeps the audio and shows on the call. */
 export async function transcribeCall(
   registry: AtomRegistry.AtomRegistry,
-  project: Pick<EnvironmentProject, "environmentId" | "workspaceRoot">,
+  project: CallProject,
   folder: string,
   callId: string,
 ) {
@@ -334,7 +329,16 @@ export async function transcribeCall(
       progress: (done, total) => set({ status: "running", done, total }),
     });
     set({ status: "written" });
-    void requestCallNotes(registry, project, folder, { id: callId, title: first.title });
+    const call = { id: callId, title: first.title };
+    void (folder === PROJECT_DIR
+      ? requestCallRouting(registry, project, call)
+      : requestCallNotes(
+          registry,
+          project,
+          folder,
+          call,
+          `${project.workspaceRoot}/${BOARDS_DIR}/${folder}/${transcriptPath(callId)}`,
+        ));
   } catch (cause) {
     set({ status: "failed", message: failure(cause, model), missingModel: false });
   }

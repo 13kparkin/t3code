@@ -53,4 +53,5 @@ export const ROLE_SPECS: ReadonlyArray<RoleSpec> = [
   spec("egm-synthesizer", "general", "shared", false),
   spec("egm-zoom-out", "design", "shared", true),
   spec("call-notes", "research", "shared", true, SCOUT),
+  spec("call-router", "research", "shared", true, SCOUT),
 ];

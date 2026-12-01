@@ -2,7 +2,8 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext } from "react";
 import { createPortal } from "react-dom";
 
-import { openBoard } from "../state/boards";
+import { PROJECT_DIR } from "../domain/projectCalls";
+import { openBoard, projectBoardsAtom } from "../state/boards";
 import {
   acceptConsent,
   callPromptAtom,
@@ -62,10 +63,16 @@ export function CallPrompt() {
               autoFocus
               onClick={() => {
                 close();
-                void openBoard(registry, {
-                  projectId: running.project.id,
-                  folder: running.listed.folder,
-                });
+                const listing = registry.get(projectBoardsAtom(running.project.id));
+                const folder =
+                  running.folder !== PROJECT_DIR
+                    ? running.folder
+                    : listing.status === "ready"
+                      ? listing.boards.find((listed) => listed.ok && !listed.board.archived)?.folder
+                      : undefined;
+                if (folder !== undefined) {
+                  void openBoard(registry, { projectId: running.project.id, folder });
+                }
               }}
               className="rounded-md bg-fg px-2.5 py-1 font-medium text-bg"
             >

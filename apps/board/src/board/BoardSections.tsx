@@ -1,6 +1,6 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 
-import type { CallEvent } from "../domain/board";
+import type { ProjectCall } from "../domain/projectCalls";
 import type { ArchivedCard } from "../state/cardStates";
 import type { ValidBoard } from "../store/boardFiles";
 import { ArchivedSection } from "./ArchivedSection";
@@ -20,7 +20,7 @@ export function BoardSections({
   project: EnvironmentProject;
   listed: ValidBoard;
   hidden: ReadonlySet<string>;
-  calls: ReadonlyArray<CallEvent>;
+  calls: ReadonlyArray<ProjectCall>;
   archived: ReadonlyArray<ArchivedCard>;
   onUnarchive: (key: string) => void;
 }) {

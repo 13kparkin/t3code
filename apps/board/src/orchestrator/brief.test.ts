@@ -232,6 +232,15 @@ describe("call notes", () => {
     expect(rules).toContain("sends you a message that starts `Call notes:`");
     expect(rules).toContain("copied verbatim from `notes.json`, without rewording");
     expect(rules).toContain("longer than the longest run of backticks in the text");
+    expect(rules).toContain(
+      "A share the user sent with Send to… has its own call id, and a `Project call:` line names the call whose transcript it uses.",
+    );
+  });
+
+  it("Given the rules, when a Call routing message has a Retry at line, then the host starts the router though notes.json exists", () => {
+    expect(renderRules()).toContain(
+      "When that `notes.json` exists and the message has no `Retry at` line, start nothing either.",
+    );
   });
 });
 

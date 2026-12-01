@@ -17,6 +17,13 @@ import {
   uniqueSlug,
   withCardState,
 } from "../domain/board";
+import {
+  PROJECT_DIR,
+  PROJECT_FILE,
+  parseProjectStore,
+  type ProjectStore,
+  serializeProjectStore,
+} from "../domain/projectCalls";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE, REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
 
@@ -37,6 +44,10 @@ export interface ProjectFiles {
 }
 
 export type ValidBoard = Extract<ListedBoard, { readonly ok: true }>;
+
+/** A board that parsed and is not archived. */
+export const isLiveBoard = (listed: ListedBoard): listed is ValidBoard =>
+  listed.ok && !listed.board.archived;
 
 const IGNORE_FILE = `${BOARDS_DIR}/.gitignore`;
 const boardPath = (folder: string) => `${BOARDS_DIR}/${folder}/${BOARD_FILE}`;
@@ -273,7 +284,7 @@ export const changeCardState = (
   folder: string,
   key: string,
   state: CardState | null,
-) => changeBoard(files, cwd, folder, (board) => withCardState(board, key, state));
+) => changeCallList(files, cwd, folder, (list) => withCardState(list, key, state));
 
 /** Adds a free agent, or moves the one with the same thread. */
 export const placeFreeAgent = (
@@ -290,17 +301,50 @@ export const placeFreeAgent = (
     ],
   }));
 
+async function readProject(files: ProjectFiles, cwd: string) {
+  const parsed = parseProjectStore(await files.read(cwd, PROJECT_FILE));
+  if (Result.isFailure(parsed)) throw new Error(parsed.failure);
+  return parsed.success;
+}
+
+/** Like `changeBoard`, for `project.json`. A file that does not parse is never written over. */
+export function changeProject(
+  files: ProjectFiles,
+  cwd: string,
+  change: (store: ProjectStore) => ProjectStore,
+): Promise<ProjectStore> {
+  const run = changing.then(async () => {
+    const store = change(await readProject(files, cwd));
+    await files.write(cwd, PROJECT_FILE, serializeProjectStore(store));
+    return store;
+  });
+  changing = run.catch(() => undefined);
+  return run;
+}
+
+type CallList = Pick<ProjectStore, "cardStates"> & { readonly calls?: ProjectStore["calls"] };
+
+/** Applies `change` to the calls and card states of a board's `board.json`, or of `project.json` for folder `_project`. */
+const changeCallList = (
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  change: (list: CallList) => CallList,
+): Promise<Board | ProjectStore> =>
+  folder === PROJECT_DIR
+    ? changeProject(files, cwd, (store) => {
+        const changed = change(store);
+        return { ...store, ...changed, calls: changed.calls ?? store.calls };
+      })
+    : changeBoard(files, cwd, folder, (board) => ({ ...board, ...change(board) }));
+
 /** Adds a call event, or updates the one with the same id in its place, keeping its `recordedAt` mark. */
 export const putCall = (files: ProjectFiles, cwd: string, folder: string, call: CallEvent) =>
-  changeBoard(files, cwd, folder, (board) => {
-    const calls = board.calls ?? [];
-    return {
-      ...board,
-      calls: calls.some((entry) => entry.id === call.id)
-        ? calls.map((entry) => (entry.id === call.id ? { ...entry, ...call } : entry))
-        : [...calls, call],
-    };
-  });
+  changeCallList(files, cwd, folder, ({ calls = [] }) => ({
+    calls: calls.some((entry) => entry.id === call.id)
+      ? calls.map((entry) => (entry.id === call.id ? { ...entry, ...call } : entry))
+      : [...calls, call],
+  }));
 
 /** Marks when a take of the call first started. A call already marked keeps its time. */
 export const markCallRecorded = (
@@ -310,9 +354,8 @@ export const markCallRecorded = (
   id: string,
   recordedAt: string,
 ) =>
-  changeBoard(files, cwd, folder, (board) => ({
-    ...board,
-    calls: (board.calls ?? []).map((call) =>
+  changeCallList(files, cwd, folder, ({ calls = [] }) => ({
+    calls: calls.map((call) =>
       call.id === id && call.recordedAt === undefined ? { ...call, recordedAt } : call,
     ),
   }));
@@ -328,16 +371,16 @@ export const removeCall = (
   id: string,
   judged?: Pick<CallEvent, "start" | "recordedAt">,
 ) =>
-  changeBoard(files, cwd, folder, (board) => {
-    const saved = (board.calls ?? []).find((call) => call.id === id);
+  changeCallList(files, cwd, folder, ({ calls = [], cardStates: states = {} }) => {
+    const saved = calls.find((call) => call.id === id);
     if (
       judged !== undefined &&
       (saved?.start !== judged.start || saved.recordedAt !== judged.recordedAt)
     ) {
-      return board;
+      return { calls, cardStates: states };
     }
-    const { [id]: _removed, ...cardStates } = board.cardStates ?? {};
-    return { ...board, calls: (board.calls ?? []).filter((call) => call.id !== id), cardStates };
+    const { [id]: _removed, ...cardStates } = states;
+    return { calls: calls.filter((call) => call.id !== id), cardStates };
   });
 
 function withRoleTarget(board: Board, role: string, target: RoleOverride | null): Board {

@@ -6,10 +6,12 @@ import * as Schema from "effect/Schema";
 import { useContext, useState } from "react";
 
 import { CreateBoard } from "../board/CreateBoard";
+import { recordNewCall, recorderAtom } from "../calls/callAtoms";
 import { environmentProjects, projectEnvironment } from "../state/projects";
 import { BoardList } from "./BoardList";
 import { ProjectHeader } from "./ProjectHeader";
 import { PillRow } from "./PillRow";
+import { RecordProjectCallRow } from "./RecordProjectCallRow";
 import { SidebarRow } from "./SidebarRow";
 
 const COLLAPSED_KEY = "board:sidebar:collapsed-projects";
@@ -30,6 +32,8 @@ export function ProjectList() {
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [showHidden, setShowHidden] = useState(false);
   const [creatingFor, setCreatingFor] = useState<string | null>(null);
+  const [recordFailure, setRecordFailure] = useState<{ key: string; text: string } | null>(null);
+  const recorder = useAtomValue(recorderAtom);
 
   const toggle = (id: string) => {
     const next = new Set(collapsed);
@@ -69,6 +73,17 @@ export function ProjectList() {
                 if (!open) toggle(key);
               }}
             />
+            {menuFor === key && recorder !== null && (
+              <RecordProjectCallRow
+                projectId={project.id}
+                onClick={() => {
+                  setMenuFor(null);
+                  void recordNewCall(registry, project, null, (failure) =>
+                    setRecordFailure(failure === null ? null : { key, text: failure }),
+                  );
+                }}
+              />
+            )}
             {menuFor === key && (
               <SidebarRow
                 depth={1}
@@ -76,6 +91,11 @@ export function ProjectList() {
                 title="Hide project"
                 onClick={() => setArchived(project, true)}
               />
+            )}
+            {recordFailure?.key === key && (
+              <p role="alert" className="px-2 py-1 text-[11px] break-words text-red-400">
+                {recordFailure.text}
+              </p>
             )}
             {open && (
               <>

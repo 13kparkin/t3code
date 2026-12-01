@@ -10,7 +10,7 @@ export const BOARD_FILE = "board.json";
 /** Orchestrators run at most this many builders until a board says otherwise. */
 export const DEFAULT_BUILDER_CAP = 2;
 
-const Text = Schema.String.check(Schema.isNonEmpty());
+export const Text = Schema.String.check(Schema.isNonEmpty());
 
 const Doc = Schema.Struct({ name: Text, sentAt: Text });
 export type Doc = typeof Doc.Type;
@@ -28,13 +28,13 @@ export type FreeAgent = typeof FreeAgent.Type;
 export const CallApp = Schema.Literals(["zoom", "teams", "chrome", "edge"]);
 export type CallApp = typeof CallApp.Type;
 
-const Instant = Text.check(
+export const Instant = Text.check(
   Schema.makeFilter((text) => !Number.isNaN(Date.parse(text)), {
     message: "must be a date and time",
   }),
 );
 
-const CallEvent = Schema.Struct({
+export const CallEvent = Schema.Struct({
   id: Text,
   title: Text.check(Schema.isMaxLength(80)),
   /** ISO 8601 with an offset. */
@@ -129,10 +129,12 @@ export function parseDocs(
   }));
 }
 
-/** The board with one card's state set; null puts the card back on the canvas. */
-export function withCardState(board: Board, key: string, state: CardState | null): Board {
-  const { [key]: _replaced, ...others } = board.cardStates ?? {};
-  return { ...board, cardStates: state === null ? others : { ...others, [key]: state } };
+/** The store with one card's state set; null puts the card back on the canvas. */
+export function withCardState<
+  S extends { readonly cardStates?: Readonly<Record<string, CardState>> },
+>(store: S, key: string, state: CardState | null): S {
+  const { [key]: _replaced, ...others } = store.cardStates ?? {};
+  return { ...store, cardStates: state === null ? others : { ...others, [key]: state } };
 }
 
 export function serializeBoard(board: Board): string {
