@@ -95,25 +95,40 @@ export function notePathOf(boardDir: string, absolutePath: string): string | nul
 }
 
 /**
- * The canvas notes to draw: the AI's notes the user has not hidden, then one note for each file the
- * user pinned, whose open box on this machine is the pin. `hidden` lists the AI's hidden notes for
+ * The files the user pinned, whose open box on this machine is the pin, joined by NUL, which no note
+ * path holds. A string, so a drag of any other box leaves the canvas notes as they were.
+ */
+export function pinnedPaths(saved: Readonly<Record<string, SavedBox>>): string {
+  const prefix = noteBoxKey(USER_NOTE);
+  return Object.entries(saved)
+    .flatMap(([key, box]) => {
+      const path = key.startsWith(prefix) ? key.slice(prefix.length) : "";
+      return box.open === true && isNotePath(path) ? [path] : [];
+    })
+    .join("\0");
+}
+
+/**
+ * The canvas notes to draw: the AI's notes the user has not hidden, then one note for each pinned
+ * file. `hidden` lists the AI's hidden notes for
  * the Archived section, by title.
  */
 export function canvasNotes(
   additions: ReadonlyArray<Addition>,
-  saved: Readonly<Record<string, SavedBox>>,
+  pins: string,
   states: Readonly<Record<string, CardState>>,
 ) {
   const isHidden = (item: Addition): item is CanvasAddition =>
     item.place === "canvas" && states[additionLaneId(item.id)] === "archived";
-  const prefix = noteBoxKey(USER_NOTE);
-  const pinned = Object.entries(saved).flatMap(([key, box]): CanvasAddition[] => {
-    const path = key.startsWith(prefix) ? key.slice(prefix.length) : "";
-    if (box.open !== true || !isNotePath(path)) return [];
+  const pinned = (pins === "" ? [] : pins.split("\0")).map((path): CanvasAddition => {
     const title = path.slice(path.lastIndexOf("/") + 1);
-    return [
-      { id: userNoteId(path), place: "canvas", title, asOf: "", blocks: [{ type: "file", path }] },
-    ];
+    return {
+      id: userNoteId(path),
+      place: "canvas",
+      title,
+      asOf: "",
+      blocks: [{ type: "file", path }],
+    };
   });
   return {
     shown: [...additions.filter((item) => !isHidden(item)), ...pinned],

@@ -30,6 +30,7 @@ import {
   draggedNotes,
   canvasNotes,
   notePathOf,
+  pinnedPaths,
   placedNote,
 } from "./layout";
 import { isWorking, ticketStatus } from "./ticketStatus";
@@ -390,12 +391,12 @@ describe("file notes", () => {
   it("Given saved boxes and a hidden AI note, when the canvas notes are picked, then open pins with good paths show and the hidden note is listed by title", () => {
     const notes = canvasNotes(
       [doc("shown"), doc("gone")],
-      {
+      pinnedPaths({
         "note:md:artifacts/a.md": { x: 0, y: 0, open: true },
         "note:md:artifacts/b.md": { x: 0, y: 0, open: false },
         "note:md:../c.md": { x: 0, y: 0, open: true },
         "note:shown": { x: 5, y: 5, from: "" },
-      },
+      }),
       { "add:gone": "archived", "add:shown": "done" },
     );
     expect([notes.shown.map((item) => [item.id, item.blocks]), notes.hidden]).toEqual([

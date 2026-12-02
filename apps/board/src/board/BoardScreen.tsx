@@ -55,6 +55,7 @@ import {
   LANE_GAP,
   layoutBoard,
   ORCHESTRATOR_BOX,
+  pinnedPaths,
   withCards,
 } from "./layout";
 import { OrchestratorCard } from "./OrchestratorCard";
@@ -108,9 +109,10 @@ export function BoardScreen({
   } = useBoardView(project, listed);
   const cardStates = board.cardStates ?? NO_STATES;
   const savedBoxes = useAtomValue(fileBoxesAtom)[board.id] ?? NO_BOXES;
+  const pins = pinnedPaths(savedBoxes);
   const notes = useMemo(
-    () => canvasNotes(allAdditions, savedBoxes, cardStates),
-    [allAdditions, savedBoxes, cardStates],
+    () => canvasNotes(allAdditions, pins, cardStates),
+    [allAdditions, pins, cardStates],
   );
   const additions = notes.shown;
   const freeAgents = board.freeAgents ?? NO_FREE;
