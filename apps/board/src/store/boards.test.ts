@@ -63,7 +63,7 @@ describe("boards in a project", () => {
     expect(store.get(".agentboard/claude-connector/smoke.md")).toBe("");
   });
 
-  it("Given role copies in each state, when the boards are listed, then a stale unchanged copy is refreshed, an edited copy is kept, a missing copy is written, and a second listing writes nothing", async () => {
+  it("Given role copies in each state, when the boards are listed, then a stale unchanged copy and an emptied copy are refreshed, an edited copy is kept, a missing copy is written, and a second listing writes nothing", async () => {
     const { files, store } = fakeFiles();
     const created = await createBoard(files, CWD, input("Claude connector"));
     const roles = `.agentboard/${created.folder}/roles`;
@@ -75,11 +75,15 @@ describe("boards in a project", () => {
     const oldTask = "old task role";
     store.set(`${roles}/task.md`, oldTask);
     manifest["task.md"] = await sha256(oldTask);
+    delete manifest["call-router.md"];
     store.set(`${roles}/.app-written.json`, JSON.stringify(manifest));
     store.set(`${roles}/reviewer.md`, "my reviewer edits");
     store.delete(`${roles}/scout.md`);
+    store.set(`${roles}/call-router.md`, "");
+    store.set(`${roles}/${REGISTRY_FILE}`, "");
     await listBoards(files, CWD, true);
     expect(store.get(`${roles}/task.md`)).toBe(roleFiles.get("task.md"));
+    expect(store.get(`${roles}/call-router.md`)).toBe(roleFiles.get("call-router.md"));
     expect(store.get(`${roles}/reviewer.md`)).toBe("my reviewer edits");
     expect(store.get(`${roles}/scout.md`)).toBe(roleFiles.get("scout.md"));
 

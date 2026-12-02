@@ -110,9 +110,9 @@ const refreshing = new Map<string, Promise<void>>();
 
 /**
  * Writes the app's role files into the board, replacing a copy only when it still matches the
- * hash the app recorded when it last wrote it. A copy the user edited, or one with no record, is
- * kept. A second call for the same board joins the running one, because the engine fails a read
- * that races a write creating the same file.
+ * hash the app recorded when it last wrote it, or is empty. A non-empty copy the user edited, or
+ * one with no record, is kept. A second call for the same board joins the running one, because
+ * the engine fails a read that races a write creating the same file.
  */
 export function refreshRoles(files: ProjectFiles, cwd: string, folder: string): Promise<void> {
   const key = `${cwd}/${BOARDS_DIR}/${folder}`;
@@ -137,7 +137,8 @@ async function writeRoles(files: ProjectFiles, cwd: string, folder: string) {
     const current = await files.read(cwd, path);
     const appHash = await sha256(text);
     if (current !== text) {
-      if (current !== null && (await sha256(current)) !== written[file]) {
+      // An empty copy is a write the disk lost, not an edit, with or without a record of it.
+      if (current && (await sha256(current)) !== written[file]) {
         continue;
       }
       await files.write(cwd, path, text);
