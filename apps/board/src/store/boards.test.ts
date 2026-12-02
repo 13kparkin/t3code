@@ -75,6 +75,7 @@ describe("boards in a project", () => {
     const oldTask = "old task role";
     store.set(`${roles}/task.md`, oldTask);
     manifest["task.md"] = await sha256(oldTask);
+    delete manifest["call-router.md"];
     store.set(`${roles}/.app-written.json`, JSON.stringify(manifest));
     store.set(`${roles}/reviewer.md`, "my reviewer edits");
     store.delete(`${roles}/scout.md`);
