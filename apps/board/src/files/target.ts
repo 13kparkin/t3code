@@ -13,24 +13,43 @@ export interface FilesRoot {
   readonly base: string | null;
 }
 
+export interface TicketWorktree {
+  readonly path: string;
+  /** Read from git or a builder's thread, because the ticket records no `worktreePath`. */
+  readonly found: boolean;
+}
+
+export const recordedWorktree = (ticket: {
+  readonly worktreePath?: string | null;
+}): TicketWorktree | null => {
+  const path = trimSlashes(ticket.worktreePath ?? "");
+  return path === "" ? null : { path, found: false };
+};
+
+export const worktreeTitle = (ticketKey: string, { found }: TicketWorktree) =>
+  `${ticketKey} worktree${found ? " (found, not recorded)" : ""}`;
+
 /** The roots of a board, the project first and then each ticket worktree once. */
-export function boardRoots(
-  project: { readonly title: string; readonly workspaceRoot: string },
-  tickets: ReadonlyArray<{
+export function boardRoots<
+  T extends {
     readonly key: string;
     readonly worktreePath?: string | null;
     readonly base?: string | null;
-  }>,
+  },
+>(
+  project: { readonly title: string; readonly workspaceRoot: string },
+  tickets: ReadonlyArray<T>,
+  worktreeOf: (ticket: T) => TicketWorktree | null | undefined = recordedWorktree,
 ): ReadonlyArray<FilesRoot> {
   const roots: FilesRoot[] = [
     { cwd: trimSlashes(project.workspaceRoot), label: project.title, ticketKey: null, base: null },
   ];
   for (const ticket of tickets) {
-    const cwd = trimSlashes(ticket.worktreePath ?? "");
-    if (cwd !== "") {
+    const worktree = worktreeOf(ticket);
+    if (worktree != null) {
       roots.push({
-        cwd,
-        label: `${ticket.key} worktree`,
+        cwd: worktree.path,
+        label: worktreeTitle(ticket.key, worktree),
         ticketKey: ticket.key,
         base: ticket.base ?? null,
       });
