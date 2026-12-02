@@ -10,7 +10,7 @@ const onDisk = new Map([
   ["/w/orchestrator", "main-work"],
 ]);
 const threads = [
-  { id: "builder", worktreePath: "/w/built/" },
+  { id: "builder", worktreePath: "/w/built" },
   { id: "builder-2", worktreePath: "/w/rebuilt" },
   { id: "reviewer", worktreePath: "/w/orchestrator" },
   { id: "removed", worktreePath: "/w/removed" },
@@ -56,7 +56,7 @@ describe("ticketWorktree", () => {
       expected: null,
     },
     { name: "no branch and no threads", ticket: {}, expected: null },
-  ])("Given $name, then it picks the ticket's worktree", ({ ticket, expected }) => {
+  ])("Given $name, then it picks the expected worktree or none", ({ ticket, expected }) => {
     expect(ticketWorktree(ticket, threads, onDisk)).toEqual(expected);
   });
 

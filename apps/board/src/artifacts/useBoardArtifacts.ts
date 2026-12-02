@@ -9,6 +9,7 @@ import type { BoardModel } from "../state/boardModel";
 import { openFile } from "../state/filesView";
 import type { Artifact } from "../store/artifacts";
 import type { ValidBoard } from "../store/boardFiles";
+import { useTicketWorktree } from "../worktrees/useTicketWorktree";
 import type { ArtifactsValue } from "./ArtifactsContext";
 
 /** A board's artifacts. Opening one opens its file as a tab in the main view. */
@@ -19,6 +20,7 @@ export function useBoardArtifacts(
 ): ArtifactsValue {
   const registry = useContext(RegistryContext);
   const { board } = listed;
+  const worktreeOf = useTicketWorktree(project);
   const tickets = useMemo(
     () => Object.values(model.lanes).flatMap((lane) => lane.map((view) => view.ticket)),
     [model],
@@ -38,9 +40,9 @@ export function useBoardArtifacts(
       environmentId: project.environmentId,
       // The engine serves an absolute path whichever thread names it, and a board has a thread of its own to name.
       mediaThreadId: board.orchestratorThreadId ?? board.id,
-      roots: boardRoots(project, tickets),
+      roots: boardRoots(project, tickets, worktreeOf),
     }),
-    [project, board.id, board.orchestratorThreadId, tickets],
+    [project, board.id, board.orchestratorThreadId, tickets, worktreeOf],
   );
   const open = useCallback(
     (artifact: Pick<Artifact, "absolutePath">) => {

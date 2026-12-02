@@ -39,7 +39,7 @@ export function boardRoots<
 >(
   project: { readonly title: string; readonly workspaceRoot: string },
   tickets: ReadonlyArray<T>,
-  worktreeOf: (ticket: T) => TicketWorktree | null | undefined = recordedWorktree,
+  worktreeOf: (ticket: T) => TicketWorktree | null | undefined,
 ): ReadonlyArray<FilesRoot> {
   const roots: FilesRoot[] = [
     { cwd: trimSlashes(project.workspaceRoot), label: project.title, ticketKey: null, base: null },
