@@ -76,7 +76,7 @@ describe("additions.json", () => {
       {
         ids: ["a", "c"],
         problems: [
-          'additions.json "b" blocks.0 Expected { readonly "type": "text", ... } | { readonly "type": "stat", ... } | { readonly "type": "list", ... } | { readonly "type": "table", ... } | { readonly "type": "link", ... }',
+          'additions.json "b" blocks.0 Expected { readonly "type": "text", ... } | { readonly "type": "stat", ... } | { readonly "type": "list", ... } | { readonly "type": "table", ... } | { readonly "type": "link", ... } | { readonly "type": "file", ... }',
         ],
       },
     ],
@@ -357,5 +357,43 @@ describe("resolveBlock", () => {
         ]),
       ).items ?? [];
     expect(entry === undefined ? null : lineText(entry, tickets)).toBe("1");
+  });
+});
+
+describe("file notes", () => {
+  const file = (path: string) => ({ type: "file", path });
+
+  it("Given a canvas item whose one block is a file under the board folder, when it is parsed, then it keeps the item", () => {
+    expect(parsed(json([canvas("design", [file("artifacts/T-1/design.md")])]))).toEqual({
+      ids: ["design"],
+      problems: [],
+    });
+  });
+
+  it.each([
+    "/etc/x.md",
+    "~/x.md",
+    "../x.md",
+    "a/../../x.md",
+    "a\\..\\x.md",
+    "C:x.md",
+    "C:/x.md",
+    "a//x.md",
+    "x.txt",
+  ])("Given the path %s, when it is parsed, then the item is skipped and named", (path) => {
+    expect(parsed(json([canvas("a", [file(path)])]))).toEqual({
+      ids: [],
+      problems: [expect.stringMatching(/^additions\.json "a" blocks\.0\.path .*board folder/)],
+    });
+  });
+
+  it("Given a file block in a ticket item or beside another block, when it is parsed, then each item is skipped", () => {
+    const result = parsed(
+      json([
+        item("a", "ticket", { ticket: "T-1", blocks: [file("a.md")] }),
+        canvas("b", [file("b.md"), text()]),
+      ]),
+    );
+    expect([result.ids, result.problems.length]).toEqual([[], 2]);
   });
 });

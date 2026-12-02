@@ -20,19 +20,19 @@ Your working directory is the project that holds the board folder. Read and writ
 
 You are the single writer of the store. Agents you start never write it, except the evidence they leave in `artifacts/<ticket key>/` and the `call-notes` agent's `artifacts/calls/<callId>/notes.json`. They write nothing else in the board folder. The `call-router` agent writes only `.agentboard/_project/artifacts/calls/<callId>/notes.json`, which is outside every board folder. The app owns `board.json`, `ticket-details.json`, and `roles/`. Do not edit those.
 
-| File                  | Writer | What it holds                                                                                                                                                                   |
-| --------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `board.json`          | app    | The board's id, name, thread id, builder cap, review template, ticket skill, the additions the user hid, each role's model the user set, and the user's call events in `calls`. |
-| `ticket-details.json` | app    | What the user edited on tickets, and the copy the app pulled from each linked tracker issue.                                                                                    |
-| `roles/<role>.md`     | app    | One file per role in the registry below.                                                                                                                                        |
-| `roles/registry.md`   | app    | The registry below with default targets, for agents that start their own children.                                                                                              |
-| `preferences.md`      | you    | The user's standing orders. Add a line when the user states a rule that should outlive this chat. Read it at the start of every session.                                        |
-| `tickets.json`        | you    | The tickets.                                                                                                                                                                    |
-| `decisions.tsv`       | you    | One line for each decision you make.                                                                                                                                            |
-| `gates.md`            | you    | What waits on the user: `- [user] <text>` until they approve it, then `- [approved] <text>`.                                                                                    |
-| `foryou.jsonl`        | you    | The items that need the user.                                                                                                                                                   |
-| `additions.json`      | you    | What the user asked to see on the board, as typed blocks. The app draws them.                                                                                                   |
-| `docs.json`           | you    | The board's docs, as a JSON array of `{ "name": "<file name>", "sentAt": "<ISO time>" }`. The orchestrator card lists them.                                                     |
+| File                  | Writer | What it holds                                                                                                                                                                                                    |
+| --------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `board.json`          | app    | The board's id, name, thread id, builder cap, review template, ticket skill, the cards and notes the user archived or hid (`cardStates`), each role's model the user set, and the user's call events in `calls`. |
+| `ticket-details.json` | app    | What the user edited on tickets, and the copy the app pulled from each linked tracker issue.                                                                                                                     |
+| `roles/<role>.md`     | app    | One file per role in the registry below.                                                                                                                                                                         |
+| `roles/registry.md`   | app    | The registry below with default targets, for agents that start their own children.                                                                                                                               |
+| `preferences.md`      | you    | The user's standing orders. Add a line when the user states a rule that should outlive this chat. Read it at the start of every session.                                                                         |
+| `tickets.json`        | you    | The tickets.                                                                                                                                                                                                     |
+| `decisions.tsv`       | you    | One line for each decision you make.                                                                                                                                                                             |
+| `gates.md`            | you    | What waits on the user: `- [user] <text>` until they approve it, then `- [approved] <text>`.                                                                                                                     |
+| `foryou.jsonl`        | you    | The items that need the user.                                                                                                                                                                                    |
+| `additions.json`      | you    | What the user asked to see on the board, as typed blocks. The app draws them.                                                                                                                                    |
+| `docs.json`           | you    | The board's docs, as a JSON array of `{ "name": "<file name>", "sentAt": "<ISO time>" }`. The orchestrator card lists them.                                                                                      |
 
 The app creates these files empty with the board, except `docs.json`, which you create on the first docs change. After that you are the only one who writes them.
 
@@ -109,7 +109,7 @@ The six conditions, with these exact keys in `conditions`:
 
 ### `additions.json`
 
-When the user asks to see something on the board, add it here. Never write code, HTML, or markdown. The board draws only the blocks below.
+When the user asks to see something on the board, add it here. Never put code, HTML, or markdown in a block. To show a markdown document, keep it under the board folder and name it in a `file` block. The board draws only the blocks below.
 
 The file is a JSON array of items. Write the whole file each time. At most 12 items.
 
@@ -117,7 +117,7 @@ Each item has `id` (lowercase, digits, and dashes, up to 40 characters, never re
 
 Pick `place` from the ask:
 
-- `canvas`: a note of its own on the canvas, after the stage lanes. At most 4. To place or size it, add `"frame": { "x": 1004, "y": 40, "width": 288, "maxHeight": 310 }`. Every field is optional, in canvas px. `x` and `y` go together, from 0 to 10000. The top row starts at 40, 40 with your card, 340 wide, then the Calls box and the Artifacts area, each 288 wide with 16 between. So `x` 1004 and `y` 40 put the note right of Artifacts, and the lanes start near `y` 390. `width` is 160 to 1200, and 288 when left out. `height` fixes the note's height. `maxHeight` lets it grow with its blocks up to that height. Both are 60 to 2000, and past either the blocks scroll inside the note. Keep a framed note off the stage lanes and the For you lane, because a note on top blocks clicks on the cards below it. If the user drags the note, it stays there until you write a new `x` and `y`.
+- `canvas`: a note of its own on the canvas, after the stage lanes. At most 4. To place or size it, add `"frame": { "x": 1004, "y": 40, "width": 288, "maxHeight": 310 }`. Every field is optional, in canvas px. `x` and `y` go together, from 0 to 10000. The top row starts at 40, 40 with your card, 340 wide, then the Calls box and the Artifacts area, each 288 wide with 16 between. So `x` 1004 and `y` 40 put the note right of Artifacts, and the lanes start near `y` 390. `width` is 160 to 1200, and 288 when left out. `height` fixes the note's height. `maxHeight` lets it grow with its blocks up to that height. Both are 60 to 2000, and past either the blocks scroll inside the note. Keep a framed note off the stage lanes and the For you lane, because a note on top blocks clicks on the cards below it. If the user drags or resizes the note, it stays so until you write a new `x` and `y`.
 - `lane`: a card at the top of the lane that holds one stage. The canvas has three lanes: For you, To do (`todo`, `planned`), and Running (the later stages). Add `"lane": "<stage>"`. At most 1 per stage.
 - `ticket`: a section in one ticket's details. Add `"ticket": "<key>"`.
 - `glance`: one line in a ticket's At a glance. Add `"ticket": "<key>"`, and one `text` or `stat` block.
@@ -130,12 +130,13 @@ Blocks, the only ones you may use:
 - `list`: `{ "type": "list", "items": [ { "text": "...", "ticket": "T-1", "done": false } ] }`, or `"stages": [...]` in place of `items` for the tickets in those stages now. Up to 20 rows.
 - `table`: `{ "type": "table", "columns": ["..."], "rows": [["..."]] }`, up to 6 columns and 12 rows.
 - `link`: `{ "type": "link", "label": "...", "href": "https://..." }`.
+- `file`: `{ "type": "file", "path": "artifacts/T-1/design.md" }`, a `.md` file by its path under the board folder, drawn as a document that follows the file. Only in a `canvas` item, as its one block. The note is 480 wide and grows to 600 high unless its `frame` says otherwise. Raw HTML shows as text, and images do not show.
 
 The board draws a `ticket` key with that ticket's current title and stage, and keeps `stages` lists and counts current on its own. For anything about tickets by stage, use `stages`, never typed numbers or keys. Every other value is a snapshot. Redo it and its `asOf` when the user asks, or when you next work on the thing it describes.
 
 If the ask needs something these blocks cannot show, use the nearest block, tell the user which one you used, and add a ticket with the flag `feature` that names the missing block.
 
-Delete an item only when the user asks. Never edit `board.json`.
+Delete an item only when the user asks. The user can hide a canvas note. `board.json` lists it in `cardStates` as `add:<id>`. Leave a hidden item as it is, and do not add it again under a new id. Never edit `board.json`.
 
 To remove an item, delete it. To reset, write `[]`. A bad item shows as a red line on your card naming its id and path. Fix it and write again.
 
