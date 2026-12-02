@@ -8,6 +8,7 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { engineBridge } from "../connection/bridge";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { failureText } from "../settings/failureText";
+import { engineEnvironmentIdAtom, environmentSnapshotAtom } from "../state/projects";
 import { type GitWorktree, parseWorktreeList, worktreesOnDisk } from "./gitWorktrees";
 import { setupLine } from "./worktreeSetup";
 
@@ -33,13 +34,26 @@ export async function deleteWorktree(
   return result._tag === "Failure" ? failureText(result) : null;
 }
 
-/** A project's `git worktree list`, read through the desktop shell. Undefined while it loads, null without a shell. */
+/** Changes when a thread takes a worktree or moves to another branch, which can change git's list. */
+const threadCheckoutsAtom = Atom.make((get) => {
+  const environmentId = get(engineEnvironmentIdAtom);
+  const threads =
+    environmentId === null ? undefined : get(environmentSnapshotAtom(environmentId))?.threads;
+  const checkouts = threads?.flatMap((thread) =>
+    thread.worktreePath === null ? [] : [`${thread.worktreePath}\0${thread.branch}`],
+  );
+  return [...new Set(checkouts)].toSorted().join("\n");
+});
+
+/** A project's `git worktree list`, read through the desktop shell. Undefined until first read, null without a shell. */
 const gitWorktreesAtom = Atom.family((projectRoot: string) =>
   Atom.make((get): ReadonlyArray<GitWorktree> | null | undefined => {
+    get(threadCheckoutsAtom);
     void engineBridge
       .listGitWorktrees(projectRoot)
       .then((stdout) => get.setSelf(stdout === null ? null : parseWorktreeList(stdout)));
-    return undefined;
+    // The last list stays on screen while git is read again.
+    return Option.getOrUndefined(get.self<ReadonlyArray<GitWorktree> | null>());
   }).pipe(Atom.withLabel(`git-worktrees:${projectRoot}`)),
 );
 

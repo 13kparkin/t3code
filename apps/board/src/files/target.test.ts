@@ -3,16 +3,27 @@ import { describe, expect, it } from "vite-plus/test";
 import { boardRoots, explorerRoot, locate } from "./target";
 
 const project = { title: "demo", workspaceRoot: "/work/demo/" };
-const roots = boardRoots(project, [
-  { key: "T-1", worktreePath: "/work/trees/t-1", base: "origin/main" },
-  { key: "T-2", worktreePath: null },
-]);
+const roots = boardRoots(
+  project,
+  [
+    { key: "T-1", worktreePath: "/work/trees/t-1", base: "origin/main" },
+    { key: "T-2", worktreePath: null },
+    { key: "T-3" },
+  ],
+  (ticket) => (ticket.key === "T-3" ? "/work/trees/t-3" : ticket.worktreePath),
+);
 
 describe("boardRoots", () => {
   it("Given tickets, when the roots are built, then the project comes first and each worktree follows", () => {
     expect(roots).toEqual([
       { cwd: "/work/demo", label: "demo", ticketKey: null, base: null },
       { cwd: "/work/trees/t-1", label: "T-1 worktree", ticketKey: "T-1", base: "origin/main" },
+      {
+        cwd: "/work/trees/t-3",
+        label: "T-3 worktree (found, not recorded)",
+        ticketKey: "T-3",
+        base: null,
+      },
     ]);
   });
 });

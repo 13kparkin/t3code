@@ -13,24 +13,33 @@ export interface FilesRoot {
   readonly base: string | null;
 }
 
+/** A worktree the ticket does not record was found for it, and says so. */
+export const worktreeTitle = (ticket: {
+  readonly key: string;
+  readonly worktreePath?: string | null;
+}) => `${ticket.key} worktree${ticket.worktreePath ? "" : " (found, not recorded)"}`;
+
 /** The roots of a board, the project first and then each ticket worktree once. */
-export function boardRoots(
-  project: { readonly title: string; readonly workspaceRoot: string },
-  tickets: ReadonlyArray<{
+export function boardRoots<
+  T extends {
     readonly key: string;
     readonly worktreePath?: string | null;
     readonly base?: string | null;
-  }>,
+  },
+>(
+  project: { readonly title: string; readonly workspaceRoot: string },
+  tickets: ReadonlyArray<T>,
+  worktreeOf: (ticket: T) => string | null | undefined,
 ): ReadonlyArray<FilesRoot> {
   const roots: FilesRoot[] = [
     { cwd: trimSlashes(project.workspaceRoot), label: project.title, ticketKey: null, base: null },
   ];
   for (const ticket of tickets) {
-    const cwd = trimSlashes(ticket.worktreePath ?? "");
-    if (cwd !== "") {
+    const cwd = worktreeOf(ticket);
+    if (cwd != null) {
       roots.push({
         cwd,
-        label: `${ticket.key} worktree`,
+        label: worktreeTitle(ticket),
         ticketKey: ticket.key,
         base: ticket.base ?? null,
       });
