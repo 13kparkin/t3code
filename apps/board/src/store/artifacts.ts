@@ -1,3 +1,4 @@
+import { isNotePath } from "../domain/additions";
 import { type ArtifactRef, classifyArtifact } from "../domain/artifact";
 import { BOARDS_DIR } from "../domain/board";
 import type { ProjectFiles } from "./boardFiles";
@@ -15,12 +16,60 @@ export type ArtifactContents =
       readonly byteLength: number;
       /** The engine cut the text at its read limit, so `byteLength` is more than `contents` holds. */
       readonly truncated: boolean;
+      /** The path is a symlink that leads outside `cwd`, which the engine reads but marks read-only. */
+      readonly outsideRoot: boolean;
     }
   | { readonly kind: "binary" }
   | { readonly kind: "missing" };
 
-/** The file read the viewer goes through, which takes an absolute path. */
-export type ReadArtifact = (cwd: string, absolutePath: string) => Promise<ArtifactContents>;
+/** The file read the viewer goes through, which takes a path relative to `cwd`, or an absolute one. */
+export type ReadArtifact = (cwd: string, path: string) => Promise<ArtifactContents>;
+
+/** A `projects.readFile` result as the viewer takes it. The engine marks a symlink out of `cwd` read-only. */
+export const contentsOf = (file: {
+  readonly exists?: boolean | undefined;
+  readonly contents: string;
+  readonly byteLength: number;
+  readonly truncated: boolean;
+  readonly readOnly?: boolean | undefined;
+}): ArtifactContents =>
+  file.exists === false
+    ? { kind: "missing" }
+    : {
+        kind: "text",
+        contents: file.contents,
+        byteLength: file.byteLength,
+        truncated: file.truncated,
+        outsideRoot: file.readOnly === true,
+      };
+
+/** A file note draws at most this many characters, which bounds its first parse. */
+export const NOTE_CHARS = 100_000;
+
+export type NoteContents =
+  | { readonly kind: "loading" }
+  | { readonly kind: "text"; readonly text: string; readonly cut: boolean }
+  | { readonly kind: "missing" }
+  | { readonly kind: "refused" }
+  | { readonly kind: "unreadable"; readonly reason: string };
+
+/** A file note's body, read by its path under the board folder. A path that could leave the folder is never read. */
+export async function readNote(
+  read: ReadArtifact,
+  boardDir: string,
+  path: string,
+): Promise<NoteContents> {
+  if (!isNotePath(path)) return { kind: "refused" };
+  const contents = await read(boardDir, path);
+  if (contents.kind === "missing") return { kind: "missing" };
+  if (contents.kind === "binary") return { kind: "unreadable", reason: "Not a text file." };
+  if (contents.outsideRoot) return { kind: "refused" };
+  return {
+    kind: "text",
+    text: contents.contents.slice(0, NOTE_CHARS),
+    cut: contents.truncated || contents.contents.length > NOTE_CHARS,
+  };
+}
 
 /** The store folders that hold artifacts, which keeps the listing out of `roles/` and the like. */
 const ARTIFACT_FOLDERS: ReadonlyArray<string> = ["artifacts", "review", "inbox"];

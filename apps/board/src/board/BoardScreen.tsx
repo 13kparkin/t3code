@@ -48,12 +48,14 @@ import { ForYouPage } from "./ForYouPage";
 import { Lanes } from "./Lanes";
 import {
   besideLanes,
+  canvasNotes,
   draggedNotes,
   forYouHeight,
   hiddenFilters,
   LANE_GAP,
   layoutBoard,
   ORCHESTRATOR_BOX,
+  pinnedPaths,
   withCards,
 } from "./layout";
 import { OrchestratorCard } from "./OrchestratorCard";
@@ -101,11 +103,18 @@ export function BoardScreen({
     issue,
     stats,
     decisions,
-    additions,
+    additions: allAdditions,
     overlay,
     docs,
   } = useBoardView(project, listed);
   const cardStates = board.cardStates ?? NO_STATES;
+  const savedBoxes = useAtomValue(fileBoxesAtom)[board.id] ?? NO_BOXES;
+  const pins = pinnedPaths(savedBoxes);
+  const notes = useMemo(
+    () => canvasNotes(allAdditions, pins, cardStates),
+    [allAdditions, pins, cardStates],
+  );
+  const additions = notes.shown;
   const freeAgents = board.freeAgents ?? NO_FREE;
   const projectCalls = useBoardCalls(project.id, listed);
   const { calls, callStates, folderOf } = projectCalls;
@@ -205,8 +214,8 @@ export function BoardScreen({
     });
   };
   const archived = useMemo(
-    () => [...cards.archived, ...archivedBesideLanes(calls, callStates)],
-    [cards.archived, calls, callStates],
+    () => [...cards.archived, ...archivedBesideLanes(calls, callStates), ...notes.hidden],
+    [cards.archived, calls, callStates, notes.hidden],
   );
   useAtomValue(issuePullAtom(`${project.id}/${listed.folder}`));
   const order = useAtomValue(frameOrderAtom)[board.id] ?? NO_ORDER;
@@ -215,7 +224,6 @@ export function BoardScreen({
   const flips = useAtomValue(filterFlipsAtom(board.id));
   const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
   const agentRows = useMemo(() => agentRowCounts(cards), [cards]);
-  const savedBoxes = useAtomValue(fileBoxesAtom)[board.id] ?? NO_BOXES;
   const layout = useMemo(() => {
     const laid = layoutBoard(
       model,

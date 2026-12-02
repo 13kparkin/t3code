@@ -64,8 +64,23 @@ const LinkBlock = Schema.Struct({
   ),
 });
 
+/** A `.md` path under the board folder. The engine reads `/…` and `~/…` anywhere on the host, so both are refused. */
+export const isNotePath = (path: string) =>
+  path.length <= 300 &&
+  !path.startsWith("~") &&
+  !/[\\:\0]/.test(path) &&
+  path.split("/").every((part) => part !== "" && part !== "." && part !== "..") &&
+  /\.md$/i.test(path);
+
+const FileBlock = Schema.Struct({
+  type: Schema.Literal("file"),
+  path: Str(300).check(
+    Schema.makeFilter(isNotePath, { message: "must be a .md path inside the board folder" }),
+  ),
+});
+
 const LineBlock = Schema.Union([TextBlock, StatBlock]);
-const Block = Schema.Union([TextBlock, StatBlock, ListBlock, TableBlock, LinkBlock]);
+const Block = Schema.Union([TextBlock, StatBlock, ListBlock, TableBlock, LinkBlock, FileBlock]);
 export type Block = typeof Block.Type;
 
 const Base = {
@@ -78,16 +93,29 @@ const Base = {
   ),
   recipe: Schema.optionalKey(Str(300)),
 };
+const hasFile = (blocks: ReadonlyArray<Block>) => blocks.some((block) => block.type === "file");
 const Blocks = Schema.Array(Block).check(Schema.isMinLength(1), Schema.isMaxLength(8));
+const PlainBlocks = Blocks.check(
+  Schema.makeFilter((blocks) => !hasFile(blocks), {
+    message: "a file block goes only in a canvas item",
+  }),
+);
+const CanvasBlocks = Blocks.check(
+  Schema.makeFilter((blocks) => blocks.length === 1 || !hasFile(blocks), {
+    message: "a file block must be the note's only block",
+  }),
+);
+/** A canvas note's size bounds in canvas px. The board's resize keeps to them too. */
+export const NOTE_SIZE = { min: { width: 160, height: 60 }, max: { width: 1200, height: 2000 } };
 const Px = (minimum: number, maximum: number) =>
   Schema.Finite.check(Schema.isBetween({ minimum, maximum }));
 /** A canvas note's place and size in canvas px, each optional. Past its height or max height its blocks scroll. */
 const Frame = Schema.Struct({
   x: Schema.optionalKey(Px(0, 10000)),
   y: Schema.optionalKey(Px(0, 10000)),
-  width: Schema.optionalKey(Px(160, 1200)),
-  height: Schema.optionalKey(Px(60, 2000)),
-  maxHeight: Schema.optionalKey(Px(60, 2000)),
+  width: Schema.optionalKey(Px(NOTE_SIZE.min.width, NOTE_SIZE.max.width)),
+  height: Schema.optionalKey(Px(NOTE_SIZE.min.height, NOTE_SIZE.max.height)),
+  maxHeight: Schema.optionalKey(Px(NOTE_SIZE.min.height, NOTE_SIZE.max.height)),
 }).check(
   Schema.makeFilter((frame) => (frame.x === undefined) === (frame.y === undefined), {
     message: "needs both x and y, or neither",
@@ -101,15 +129,15 @@ const Addition = Schema.Union([
     ...Base,
     place: Schema.Literal("canvas"),
     frame: Schema.optionalKey(Frame),
-    blocks: Blocks,
+    blocks: CanvasBlocks,
   }),
   Schema.Struct({
     ...Base,
     place: Schema.Literal("lane"),
     lane: Schema.Literals(TICKET_STAGES.filter((stage) => stage !== "off_path")),
-    blocks: Blocks,
+    blocks: PlainBlocks,
   }),
-  Schema.Struct({ ...Base, place: Schema.Literal("ticket"), ticket: Str(40), blocks: Blocks }),
+  Schema.Struct({ ...Base, place: Schema.Literal("ticket"), ticket: Str(40), blocks: PlainBlocks }),
   Schema.Struct({ ...Base, place: Schema.Literal("glance"), ticket: Str(40), blocks: OneLine }),
   Schema.Struct({ ...Base, place: Schema.Literal("orchestrator"), blocks: OneLine }),
 ]);
@@ -185,7 +213,8 @@ export function parseAdditions(text: string): ParsedAdditions {
 }
 
 const isLive = (block: Block) =>
-  (block.type === "stat" || block.type === "list") && block.stages !== undefined;
+  block.type === "file" ||
+  ((block.type === "stat" || block.type === "list") && block.stages !== undefined);
 
 /** An item whose blocks are all live has no snapshot to date. */
 export const hasSnapshot = (item: Addition) => !item.blocks.every(isLive);
@@ -206,7 +235,8 @@ export type DrawnBlock =
       readonly columns: ReadonlyArray<string>;
       readonly rows: ReadonlyArray<ReadonlyArray<string>>;
     }
-  | { readonly type: "link"; readonly label: string; readonly href: string; readonly host: string };
+  | { readonly type: "link"; readonly label: string; readonly href: string; readonly host: string }
+  | { readonly type: "file"; readonly path: string };
 
 const ticketLine = (ticket: Ticket) =>
   `${ticket.key} ${ticket.title} (${STAGE_LABEL[ticket.stage]})`;

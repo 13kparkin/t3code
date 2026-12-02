@@ -3,7 +3,8 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { useCallback, useContext, useMemo } from "react";
 
 import { groupArtifacts } from "../domain/artifact";
-import { boardRoots, type FilesBoard, locate } from "../files/target";
+import { BOARDS_DIR } from "../domain/board";
+import { boardRoots, type FilesBoard, locate, trimSlashes } from "../files/target";
 import { boardArtifactsAtom, boardArtifactsKey, NO_ARTIFACTS } from "../state/artifacts";
 import type { BoardModel } from "../state/boardModel";
 import { openFile } from "../state/filesView";
@@ -51,5 +52,6 @@ export function useBoardArtifacts(
     },
     [registry, files.roots],
   );
-  return { files, all, loaded: listing !== null, groups, open };
+  const boardDir = `${trimSlashes(project.workspaceRoot)}/${BOARDS_DIR}/${listed.folder}`;
+  return { files, boardId: board.id, boardDir, all, loaded: listing !== null, groups, open };
 }

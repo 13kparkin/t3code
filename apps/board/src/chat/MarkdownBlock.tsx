@@ -17,6 +17,7 @@ import remarkMath from "remark-math";
 
 import { BlockContext } from "./blockContext";
 import { Details } from "./Details";
+import { FileAnchor } from "./FileAnchor";
 import { MarkdownAnchor } from "./MarkdownAnchor";
 import { MarkdownCode } from "./MarkdownCode";
 import { MarkdownPre } from "./MarkdownPre";
@@ -115,10 +116,41 @@ const components: Components = {
   code: MarkdownCode,
 };
 
+/**
+ * Text not from the user. `other` is text other people wrote, whose images must not load from the
+ * machine's own services. `file` is an agent's board file: it also shows raw HTML as text, and its
+ * web links open in the system browser, not the board's browser panel.
+ */
+export type Trust = "other" | "file";
+
 const UNTRUSTED_COMPONENTS: Components = {
   ...components,
   img: ({ alt }) => <span>{alt}</span>,
   source: () => null,
+};
+
+const FILE_COMPONENTS: Components = { ...UNTRUSTED_COMPONENTS, a: FileAnchor };
+
+interface MdNode {
+  type: string;
+  value?: string;
+  children?: MdNode[];
+}
+
+/** Turns every raw HTML node into its text, so no tag reaches `rehype-raw`. Comments are dropped. */
+const htmlAsText = () => (tree: MdNode) => {
+  const walk = (node: MdNode) => {
+    if (node.children === undefined) return;
+    node.children = node.children.flatMap((child): MdNode[] => {
+      if (child.type !== "html") {
+        walk(child);
+        return [child];
+      }
+      const value = (child.value ?? "").replace(/<!--[\s\S]*?(?:-->|$)/g, "");
+      return value.trim() === "" ? [] : [{ type: "text", value }];
+    });
+  };
+  walk(tree);
 };
 
 // A path the engine's machine holds, such as `C:\work\a.png`, reads as a scheme to the default
@@ -135,6 +167,11 @@ const REMARK_PLUGINS_WITH_MATH: NonNullable<Options["remarkPlugins"]> = [
   ...CHAT_MARKDOWN_REMARK_PLUGINS,
 ];
 const REHYPE_PLUGINS: NonNullable<Options["rehypePlugins"]> = [...CHAT_MARKDOWN_REHYPE_PLUGINS];
+
+const remarkPlugins = (text: string, trust: Trust | undefined) => {
+  const plugins = mayContainMath(text) ? REMARK_PLUGINS_WITH_MATH : REMARK_PLUGINS;
+  return trust === "file" ? [...plugins, htmlAsText] : plugins;
+};
 
 // A formula needs a closing `$` after another `$` on its line and not right after a space, so a
 // `$skill` mention and a price skip the math parser.
@@ -163,20 +200,22 @@ export const MarkdownBlock = memo(function MarkdownBlock({
   text,
   streaming,
   index,
-  untrusted = false,
+  trust,
 }: {
   text: string;
   streaming: boolean;
   index: number;
-  untrusted?: boolean;
+  trust?: Trust;
 }) {
   const value = useMemo(() => ({ text, streaming }), [text, streaming]);
   const body = (
     <BlockContext value={value}>
       <Markdown
-        remarkPlugins={mayContainMath(text) ? REMARK_PLUGINS_WITH_MATH : REMARK_PLUGINS}
+        remarkPlugins={remarkPlugins(text, trust)}
         rehypePlugins={REHYPE_PLUGINS}
-        components={untrusted ? UNTRUSTED_COMPONENTS : components}
+        components={
+          trust === "file" ? FILE_COMPONENTS : trust === "other" ? UNTRUSTED_COMPONENTS : components
+        }
         urlTransform={urlTransform}
       >
         {text}

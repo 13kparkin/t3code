@@ -1,6 +1,8 @@
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
+import { showBoard } from "../state/filesView";
 import { type FileBox, localStateField } from "../store/localState";
+import { noteBoxKey, userNoteId } from "./layout";
 
 const frameOrder = localStateField("frameOrder");
 /** The order the user dragged each lane's frames to, by board id then lane. The saved order replaces the empty one on launch. */
@@ -67,5 +69,30 @@ export function changeFileBox(
   return fileBoxes.change(registry, (all) => ({
     ...all,
     [boardId]: { ...all[boardId], [key]: change(all[boardId]?.[key] ?? fallback) },
+  }));
+}
+
+/** The file note to pan into view once, by its id, after Show on board. */
+export const revealNoteAtom = Atom.make<string | null>(null).pipe(Atom.withLabel("reveal-note"));
+
+/** Whether a board file is pinned to the canvas, from the board's saved boxes. */
+export const isNoteShown = (boxes: Readonly<Record<string, FileBox>> | undefined, path: string) =>
+  boxes?.[noteBoxKey(userNoteId(path))]?.open === true;
+
+/** Pins a board file to the canvas, or takes the pin off. A pin comes back at its old place. */
+export function setNoteShown(
+  registry: AtomRegistry.AtomRegistry,
+  boardId: string,
+  path: string,
+  shown: boolean,
+) {
+  const id = userNoteId(path);
+  if (shown) {
+    showBoard(registry);
+    registry.set(revealNoteAtom, id);
+  }
+  return changeFileBox(registry, boardId, noteBoxKey(id), { x: 0, y: 0 }, (box) => ({
+    ...box,
+    open: shown,
   }));
 }

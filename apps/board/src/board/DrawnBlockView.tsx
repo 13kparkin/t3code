@@ -5,8 +5,9 @@ import { useContext } from "react";
 import { openInBrowser } from "../browser/browserTabs";
 import { chooseTicket } from "../browser/panel";
 import type { DrawnBlock } from "../domain/additions";
+import { FileNoteBody } from "./FileNoteBody";
 
-/** Every value is a React text node, never markup. */
+/** Every value is a React text node, never markup, except a file note's safe markdown. */
 export function DrawnBlockView({ block }: { block: DrawnBlock }) {
   const registry = useContext(RegistryContext);
   switch (block.type) {
@@ -80,6 +81,8 @@ export function DrawnBlockView({ block }: { block: DrawnBlock }) {
           </table>
         </div>
       );
+    case "file":
+      return <FileNoteBody path={block.path} />;
     case "link":
       return (
         <p className="min-w-0 truncate">

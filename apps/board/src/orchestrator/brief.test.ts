@@ -44,19 +44,31 @@ describe("the orchestrator's standing rules and board facts", () => {
     expect(rules).toContain("Decide what to start from the `dependsOn` after those layers");
   });
 
-  it("Given the rules, when their additions.json block examples are parsed, then each of the five types is a valid block", () => {
+  it("Given the rules, when their additions.json block examples are parsed, then each of the six types is a valid block", () => {
     const examples = [...renderRules().matchAll(/`(\{ "type": .*? \})`/g)].map((match) => match[1]);
+    // A file block goes only in a canvas item, and six canvas items would pass the cap of 4.
     const file = `[${examples
-      .map(
-        (block, at) =>
-          `{"id":"b${at}","title":"t","asOf":"2026-11-23T09:40:00Z","place":"ticket","ticket":"T-1","blocks":[${block}]}`,
-      )
+      .map((block, at) => {
+        const place = block?.includes('"file"') ? '"canvas"' : '"ticket","ticket":"T-1"';
+        return `{"id":"b${at}","title":"t","asOf":"2026-11-23T09:40:00Z","place":${place},"blocks":[${block}]}`;
+      })
       .join(",")}]`;
     const parsed = parseAdditions(file);
     expect([parsed.problems, parsed.items?.map((item) => item.blocks[0]?.type)]).toEqual([
       [],
-      ["text", "stat", "list", "table", "link"],
+      ["text", "stat", "list", "table", "link", "file"],
     ]);
+  });
+
+  it("Given the rules, when they render, then the file block is pinned and a hidden note stays hidden", () => {
+    const rules = renderRules();
+    expect(rules).toContain(
+      '- `file`: `{ "type": "file", "path": "artifacts/T-1/design.md" }`, a `.md` file by its path under the board folder, drawn as a document that follows the file. Only in a `canvas` item, as its one block.',
+    );
+    expect(rules).toContain(
+      "The user can hide a canvas note. `board.json` lists it in `cardStates` as `add:<id>`. Leave a hidden item as it is, and do not add it again under a new id.",
+    );
+    expect(rules).not.toContain("the additions the user hid");
   });
 
   it("Given the rules, when they render, then docs.json is the orchestrator's, with the attach, remove, and one-time copy rules", () => {

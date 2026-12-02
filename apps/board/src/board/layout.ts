@@ -1,4 +1,5 @@
-import type { Addition, CanvasAddition } from "../domain/additions";
+import { type Addition, type CanvasAddition, isNotePath } from "../domain/additions";
+import type { CardState } from "../domain/board";
 import type { CardView } from "../domain/forYou";
 import { TICKET_STAGES, type TicketStage } from "../domain/ticket";
 import type { BoardModel } from "../state/boardModel";
@@ -65,18 +66,101 @@ export const noteBoxKey = (id: string) => `note:${id}`;
 export const agentPlace = (frame: CanvasAddition["frame"]) =>
   frame?.x === undefined ? "" : `${frame.x},${frame.y}`;
 
-/** The additions with each canvas note moved to where the user dragged it, unless the orchestrator has placed it since. */
+/** A canvas box as `local-state.json` keeps it, typed here so the phone's layout needs no desktop store. */
+interface SavedBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width?: number;
+  readonly height?: number;
+  readonly open?: boolean;
+  readonly from?: string;
+}
+
+/** A note the user pinned is named by its path. `md:` cannot clash with an additions.json id, which holds no colon. */
+const USER_NOTE = "md:";
+export const userNoteId = (path: string) => USER_NOTE + path;
+/** The path of a note the user pinned, or null for the AI's note. */
+export const userNotePath = (id: string) =>
+  id.startsWith(USER_NOTE) ? id.slice(USER_NOTE.length) : null;
+
+/** A dragged size, rounded to a whole canvas px and kept within its bounds. */
+export const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, Math.round(value)));
+
+/** A path under the board folder that a file note can show, or null for any other file. */
+export function notePathOf(boardDir: string, absolutePath: string): string | null {
+  if (!absolutePath.startsWith(`${boardDir}/`)) return null;
+  const path = absolutePath.slice(boardDir.length + 1);
+  return isNotePath(path) ? path : null;
+}
+
+/**
+ * The files the user pinned, whose open box on this machine is the pin, joined by NUL, which no note
+ * path holds. A string, so a drag of any other box leaves the canvas notes as they were.
+ */
+export function pinnedPaths(saved: Readonly<Record<string, SavedBox>>): string {
+  const prefix = noteBoxKey(USER_NOTE);
+  return Object.entries(saved)
+    .flatMap(([key, box]) => {
+      const path = key.startsWith(prefix) ? key.slice(prefix.length) : "";
+      return box.open === true && isNotePath(path) ? [path] : [];
+    })
+    .join("\0");
+}
+
+/**
+ * The canvas notes to draw: the AI's notes the user has not hidden, then one note for each pinned
+ * file. `hidden` lists the AI's hidden notes for
+ * the Archived section, by title.
+ */
+export function canvasNotes(
+  additions: ReadonlyArray<Addition>,
+  pins: string,
+  states: Readonly<Record<string, CardState>>,
+) {
+  const isHidden = (item: Addition): item is CanvasAddition =>
+    item.place === "canvas" && states[additionLaneId(item.id)] === "archived";
+  const pinned = (pins === "" ? [] : pins.split("\0")).map((path): CanvasAddition => {
+    const title = path.slice(path.lastIndexOf("/") + 1);
+    return {
+      id: userNoteId(path),
+      place: "canvas",
+      title,
+      asOf: "",
+      blocks: [{ type: "file", path }],
+    };
+  });
+  return {
+    shown: [...additions.filter((item) => !isHidden(item)), ...pinned],
+    hidden: additions
+      .filter(isHidden)
+      .map((item) => ({ key: additionLaneId(item.id), label: item.title })),
+  };
+}
+
+/** A drag or resize over a saved box. A box saved against an older place from the orchestrator is replaced. */
+export const placedNote = (now: SavedBox, next: SavedBox): SavedBox =>
+  now.from === undefined || now.from === next.from ? { ...now, ...next } : next;
+
+/** The additions with each canvas note moved and sized as the user left it, unless the orchestrator has placed it since. */
 export function draggedNotes(
   additions: ReadonlyArray<Addition>,
-  saved: Readonly<
-    Record<string, { readonly x: number; readonly y: number; readonly from?: string }>
-  >,
+  saved: Readonly<Record<string, SavedBox>>,
 ): ReadonlyArray<Addition> {
   return additions.map((item) => {
     if (item.place !== "canvas") return item;
     const drag = saved[noteBoxKey(item.id)];
     if (drag === undefined || drag.from !== agentPlace(item.frame)) return item;
-    return { ...item, frame: { ...item.frame, x: drag.x, y: drag.y } };
+    return {
+      ...item,
+      frame: {
+        ...item.frame,
+        x: drag.x,
+        y: drag.y,
+        ...(drag.width === undefined ? {} : { width: drag.width }),
+        ...(drag.height === undefined ? {} : { height: drag.height }),
+      },
+    };
   });
 }
 
@@ -156,10 +240,19 @@ export interface LaneBox extends Rect {
   readonly frames: ReadonlyArray<FrameBox>;
 }
 
+/** A canvas note's box. Its blocks grow it up to `maxHeight`, or `fixedHeight` sets it, or it is at least `height`. */
+export interface NoteBox extends FrameBox {
+  readonly fixedHeight?: number;
+  readonly maxHeight?: number;
+}
+
+/** A note that shows a file is this size unless its frame says otherwise, because a long doc would grow without end. */
+const FILE_NOTE = { width: 480, maxHeight: 600 };
+
 export interface Layout {
   readonly lanes: ReadonlyArray<LaneBox>;
   /** `canvas` additions keyed by the addition's id, each where its frame puts it, else in a column after the stage lanes. */
-  readonly additionLanes: ReadonlyArray<FrameBox>;
+  readonly additionLanes: ReadonlyArray<NoteBox>;
   readonly content: Rect;
 }
 
@@ -240,13 +333,41 @@ export function layoutBoard(
       frames,
     });
   });
-  let column = lanes.length;
-  const additionLanes = additions.flatMap((item): FrameBox[] => {
+  const sized = additions.flatMap((item) => {
     if (item.place !== "canvas") return [];
-    const { x, y, width = LANE_WIDTH, height, maxHeight } = item.frame ?? {};
-    const box = { key: item.id, width, height: height ?? maxHeight ?? LANE_HEAD + ADDITION_LANE };
-    if (x !== undefined && y !== undefined) return [{ ...box, x, y }];
-    return [{ ...box, x: LEFT + column++ * (LANE_WIDTH + LANE_GAP), y: top }];
+    const file = item.blocks[0]?.type === "file";
+    const frame = item.frame ?? {};
+    const { x, y, width = file ? FILE_NOTE.width : LANE_WIDTH, height } = frame;
+    const maxHeight =
+      frame.maxHeight ?? (file && height === undefined ? FILE_NOTE.maxHeight : undefined);
+    const box = {
+      key: item.id,
+      width,
+      height: height ?? maxHeight ?? LANE_HEAD + ADDITION_LANE,
+      ...(height === undefined ? {} : { fixedHeight: height }),
+      ...(maxHeight === undefined ? {} : { maxHeight }),
+    };
+    return [x !== undefined && y !== undefined ? { ...box, x, y } : box];
+  });
+  const placed = sized.filter((box): box is NoteBox => "x" in box);
+  let column = LEFT + lanes.length * (LANE_WIDTH + LANE_GAP);
+  const additionLanes = sized.map((box): NoteBox => {
+    if ("x" in box) return box;
+    const covered = () =>
+      placed.find(
+        (other) =>
+          column < other.x + other.width &&
+          other.x < column + box.width &&
+          top < other.y + other.height &&
+          other.y < top + box.height,
+      );
+    // Each pass lands right of a placed note, so it ends once the slot covers none.
+    for (let hit = covered(); hit !== undefined; hit = covered()) {
+      column = hit.x + hit.width + LANE_GAP;
+    }
+    const slot = { ...box, x: column, y: top };
+    column += box.width + LANE_GAP;
+    return slot;
   });
   const boxes = [...lanes, ...additionLanes];
   const right = Math.max(...boxes.map((box) => box.x + box.width));

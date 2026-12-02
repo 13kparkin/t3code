@@ -1,6 +1,7 @@
 import { CopyButton } from "../chat/CopyButton";
 import { DownloadButton } from "./DownloadButton";
 import { OpenInEditor } from "./OpenInEditor";
+import { ShowOnBoard } from "./ShowOnBoard";
 import { absolutePathOf, type FileTarget } from "./target";
 
 export function FileToolbar({
@@ -19,6 +20,7 @@ export function FileToolbar({
         {absolutePathOf(target)}
         {target.line !== undefined && `:${target.line}`}
       </span>
+      <ShowOnBoard absolutePath={absolutePathOf(target)} />
       <CopyButton read={copy.read} label={copy.label} />
       <DownloadButton target={target} text={text} />
       <OpenInEditor

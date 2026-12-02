@@ -1,74 +1,153 @@
-import { RegistryContext } from "@effect/atom-react";
-import { useContext, useRef, useState } from "react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { X } from "lucide-react";
+import { type PointerEvent, useContext, useRef, useState } from "react";
 
-import type { CanvasAddition } from "../domain/additions";
-import { changeFileBox } from "./boardUi";
+import { type CanvasAddition, NOTE_SIZE } from "../domain/additions";
+import { setCardState } from "../state/boardCards";
+import { usePrContext } from "../state/prStatus";
+import { changeFileBox, revealNoteAtom, setNoteShown } from "./boardUi";
 import { AdditionBlocks } from "./AdditionBlocks";
-import { additionLaneId, agentPlace, type FrameBox, LANE_HEAD, noteBoxKey } from "./layout";
-import { useViewScale } from "./Viewport";
+import {
+  additionLaneId,
+  agentPlace,
+  clamp,
+  userNotePath,
+  LANE_HEAD,
+  type NoteBox,
+  noteBoxKey,
+  placedNote,
+} from "./layout";
+import { Tooltip } from "../ui/Tooltip";
+import { useRevealRef, useViewScale } from "./Viewport";
 
-/** A `canvas` addition. Its header drags it, and its blocks scroll past its frame's height or max height. */
+type Mode = "move" | "size";
+
+/**
+ * A `canvas` addition, or a board file the user pinned. Its header drags it, its corner resizes it,
+ * and its blocks scroll past its height or max height. Its × takes a pin off or hides the AI's note.
+ */
 export function CanvasNote({
   box,
   item,
   boardId,
 }: {
-  box: FrameBox;
+  box: NoteBox;
   item: CanvasAddition;
   boardId: string;
 }) {
   const registry = useContext(RegistryContext);
+  const { project, folder } = usePrContext();
   const scale = useViewScale();
-  const press = useRef<{ x: number; y: number } | null>(null);
-  const [offset, setOffset] = useState({ dx: 0, dy: 0 });
-  const { height, maxHeight } = item.frame ?? {};
+  const reveal = useRevealRef();
+  const revealing = useAtomValue(revealNoteAtom) === item.id;
+  const section = useRef<HTMLElement | null>(null);
+  const press = useRef<{ mode: Mode; x: number; y: number; height: number } | null>(null);
+  const [live, setLive] = useState<{ mode: Mode; dx: number; dy: number; height: number } | null>(
+    null,
+  );
+  const [hideError, setHideError] = useState<string | null>(null);
+  const pinned = userNotePath(item.id);
+  const user = pinned !== null;
+  const moving = live?.mode === "move";
+  const width =
+    live?.mode === "size"
+      ? clamp(box.width + live.dx, NOTE_SIZE.min.width, NOTE_SIZE.max.width)
+      : box.width;
+  const fixed =
+    live?.mode === "size"
+      ? clamp(live.height + live.dy, NOTE_SIZE.min.height, NOTE_SIZE.max.height)
+      : box.fixedHeight;
+  const start = (mode: Mode) => (event: PointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return;
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    // The drawn height, in canvas px because offsetHeight ignores the canvas zoom's transform.
+    const height = box.fixedHeight ?? section.current?.offsetHeight ?? box.height;
+    press.current = { mode, x: event.clientX, y: event.clientY, height };
+  };
+  const drag = (event: PointerEvent<HTMLElement>) => {
+    const from = press.current;
+    if (from === null) return;
+    const dx = (event.clientX - from.x) / scale;
+    const dy = (event.clientY - from.y) / scale;
+    setLive({ mode: from.mode, dx, dy, height: from.height });
+  };
   const end = () => {
     press.current = null;
-    if (offset.dx === 0 && offset.dy === 0) return;
-    const place = {
-      x: Math.max(0, Math.round(box.x + offset.dx)),
-      y: Math.max(0, Math.round(box.y + offset.dy)),
-      from: agentPlace(item.frame),
-    };
-    void changeFileBox(registry, boardId, noteBoxKey(item.id), place, () => place);
-    setOffset({ dx: 0, dy: 0 });
+    setLive(null);
+    if (live === null) return;
+    const from = agentPlace(item.frame);
+    const next =
+      live.mode === "size"
+        ? { x: box.x, y: box.y, width, height: fixed ?? box.height, from }
+        : {
+            x: Math.max(0, Math.round(box.x + live.dx)),
+            y: Math.max(0, Math.round(box.y + live.dy)),
+            from,
+          };
+    void changeFileBox(registry, boardId, noteBoxKey(item.id), next, (now) =>
+      placedNote(now, next),
+    );
   };
+  const close = () => {
+    if (pinned !== null) {
+      void setNoteShown(registry, boardId, pinned, false);
+      return;
+    }
+    void setCardState(registry, project, folder, additionLaneId(item.id), "archived").then(
+      setHideError,
+    );
+  };
+  const handlers = { onPointerMove: drag, onPointerUp: end, onPointerCancel: end };
   return (
     <section
+      ref={(element) => {
+        section.current = element;
+        if (element === null || !revealing) return;
+        reveal(element);
+        registry.set(revealNoteAtom, null);
+      }}
       aria-label={`${item.title} lane`}
       data-testid="lane"
       data-lane={additionLaneId(item.id)}
       className="absolute flex flex-col rounded-xl border border-dashed border-line bg-bg"
       style={{
-        left: box.x + offset.dx,
-        top: box.y + offset.dy,
-        width: box.width,
-        height,
-        maxHeight,
-        minHeight: height === undefined && maxHeight === undefined ? box.height : undefined,
+        left: box.x + (moving ? live.dx : 0),
+        top: box.y + (moving ? live.dy : 0),
+        width,
+        height: fixed,
+        maxHeight: fixed === undefined ? box.maxHeight : undefined,
+        minHeight: fixed === undefined && box.maxHeight === undefined ? box.height : undefined,
       }}
     >
       <header
         className="flex shrink-0 cursor-grab touch-none items-center gap-1.5 px-3 select-none"
         style={{ height: LANE_HEAD }}
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          event.stopPropagation();
-          event.currentTarget.setPointerCapture(event.pointerId);
-          press.current = { x: event.clientX, y: event.clientY };
-        }}
-        onPointerMove={(event) => {
-          const from = press.current;
-          if (from === null) return;
-          setOffset({ dx: (event.clientX - from.x) / scale, dy: (event.clientY - from.y) / scale });
-        }}
-        onPointerUp={end}
-        onPointerCancel={end}
+        onPointerDown={start("move")}
+        {...handlers}
       >
         <span className="min-w-0 truncate rounded-md bg-zinc-800 px-2 text-[11px] leading-5 font-semibold text-white">
           {item.title}
         </span>
+        <span className="ml-auto shrink-0">
+          <Tooltip text={user ? "Remove from board" : "Hide"} side="bottom" align="end">
+            <button
+              type="button"
+              aria-label={user ? "Remove from board" : "Hide"}
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={close}
+              className="grid size-5 place-items-center rounded text-faint hover:bg-hover hover:text-fg"
+            >
+              <X className="size-3.5" aria-hidden />
+            </button>
+          </Tooltip>
+        </span>
       </header>
+      {hideError !== null && (
+        <p role="alert" className="px-3 text-[11px] break-words text-red-400">
+          {hideError}
+        </p>
+      )}
       <div
         data-testid="addition-card"
         data-scroll
@@ -77,6 +156,13 @@ export function CanvasNote({
       >
         <AdditionBlocks item={item} />
       </div>
+      <div
+        role="separator"
+        aria-label="Resize"
+        className="absolute right-0 bottom-0 size-3 cursor-nwse-resize touch-none"
+        onPointerDown={start("size")}
+        {...handlers}
+      />
     </section>
   );
 }

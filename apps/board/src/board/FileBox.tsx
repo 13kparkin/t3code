@@ -3,13 +3,18 @@ import { type PointerEvent, type ReactNode, useContext, useRef, useState } from 
 
 import { changeFileBox, fileBoxesAtom } from "./boardUi";
 import type { FileBox as Box } from "../store/localState";
-import { ARTIFACT_GAP, ARTIFACT_HEIGHT, LANE_HEAD, LANE_MAX_HEIGHT, LANE_WIDTH } from "./layout";
+import {
+  ARTIFACT_GAP,
+  ARTIFACT_HEIGHT,
+  clamp,
+  LANE_HEAD,
+  LANE_MAX_HEIGHT,
+  LANE_WIDTH,
+} from "./layout";
 import { useViewScale } from "./Viewport";
 
 const MIN = { width: 216, height: 120 };
 const MAX = { width: 4 * LANE_WIDTH, height: LANE_MAX_HEIGHT };
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, Math.round(value)));
 
 /**
  * One box of file cards on the canvas: the Artifacts area, or a files section opened from it. The

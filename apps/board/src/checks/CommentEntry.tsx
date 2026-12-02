@@ -95,7 +95,7 @@ export function CommentEntry({
       </div>
       {comment.body.trim() !== "" && (
         <div className="px-4 py-2.5 text-[13px] leading-relaxed break-words text-fg">
-          <ChatMarkdown text={comment.body} untrusted />
+          <ChatMarkdown text={comment.body} trust="other" />
         </div>
       )}
       {reactions.length > 0 && (
