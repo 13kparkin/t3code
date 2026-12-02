@@ -12,7 +12,7 @@ import { worktreesOnDiskAtom } from "./vcsAtoms";
 const threadsOf = (snapshot: OrchestrationV2ShellSnapshot | null) => snapshot?.threads;
 
 /** `ticketWorktree` over the engine's threads and git's worktrees. */
-export function useTicketWorktree({ environmentId, workspaceRoot }: EnvironmentProject) {
+export function useWorktreeOf({ environmentId, workspaceRoot }: EnvironmentProject) {
   const threads = useAtomValue(threadFamilies.snapshotAtom(environmentId), threadsOf);
   // shortcut: git is listed again only when a thread changes worktree or branch, so one made
   // outside every thread shows when the board is next opened.

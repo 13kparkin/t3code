@@ -5,7 +5,7 @@ import { FileTree } from "../files/FileTree";
 import { worktreeTitle } from "../files/target";
 import { openFile } from "../state/filesView";
 import { usePrContext } from "../state/prStatus";
-import { useTicketWorktree } from "../worktrees/useTicketWorktree";
+import { useWorktreeOf } from "../worktrees/useWorktreeOf";
 import { ArtifactCards } from "./ArtifactCards";
 import type { SectionProps } from "./sectionProps";
 
@@ -13,22 +13,22 @@ import type { SectionProps } from "./sectionProps";
 export function TicketFiles({ environmentId, view, artifacts }: SectionProps) {
   const registry = useContext(RegistryContext);
   const { ticket } = view;
-  const worktree = useTicketWorktree(usePrContext().project)(ticket);
+  const cwd = useWorktreeOf(usePrContext().project)(ticket);
   return (
     <div className="flex flex-col gap-2">
-      {worktree === undefined ? (
+      {cwd === undefined ? (
         <p className="text-faint">Looking for a worktree</p>
-      ) : worktree === null ? (
+      ) : cwd === null ? (
         <p className="text-faint">No worktree yet</p>
       ) : (
         // The tree is virtualized, so it needs a height of its own.
         <div className="flex h-72 flex-col rounded-md border border-line">
           <FileTree
-            key={worktree.path}
+            key={cwd}
             environmentId={environmentId}
-            cwd={worktree.path}
-            title={worktreeTitle(ticket.key, worktree)}
-            onOpenFile={(path) => openFile(registry, { cwd: worktree.path, path })}
+            cwd={cwd}
+            title={worktreeTitle(ticket)}
+            onOpenFile={(path) => openFile(registry, { cwd, path })}
           />
         </div>
       )}

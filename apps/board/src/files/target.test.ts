@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { boardRoots, explorerRoot, locate, recordedWorktree } from "./target";
+import { boardRoots, explorerRoot, locate } from "./target";
 
 const project = { title: "demo", workspaceRoot: "/work/demo/" };
 const roots = boardRoots(
@@ -10,8 +10,7 @@ const roots = boardRoots(
     { key: "T-2", worktreePath: null },
     { key: "T-3" },
   ],
-  (ticket) =>
-    ticket.key === "T-3" ? { path: "/work/trees/t-3", found: true } : recordedWorktree(ticket),
+  (ticket) => (ticket.key === "T-3" ? "/work/trees/t-3" : ticket.worktreePath),
 );
 
 describe("boardRoots", () => {

@@ -16,34 +16,33 @@ const threads = [
   { id: "removed", worktreePath: "/w/removed" },
 ];
 const builder = { threadId: "builder", role: "poteto-agent" };
-const found = (path: string) => ({ path, found: true });
 
 describe("ticketWorktree", () => {
   it.each([
     {
       name: "a recorded worktreePath beside a branch and a builder",
       ticket: { worktreePath: "/w/recorded/", branch: "feat/a", threads: [builder] },
-      expected: { path: "/w/recorded", found: false },
+      expected: "/w/recorded",
     },
     {
       name: "only a branch git has checked out",
       ticket: { branch: "feat/a" },
-      expected: found("/w/branch"),
+      expected: "/w/branch",
     },
     {
       name: "a branch and a builder in another worktree",
       ticket: { branch: "feat/a", threads: [builder] },
-      expected: found("/w/branch"),
+      expected: "/w/branch",
     },
     {
       name: "only a builder thread with a worktree",
       ticket: { threads: [builder] },
-      expected: found("/w/built"),
+      expected: "/w/built",
     },
     {
       name: "two builder rounds",
       ticket: { threads: [builder, { threadId: "builder-2", role: "task" }] },
-      expected: found("/w/rebuilt"),
+      expected: "/w/rebuilt",
     },
     {
       name: "a reviewer that shares the orchestrator's worktree",

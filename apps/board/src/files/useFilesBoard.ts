@@ -6,14 +6,14 @@ import { useMemo } from "react";
 import { parseTickets } from "../domain/ticket";
 import { boardStoreAtom } from "../state/orchestrator";
 import type { ValidBoard } from "../store/boardFiles";
-import { useTicketWorktree } from "../worktrees/useTicketWorktree";
+import { useWorktreeOf } from "../worktrees/useWorktreeOf";
 import { boardRoots, type FilesBoard } from "./target";
 
 /** The roots of a board and the thread its files are served under. */
 export function useFilesBoard(project: EnvironmentProject, listed: ValidBoard): FilesBoard {
   const tickets = useAtomValue(boardStoreAtom(`${project.id}/${listed.folder}`))?.tickets ?? null;
   const { board } = listed;
-  const worktreeOf = useTicketWorktree(project);
+  const worktreeOf = useWorktreeOf(project);
   return useMemo(() => {
     const parsed = tickets === null ? null : parseTickets(tickets);
     return {

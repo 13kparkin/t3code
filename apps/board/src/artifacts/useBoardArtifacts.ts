@@ -9,7 +9,7 @@ import type { BoardModel } from "../state/boardModel";
 import { openFile } from "../state/filesView";
 import type { Artifact } from "../store/artifacts";
 import type { ValidBoard } from "../store/boardFiles";
-import { useTicketWorktree } from "../worktrees/useTicketWorktree";
+import { useWorktreeOf } from "../worktrees/useWorktreeOf";
 import type { ArtifactsValue } from "./ArtifactsContext";
 
 /** A board's artifacts. Opening one opens its file as a tab in the main view. */
@@ -20,7 +20,7 @@ export function useBoardArtifacts(
 ): ArtifactsValue {
   const registry = useContext(RegistryContext);
   const { board } = listed;
-  const worktreeOf = useTicketWorktree(project);
+  const worktreeOf = useWorktreeOf(project);
   const tickets = useMemo(
     () => Object.values(model.lanes).flatMap((lane) => lane.map((view) => view.ticket)),
     [model],
