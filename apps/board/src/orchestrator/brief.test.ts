@@ -48,11 +48,10 @@ describe("the orchestrator's standing rules and board facts", () => {
     const examples = [...renderRules().matchAll(/`(\{ "type": .*? \})`/g)].map((match) => match[1]);
     // A file block goes only in a canvas item, and six canvas items would pass the cap of 4.
     const file = `[${examples
-      .map((block, at) =>
-        block?.includes('"file"')
-          ? `{"id":"b${at}","title":"t","asOf":"2026-11-23T09:40:00Z","place":"canvas","blocks":[${block}]}`
-          : `{"id":"b${at}","title":"t","asOf":"2026-11-23T09:40:00Z","place":"ticket","ticket":"T-1","blocks":[${block}]}`,
-      )
+      .map((block, at) => {
+        const place = block?.includes('"file"') ? '"canvas"' : '"ticket","ticket":"T-1"';
+        return `{"id":"b${at}","title":"t","asOf":"2026-11-23T09:40:00Z","place":${place},"blocks":[${block}]}`;
+      })
       .join(",")}]`;
     const parsed = parseAdditions(file);
     expect([parsed.problems, parsed.items?.map((item) => item.blocks[0]?.type)]).toEqual([

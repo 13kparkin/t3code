@@ -105,15 +105,17 @@ const CanvasBlocks = Blocks.check(
     message: "a file block must be the note's only block",
   }),
 );
+/** A canvas note's size bounds in canvas px. The board's resize keeps to them too. */
+export const NOTE_SIZE = { min: { width: 160, height: 60 }, max: { width: 1200, height: 2000 } };
 const Px = (minimum: number, maximum: number) =>
   Schema.Finite.check(Schema.isBetween({ minimum, maximum }));
 /** A canvas note's place and size in canvas px, each optional. Past its height or max height its blocks scroll. */
 const Frame = Schema.Struct({
   x: Schema.optionalKey(Px(0, 10000)),
   y: Schema.optionalKey(Px(0, 10000)),
-  width: Schema.optionalKey(Px(160, 1200)),
-  height: Schema.optionalKey(Px(60, 2000)),
-  maxHeight: Schema.optionalKey(Px(60, 2000)),
+  width: Schema.optionalKey(Px(NOTE_SIZE.min.width, NOTE_SIZE.max.width)),
+  height: Schema.optionalKey(Px(NOTE_SIZE.min.height, NOTE_SIZE.max.height)),
+  maxHeight: Schema.optionalKey(Px(NOTE_SIZE.min.height, NOTE_SIZE.max.height)),
 }).check(
   Schema.makeFilter((frame) => (frame.x === undefined) === (frame.y === undefined), {
     message: "needs both x and y, or neither",

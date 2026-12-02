@@ -2,7 +2,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { X } from "lucide-react";
 import { type PointerEvent, useContext, useRef, useState } from "react";
 
-import type { CanvasAddition } from "../domain/additions";
+import { type CanvasAddition, NOTE_SIZE } from "../domain/additions";
 import { setCardState } from "../state/boardCards";
 import { usePrContext } from "../state/prStatus";
 import { changeFileBox, revealNoteAtom, setNoteShown } from "./boardUi";
@@ -10,7 +10,8 @@ import { AdditionBlocks } from "./AdditionBlocks";
 import {
   additionLaneId,
   agentPlace,
-  isUserNote,
+  clamp,
+  userNotePath,
   LANE_HEAD,
   type NoteBox,
   noteBoxKey,
@@ -19,12 +20,7 @@ import {
 import { Tooltip } from "../ui/Tooltip";
 import { useRevealRef, useViewScale } from "./Viewport";
 
-/** The frame schema's bounds, so a size the user sets is one the orchestrator could write. */
-const MIN = { width: 160, height: 60 };
-const MAX = { width: 1200, height: 2000 };
 type Mode = "move" | "size";
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, Math.round(value)));
 
 /**
  * A `canvas` addition, or a board file the user pinned. Its header drags it, its corner resizes it,
@@ -50,12 +46,17 @@ export function CanvasNote({
     null,
   );
   const [hideError, setHideError] = useState<string | null>(null);
-  const user = isUserNote(item.id);
+  const pinned = userNotePath(item.id);
+  const user = pinned !== null;
   const moving = live?.mode === "move";
   const width =
-    live?.mode === "size" ? clamp(box.width + live.dx, MIN.width, MAX.width) : box.width;
+    live?.mode === "size"
+      ? clamp(box.width + live.dx, NOTE_SIZE.min.width, NOTE_SIZE.max.width)
+      : box.width;
   const fixed =
-    live?.mode === "size" ? clamp(live.height + live.dy, MIN.height, MAX.height) : box.fixedHeight;
+    live?.mode === "size"
+      ? clamp(live.height + live.dy, NOTE_SIZE.min.height, NOTE_SIZE.max.height)
+      : box.fixedHeight;
   const start = (mode: Mode) => (event: PointerEvent<HTMLElement>) => {
     if (event.button !== 0) return;
     event.stopPropagation();
@@ -89,9 +90,8 @@ export function CanvasNote({
     );
   };
   const close = () => {
-    if (user) {
-      const [path] = item.blocks.flatMap((block) => (block.type === "file" ? [block.path] : []));
-      if (path !== undefined) void setNoteShown(registry, boardId, path, false);
+    if (pinned !== null) {
+      void setNoteShown(registry, boardId, pinned, false);
       return;
     }
     void setCardState(registry, project, folder, additionLaneId(item.id), "archived").then(

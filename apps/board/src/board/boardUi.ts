@@ -75,6 +75,10 @@ export function changeFileBox(
 /** The file note to pan into view once, by its id, after Show on board. */
 export const revealNoteAtom = Atom.make<string | null>(null).pipe(Atom.withLabel("reveal-note"));
 
+/** Whether a board file is pinned to the canvas, from the board's saved boxes. */
+export const isNoteShown = (boxes: Readonly<Record<string, FileBox>> | undefined, path: string) =>
+  boxes?.[noteBoxKey(userNoteId(path))]?.open === true;
+
 /** Pins a board file to the canvas, or takes the pin off. A pin comes back at its old place. */
 export function setNoteShown(
   registry: AtomRegistry.AtomRegistry,

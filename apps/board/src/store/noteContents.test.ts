@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { type ArtifactContents, NOTE_CHARS, readNote } from "./artifacts";
+import { type ArtifactContents, contentsOf, NOTE_CHARS, readNote } from "./artifacts";
 
 const text = (contents: string, more: Partial<Extract<ArtifactContents, { kind: "text" }>> = {}) =>
   ({
@@ -25,7 +25,9 @@ const reader = (result: ArtifactContents) => {
 
 describe("reading a file note", () => {
   it("Given a symlink out of the board folder, when the note reads it, then it is refused and no text shows", async () => {
-    const engine = reader(text("secret", { outsideRoot: true }));
+    const engine = reader(
+      contentsOf({ contents: "secret", byteLength: 6, truncated: false, readOnly: true }),
+    );
     expect(await readNote(engine.read, "/p/.agentboard/x", "artifacts/x.md")).toEqual({
       kind: "refused",
     });

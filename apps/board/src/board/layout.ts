@@ -3,7 +3,6 @@ import type { CardState } from "../domain/board";
 import type { CardView } from "../domain/forYou";
 import { TICKET_STAGES, type TicketStage } from "../domain/ticket";
 import type { BoardModel } from "../state/boardModel";
-import type { FileBox } from "../store/localState";
 import { isWorking } from "./ticketStatus";
 import type { Rect } from "./viewport";
 
@@ -67,10 +66,26 @@ export const noteBoxKey = (id: string) => `note:${id}`;
 export const agentPlace = (frame: CanvasAddition["frame"]) =>
   frame?.x === undefined ? "" : `${frame.x},${frame.y}`;
 
+/** A canvas box as `local-state.json` keeps it, typed here so the phone's layout needs no desktop store. */
+interface SavedBox {
+  readonly x: number;
+  readonly y: number;
+  readonly width?: number;
+  readonly height?: number;
+  readonly open?: boolean;
+  readonly from?: string;
+}
+
 /** A note the user pinned is named by its path. `md:` cannot clash with an additions.json id, which holds no colon. */
 const USER_NOTE = "md:";
 export const userNoteId = (path: string) => USER_NOTE + path;
-export const isUserNote = (id: string) => id.startsWith(USER_NOTE);
+/** The path of a note the user pinned, or null for the AI's note. */
+export const userNotePath = (id: string) =>
+  id.startsWith(USER_NOTE) ? id.slice(USER_NOTE.length) : null;
+
+/** A dragged size, rounded to a whole canvas px and kept within its bounds. */
+export const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, Math.round(value)));
 
 /** A path under the board folder that a file note can show, or null for any other file. */
 export function notePathOf(boardDir: string, absolutePath: string): string | null {
@@ -86,7 +101,7 @@ export function notePathOf(boardDir: string, absolutePath: string): string | nul
  */
 export function canvasNotes(
   additions: ReadonlyArray<Addition>,
-  saved: Readonly<Record<string, FileBox>>,
+  saved: Readonly<Record<string, SavedBox>>,
   states: Readonly<Record<string, CardState>>,
 ) {
   const isHidden = (item: Addition): item is CanvasAddition =>
@@ -109,13 +124,13 @@ export function canvasNotes(
 }
 
 /** A drag or resize over a saved box. A box saved against an older place from the orchestrator is replaced. */
-export const placedNote = (now: FileBox, next: FileBox): FileBox =>
+export const placedNote = (now: SavedBox, next: SavedBox): SavedBox =>
   now.from === undefined || now.from === next.from ? { ...now, ...next } : next;
 
 /** The additions with each canvas note moved and sized as the user left it, unless the orchestrator has placed it since. */
 export function draggedNotes(
   additions: ReadonlyArray<Addition>,
-  saved: Readonly<Record<string, FileBox>>,
+  saved: Readonly<Record<string, SavedBox>>,
 ): ReadonlyArray<Addition> {
   return additions.map((item) => {
     if (item.place !== "canvas") return item;

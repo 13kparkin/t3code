@@ -27,6 +27,7 @@ import {
 import {
   type Artifact,
   type ArtifactContents,
+  contentsOf,
   listArtifacts,
   type NoteContents,
   readNote,
@@ -127,25 +128,16 @@ export async function readArtifact(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
   cwd: string,
-  absolutePath: string,
+  path: string,
 ): Promise<ArtifactContents> {
   const result = await runAtomCommand(
     registry,
     readFile,
-    { environmentId, input: { cwd, relativePath: absolutePath, allowMissing: true } },
+    { environmentId, input: { cwd, relativePath: path, allowMissing: true } },
     { reportFailure: false },
   );
   if (result._tag === "Success") {
-    const file = result.value;
-    return file.exists === false
-      ? { kind: "missing" }
-      : {
-          kind: "text",
-          contents: file.contents,
-          byteLength: file.byteLength,
-          truncated: file.truncated,
-          outsideRoot: file.readOnly === true,
-        };
+    return contentsOf(result.value);
   }
   const failure = squashAtomCommandFailure(result);
   if (isReadFileError(failure) && failure.failure === "binary_file") return { kind: "binary" };
@@ -314,7 +306,7 @@ export const smokeAtom = Atom.family((key: string) =>
 const NOTE_LOADING: NoteContents = { kind: "loading" };
 
 /**
- * A file note's body, keyed by `boardNoteKey`. It reads the file again on a timer while the note
+ * A file note's body, keyed by `artifactContentsKey` with the board folder and the note's path. It reads the file again on a timer while the note
  * shows, and keeps the last good text when a read fails.
  */
 export const boardNoteAtom = Atom.family((key: string) =>
@@ -345,6 +337,3 @@ export const boardNoteAtom = Atom.family((key: string) =>
     return Option.getOrElse(get.self<NoteContents>(), () => NOTE_LOADING);
   }).pipe(Atom.withLabel(`board-note:${key}`)),
 );
-
-export const boardNoteKey = (environmentId: EnvironmentId, boardDir: string, path: string) =>
-  JSON.stringify([environmentId, boardDir, path]);

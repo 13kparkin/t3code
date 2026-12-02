@@ -22,8 +22,26 @@ export type ArtifactContents =
   | { readonly kind: "binary" }
   | { readonly kind: "missing" };
 
-/** The file read the viewer goes through, which takes an absolute path. */
-export type ReadArtifact = (cwd: string, absolutePath: string) => Promise<ArtifactContents>;
+/** The file read the viewer goes through, which takes a path relative to `cwd`, or an absolute one. */
+export type ReadArtifact = (cwd: string, path: string) => Promise<ArtifactContents>;
+
+/** A `projects.readFile` result as the viewer takes it. The engine marks a symlink out of `cwd` read-only. */
+export const contentsOf = (file: {
+  readonly exists?: boolean | undefined;
+  readonly contents: string;
+  readonly byteLength: number;
+  readonly truncated: boolean;
+  readonly readOnly?: boolean | undefined;
+}): ArtifactContents =>
+  file.exists === false
+    ? { kind: "missing" }
+    : {
+        kind: "text",
+        contents: file.contents,
+        byteLength: file.byteLength,
+        truncated: file.truncated,
+        outsideRoot: file.readOnly === true,
+      };
 
 /** A file note draws at most this many characters, which bounds its first parse. */
 export const NOTE_CHARS = 100_000;

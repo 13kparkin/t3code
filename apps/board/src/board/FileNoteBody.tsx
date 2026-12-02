@@ -2,14 +2,16 @@ import { useAtomValue } from "@effect/atom-react";
 
 import { useArtifacts } from "../artifacts/ArtifactsContext";
 import { ChatMarkdown } from "../chat/Markdown";
-import { boardNoteAtom, boardNoteKey } from "../state/artifacts";
+import { artifactContentsKey, boardNoteAtom } from "../state/artifacts";
 
 const STATUS = "text-[11px] text-faint";
 
 /** A board file drawn as a document. It follows the file and says plainly when it cannot show it. */
 export function FileNoteBody({ path }: { path: string }) {
   const { files, boardDir } = useArtifacts();
-  const note = useAtomValue(boardNoteAtom(boardNoteKey(files.environmentId, boardDir, path)));
+  const note = useAtomValue(
+    boardNoteAtom(artifactContentsKey(files.environmentId, boardDir, path)),
+  );
   const body = (() => {
     switch (note.kind) {
       case "loading":

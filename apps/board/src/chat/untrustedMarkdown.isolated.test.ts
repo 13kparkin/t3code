@@ -46,10 +46,18 @@ describe("markdown from a board file", () => {
     expect([out.includes("<img"), out.includes("chart")]).toEqual([false, true]);
   });
 
-  it("Given a web link, when a file note renders, then it opens in a new window with no opener", () => {
-    expect(html("[site](https://example.com)", "file")).toContain(
-      '<a href="https://example.com" target="_blank" rel="noopener noreferrer"',
-    );
+  it("Given a web link, when a file note renders, then it opens in a new window with no opener and not in the browser panel", () => {
+    const out = html("[site](https://example.com)", "file");
+    // Only the chat link, whose click opens the browser panel, marks its kind.
+    expect([
+      out.includes('target="_blank" rel="noopener noreferrer"'),
+      out.includes("data-link-kind"),
+    ]).toEqual([true, false]);
+  });
+
+  it("Given a comment with text after it, when a file note renders, then the comment is gone and the text stays", () => {
+    const out = html("<!-- hidden --> Keep this.", "file");
+    expect([out.includes("hidden"), out.includes("Keep this.")]).toEqual([false, true]);
   });
 
   it("Given a javascript link in markdown, when a file note renders, then it has no href", () => {

@@ -3,8 +3,8 @@ import { Pin, PinOff } from "lucide-react";
 import { useContext } from "react";
 
 import { useArtifacts } from "../artifacts/ArtifactsContext";
-import { fileBoxesAtom, setNoteShown } from "../board/boardUi";
-import { noteBoxKey, notePathOf, userNoteId } from "../board/layout";
+import { fileBoxesAtom, isNoteShown, setNoteShown } from "../board/boardUi";
+import { notePathOf } from "../board/layout";
 import { Tooltip } from "../ui/Tooltip";
 import { actionClass } from "./fileActions";
 
@@ -15,7 +15,7 @@ export function ShowOnBoard({ absolutePath }: { absolutePath: string }) {
   const boxes = useAtomValue(fileBoxesAtom)[boardId];
   const path = notePathOf(boardDir, absolutePath);
   if (path === null) return null;
-  const shown = boxes?.[noteBoxKey(userNoteId(path))]?.open === true;
+  const shown = isNoteShown(boxes, path);
   const label = shown ? "Remove from board" : "Show on board";
   const Icon = shown ? PinOff : Pin;
   return (

@@ -146,9 +146,8 @@ const htmlAsText = () => (tree: MdNode) => {
         walk(child);
         return [child];
       }
-      return child.value?.trimStart().startsWith("<!--")
-        ? []
-        : [{ type: "text", value: child.value ?? "" }];
+      const value = (child.value ?? "").replace(/<!--[\s\S]*?(?:-->|$)/g, "");
+      return value.trim() === "" ? [] : [{ type: "text", value }];
     });
   };
   walk(tree);
