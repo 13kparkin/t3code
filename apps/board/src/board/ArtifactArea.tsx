@@ -16,7 +16,7 @@ import { setCardState } from "../state/boardCards";
 import { clockAtom } from "../state/prStatus";
 import { useBoardCalls } from "../calls/useProjectCalls";
 import { folderArchived } from "../state/cardStates";
-import { changeFileBox, fileBoxesAtom } from "./boardUi";
+import { changeFileBox, fileBoxesAtom, setNoteShown } from "./boardUi";
 import { openRecordingFile, recorderAtom, transcriptionsAtom } from "../calls/callAtoms";
 import { callNotesRequestsAtom, notesRequestKey, requestCallNotes } from "../calls/notesRequests";
 import { ROUTING_ROWS, RoutingCard } from "../calls/RoutingCard";
@@ -27,7 +27,7 @@ import { ArtifactCard } from "./ArtifactCard";
 import { CALL_NOTES_ROWS, CallNotesCard } from "./CallNotesCard";
 import { FileBox } from "./FileBox";
 import { SectionHeading } from "./SectionHeading";
-import { LANE_GAP, LANE_WIDTH } from "./layout";
+import { LANE_GAP, LANE_WIDTH, noteBoxKey, notePathOf, userNoteId } from "./layout";
 import { Tile } from "./Tile";
 import { useViewScale } from "./Viewport";
 
@@ -54,7 +54,7 @@ export function ArtifactArea({
   calls: ReadonlyArray<ProjectCall>;
 }) {
   const registry = useContext(RegistryContext);
-  const { groups } = useArtifacts();
+  const { groups, boardDir } = useArtifacts();
   const boardId = listed.board.id;
   const boxes = useAtomValue(fileBoxesAtom)[boardId] ?? {};
   const snapshot = useAtomValue(recorderAtom);
@@ -351,6 +351,9 @@ export function ArtifactArea({
     </button>
   );
   const heading = (name: string, note: string) => <SectionHeading name={name} note={note} />;
+  const menuFile = groups.board.find((file) => `file:${file.path}` === menu?.key);
+  const notePath = menuFile === undefined ? null : notePathOf(boardDir, menuFile.absolutePath);
+  const noteShown = notePath !== null && boxes[noteBoxKey(userNoteId(notePath))]?.open === true;
   const top = [...folderCards(""), ...callCards];
   const sections = opened.flatMap((key) => {
     if (key.startsWith("dir:")) {
@@ -398,6 +401,14 @@ export function ArtifactArea({
           at={menu}
           label={`${menu.label} actions`}
           items={[
+            ...(notePath === null
+              ? []
+              : [
+                  {
+                    label: noteShown ? "Remove from board" : "Show on board",
+                    onSelect: () => void setNoteShown(registry, boardId, notePath, !noteShown),
+                  },
+                ]),
             {
               label: "Archive",
               onSelect: () => {

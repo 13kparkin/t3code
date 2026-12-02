@@ -1,7 +1,9 @@
-import type { Addition, CanvasAddition } from "../domain/additions";
+import { type Addition, type CanvasAddition, isNotePath } from "../domain/additions";
+import type { CardState } from "../domain/board";
 import type { CardView } from "../domain/forYou";
 import { TICKET_STAGES, type TicketStage } from "../domain/ticket";
 import type { BoardModel } from "../state/boardModel";
+import type { FileBox } from "../store/localState";
 import { isWorking } from "./ticketStatus";
 import type { Rect } from "./viewport";
 
@@ -65,18 +67,70 @@ export const noteBoxKey = (id: string) => `note:${id}`;
 export const agentPlace = (frame: CanvasAddition["frame"]) =>
   frame?.x === undefined ? "" : `${frame.x},${frame.y}`;
 
-/** The additions with each canvas note moved to where the user dragged it, unless the orchestrator has placed it since. */
+/** A note the user pinned is named by its path. `md:` cannot clash with an additions.json id, which holds no colon. */
+const USER_NOTE = "md:";
+export const userNoteId = (path: string) => USER_NOTE + path;
+export const isUserNote = (id: string) => id.startsWith(USER_NOTE);
+
+/** A path under the board folder that a file note can show, or null for any other file. */
+export function notePathOf(boardDir: string, absolutePath: string): string | null {
+  if (!absolutePath.startsWith(`${boardDir}/`)) return null;
+  const path = absolutePath.slice(boardDir.length + 1);
+  return isNotePath(path) ? path : null;
+}
+
+/**
+ * The canvas notes to draw: the AI's notes the user has not hidden, then one note for each file the
+ * user pinned, whose open box on this machine is the pin. `hidden` lists the AI's hidden notes for
+ * the Archived section, by title.
+ */
+export function canvasNotes(
+  additions: ReadonlyArray<Addition>,
+  saved: Readonly<Record<string, FileBox>>,
+  states: Readonly<Record<string, CardState>>,
+) {
+  const isHidden = (item: Addition): item is CanvasAddition =>
+    item.place === "canvas" && states[additionLaneId(item.id)] === "archived";
+  const prefix = noteBoxKey(USER_NOTE);
+  const pinned = Object.entries(saved).flatMap(([key, box]): CanvasAddition[] => {
+    const path = key.startsWith(prefix) ? key.slice(prefix.length) : "";
+    if (box.open !== true || !isNotePath(path)) return [];
+    const title = path.slice(path.lastIndexOf("/") + 1);
+    return [
+      { id: userNoteId(path), place: "canvas", title, asOf: "", blocks: [{ type: "file", path }] },
+    ];
+  });
+  return {
+    shown: [...additions.filter((item) => !isHidden(item)), ...pinned],
+    hidden: additions
+      .filter(isHidden)
+      .map((item) => ({ key: additionLaneId(item.id), label: item.title })),
+  };
+}
+
+/** A drag or resize over a saved box. A box saved against an older place from the orchestrator is replaced. */
+export const placedNote = (now: FileBox, next: FileBox): FileBox =>
+  now.from === undefined || now.from === next.from ? { ...now, ...next } : next;
+
+/** The additions with each canvas note moved and sized as the user left it, unless the orchestrator has placed it since. */
 export function draggedNotes(
   additions: ReadonlyArray<Addition>,
-  saved: Readonly<
-    Record<string, { readonly x: number; readonly y: number; readonly from?: string }>
-  >,
+  saved: Readonly<Record<string, FileBox>>,
 ): ReadonlyArray<Addition> {
   return additions.map((item) => {
     if (item.place !== "canvas") return item;
     const drag = saved[noteBoxKey(item.id)];
     if (drag === undefined || drag.from !== agentPlace(item.frame)) return item;
-    return { ...item, frame: { ...item.frame, x: drag.x, y: drag.y } };
+    return {
+      ...item,
+      frame: {
+        ...item.frame,
+        x: drag.x,
+        y: drag.y,
+        ...(drag.width === undefined ? {} : { width: drag.width }),
+        ...(drag.height === undefined ? {} : { height: drag.height }),
+      },
+    };
   });
 }
 
@@ -156,10 +210,19 @@ export interface LaneBox extends Rect {
   readonly frames: ReadonlyArray<FrameBox>;
 }
 
+/** A canvas note's box. Its blocks grow it up to `maxHeight`, or `fixedHeight` sets it, or it is at least `height`. */
+export interface NoteBox extends FrameBox {
+  readonly fixedHeight?: number;
+  readonly maxHeight?: number;
+}
+
+/** A note that shows a file is this size unless its frame says otherwise, because a long doc would grow without end. */
+const FILE_NOTE = { width: 480, maxHeight: 600 };
+
 export interface Layout {
   readonly lanes: ReadonlyArray<LaneBox>;
   /** `canvas` additions keyed by the addition's id, each where its frame puts it, else in a column after the stage lanes. */
-  readonly additionLanes: ReadonlyArray<FrameBox>;
+  readonly additionLanes: ReadonlyArray<NoteBox>;
   readonly content: Rect;
 }
 
@@ -240,13 +303,25 @@ export function layoutBoard(
       frames,
     });
   });
-  let column = lanes.length;
-  const additionLanes = additions.flatMap((item): FrameBox[] => {
+  let column = LEFT + lanes.length * (LANE_WIDTH + LANE_GAP);
+  const additionLanes = additions.flatMap((item): NoteBox[] => {
     if (item.place !== "canvas") return [];
-    const { x, y, width = LANE_WIDTH, height, maxHeight } = item.frame ?? {};
-    const box = { key: item.id, width, height: height ?? maxHeight ?? LANE_HEAD + ADDITION_LANE };
+    const file = item.blocks[0]?.type === "file";
+    const frame = item.frame ?? {};
+    const { x, y, width = file ? FILE_NOTE.width : LANE_WIDTH, height } = frame;
+    const maxHeight =
+      frame.maxHeight ?? (file && height === undefined ? FILE_NOTE.maxHeight : undefined);
+    const box = {
+      key: item.id,
+      width,
+      height: height ?? maxHeight ?? LANE_HEAD + ADDITION_LANE,
+      ...(height === undefined ? {} : { fixedHeight: height }),
+      ...(maxHeight === undefined ? {} : { maxHeight }),
+    };
     if (x !== undefined && y !== undefined) return [{ ...box, x, y }];
-    return [{ ...box, x: LEFT + column++ * (LANE_WIDTH + LANE_GAP), y: top }];
+    const placed = { ...box, x: column, y: top };
+    column += width + LANE_GAP;
+    return [placed];
   });
   const boxes = [...lanes, ...additionLanes];
   const right = Math.max(...boxes.map((box) => box.x + box.width));

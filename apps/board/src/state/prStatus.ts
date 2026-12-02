@@ -170,7 +170,7 @@ export interface PrContextValue {
   readonly keptWorktrees: ReadonlyMap<string, string | null>;
   /** The text of the board's `decisions.tsv`, or null before it is read. */
   readonly decisions: string | null;
-  /** The `additions.json` items the user has not hidden. */
+  /** The `additions.json` items the user has not hidden, then the files the user pinned to the canvas. */
   readonly additions: ReadonlyArray<Addition>;
   readonly overlay: Overlay;
 }
