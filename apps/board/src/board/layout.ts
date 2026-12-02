@@ -333,8 +333,7 @@ export function layoutBoard(
       frames,
     });
   });
-  let column = LEFT + lanes.length * (LANE_WIDTH + LANE_GAP);
-  const additionLanes = additions.flatMap((item): NoteBox[] => {
+  const sized = additions.flatMap((item) => {
     if (item.place !== "canvas") return [];
     const file = item.blocks[0]?.type === "file";
     const frame = item.frame ?? {};
@@ -348,10 +347,27 @@ export function layoutBoard(
       ...(height === undefined ? {} : { fixedHeight: height }),
       ...(maxHeight === undefined ? {} : { maxHeight }),
     };
-    if (x !== undefined && y !== undefined) return [{ ...box, x, y }];
-    const placed = { ...box, x: column, y: top };
-    column += width + LANE_GAP;
-    return [placed];
+    return [x !== undefined && y !== undefined ? { ...box, x, y } : box];
+  });
+  const placed = sized.filter((box): box is NoteBox => "x" in box);
+  let column = LEFT + lanes.length * (LANE_WIDTH + LANE_GAP);
+  const additionLanes = sized.map((box): NoteBox => {
+    if ("x" in box) return box;
+    const covered = () =>
+      placed.find(
+        (other) =>
+          column < other.x + other.width &&
+          other.x < column + box.width &&
+          top < other.y + other.height &&
+          other.y < top + box.height,
+      );
+    // Each pass lands right of a placed note, so it ends once the slot covers none.
+    for (let hit = covered(); hit !== undefined; hit = covered()) {
+      column = hit.x + hit.width + LANE_GAP;
+    }
+    const slot = { ...box, x: column, y: top };
+    column += box.width + LANE_GAP;
+    return slot;
   });
   const boxes = [...lanes, ...additionLanes];
   const right = Math.max(...boxes.map((box) => box.x + box.width));

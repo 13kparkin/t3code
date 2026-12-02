@@ -434,6 +434,27 @@ describe("file notes", () => {
     ]);
   });
 
+  it("Given the first of two unframed notes resized where it sits, when laid out, then the second note does not cover it", () => {
+    const notes = [doc("a"), doc("b")];
+    const [slot] = layoutBoard(model, {}, 0, new Set(), notes).additionLanes;
+    const resized = { x: slot?.x ?? 0, y: slot?.y ?? 0, width: 600, height: 400, from: "" };
+    const [a, b] = layoutBoard(
+      model,
+      {},
+      0,
+      new Set(),
+      draggedNotes(notes, { "note:a": resized }),
+    ).additionLanes;
+    const overlap = (one: typeof a, two: typeof a) =>
+      one !== undefined &&
+      two !== undefined &&
+      one.x < two.x + two.width &&
+      two.x < one.x + one.width &&
+      one.y < two.y + two.height &&
+      two.y < one.y + one.height;
+    expect([a?.width, overlap(a, b)]).toEqual([600, false]);
+  });
+
   it.each([
     ["/p/.agentboard/x/artifacts/T-1/design.md", "artifacts/T-1/design.md"],
     ["/p/.agentboard/x-2/a.md", null],
