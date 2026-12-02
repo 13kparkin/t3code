@@ -1,5 +1,6 @@
 import { CircleDot, FileText, GitBranch } from "lucide-react";
-import type { Components } from "react-markdown";
+import type { ComponentProps } from "react";
+import type { ExtraProps } from "react-markdown";
 
 import { openInBrowser } from "../browser/browserTabs";
 import { ArtifactLink, CHIP_CLASS } from "./ArtifactLink";
@@ -8,12 +9,12 @@ import { useArtifactMatch } from "./artifactLookup";
 import { classifyLink } from "./links";
 
 /** A link in a reply: an artifact opens in the viewer, a page or a PR or issue in the browser panel. */
-export const MarkdownAnchor: NonNullable<Components["a"]> = ({
+export function MarkdownAnchor({
   node: _node,
   href,
   children,
   ...props
-}) => {
+}: ComponentProps<"a"> & ExtraProps) {
   const target = href === undefined ? null : classifyLink(href);
   const artifact = useArtifactMatch(target?.kind === "file" ? target.path : null);
   if (href === undefined || target === null) return <span>{children}</span>;
@@ -51,4 +52,4 @@ export const MarkdownAnchor: NonNullable<Components["a"]> = ({
       {reference !== null && written === href ? reference.label : children}
     </a>
   );
-};
+}

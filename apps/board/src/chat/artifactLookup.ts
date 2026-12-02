@@ -43,5 +43,6 @@ export const ArtifactLookupContext = createContext(new ArtifactLookup());
 /** The artifact a path names, as its absolute path, or null. Renders again only when that answer changes. */
 export function useArtifactMatch(path: string | null): string | null {
   const lookup = useContext(ArtifactLookupContext);
-  return useSyncExternalStore(lookup.subscribe, () => (path === null ? null : lookup.match(path)));
+  const match = () => (path === null ? null : lookup.match(path));
+  return useSyncExternalStore(lookup.subscribe, match, match);
 }

@@ -24,7 +24,13 @@ import {
   type Smoke,
   smokeState,
 } from "../domain/readiness";
-import { type Artifact, type ArtifactContents, listArtifacts } from "../store/artifacts";
+import {
+  type Artifact,
+  type ArtifactContents,
+  listArtifacts,
+  type NoteContents,
+  readNote,
+} from "../store/artifacts";
 import { failureText } from "../settings/failureText";
 import { boardEngine } from "./boards";
 import { engineConnectionAtom, engineEnvironmentIdAtom, environmentProjects } from "./projects";
@@ -138,6 +144,7 @@ export async function readArtifact(
           contents: file.contents,
           byteLength: file.byteLength,
           truncated: file.truncated,
+          outsideRoot: file.readOnly === true,
         };
   }
   const failure = squashAtomCommandFailure(result);
@@ -303,3 +310,41 @@ export const smokeAtom = Atom.family((key: string) =>
     return Option.getOrElse(get.self<Smoke | null | undefined>(), () => undefined);
   }).pipe(Atom.withLabel(`board-smoke:${key}`)),
 );
+
+const NOTE_LOADING: NoteContents = { kind: "loading" };
+
+/**
+ * A file note's body, keyed by `boardNoteKey`. It reads the file again on a timer while the note
+ * shows, and keeps the last good text when a read fails.
+ */
+export const boardNoteAtom = Atom.family((key: string) =>
+  Atom.make<NoteContents>((get) => {
+    const [environmentId, boardDir, path] = decodeContentsKey(key);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = async () => {
+      const before = Option.getOrElse(get.self<NoteContents>(), () => NOTE_LOADING);
+      const next = await readNote(
+        (cwd, relativePath) =>
+          readArtifact(get.registry, EnvironmentId.make(environmentId), cwd, relativePath),
+        boardDir,
+        path,
+      ).catch((error): NoteContents =>
+        before.kind === "text"
+          ? before
+          : { kind: "unreadable", reason: error instanceof Error ? error.message : String(error) },
+      );
+      if (!stopped && JSON.stringify(next) !== JSON.stringify(before)) get.setSelf(next);
+      if (!stopped) timer = setTimeout(() => void read(), CI_LOCAL_POLL_MS);
+    };
+    void read();
+    get.addFinalizer(() => {
+      stopped = true;
+      clearTimeout(timer);
+    });
+    return Option.getOrElse(get.self<NoteContents>(), () => NOTE_LOADING);
+  }).pipe(Atom.withLabel(`board-note:${key}`)),
+);
+
+export const boardNoteKey = (environmentId: EnvironmentId, boardDir: string, path: string) =>
+  JSON.stringify([environmentId, boardDir, path]);

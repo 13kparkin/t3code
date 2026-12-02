@@ -7,12 +7,12 @@ vi.stubGlobal("window", {});
 vi.stubGlobal("localStorage", { getItem: () => null });
 const { ChatMarkdown } = await import("./Markdown");
 
-const html = (text: string, untrusted: boolean) =>
-  renderToStaticMarkup(createElement(ChatMarkdown, { text, untrusted }));
+const html = (text: string, trust: "other" | "file") =>
+  renderToStaticMarkup(createElement(ChatMarkdown, { text, trust }));
 
 describe("markdown from other people", () => {
   it("Given an image from a loopback address, when untrusted text renders, then no image is drawn and its alt text stays", () => {
-    const out = html("![probe](http://127.0.0.1:3813/api/x.png)", true);
+    const out = html("![probe](http://127.0.0.1:3813/api/x.png)", "other");
     expect(out).not.toContain("<img");
     expect(out).toContain("probe");
   });
@@ -20,8 +20,39 @@ describe("markdown from other people", () => {
   it("Given a picture whose source is loopback and an image from a public host, when untrusted text renders, then no loopback address is in the output", () => {
     const out = html(
       '<picture><x><source srcset="http://127.0.0.1:3813/api/x.png"></x><img src="https://example.com/a.png"></picture>',
-      true,
+      "other",
     );
     expect(out).not.toContain("127.0.0.1");
+  });
+});
+
+describe("markdown from a board file", () => {
+  it.each([
+    ["<script>alert(1)</script>", "<script"],
+    ['<img src=x onerror="alert(1)">', "<img"],
+    ['<iframe src="https://example.com"></iframe>', "<iframe"],
+    ["<details><summary>More</summary>Hidden</details>", "<details"],
+    ['<a href="javascript:alert(1)">go</a>', "<a "],
+  ])(
+    "Given the raw HTML %s, when a file note renders, then no element is made and its tag shows as text",
+    (source, tag) => {
+      const out = html(`Before ${source} after`, "file");
+      expect([out.includes(tag), out.includes(tag.replace("<", "&lt;"))]).toEqual([false, true]);
+    },
+  );
+
+  it("Given a markdown image, when a file note renders, then no image is drawn and its alt text stays", () => {
+    const out = html("![chart](artifacts/chart.png)", "file");
+    expect([out.includes("<img"), out.includes("chart")]).toEqual([false, true]);
+  });
+
+  it("Given a web link, when a file note renders, then it opens in a new window with no opener", () => {
+    expect(html("[site](https://example.com)", "file")).toContain(
+      '<a href="https://example.com" target="_blank" rel="noopener noreferrer"',
+    );
+  });
+
+  it("Given a javascript link in markdown, when a file note renders, then it has no href", () => {
+    expect(html("[go](javascript:alert(1))", "file")).not.toContain("javascript:");
   });
 });

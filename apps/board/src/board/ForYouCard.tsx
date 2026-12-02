@@ -143,7 +143,7 @@ export function ForYouCard({
         <>
           {card.item.kind !== "role_target" && card.item.body.trim() !== "" && (
             <div className={page ? "break-words" : "text-[12px] break-words text-muted"}>
-              <ChatMarkdown text={card.item.body} untrusted />
+              <ChatMarkdown text={card.item.body} trust="other" />
             </div>
           )}
           {card.item.kind === "merge_approval" && <MergeApprovalConditions item={card.item} />}
