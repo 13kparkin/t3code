@@ -287,7 +287,7 @@ const take = (fields: Partial<Recording>): Recording => ({
 const snapshot = (
   recordings: ReadonlyArray<Recording>,
   state: RecorderSnapshot["state"] = { status: "idle", failed: null },
-): RecorderSnapshot => ({ state, recordings });
+): RecorderSnapshot => ({ state, recordings, screenUnavailable: null, screenCopies: [] });
 
 describe("when a call can't move", () => {
   const here = { recorder: null, job: undefined, notesSending: false, hasTranscript: true };
@@ -304,6 +304,7 @@ describe("when a call can't move", () => {
           title: "Design sync",
           startedAt: "2026-12-03T09:01:00.000Z",
           micMissing: false,
+          screen: null,
         }),
       },
       "Recording",

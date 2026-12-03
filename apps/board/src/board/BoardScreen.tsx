@@ -133,10 +133,12 @@ export function BoardScreen({
     projectCalls.boards.length,
     setCardError,
   );
-  const recordCall = (event: MouseEvent) => {
-    if (recordItems.length === 1) return recordItems[0]!.onSelect();
-    setMenu({ at: { x: event.clientX, y: event.clientY }, label: "Record", items: recordItems });
-  };
+  const recordMore = (event: MouseEvent) =>
+    setMenu({
+      at: { x: event.clientX, y: event.clientY },
+      label: "Record",
+      items: recordItems.more,
+    });
   const openCardMenu = (event: MouseEvent, key: string, label: string, ticket: boolean) => {
     event.preventDefault();
     event.stopPropagation();
@@ -327,7 +329,7 @@ export function BoardScreen({
                           setCardError,
                         ),
                     },
-                    ...(recorder === null ? [] : recordItems),
+                    ...(recorder === null ? [] : [recordItems.main, ...recordItems.more]),
                   ],
                 })
               }
@@ -358,7 +360,8 @@ export function BoardScreen({
                     states={callStates}
                     projectCalls={projectCalls.projectCalls}
                     projectIssue={projectCalls.issue}
-                    onRecord={recordCall}
+                    onRecord={recordItems.main.onSelect}
+                    onRecordMore={recordMore}
                     onMenu={openCallMenu}
                   />
                 </div>

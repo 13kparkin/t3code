@@ -1,4 +1,4 @@
-import { type Recording, type TrackRange, WINDOW_SAMPLES } from "../domain/recording";
+import { type Recording, type Shot, type TrackRange, WINDOW_SAMPLES } from "../domain/recording";
 import { frameLevels, speechSegments } from "./speechSegments";
 import { dropEcho, renderTranscript, type Said } from "./transcript";
 
@@ -23,6 +23,8 @@ export async function transcribeTakes(input: {
   readonly read: (range: TrackRange) => Promise<ArrayBuffer | null>;
   readonly transcribe: (pcm: Uint8Array) => Promise<string>;
   readonly write: (markdown: string) => Promise<void>;
+  /** Copies the call's screenshots beside the transcript, before it is written. */
+  readonly placeScreens: () => Promise<ReadonlyArray<Shot>>;
   readonly deleteAudio: () => Promise<boolean>;
   readonly progress: (done: number, total: number) => void;
 }): Promise<void> {
@@ -82,6 +84,7 @@ export async function transcribeTakes(input: {
     throw new Error("Nothing was transcribed, so the audio stays on this PC.");
   }
   const byWho = (who: Said["who"]) => said.filter((line) => line.who === who);
+  const shots = await input.placeScreens();
   await input.write(
     renderTranscript(
       {
@@ -92,6 +95,7 @@ export async function transcribeTakes(input: {
         meRecorded,
       },
       [...dropEcho(byWho("me"), byWho("them")), ...byWho("them")],
+      shots,
     ),
   );
   await input.deleteAudio();

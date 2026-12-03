@@ -7,6 +7,7 @@ import type { RecorderSnapshot } from "../connection/engineState";
 
 const mocks = vi.hoisted(() => {
   const start = vi.fn();
+  const settleScreens = vi.fn();
   const listeners: Array<(snapshot: RecorderSnapshot) => void> = [];
   Object.assign(globalThis, {
     window: {
@@ -14,7 +15,14 @@ const mocks = vi.hoisted(() => {
         recorder: {
           start,
           snapshot: () =>
-            Promise.resolve({ state: { status: "idle", failed: null }, recordings: [] }),
+            Promise.resolve({
+              state: { status: "idle", failed: null },
+              recordings: [],
+              screenUnavailable: null,
+              screenCopies: [],
+            }),
+          onSample: () => () => {},
+          settleScreens,
           onSnapshot: (listener: (snapshot: RecorderSnapshot) => void) => {
             listeners.push(listener);
             return () => {};
@@ -137,7 +145,12 @@ describe("Record a call pressed twice", () => {
     expect(mocks.saveCall).toHaveBeenCalledTimes(1);
     expect(mocks.start).toHaveBeenCalledTimes(1);
     for (const listener of mocks.listeners) {
-      listener({ state: { status: "idle", failed: null }, recordings: [] });
+      listener({
+        state: { status: "idle", failed: null },
+        recordings: [],
+        screenUnavailable: null,
+        screenCopies: [],
+      });
     }
     await recordNewCall(registry, project, listed, report);
     expect(mocks.start).toHaveBeenCalledTimes(2);

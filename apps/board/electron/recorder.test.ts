@@ -1,109 +1,24 @@
 import * as NodeFS from "node:fs";
-import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import type { RecorderSnapshot } from "../src/connection/engineState";
 import type { Recording } from "../src/domain/recording";
 
 import * as Option from "effect/Option";
 
-import { createRecorder, decodeCallId, decodeRequest, type Helper } from "./recorder";
+import { decodeCallId, decodeRequest } from "./recorder";
+import {
+  CHROME_LIST,
+  removeFolders,
+  REQUEST,
+  setup,
+  started,
+  STARTED_AT,
+  startRecording,
+} from "./recorderRig";
 
-const folders: string[] = [];
-afterEach(() => {
-  for (const folder of folders.splice(0)) NodeFS.rmSync(folder, { recursive: true, force: true });
-});
-
-const CHROME_LIST = JSON.stringify({
-  protocol: 1,
-  build: 22631,
-  supported: true,
-  processes: [
-    { exe: "chrome.exe", pid: 1200, title: "Design sync - Google Meet" },
-    { exe: "Signal.exe", pid: 1500, title: "Private chat with Sam" },
-  ],
-});
-
-const REQUEST = {
-  callId: "call-1",
-  boardId: "board-1",
-  title: "Design sync",
-  app: "chrome",
-} as const;
-const STARTED_AT = "2026-11-25T10:00:00.000Z";
-
-type HelperLine = Readonly<Record<string, string | number | null>>;
-
-interface FakeChild {
-  readonly args: ReadonlyArray<string>;
-  readonly sent: Array<"stop" | "end">;
-  readonly print: (event: HelperLine) => void;
-  readonly close: () => Promise<void>;
-}
-
-function setup(
-  options: { list?: string; repaired?: ReadonlyArray<string>; consented?: boolean } = {},
-) {
-  const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "board-recorder-"));
-  folders.push(root);
-  const runs: Array<ReadonlyArray<string>> = [];
-  const children: FakeChild[] = [];
-  const published: RecorderSnapshot[] = [];
-  const nudges: string[] = [];
-  const repaired = [...(options.repaired ?? [])];
-  let clock = Date.parse(STARTED_AT);
-  const helper: Helper = {
-    run: async (args) => {
-      runs.push(args);
-      if (args[0] === "list") return options.list ?? CHROME_LIST;
-      return repaired.shift() ?? `{"event":"repaired","seconds":0}`;
-    },
-    spawn: (args, onLine, onClose) => {
-      const child: FakeChild = {
-        args,
-        sent: [],
-        print: (event) => onLine(JSON.stringify(event)),
-        close: onClose,
-      };
-      children.push(child);
-      return { stop: () => child.sent.push("stop"), end: () => child.sent.push("end") };
-    },
-  };
-  const recorder = createRecorder({
-    root,
-    helper,
-    now: () => new Date(clock),
-    consented: () => options.consented ?? true,
-    publish: (snapshot) => published.push(snapshot),
-    nudge: (title) => nudges.push(title),
-  });
-  return {
-    root,
-    runs,
-    children,
-    nudges,
-    recorder,
-    statuses: () => published.map(({ state }) => state.status),
-    lastState: () => published.at(-1)?.state,
-    advance: (ms: number) => {
-      clock += ms;
-    },
-    file: (...parts: string[]) =>
-      JSON.parse(NodeFS.readFileSync(NodePath.join(root, ...parts), "utf8")),
-  };
-}
-
-const started = { event: "started", protocol: 1, sampleRate: 16000, exe: "chrome.exe" };
-
-async function startRecording(rig: ReturnType<typeof setup>) {
-  await rig.recorder.start(REQUEST);
-  const child = rig.children.at(-1);
-  if (child === undefined) throw new Error("the helper did not start");
-  child.print(started);
-  return child;
-}
+afterEach(removeFolders);
 
 const recordingFile = (fields: Partial<Recording>) => ({
   callId: "call-1",

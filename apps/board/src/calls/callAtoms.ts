@@ -9,11 +9,12 @@ import * as Schema from "effect/Schema";
 import { Atom, AtomRegistry } from "effect/reactivity";
 
 import { splitCalls } from "./splitCalls";
-import { callsToTranscribe, type Transcription } from "./recorder";
+import { callsToTranscribe, recordChoices, type Transcription } from "./recorder";
+import { closeScreen, followSnapshot, openScreen, sampleScreen } from "./screenCapture";
 import { sameTakes, transcribeTakes } from "./transcribe";
-import type { RecorderSnapshot } from "../connection/engineState";
+import type { RecorderSnapshot, ScreenSource } from "../connection/engineState";
 import { BOARDS_DIR, type CallEvent } from "../domain/board";
-import { transcriptPath } from "../domain/callNotes";
+import { callNotesPath, transcriptPath } from "../domain/callNotes";
 import { PROJECT_DIR, type ProjectCall } from "../domain/projectCalls";
 import type { RecordingFile } from "../domain/recording";
 import type { ValidBoard } from "../store/boardFiles";
@@ -27,6 +28,7 @@ import {
 } from "./notesRequests";
 import { deleteCall, markRecorded, saveCall } from "../state/boardCards";
 import { localState } from "../store/localState";
+import { boardArtifactsAtom } from "../state/artifacts";
 import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
 import { environmentProjects } from "../state/projects";
 import { errorText, modelInstalled, readSpeechStatus, runSpeech, speechStatusAtom } from "./speech";
@@ -43,10 +45,15 @@ export const recorderAtom = Atom.make((get): RecorderSnapshot | null => {
   get.addFinalizer(
     recorder.onSnapshot((snapshot) => {
       starting = false;
+      followSnapshot(recorder, snapshot);
       get.setSelf(snapshot);
     }),
   );
-  void recorder.snapshot().then((snapshot) => get.setSelf(snapshot));
+  get.addFinalizer(recorder.onSample((t) => void sampleScreen(recorder, t)));
+  void recorder.snapshot().then((snapshot) => {
+    if (snapshot !== null) followSnapshot(recorder, snapshot);
+    get.setSelf(snapshot);
+  });
   return null;
 }).pipe(Atom.keepAlive, Atom.withLabel("call-recorder"));
 
@@ -132,24 +139,52 @@ export const callSweepAtom = Atom.make((get) => {
   }
 }).pipe(Atom.withLabel("call-sweep"));
 
-/** What the board asks before it records: the consent notice, or that another call records. */
+interface RecordStart {
+  readonly project: EnvironmentProject;
+  readonly listed: ValidBoard | null;
+  readonly report: (failure: string | null) => void;
+}
+
+/** What the board asks before it records: the consent notice, the screen picker, or that another call records. */
 export const callPromptAtom = Atom.make<
-  | {
-      readonly kind: "consent";
-      readonly project: EnvironmentProject;
-      readonly listed: ValidBoard | null;
-      readonly report: (failure: string | null) => void;
-    }
+  | ({ readonly kind: "consent"; readonly screen: boolean } & RecordStart)
+  /** `start` is null for Pick again during a recording. */
+  | { readonly kind: "screen"; readonly start: RecordStart | null }
   | { readonly kind: "busy" }
   | null
 >(null).pipe(Atom.keepAlive, Atom.withLabel("call-prompt"));
 
-/** Adds a call that starts now and records it, on `listed`, or for the whole project when null. `report` gets the failure text, or null. */
+/** Saves a call that starts now and records it. True once main was asked to start. */
+async function startCall(
+  registry: AtomRegistry.AtomRegistry,
+  { project, listed, report }: RecordStart,
+  id: string,
+  screen: boolean,
+) {
+  if (recorder === undefined) return false;
+  // v1 records Chrome only, the one app verified on Windows.
+  const call: CallEvent = { id, title: "Call", start: new Date().toISOString(), app: "chrome" };
+  const failure = await saveCall(registry, project, listed?.folder ?? PROJECT_DIR, call);
+  report(failure);
+  if (failure !== null) return false;
+  recorder.start({
+    callId: call.id,
+    // Nothing reads it, so a project call names the project.
+    boardId: listed?.board.id ?? `project:${project.id}`,
+    title: call.title,
+    app: call.app,
+    ...(screen ? { screen: true } : {}),
+  });
+  return true;
+}
+
+/** Records a new call on `listed`, or for the whole project when null, after its notice and, for the screen, its picker. */
 export async function recordNewCall(
   registry: AtomRegistry.AtomRegistry,
   project: EnvironmentProject,
   listed: ValidBoard | null,
   report: (failure: string | null) => void,
+  screen = false,
 ) {
   if (recorder === undefined || starting) return;
   if ((registry.get(recorderAtom)?.state.status ?? "idle") !== "idle") {
@@ -158,60 +193,125 @@ export async function recordNewCall(
   starting = true;
   let sent = false;
   try {
-    if (!(await localState.read()).recordingConsent) {
-      return registry.set(callPromptAtom, { kind: "consent", project, listed, report });
+    const start = { project, listed, report };
+    const consent = await localState.read();
+    if (!consent.recordingConsent || (screen && !consent.screenConsent)) {
+      return registry.set(callPromptAtom, { kind: "consent", screen, ...start });
     }
-    // v1 records Chrome only, the one app verified on Windows.
-    const call: CallEvent = {
-      id: newId(),
-      title: "Call",
-      start: new Date().toISOString(),
-      app: "chrome",
-    };
-    const failure = await saveCall(registry, project, listed?.folder ?? PROJECT_DIR, call);
-    if (failure === null) {
-      sent = true;
-      recorder.start({
-        callId: call.id,
-        // Nothing reads it, so a project call names the project.
-        boardId: listed?.board.id ?? `project:${project.id}`,
-        title: call.title,
-        app: call.app,
-      });
-    }
-    report(failure);
+    if (screen) return registry.set(callPromptAtom, { kind: "screen", start });
+    sent = await startCall(registry, start, newId(), false);
   } finally {
     if (!sent) starting = false;
   }
 }
 
-/** Record a call, and Record a project call when the project has more than one board. */
+/** After the picker: opens the source, then records. Resolves to why it could not, or null. */
+export async function recordScreenCall(
+  registry: AtomRegistry.AtomRegistry,
+  start: RecordStart,
+  sourceId: string,
+) {
+  if (recorder === undefined || starting) return null;
+  starting = true;
+  let sent = false;
+  try {
+    const id = newId();
+    const failure = await openScreen(recorder, id, sourceId);
+    if (failure !== null) return failure;
+    sent = await startCall(registry, start, id, true);
+    if (!sent) closeScreen();
+    return null;
+  } finally {
+    if (!sent) starting = false;
+  }
+}
+
+/** Pick again: screenshots resume from another source while the audio records on. */
+export async function pickScreenAgain(registry: AtomRegistry.AtomRegistry, sourceId: string) {
+  const state = registry.get(recorderAtom)?.state;
+  if (recorder === undefined || state?.status !== "recording") return null;
+  const failure = await openScreen(recorder, state.callId, sourceId);
+  if (failure === null) recorder.screenOn();
+  return failure;
+}
+
+export const stopScreen = () => {
+  recorder?.screenOff("stopped");
+  closeScreen();
+};
+
+/** The windows and screens main can capture, listed again each time the picker mounts. Null until main answers. */
+export const screenSourcesAtom = Atom.make((get): ReadonlyArray<ScreenSource> | null => {
+  void (recorder?.screenSources() ?? Promise.resolve([])).then((sources) => get.setSelf(sources));
+  return null;
+}).pipe(Atom.withLabel("screen-sources"));
+
+/** The Record split button's main press and the arrow's items. Screen items are off, with the reason, where main cannot capture. */
 export const recordMenu = (
   registry: AtomRegistry.AtomRegistry,
   project: EnvironmentProject,
   listed: ValidBoard,
   boards: number,
   report: (failure: string | null) => void,
-) => [
-  { label: "Record a call", onSelect: () => void recordNewCall(registry, project, listed, report) },
-  ...(boards > 1
-    ? [
-        {
-          label: "Record a project call",
-          onSelect: () => void recordNewCall(registry, project, null, report),
-        },
-      ]
-    : []),
-];
+) => {
+  const { main, more } = recordChoices(
+    boards,
+    registry.get(recorderAtom)?.screenUnavailable ?? null,
+  );
+  const item = (choice: typeof main) => ({
+    label: choice.label,
+    disabled: choice.disabled !== null,
+    hint: choice.disabled ?? undefined,
+    onSelect: () =>
+      void recordNewCall(registry, project, choice.project ? null : listed, report, choice.screen),
+  });
+  return { main: item(main), more: more.map(item) };
+};
 
-export const acceptConsent = () =>
-  localState.update((state) => ({ ...state, recordingConsent: true }));
+export const acceptConsent = (screen: boolean) =>
+  localState.update((state) => ({
+    ...state,
+    recordingConsent: true,
+    screenConsent: state.screenConsent || screen,
+  }));
 
 export const stopRecording = () => recorder?.stop();
 export const openRecordingFile = (file: RecordingFile) =>
   recorder?.openFile(file) ?? Promise.resolve("missing" as const);
-export const deleteAudio = (callId: string) =>
-  recorder?.deleteAudio(callId) ?? Promise.resolve(false);
+/** Delete audio also takes the call's screenshots, here and in the board folder. */
+export const deleteAudio = async (callId: string) => {
+  if (recorder === undefined) return false;
+  const [audio] = await Promise.all([recorder.deleteAudio(callId), recorder.deleteScreens(callId)]);
+  return audio;
+};
+
+/** A call's menu items for what this PC keeps of it: its audio, and its screenshots in the board folder. */
+export const deleteScreens = (callId: string) =>
+  recorder?.deleteScreens(callId) ?? Promise.resolve(false);
+
+export const callFileItems = (snapshot: RecorderSnapshot | null, callId: string) => [
+  ...(snapshot?.recordings.some((take) => take.callId === callId) === true
+    ? [{ label: "Delete audio", onSelect: () => void deleteAudio(callId) }]
+    : []),
+  ...(snapshot?.screenCopies.includes(callId) === true
+    ? [{ label: "Delete screenshots", onSelect: () => void deleteScreens(callId) }]
+    : []),
+];
+
+/** Asks main to drop a board call's screenshot copy once its notes.json shows up in the open board's listing. Main checks it parses. */
+export const screenNotesAtom = Atom.family((boardKey: string) =>
+  Atom.make((get) => {
+    const copies = get(recorderAtom)?.screenCopies ?? [];
+    // Reads the listing only while there is a copy, so it never starts a listing of its own.
+    if (recorder === undefined || copies.length === 0) return;
+    const listed = get(boardArtifactsAtom(boardKey)) ?? [];
+    for (const callId of copies) {
+      if (listed.some((artifact) => artifact.path === callNotesPath(callId))) {
+        recorder.settleScreens(callId);
+      }
+    }
+  }).pipe(Atom.withLabel(`screen-notes:${boardKey}`)),
+);
 
 /** By call id, on this PC only. */
 export const transcriptionsAtom = Atom.make<Readonly<Record<string, Transcription>>>({}).pipe(
@@ -251,6 +351,7 @@ export const routeCallsAtom = Atom.make((get) => {
     // No in-flight guard: a second run keeps the saved shares and resends the same first shares.
     if (notes?.kind === "ok") {
       void routeCall(get.registry, call.project, call, notes.notes);
+      recorder?.settleScreens(call.id);
     }
   }
 }).pipe(Atom.withLabel("route-calls"));
@@ -325,6 +426,8 @@ export async function transcribeCall(
           `${BOARDS_DIR}/${folder}/${transcriptPath(callId)}`,
           markdown,
         ),
+      placeScreens: () =>
+        recorder.placeScreens({ callId, workspaceRoot: project.workspaceRoot, folder }),
       deleteAudio: async () => sameTakes(takes, takesOf()) && recorder.deleteAudio(callId),
       progress: (done, total) => set({ status: "running", done, total }),
     });

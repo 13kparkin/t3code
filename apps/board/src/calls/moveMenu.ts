@@ -9,7 +9,7 @@ import { deleteCall } from "../state/boardCards";
 import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
 import type { ValidBoard } from "../store/boardFiles";
 import type { PopMenuItem } from "../ui/MenuList";
-import { boardCallsAtom, deleteAudio, recorderAtom, transcriptionsAtom } from "./callAtoms";
+import { boardCallsAtom, callFileItems, recorderAtom, transcriptionsAtom } from "./callAtoms";
 import {
   cancelMove,
   isLeaving,
@@ -193,7 +193,6 @@ export function callMenuItems(
   const { registry, project, call, saveCard } = input;
   const moves = moveItems(input);
   if (isLeaving(call, input.folder)) return moves;
-  const hasTakes = registry.get(recorderAtom)?.recordings.some((take) => take.callId === call.id);
   return [
     { label: "Edit", onSelect: () => input.edit(call) },
     input.done
@@ -205,8 +204,6 @@ export function callMenuItems(
       label: "Delete",
       onSelect: () => void deleteCall(registry, project, input.folder, call.id).then(input.report),
     },
-    ...(hasTakes === true
-      ? [{ label: "Delete audio", onSelect: () => void deleteAudio(call.id) }]
-      : []),
+    ...callFileItems(registry.get(recorderAtom), call.id),
   ];
 }

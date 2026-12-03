@@ -80,6 +80,19 @@ const bridge: BoardBridge = {
     deleteAudio: (callId) => ipcRenderer.invoke("board:recorder-delete", callId),
     openFile: (file) => ipcRenderer.invoke("board:recording-open", file),
     readTrack: (range) => ipcRenderer.invoke("board:recording-read", range),
+    screenSources: () => ipcRenderer.invoke("board:screen-sources"),
+    pickScreen: (id) => ipcRenderer.invoke("board:screen-pick", id),
+    onSample: (listener) => {
+      const handler = (_event: IpcRendererEvent, t: number) => listener(t);
+      ipcRenderer.on("board:screen-sample", handler);
+      return () => void ipcRenderer.off("board:screen-sample", handler);
+    },
+    screenShot: (t, webp) => ipcRenderer.send("board:screen-shot", t, new Uint8Array(webp)),
+    screenOff: (reason) => ipcRenderer.send("board:screen-off", reason),
+    screenOn: () => ipcRenderer.send("board:screen-on"),
+    placeScreens: (target) => ipcRenderer.invoke("board:screen-place", target),
+    settleScreens: (callId) => ipcRenderer.send("board:screen-settle", callId),
+    deleteScreens: (callId) => ipcRenderer.invoke("board:screen-delete", callId),
   },
 };
 

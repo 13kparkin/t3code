@@ -61,6 +61,8 @@ const LocalState = Schema.Struct({
   ticketSkill: Schema.NullOr(TicketSkill).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
   /** Whether the user accepted the call recording notice. The main process reads it too, and records nothing until it is true. */
   recordingConsent: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
+  /** Whether the user accepted the screen notice too. Main captures no screen until both are true. */
+  screenConsent: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
   /**
    * The Artifacts area and the files sections opened from it, by board id then box key: `artifacts`,
    * `dir:<path>`, or `call:<id>`. `x` and `y` are canvas px from the area's place in the top row.
@@ -89,6 +91,7 @@ export const EMPTY_LOCAL_STATE: LocalState = {
   reviewTemplates: [],
   ticketSkill: null,
   recordingConsent: false,
+  screenConsent: false,
   fileBoxes: {},
   defaultOrchestrator: null,
 };

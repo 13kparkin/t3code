@@ -76,10 +76,15 @@ export function ProjectList() {
             {menuFor === key && recorder !== null && (
               <RecordProjectCallRow
                 projectId={project.id}
-                onClick={() => {
+                screenUnavailable={recorder.screenUnavailable}
+                onClick={(screen) => {
                   setMenuFor(null);
-                  void recordNewCall(registry, project, null, (failure) =>
-                    setRecordFailure(failure === null ? null : { key, text: failure }),
+                  void recordNewCall(
+                    registry,
+                    project,
+                    null,
+                    (failure) => setRecordFailure(failure === null ? null : { key, text: failure }),
+                    screen,
                   );
                 }}
               />

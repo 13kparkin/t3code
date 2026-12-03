@@ -7,7 +7,7 @@ import { app, BrowserWindow, Menu, nativeTheme, net, protocol, shell } from "ele
 import { registerAppUpdater } from "./appUpdater";
 import { registerBrowserViews } from "./browserView";
 import { registerEngineIpc } from "./ipc";
-import { registerRecorder } from "./recorder";
+import { registerRecorder } from "./recorderIpc";
 
 const SCHEME = "agentboard";
 // oxlint-disable-next-line t3code/no-global-process-runtime -- The board has no Effect runtime.
@@ -30,6 +30,10 @@ if (platform === "win32") {
   app.setAppUserModelId(app.isPackaged ? "com.13kparkin.agentboard" : process.execPath);
 }
 nativeTheme.themeSource = "dark";
+// Chromium leaves the Windows yellow border off for captured windows; screen capture wants it on.
+if (platform === "win32") {
+  app.commandLine.appendSwitch("enable-features", "WebRtcWgcRequireBorder");
+}
 if (cdpPort) {
   app.commandLine.appendSwitch("remote-debugging-port", cdpPort);
 }
@@ -113,7 +117,7 @@ void app.whenReady().then(() => {
   protocol.handle(SCHEME, serveRenderer);
   registerBrowserViews();
   registerAppUpdater();
-  recorder = registerRecorder(platform);
+  recorder = registerRecorder(platform, engine);
   engine.start();
   openWindow();
 });

@@ -9,6 +9,37 @@ export const CALL_APPS = {
 } as const satisfies Record<CallApp, { readonly title: string; readonly browser: boolean }>;
 
 export const CONSENT_LINE = "I'm recording this call to take notes. Is everyone OK with that?";
+export const SCREEN_CONSENT_LINE =
+  "I'm recording this call and taking screenshots of my screen to take notes. Is everyone OK with that?";
+
+interface RecordChoice {
+  readonly label: string;
+  readonly project: boolean;
+  readonly screen: boolean;
+  /** Why it cannot run on this PC, or null. */
+  readonly disabled: string | null;
+}
+
+const choice = (
+  label: string,
+  project: boolean,
+  screen: boolean,
+  screenUnavailable: string | null,
+): RecordChoice => ({ label, project, screen, disabled: screen ? screenUnavailable : null });
+
+/** The Record split button: its main press records this board's audio only. */
+export const recordChoices = (boards: number, screenUnavailable: string | null) => ({
+  main: choice("Record a call", false, false, screenUnavailable),
+  more: [
+    choice("Record audio and screen", false, true, screenUnavailable),
+    ...(boards > 1
+      ? [
+          choice("Record a project call", true, false, screenUnavailable),
+          choice("Record a project call with screen", true, true, screenUnavailable),
+        ]
+      : []),
+  ],
+});
 
 const END_NOTES = {
   stopped: null,

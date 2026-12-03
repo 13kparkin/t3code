@@ -2,7 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Recording } from "../domain/recording";
 
-import { callAudio, callsToTranscribe, elapsed } from "./recorder";
+import { focusIndex } from "../ui/MenuList";
+import { callAudio, callsToTranscribe, elapsed, recordChoices } from "./recorder";
 
 const take = (fields: Partial<Recording>): Recording => ({
   callId: "call-1",
@@ -96,5 +97,48 @@ describe("the recording bar's timer", () => {
     [3_600_000, "1:00:00"],
   ])("Given %i ms, then it reads %s", (ms, text) => {
     expect(elapsed(ms)).toBe(text);
+  });
+});
+
+describe("recordChoices", () => {
+  const URL_ENGINE = "Screen capture needs the engine in WSL on this PC.";
+
+  it("keeps audio only on the main press and offers the screen behind the arrow", () => {
+    expect(recordChoices(1, null)).toEqual({
+      main: { label: "Record a call", project: false, screen: false, disabled: null },
+      more: [{ label: "Record audio and screen", project: false, screen: true, disabled: null }],
+    });
+  });
+
+  it("adds both project forms with more than one board", () => {
+    expect(recordChoices(2, null).more).toEqual([
+      { label: "Record audio and screen", project: false, screen: true, disabled: null },
+      { label: "Record a project call", project: true, screen: false, disabled: null },
+      {
+        label: "Record a project call with screen",
+        project: true,
+        screen: true,
+        disabled: null,
+      },
+    ]);
+  });
+
+  it("disables only the screen forms, with the reason, when the engine is not in WSL on this PC", () => {
+    const { main, more } = recordChoices(2, URL_ENGINE);
+    expect(main.disabled).toBeNull();
+    expect(more.map((choice) => [choice.label, choice.disabled])).toEqual([
+      ["Record audio and screen", URL_ENGINE],
+      ["Record a project call", null],
+      ["Record a project call with screen", URL_ENGINE],
+    ]);
+    // The arrow's menu focuses its first enabled item, or itself with none, so Escape still closes it.
+    const menuOf = (choices: typeof more) =>
+      choices.map((choice) => ({
+        ...choice,
+        disabled: choice.disabled !== null,
+        onSelect: () => {},
+      }));
+    expect(focusIndex(menuOf(more))).toBe(1);
+    expect(focusIndex(menuOf(recordChoices(1, URL_ENGINE).more))).toBe(-1);
   });
 });

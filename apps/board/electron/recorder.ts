@@ -1,36 +1,38 @@
-import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import * as NodeReadline from "node:readline";
 
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { app, BrowserWindow, ipcMain, nativeImage, Notification, shell } from "electron";
 
-import type { RecorderSnapshot, RecorderState } from "../src/connection/engineState";
+import type { RecorderSnapshot, RecorderState, CallScreen } from "../src/connection/engineState";
 import type { CallApp } from "../src/domain/board";
 import {
   CallId,
   Recording,
-  RecordingFile,
+  type RecordingFile,
   RecordRequest,
-  TrackRange,
+  SCREENS_DIR,
+  type ScreenOff,
+  isWebp,
+  shotFile,
+  type TrackRange,
   WINDOW_SAMPLES,
 } from "../src/domain/recording";
 import { createLocalStateFile } from "./localState";
 
 const PROTOCOL = 1;
 const KEEP_MS = 7 * 24 * 60 * 60_000;
-const SWEEP_EVERY_MS = 60 * 60_000;
 /** Them louder than this counts as someone talking. The helper floors silence at -100 dBFS. */
 const SOUND_DBFS = -55;
-const NUDGE_AFTER_S = 10 * 60;
+export const NUDGE_AFTER_S = 10 * 60;
 const MAX_S = 4 * 60 * 60;
-const HELPER = "agent-board-call-capture.exe";
-const HELPER_TIMEOUT_MS = 10_000;
 /** The helper writes 16 kHz mono s16le WAV with a fixed 44-byte header. */
 const WAV_HEADER = 44;
 const FILES = { me: "me.wav", them: "them.wav" } as const;
+/** Screenshots are asked for on the audio's own clock, so their times match the speech lines. */
+const SAMPLE_EVERY_S = 2;
+const MAX_SHOTS = 600;
+const MAX_SHOT_BYTES = 1024 * 1024;
 const TRACKS: Recording["tracks"] = [
   { who: "me", file: FILES.me },
   { who: "them", file: FILES.them },
@@ -45,8 +47,6 @@ const CALL_EXES = {
 
 export const decodeRequest = Schema.decodeUnknownOption(RecordRequest);
 export const decodeCallId = Schema.decodeUnknownOption(CallId);
-const decodeRecordingFile = Schema.decodeUnknownOption(RecordingFile);
-const decodeTrackRange = Schema.decodeUnknownOption(TrackRange);
 const isCallId = Schema.is(CallId);
 // Struct drops keys it does not name, so every other app's window title ends here.
 const decodeList = Schema.decodeUnknownOption(
@@ -83,10 +83,6 @@ const decodeEvent = Schema.decodeUnknownOption(
   ),
 );
 const decodeRecording = Schema.decodeUnknownOption(Schema.fromJsonString(Recording));
-const decodeConsent = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Struct({ recordingConsent: Schema.Literal(true) })),
-);
-
 /** `agent-board-call-capture.exe`, behind a port so tests can script its output. */
 export interface Helper {
   /** Runs `list` or `repair` and resolves to its stdout. */
@@ -104,8 +100,18 @@ interface Take {
   readonly recording: Recording;
 }
 
+interface SessionScreen {
+  name: string;
+  status: CallScreen["status"];
+  shots: number;
+  askedAt: number;
+  /** The `t` of the sample main is waiting on, so only an asked screenshot is written. */
+  pending: number | null;
+}
+
 interface Session {
   readonly request: RecordRequest;
+  readonly screen: SessionScreen | null;
   readonly dir: string;
   readonly pid: number;
   readonly child: ReturnType<Helper["spawn"]>;
@@ -149,16 +155,19 @@ const removeIfEmpty = (dir: string) => {
   if (readDir(dir).length === 0) removeDir(dir);
 };
 
-/** The WAVs go before `recording.json`, so a WAV that cannot go keeps the take listed for the next retry. */
+/** The WAVs and screenshots go before `recording.json`, so a file that cannot go keeps the take listed for the next retry. */
 const removeTake = (dir: string) => {
   try {
     for (const { file } of TRACKS) NodeFS.rmSync(NodePath.join(dir, file), { force: true });
+    NodeFS.rmSync(NodePath.join(dir, SCREENS_DIR), { recursive: true, force: true });
   } catch {
     return;
   }
   removeDir(dir);
   removeIfEmpty(NodePath.dirname(dir));
 };
+
+const screenOf = ({ name, status, shots }: SessionScreen): CallScreen => ({ name, status, shots });
 
 const recordingFile = (dir: string) => createLocalStateFile(NodePath.join(dir, "recording.json"));
 
@@ -170,10 +179,19 @@ export function createRecorder(deps: {
   readonly consented: () => boolean;
   readonly publish: (snapshot: RecorderSnapshot) => void;
   readonly nudge: (title: string) => void;
+  readonly screenConsented: () => boolean;
+  /** Why this PC cannot capture the screen, or null. */
+  readonly screenUnavailable: string | null;
+  readonly screenCopies: () => ReadonlyArray<string>;
+  /** Asks the window for a screenshot at `t` seconds of the take's audio. */
+  readonly sample: (t: number) => void;
+  readonly notice: (body: string) => void;
 }) {
   const { root, helper } = deps;
   let state: RecorderState = { status: "idle", failed: null };
   let session: Session | null = null;
+  /** The name of the source the window's last `getDisplayMedia` was granted, until a start or Pick again takes it. */
+  let granted: string | null = null;
 
   const takes = (): ReadonlyArray<Take> =>
     readDir(root)
@@ -190,10 +208,17 @@ export function createRecorder(deps: {
   const snapshot = (): RecorderSnapshot => ({
     state,
     recordings: takes().map((take) => take.recording),
+    screenUnavailable: deps.screenUnavailable,
+    screenCopies: deps.screenCopies(),
   });
   const set = (next: RecorderState) => {
     state = next;
     deps.publish(snapshot());
+  };
+  const showScreen = (current: Session) => {
+    if (state.status === "recording" && current.screen !== null) {
+      set({ ...state, screen: screenOf(current.screen) });
+    }
   };
   const save = ({ dir, recording }: Take) =>
     recordingFile(dir).write(JSON.stringify(recording, null, 2));
@@ -238,8 +263,9 @@ export function createRecorder(deps: {
           return;
         }
         const startedAt = deps.now().toISOString();
+        const { screen: _screen, ...request } = current.request;
         current.recording = {
-          ...current.request,
+          ...request,
           exe,
           targetPid: current.pid,
           startedAt,
@@ -256,6 +282,7 @@ export function createRecorder(deps: {
           title: current.request.title,
           startedAt,
           micMissing: current.micMissing,
+          screen: current.screen === null ? null : screenOf(current.screen),
         });
         return;
       }
@@ -271,6 +298,12 @@ export function createRecorder(deps: {
         if (event.t >= MAX_S && !current.capped) {
           current.capped = true;
           current.child.stop();
+        }
+        const screen = current.screen;
+        if (screen?.status === "on" && event.t - screen.askedAt >= SAMPLE_EVERY_S) {
+          screen.askedAt = event.t;
+          screen.pending = event.t;
+          deps.sample(event.t);
         }
         return;
       }
@@ -334,7 +367,7 @@ export function createRecorder(deps: {
   const fail = (callId: string, message: string) =>
     set({ status: "idle", failed: { callId, message } });
 
-  const begin = async (request: RecordRequest) => {
+  const begin = async (request: RecordRequest, screenName: string | null) => {
     set({ status: "starting", callId: request.callId });
     const listed = Option.getOrUndefined(decodeList((await helper.run(["list"])).trim()));
     const { exe, name } = CALL_EXES[request.app];
@@ -352,6 +385,10 @@ export function createRecorder(deps: {
     NodeFS.mkdirSync(dir, { recursive: true });
     const current: Session = {
       request,
+      screen:
+        screenName === null
+          ? null
+          : { name: screenName, status: "on", shots: 0, askedAt: -Infinity, pending: null },
       dir,
       pid: target.pid,
       recording: null,
@@ -384,11 +421,80 @@ export function createRecorder(deps: {
     start: async (request: RecordRequest) => {
       // Answers a refused start, so the window's pending press clears even before its first snapshot.
       if (state.status !== "idle" || !deps.consented()) return deps.publish(snapshot());
-      await begin(request).catch((cause: unknown) =>
+      const screenName = request.screen === true ? granted : null;
+      granted = null;
+      if (request.screen === true) {
+        const refused =
+          deps.screenUnavailable ??
+          (!deps.screenConsented()
+            ? "Accept the screen notice to record the screen."
+            : screenName === null
+              ? "Pick a window or screen to record."
+              : null);
+        if (refused !== null) return fail(request.callId, refused);
+      }
+      await begin(request, screenName).catch((cause: unknown) =>
         fail(request.callId, `The recorder could not start. ${String(cause)}`),
       );
     },
     stop: () => session?.child.stop(),
+    /** The display media handler granted the window this source. */
+    screenGranted: (name: string) => {
+      granted = name;
+    },
+    /** Writes an asked-for screenshot into the take. False when it was not asked for or is not a small WebP. */
+    screenShot: (t: number, bytes: Uint8Array) => {
+      const current = session;
+      const screen = current?.screen;
+      if (
+        current == null ||
+        screen?.status !== "on" ||
+        screen.pending !== t ||
+        bytes.length > MAX_SHOT_BYTES ||
+        !isWebp(bytes)
+      ) {
+        return false;
+      }
+      screen.pending = null;
+      const folder = NodePath.join(current.dir, SCREENS_DIR);
+      try {
+        NodeFS.mkdirSync(folder, { recursive: true });
+        NodeFS.writeFileSync(NodePath.join(folder, shotFile(t)), bytes);
+      } catch {
+        // A full disk or a locked folder loses this screenshot; the audio and later ones go on.
+        return false;
+      }
+      screen.shots += 1;
+      if (screen.shots >= MAX_SHOTS) screen.status = "full";
+      showScreen(current);
+      return true;
+    },
+    screenOff: (reason: ScreenOff) => {
+      const current = session;
+      if (current?.screen?.status !== "on") return;
+      current.screen.status = reason;
+      current.screen.pending = null;
+      if (reason === "closed") {
+        deps.notice("Screen capture stopped: the window closed. Audio is still recording.");
+      }
+      showScreen(current);
+    },
+    /** Pick again: screenshots resume from the source just granted. */
+    screenOn: () => {
+      const current = session;
+      const screen = current?.screen;
+      if (current == null || screen == null || granted === null) return;
+      if (screen.status === "on" || screen.status === "full") return;
+      Object.assign(screen, { name: granted, status: "on", askedAt: -Infinity, pending: null });
+      granted = null;
+      showScreen(current);
+    },
+    /** The call's ended takes, for copying their screenshots. */
+    screenTakes: (callId: string) =>
+      takes()
+        .filter(({ recording }) => recording.callId === callId && recording.endedAt !== null)
+        .map(({ dir, recording }) => ({ ...recording, dir })),
+    refresh: () => deps.publish(snapshot()),
     /** Closes the helper's stdin, which finalizes both files and ends the take as `app_quit`. */
     quit: () => session?.child.end(),
     fileOf,
@@ -436,112 +542,4 @@ export function createRecorder(deps: {
       if (expired.length > 0) deps.publish(snapshot());
     },
   };
-}
-
-/** `nativeImage.createFromBitmap` reads BGRA pixels. */
-function icon(
-  inside: (x: number, y: number) => boolean,
-  [r, g, b]: readonly [number, number, number],
-) {
-  const size = 16;
-  const pixels = Buffer.alloc(size * size * 4);
-  for (let y = 0; y < size; y += 1) {
-    for (let x = 0; x < size; x += 1) {
-      if (inside(x + 0.5 - size / 2, y + 0.5 - size / 2)) {
-        pixels.set([b, g, r, 255], (y * size + x) * 4);
-      }
-    }
-  }
-  return nativeImage.createFromBitmap(pixels, { width: size, height: size });
-}
-
-function nodeHelper(exe: string): Helper {
-  return {
-    run: (args) =>
-      new Promise((resolve) => {
-        NodeChildProcess.execFile(
-          exe,
-          [...args],
-          { windowsHide: true, timeout: HELPER_TIMEOUT_MS },
-          (_error, stdout) => resolve(stdout),
-        );
-      }),
-    spawn: (args, onLine, onClose) => {
-      const child = NodeChildProcess.spawn(exe, [...args], {
-        stdio: ["pipe", "pipe", "ignore"],
-        windowsHide: true,
-      });
-      child.stdin.on("error", () => undefined);
-      child.on("error", () => undefined);
-      NodeReadline.createInterface({ input: child.stdout }).on("line", onLine);
-      child.on("close", () => void onClose());
-      return { stop: () => child.stdin.write("stop\n"), end: () => child.stdin.end() };
-    },
-  };
-}
-
-export function registerRecorder(platform: NodeJS.Platform) {
-  if (platform !== "win32") {
-    ipcMain.handle("board:recorder-state", () => null);
-    return { quit: () => undefined };
-  }
-  const userData = app.getPath("userData");
-  const localState = createLocalStateFile(NodePath.join(userData, "local-state.json"));
-  const exe = NodePath.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), HELPER);
-  const recording = icon((x, y) => x * x + y * y <= 36, [229, 72, 77]);
-  const stopIcon = icon((x, y) => Math.abs(x) <= 5 && Math.abs(y) <= 5, [248, 250, 252]);
-  const windows = () => BrowserWindow.getAllWindows().filter((window) => !window.isDestroyed());
-
-  const recorder = createRecorder({
-    root: NodePath.join(userData, "recordings"),
-    helper: nodeHelper(exe),
-    now: () => new Date(),
-    consented: () => Option.isSome(decodeConsent(localState.read())),
-    publish: (snapshot) => {
-      const on = snapshot.state.status === "recording";
-      for (const window of windows()) {
-        window.webContents.send("board:recorder-state", snapshot);
-        window.setOverlayIcon(on ? recording : null, on ? "Recording a call" : "");
-        window.setThumbarButtons(
-          on ? [{ tooltip: "Stop recording", icon: stopIcon, click: () => recorder.stop() }] : [],
-        );
-      }
-    },
-    nudge: (title) => {
-      if (!Notification.isSupported()) return;
-      const notice = new Notification({
-        title: "Is the call still on?",
-        body: `${title} has had no call audio for ${NUDGE_AFTER_S / 60} minutes. Recording continues until you press Stop.`,
-      });
-      notice.on("click", () => windows()[0]?.show());
-      notice.show();
-    },
-  });
-
-  ipcMain.handle("board:recorder-state", () => recorder.snapshot());
-  ipcMain.on("board:recorder-start", (_event, request) =>
-    Option.map(decodeRequest(request), (valid) => void recorder.start(valid)),
-  );
-  ipcMain.on("board:recorder-stop", () => recorder.stop());
-  // With no app for the file type, openPath resolves to an error, so the folder opens instead.
-  ipcMain.handle("board:recording-open", async (_event, file) => {
-    const path = Option.match(decodeRecordingFile(file), {
-      onNone: () => null,
-      onSome: recorder.fileOf,
-    });
-    if (path === null) return "missing";
-    if ((await shell.openPath(path)) === "") return "opened";
-    shell.showItemInFolder(path);
-    return "folder";
-  });
-  ipcMain.handle("board:recording-read", (_event, range) =>
-    Option.match(decodeTrackRange(range), { onNone: () => null, onSome: recorder.readTrack }),
-  );
-  ipcMain.handle("board:recorder-delete", (_event, callId) =>
-    Option.match(decodeCallId(callId), { onNone: () => false, onSome: recorder.remove }),
-  );
-
-  void recorder.recover().finally(() => recorder.sweep());
-  setInterval(() => recorder.sweep(), SWEEP_EVERY_MS);
-  return { quit: recorder.quit };
 }

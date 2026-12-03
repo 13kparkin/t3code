@@ -1,12 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { Circle, MoreHorizontal } from "lucide-react";
+import { ChevronDown, Circle, MoreHorizontal } from "lucide-react";
 import { type MouseEvent, useState } from "react";
 
 import { LANE_HEAD, LANE_WIDTH } from "../board/layout";
 import type { CallEvent, CardState } from "../domain/board";
 import { PROJECT_DIR } from "../domain/projectCalls";
-import { deleteAudio, recorderAtom, transcriptionsAtom } from "./callAtoms";
+import { boardArtifactsKey } from "../state/artifacts";
+import { deleteAudio, recorderAtom, screenNotesAtom, transcriptionsAtom } from "./callAtoms";
 import { callNotesRequestsAtom, notesRequestKey } from "./notesRequests";
 import { CALL_APPS, callAudio, transcribing } from "./recorder";
 import { TranscriptionFailure } from "./TranscriptionFailure";
@@ -32,6 +33,7 @@ export function CallCards({
   projectCalls,
   projectIssue,
   onRecord,
+  onRecordMore,
   onMenu,
 }: {
   project: EnvironmentProject;
@@ -43,10 +45,14 @@ export function CallCards({
   projectCalls: ReadonlySet<string>;
   /** Why `project.json` did not parse, which hides the project's calls. */
   projectIssue: string | null;
-  onRecord: (event: MouseEvent) => void;
+  /** The split button's main press, which records audio only. */
+  onRecord: () => void;
+  /** Its arrow, which offers the other record choices. */
+  onRecordMore: (event: MouseEvent) => void;
   onMenu: (event: MouseEvent, call: CallEvent) => void;
 }) {
   const recorder = useAtomValue(recorderAtom);
+  useAtomValue(screenNotesAtom(boardArtifactsKey(project.id, folder)));
   const jobs = useAtomValue(transcriptionsAtom);
   const notes = useAtomValue(callNotesRequestsAtom);
   const [all, setAll] = useState(false);
@@ -78,15 +84,26 @@ export function CallCards({
             </button>
           )}
           {recorder !== null && (
-            <button
-              type="button"
-              disabled={state?.status !== "idle"}
-              onClick={onRecord}
-              className="flex items-center gap-1 rounded px-1.5 text-[11px] text-muted hover:bg-hover hover:text-fg disabled:opacity-50"
-            >
-              <Circle className="size-2.5 fill-red-500 text-red-500" aria-hidden />
-              Record a call
-            </button>
+            <span className="flex items-center text-[11px] text-muted">
+              <button
+                type="button"
+                disabled={state?.status !== "idle"}
+                onClick={onRecord}
+                className="flex items-center gap-1 rounded-l px-1.5 hover:bg-hover hover:text-fg disabled:opacity-50"
+              >
+                <Circle className="size-2.5 fill-red-500 text-red-500" aria-hidden />
+                Record a call
+              </button>
+              <button
+                type="button"
+                aria-label="More ways to record"
+                disabled={state?.status !== "idle"}
+                onClick={onRecordMore}
+                className="grid h-5 place-items-center rounded-r px-0.5 hover:bg-hover hover:text-fg disabled:opacity-50"
+              >
+                <ChevronDown className="size-3" aria-hidden />
+              </button>
+            </span>
           )}
         </header>
         <ul

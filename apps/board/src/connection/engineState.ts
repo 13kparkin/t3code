@@ -2,7 +2,15 @@ import type { EditorId } from "@t3tools/contracts";
 
 import type { MoveAnswer, MoveFilesInput } from "../domain/board";
 import type { PhoneKeyState, PhoneSendResult } from "../domain/phones";
-import type { Recording, RecordingFile, RecordRequest, TrackRange } from "../domain/recording";
+import type {
+  Recording,
+  RecordingFile,
+  RecordRequest,
+  ScreenOff,
+  ScreenTarget,
+  Shot,
+  TrackRange,
+} from "../domain/recording";
 import type { PhoneFirewall } from "../settings/phoneFirewall";
 
 export type EngineState =
@@ -98,11 +106,33 @@ export type RecorderState =
       readonly title: string;
       readonly startedAt: string;
       readonly micMissing: boolean;
+      /** Null for audio only. */
+      readonly screen: CallScreen | null;
     };
+
+export interface CallScreen {
+  /** The picked window's title or the screen's name. */
+  readonly name: string;
+  readonly status: "on" | "full" | ScreenOff;
+  readonly shots: number;
+}
+
+/** A window or screen the user can pick, listed by main. */
+export interface ScreenSource {
+  readonly id: string;
+  readonly kind: "window" | "screen";
+  readonly name: string;
+  /** A `data:` URL. */
+  readonly thumbnail: string;
+}
 
 export interface RecorderSnapshot {
   readonly state: RecorderState;
   readonly recordings: ReadonlyArray<Recording>;
+  /** Why screen capture is off on this PC, or null when it can run. */
+  readonly screenUnavailable: string | null;
+  /** The calls whose screenshots are still copied in a board folder. */
+  readonly screenCopies: ReadonlyArray<string>;
 }
 
 /** The call recorder, which the main process runs. Main refuses to start until consent is saved. */
@@ -118,6 +148,22 @@ export interface RecorderHost {
   readonly openFile: (file: RecordingFile) => Promise<"opened" | "folder" | "missing">;
   /** Samples of one track as 16-bit PCM, cut at its end, or null when the take is gone. */
   readonly readTrack: (range: TrackRange) => Promise<ArrayBuffer | null>;
+  readonly screenSources: () => Promise<ReadonlyArray<ScreenSource>>;
+  /** Lets this window's next `getDisplayMedia` capture that source, once. False for an unlisted id. */
+  readonly pickScreen: (id: string) => Promise<boolean>;
+  /** Main asks for a screenshot at `t` seconds of the take's audio. */
+  readonly onSample: (listener: (t: number) => void) => () => void;
+  /** Answers a sample with a WebP file. */
+  readonly screenShot: (t: number, webp: ArrayBuffer) => void;
+  readonly screenOff: (reason: ScreenOff) => void;
+  /** Resumes screenshots after Pick again. */
+  readonly screenOn: () => void;
+  /** Copies the call's screenshots beside its transcript and names them, or rejects. */
+  readonly placeScreens: (target: ScreenTarget) => Promise<ReadonlyArray<Shot>>;
+  /** Removes the call's screenshot copy once its notes parse. */
+  readonly settleScreens: (callId: string) => void;
+  /** Removes the call's screenshot copy, true once none is left. */
+  readonly deleteScreens: (callId: string) => Promise<boolean>;
 }
 
 /** The app's own release, which only the packaged app checks for and installs. */

@@ -43,6 +43,13 @@ const runSample = async (entry: RouterCase, index: number) => {
   }
   const callDir = NodePath.join(agentboard, "_project", "artifacts", "calls", CALL_ID);
   writeAll(callDir, { "transcript.md": `# Acme sync\n\n${entry.transcript}\n` });
+  for (const screen of entry.screens ?? []) {
+    NodeFS.mkdirSync(NodePath.join(callDir, ".screens"), { recursive: true });
+    NodeFS.copyFileSync(
+      NodePath.join(import.meta.dirname, "screens", screen),
+      NodePath.join(callDir, ".screens", screen),
+    );
+  }
   // The host adds a "transcript is data" warning in production. This message leaves it out, so the role's text is the only one.
   const message = [
     `Route call \`${CALL_ID}\` from these paths, as the call-router role says.`,

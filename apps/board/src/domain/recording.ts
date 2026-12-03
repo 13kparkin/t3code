@@ -9,8 +9,48 @@ export const RecordRequest = Schema.Struct({
   boardId: Schema.String.check(Schema.isMaxLength(200)),
   title: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(80)),
   app: CallApp,
+  /** Also takes screenshots of the source the user just picked. Omitted for audio only. */
+  screen: Schema.optionalKey(Schema.Boolean),
 });
 export type RecordRequest = typeof RecordRequest.Type;
+
+/** Why screenshots stopped while the audio records on. */
+export const ScreenOff = Schema.Literals(["stopped", "closed", "lost"]);
+export type ScreenOff = typeof ScreenOff.Type;
+
+/** A take's screenshots folder, and each file's name by its second of the take's audio. */
+export const SCREENS_DIR = "screens";
+export const shotFile = (second: number) => `${String(Math.floor(second)).padStart(5, "0")}.webp`;
+const SHOT_FILE = /^(\d{5,})\.webp$/;
+const ascii = (bytes: Uint8Array, from: number) =>
+  String.fromCharCode(...bytes.subarray(from, from + 4));
+/** A RIFF container holding WebP, by its first 12 bytes. */
+export const isWebp = (bytes: Uint8Array) =>
+  bytes.length >= 12 && ascii(bytes, 0) === "RIFF" && ascii(bytes, 8) === "WEBP";
+/** The second a screenshot file was taken at, or null for any other file. */
+export const shotSecond = (name: string) => {
+  const second = SHOT_FILE.exec(name)?.[1];
+  return second === undefined ? null : Number(second);
+};
+
+/** One screenshot beside the transcript, timed in ms from the call's first take. */
+export interface Shot {
+  readonly start: number;
+  /** Relative to the transcript, as `.screens/<second>.webp`. */
+  readonly file: string;
+}
+
+/** Where a call's screenshots are copied, beside its transcript. Main builds the path from these. */
+export const ScreenTarget = Schema.Struct({
+  callId: CallId,
+  /** An absolute WSL path with no `.` or `..` part, so the built path stays under it. */
+  workspaceRoot: Schema.String.check(
+    Schema.isMaxLength(4096),
+    Schema.isPattern(/^(?!.*\/\.{1,2}(\/|$))\/[^\0\n]*$/),
+  ),
+  folder: Schema.String.check(Schema.isPattern(/^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/)),
+});
+export type ScreenTarget = typeof ScreenTarget.Type;
 
 /** One file of a take on this PC, found by its call and start. Only the names the recorder writes. */
 export const RecordingFile = Schema.Struct({

@@ -104,6 +104,9 @@ export function configFromEnv(env: NodeJS.ProcessEnv, distro: string | undefined
 }
 
 export interface EngineHandle {
+  readonly host: Pick<LinuxHost, "shell">;
+  /** Set when the board talks to an engine somewhere else than WSL on this PC. */
+  readonly url: string | undefined;
   readonly start: () => void;
   /** Ends the idle process that keeps WSL running. T3's service keeps running. */
   readonly release: () => void;
@@ -309,6 +312,8 @@ export function registerEngineIpc(options: {
 
   let held: RunningProcess | null = null;
   return {
+    host,
+    url: configFromEnv(env, distroSetting).engineUrl,
     start: () => {
       void hostReady.then((ready) => {
         held = ready.hold();

@@ -12,6 +12,7 @@ export function SidebarRow({
   onClick,
   label,
   selected,
+  disabled = false,
 }: {
   depth?: number;
   icon: ReactNode;
@@ -21,6 +22,7 @@ export function SidebarRow({
   onClick?: () => void;
   label?: string;
   selected?: boolean;
+  disabled?: boolean;
 }) {
   return (
     <div
@@ -30,9 +32,10 @@ export function SidebarRow({
       <button
         type="button"
         onClick={onClick}
+        disabled={disabled}
         aria-label={label ?? title}
         aria-current={selected ? "page" : undefined}
-        className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left"
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-sm text-left disabled:text-faint"
       >
         <span className="grid size-4 shrink-0 place-items-center text-muted">{icon}</span>
         <span className="min-w-0 flex-1 truncate">{title}</span>

@@ -4,9 +4,12 @@ import { CopyConsentLine } from "./CopyConsentLine";
 
 /** Portaled out of the panned canvas. */
 export function ConsentNotice({
+  screen,
   onAccept,
   onClose,
 }: {
+  /** Adds what screen capture does, for a recording with the screen. */
+  screen: boolean;
   onAccept: () => void;
   onClose: () => void;
 }) {
@@ -35,12 +38,31 @@ export function ConsentNotice({
           <li>The transcript text goes to the AI provider of the agent that writes the notes.</li>
           <li>A browser recording takes every tab in that browser.</li>
           <li>Use a headset, so your microphone does not pick up the call.</li>
+          {screen && (
+            <>
+              <li>
+                The board takes a screenshot of the window or screen you pick when it changes. No
+                video is saved.
+              </li>
+              <li>
+                Screenshots stay on this PC until the board transcribes the call. Copies then go to
+                the board folder until the notes are written, at most 7 days.
+              </li>
+              <li>
+                The agent that writes the notes sends screenshots to its AI provider, including any
+                passwords or other people's details they show.
+              </li>
+            </>
+          )}
         </ul>
         <div className="flex items-center justify-end gap-2">
           <button type="button" onClick={onClose} className="text-muted hover:text-fg">
             Cancel
           </button>
-          <CopyConsentLine className="rounded-md border border-line px-2.5 py-1 text-fg hover:bg-hover" />
+          <CopyConsentLine
+            screen={screen}
+            className="rounded-md border border-line px-2.5 py-1 text-fg hover:bg-hover"
+          />
           <button
             type="button"
             autoFocus
