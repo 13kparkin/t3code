@@ -62,6 +62,19 @@ describe("messages to an orchestrator whose thread is not loaded", () => {
     expect(mocks.run).toHaveBeenCalledTimes(1);
   });
 
+  it("Given a fixed command id, then the start-turn command carries it, so the engine runs a resend once", async () => {
+    mocks.run.mockClear();
+    const registry = AtomRegistry.make();
+    thread("o-fixed").load(registry);
+    await messageOrchestrator(registry, ENV, "o-fixed", async () => "hi", undefined, [], "move:1");
+    expect(mocks.run).toHaveBeenCalledWith(
+      registry,
+      "startTurn",
+      expect.objectContaining({ input: expect.objectContaining({ commandId: "move:1" }) }),
+      { reportFailure: false },
+    );
+  });
+
   it("Given the thread never loads, then the send fails after the wait and nothing is sent", async () => {
     mocks.run.mockClear();
     vi.useFakeTimers();

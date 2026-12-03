@@ -41,6 +41,22 @@ export const Folder = Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/));
 const CallMove = Schema.Struct({ id: Text, from: Folder, to: Folder });
 export type CallMove = typeof CallMove.Type;
 
+/** Every call id is checked against this before the main process builds a path from it. */
+export const CallId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,64}$/));
+
+/** The renderer's request to rename a call's artifacts folder, which main checks before any of it reaches a shell. */
+export const MoveFilesInput = Schema.Struct({
+  /** The project's absolute root in the engine's Linux. */
+  root: Schema.String.check(Schema.isPattern(/^\/[^\n\t"]*$/)),
+  from: Folder,
+  to: Folder,
+  callId: CallId,
+  moveId: CallId,
+  /** The source `board.json`'s id, so a root this shell can't see refuses instead of moving nothing. */
+  fromBoardId: Schema.String.check(Schema.isPattern(/^[^\n\t"]+$/)),
+});
+export type MoveFilesInput = typeof MoveFilesInput.Type;
+
 export const CallEvent = Schema.Struct({
   id: Text,
   title: Text.check(Schema.isMaxLength(80)),

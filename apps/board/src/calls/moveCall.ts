@@ -1,5 +1,5 @@
-import type { MoveFilesInput, RecorderSnapshot } from "../connection/engineState";
-import { BOARDS_DIR, type CallEvent, type CallMove } from "../domain/board";
+import type { RecorderSnapshot } from "../connection/engineState";
+import { BOARDS_DIR, type CallEvent, type CallMove, type MoveFilesInput } from "../domain/board";
 import { callMovedMessage, callNotesMessage, callNotesPath } from "../domain/callNotes";
 import {
   clearCallMove,

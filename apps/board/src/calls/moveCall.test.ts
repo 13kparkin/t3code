@@ -96,6 +96,7 @@ async function project() {
     `file:artifacts/calls/${CALL}/transcript.md`,
     `file:artifacts/calls/${CALL}/notes.json`,
     `dir:artifacts/calls/${CALL}`,
+    `dir:artifacts/calls/${CALL}/shots`,
     "T-1",
   ]) {
     await changeCardState(files, CWD, "a", key, "done");
@@ -144,6 +145,7 @@ const DONE = {
       [`take:${CALL}/2026-12-03T09:01:00.000Z/me.wav`]: "done",
       [`file:artifacts/calls/${CALL}/transcript.md`]: "done",
       [`dir:artifacts/calls/${CALL}`]: "done",
+      [`dir:artifacts/calls/${CALL}/shots`]: "done",
     },
     files: [`${DIR("b")}/notes.moved-m1.json`, `${DIR("b")}/transcript.md`],
   },

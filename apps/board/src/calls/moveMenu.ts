@@ -87,7 +87,7 @@ export function moveItems(input: {
   const others = input.boards.filter((board) => board.folder !== listed.folder);
   // A project call is on every board already, so it has no board to move from.
   const own = listed.board.calls?.some((entry) => entry.id === call.id) === true;
-  if (moveCallFiles === undefined || others.length === 0 || !own) return [];
+  if (moveCallFiles === undefined || !own) return [];
   const nameOf = (board: ValidBoard) =>
     input.boards.some((other) => other !== board && other.board.name === board.board.name)
       ? `${board.board.name} (${board.folder})`
@@ -106,6 +106,7 @@ export function moveItems(input: {
       },
     ];
   }
+  if (others.length === 0) return [];
   const recorder = registry.get(recorderAtom);
   const listing = registry.get(boardArtifactsAtom(boardArtifactsKey(project.id, listed.folder)));
   const blocker = moveBlocker(call, {

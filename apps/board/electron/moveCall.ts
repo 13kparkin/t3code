@@ -1,8 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { CallId } from "../src/domain/recording";
-import { Folder } from "../src/domain/board";
-import type { MoveFilesInput } from "../src/connection/engineState";
+import { MoveFilesInput } from "../src/domain/board";
 import { type LinuxHost, shellQuote } from "./wslEngine";
 
 // `mv -T` renames the folder whole and never into an existing one. A source with no transcript
@@ -17,18 +15,7 @@ grep -qF -- "\"id\": \"$board\"" "$a/board.json" 2>/dev/null && [ -f "$b/board.j
 mkdir -p "$b/artifacts/calls" && mv -T "$src" "$dst" && echo moved
 `;
 
-const Line = Schema.String.check(Schema.isPattern(/^[^\n\t"]+$/));
-/** The renderer's request, checked before any of it reaches a shell. */
-export const decodeMoveFiles = Schema.decodeUnknownOption(
-  Schema.Struct({
-    root: Schema.String.check(Schema.isPattern(/^\/[^\n\t"]*$/)),
-    from: Folder,
-    to: Folder,
-    callId: CallId,
-    moveId: CallId,
-    fromBoardId: Line,
-  }),
-);
+export const decodeMoveFiles = Schema.decodeUnknownOption(MoveFilesInput);
 
 /** Moves a call's artifacts folder between two boards in the engine's Linux. Resolves to `moved` or `refused <reason>`. */
 export async function moveCallFiles(

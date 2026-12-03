@@ -1,9 +1,8 @@
 import * as Schema from "effect/Schema";
 
-import { CallApp } from "./board";
+import { CallApp, CallId } from "./board";
 
-/** Every call id is checked against this before the main process builds a path from it. */
-export const CallId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]{1,64}$/));
+export { CallId };
 
 export const RecordRequest = Schema.Struct({
   callId: CallId,
