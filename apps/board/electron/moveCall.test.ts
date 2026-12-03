@@ -131,6 +131,39 @@ describe("the main-process call folder move", () => {
     }
   });
 
+  it("Given a source call folder that is a symlink, then it refuses and renames nothing it points at", async () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "board-move-"));
+    try {
+      for (const [path, contents] of Object.entries({
+        ...BOARDS,
+        "outside/transcript.md": "t\n",
+        "outside/notes.json": "{}",
+      })) {
+        NodeFS.mkdirSync(NodePath.dirname(NodePath.join(root, path)), { recursive: true });
+        NodeFS.writeFileSync(NodePath.join(root, path), contents);
+      }
+      NodeFS.mkdirSync(NodePath.join(root, NodePath.dirname(src)), { recursive: true });
+      NodeFS.symlinkSync(NodePath.join(root, "outside"), NodePath.join(root, src));
+      expect(
+        await moveCallFiles(host, {
+          root,
+          from: "a",
+          to: "b",
+          callId: CALL,
+          moveId: "m1",
+          fromBoardId: "board-a",
+        }),
+      ).toBe("refused link");
+      expect(NodeFS.readdirSync(NodePath.join(root, "outside")).toSorted()).toEqual([
+        "notes.json",
+        "transcript.md",
+      ]);
+      expect(NodeFS.lstatSync(NodePath.join(root, src)).isSymbolicLink()).toBe(true);
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("Given a target folder holding only a late agent's notes, when the call moves back, then that folder is set aside and the call lands", async () => {
     expect(
       await moveIn({ [`${src}/transcript.md`]: "t\n", [`${dst}/notes.json`]: "late" }, 1),

@@ -146,6 +146,12 @@ export async function cancelMove(ports: MovePorts, move: CallMove, id: string) {
   ) {
     return `The call is on ${target.name} already. Press Finish move.`;
   }
+  // A folder move that stopped after setting the notes aside leaves them under their moved name.
+  const dir = callDir(move.from, id);
+  const aside = await ports.files.read(ports.cwd, `${dir}/notes.moved-${move.id}.json`);
+  if (aside !== null && !(await hasFile(ports, move.from, id, "notes.json"))) {
+    await ports.files.write(ports.cwd, `${dir}/notes.json`, aside);
+  }
   await clearCallMove(ports.files, ports.cwd, move.from, id);
   return null;
 }

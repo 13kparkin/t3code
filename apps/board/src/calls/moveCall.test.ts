@@ -233,6 +233,20 @@ describe("moving a call to another board", () => {
     expect(moved(fixture)).toEqual(DONE);
   });
 
+  it("Given the folder move stopped after the notes were set aside, when the move is cancelled, then the source gets its notes.json back", async () => {
+    const fixture = await project();
+    fixture.failAt(2);
+    await moveCall(fixture.ports, { from: "a", callId: CALL, to: "b", hasTakes: false }).catch(
+      () => null,
+    );
+    fixture.failAt(0);
+    fixture.store.set(`${DIR("a")}/notes.moved-m1.json`, "{}");
+    fixture.store.delete(`${DIR("a")}/notes.json`);
+    expect(await cancelMove(fixture.ports, { id: "m1", from: "a", to: "b" }, CALL)).toBeNull();
+    expect(fixture.store.get(`${DIR("a")}/notes.json`)).toBe("{}");
+    expect(fixture.board("a").calls).toEqual([call]);
+  });
+
   it("Given no audio on this PC and no transcript, when it moves, then it is refused with nothing written", async () => {
     const fixture = await project();
     fixture.store.delete(`${DIR("a")}/transcript.md`);

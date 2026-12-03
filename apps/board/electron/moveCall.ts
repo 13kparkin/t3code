@@ -9,7 +9,7 @@ import { type LinuxHost, shellQuote } from "./wslEngine";
 const BODY = String.raw`
 src=$a/artifacts/calls/$id; dst=$b/artifacts/calls/$id
 grep -qF -- "\"id\": \"$board\"" "$a/board.json" 2>/dev/null && [ -f "$b/board.json" ] || { echo "refused boards"; exit 0; }
-for link in "$a/artifacts" "$a/artifacts/calls" "$b/artifacts" "$b/artifacts/calls" "$dst"; do
+for link in "$boards" "$a" "$b" "$a/artifacts" "$a/artifacts/calls" "$b/artifacts" "$b/artifacts/calls" "$src" "$dst"; do
   [ ! -L "$link" ] || { echo "refused link"; exit 0; }
 done
 [ -f "$src/transcript.md" ] || { echo moved; exit 0; }
@@ -30,8 +30,9 @@ export async function moveCallFiles(
 ): Promise<MoveAnswer> {
   if (input.from === input.to) return "refused request";
   const script = [
-    `a=${shellQuote(`${input.root}/.agentboard/${input.from}`)}`,
-    `b=${shellQuote(`${input.root}/.agentboard/${input.to}`)}`,
+    `boards=${shellQuote(`${input.root}/.agentboard`)}`,
+    `a="$boards"/${shellQuote(input.from)}`,
+    `b="$boards"/${shellQuote(input.to)}`,
     `id=${shellQuote(input.callId)}`,
     `move=${shellQuote(input.moveId)}`,
     `board=${shellQuote(input.fromBoardId)}`,
