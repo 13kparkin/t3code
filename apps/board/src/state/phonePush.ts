@@ -138,18 +138,15 @@ async function pushToPhones(
   }
 }
 
-/** Nothing tells this app that a phone registered or the key file changed, so both are read again. */
-const readAgain = (get: Atom.AtomContext) => {
-  get(clockAtom);
-  get(settingsPageAtom);
-};
-
 /** The key the main process sends with. Null until read, and without the desktop app. */
 export const phoneKeyAtom = Atom.writable(
   (get): PhoneKeyState | null => {
-    readAgain(get);
+    const last = Option.getOrElse(get.self<PhoneKeyState | null>(), () => null);
+    // Main blocks on the key file for each ask, so the clock asks only until the key can send.
+    if (last === null || !keyCanSend(last)) get(clockAtom);
+    get(settingsPageAtom);
     void bridge?.key().then((key) => get.setSelf(key));
-    return Option.getOrElse(get.self<PhoneKeyState | null>(), () => null);
+    return last;
   },
   (context, next: PhoneKeyState | null) => context.setSelf(next),
 ).pipe(Atom.withLabel("phone-key"));
@@ -161,7 +158,9 @@ const phoneProjectsAtom = Atom.make((get) =>
 
 /** Every phone registered with a board project. */
 export const registeredPhonesAtom = Atom.make((get): ReadonlyArray<PhoneRow> | Error | null => {
-  readAgain(get);
+  // Nothing tells this app that a phone registered, so the list is read again.
+  get(clockAtom);
+  get(settingsPageAtom);
   get(phoneProjectsAtom);
   void readDevices(get.registry, boardProjects(get.once(forYouBoardsAtom))).then(
     (phones) => get.setSelf(phones),
