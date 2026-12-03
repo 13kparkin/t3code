@@ -122,6 +122,7 @@ The app writes this file. Start a child only as a role below, with \`delegate_ta
 - \`role\`, \`isolation\`, and \`target\`: copy the row. \`title\`: \`[<ticket key>] <role>\`. \`task\`: start with \`Read <this folder>/<role>.md and act as that role.\`
 - Before each call, read \`board.json\` in the folder above this one again. If \`roleTargets.<role>\` is there, its \`model\` and \`effort\` replace the row's.
 - A target names no instance, so the child runs on yours. If \`delegate_task\` refuses the model, start the child with no \`model\`, which runs it on your model.
+- A skill step may name a pstack role, such as \`watcher\`, \`explorer\`, or \`verifier\`, or no role. Map it with the Role map in \`skills/pstack-t3/SKILL.md\` under the entry of \`printenv CLAUDE_CODE_PLUGIN_DIRS\` that holds it.
 
 ${rolesTable(DEFAULT_ROLES)}
 `;

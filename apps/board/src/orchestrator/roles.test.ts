@@ -52,6 +52,21 @@ describe("the role registry", () => {
     );
   });
 
+  // pstack-t3's own agent files are about 2 KB, so a copy pasted back in fails the size check.
+  it.each(["comment-sicko", "poteto-agent"])(
+    "Given pstack-t3 defines %s, when its board role file is read, then it points at pstack's file and holds no copy",
+    (name) => {
+      const text = NodeFS.readFileSync(NodePath.join(rolesDir, `${name}.md`), "utf8");
+      expect(text).toContain(`<checkout>/agents/${name}.md`);
+      expect(text).toContain("pstack not loaded");
+      expect(text.length).toBeLessThan(1_200);
+    },
+  );
+
+  it("Given pstack is read live, when the board app is read, then it bundles no pstack skills", () => {
+    expect(NodeFS.existsSync(NodePath.resolve(rolesDir, "../pstack"))).toBe(false);
+  });
+
   it("Given no omp-only front matter keys, when roles/ is read, then none carries tools, model, spawns, or thinking-level", () => {
     for (const role of ROLES) {
       const text = NodeFS.readFileSync(NodePath.join(rolesDir, role.file), "utf8");

@@ -11,11 +11,38 @@ import {
 } from "../domain/orchestratorInstanceId";
 import {
   planAgentsInstance,
+  PSTACK_FILES,
   planOrchestratorInstance,
+  readPstack,
   standingInstructions,
 } from "./orchestratorInstance";
 
 const PLUGINS = "/home/me/.agent-board/pstack-t3";
+const PSTACK = {
+  potetoMode: "# Poteto mode\n\nMode body.",
+  adapter: "# pstack on T3\n\nAdapter body.",
+};
+
+const checkout = (overrides: Record<string, string | null | Error> = {}) => {
+  const files = new Map<string, string | null | Error>([
+    [
+      `${PLUGINS}/skills/poteto-mode/SKILL.md`,
+      "---\nname: poteto-mode\ndisable-model-invocation: true\n---\n\n# Poteto mode\n\nMode body.\n",
+    ],
+    [
+      `${PLUGINS}/skills/pstack-t3/SKILL.md`,
+      "---\nname: pstack-t3\n---\n# pstack on T3\n\nAdapter body.\n",
+    ],
+    [`${PLUGINS}/agents/comment-sicko.md`, "---\nname: comment-sicko\n---\n# Comment Sicko\n"],
+    [`${PLUGINS}/agents/poteto-agent.md`, "---\nname: poteto-agent\n---\n# Poteto agent\n"],
+    ...Object.entries(overrides).map(([file, text]) => [`${PLUGINS}/${file}`, text] as const),
+  ]);
+  return async (path: string) => {
+    const text = files.get(path);
+    if (text instanceof Error) throw text;
+    return text ?? null;
+  };
+};
 const RULES = 'Rule one.\nUse "quotes", $HOME, `ticks`, and a \\ backslash.\n';
 
 const TRACKER_ASK =
@@ -47,6 +74,7 @@ describe("the orchestrator instance", () => {
       pluginDir: PLUGINS,
       providerInstances: instances({}),
       base: claude,
+      pstack: PSTACK,
       rules: RULES,
     });
     expect(plan.instanceId).toBe("board-orchestrator-claudeAgent");
@@ -68,23 +96,33 @@ describe("the orchestrator instance", () => {
     expect(at("# pstack on T3")).toBeLessThan(at("Rule one."));
   });
 
-  it("Given the standing instructions, when they are read, then each part is whole, front matter is gone, and the rules come last", () => {
-    const text = standingInstructions("THE RULES");
-    expect(text.startsWith("# Poteto mode\n")).toBe(true);
-    expect(text).not.toContain("disable-model-invocation");
-    expect(text).toContain("## Playbooks");
-    expect(text).toContain("Start every child with `delegate_task`.");
-    expect(text.endsWith("\n\nTHE RULES")).toBe(true);
-    for (const omp of ["skill://", "agent://", "proc://", "history://", "OMP"]) {
-      expect(text).not.toContain(omp);
-    }
+  it("Given a checkout with all four files, when pstack is read, then the standing instructions are poteto-mode, the adapter, and the rules, with no front matter", async () => {
+    const text = standingInstructions(await readPstack(checkout(), PLUGINS), "THE RULES");
+    expect(text).toBe(
+      "# Poteto mode\n\nMode body.\n\n# pstack on T3\n\nAdapter body.\n\nTHE RULES",
+    );
   });
+
+  it.each([
+    ["missing", "agents/comment-sicko.md", null],
+    ["empty", "agents/comment-sicko.md", "---\nname: comment-sicko\n---\n\n"],
+    ["unreadable", "skills/pstack-t3/SKILL.md", new Error("EACCES: permission denied")],
+  ])(
+    "Given a checkout whose %s file is %s, when pstack is read, then it fails plainly and names the path",
+    async (_, file, text) => {
+      expect(PSTACK_FILES).toContain(file);
+      await expect(readPstack(checkout({ [file]: text }), PLUGINS)).rejects.toThrow(
+        new RegExp(`^pstack not loaded: ${PLUGINS}/${file} `),
+      );
+    },
+  );
 
   it("Given an orchestrator instance that already holds these rules, when it is planned, then nothing is written", () => {
     const first = planOrchestratorInstance({
       pluginDir: PLUGINS,
       providerInstances: instances({}),
       base: claude,
+      pstack: PSTACK,
       rules: RULES,
     });
     const settings = instances({
@@ -95,6 +133,7 @@ describe("the orchestrator instance", () => {
         pluginDir: PLUGINS,
         providerInstances: settings,
         base: claude,
+        pstack: PSTACK,
         rules: RULES,
       }),
     ).toEqual({ instanceId: "board-orchestrator-claudeAgent", mutation: null });
@@ -105,6 +144,7 @@ describe("the orchestrator instance", () => {
       pluginDir: PLUGINS,
       providerInstances: instances({}),
       base: claude,
+      pstack: PSTACK,
       rules: RULES,
     });
     const settings = instances({
@@ -114,6 +154,7 @@ describe("the orchestrator instance", () => {
       pluginDir: PLUGINS,
       providerInstances: settings,
       base: claude,
+      pstack: PSTACK,
       rules: "New rules.",
     });
     expect(next.instanceId).toBe("board-orchestrator-claudeAgent");
@@ -138,6 +179,7 @@ describe("the orchestrator instance", () => {
       pluginDir: PLUGINS,
       providerInstances,
       base: { instanceId: claudeAlt, driver: "claudeAgent" },
+      pstack: PSTACK,
       rules: "R",
     });
     expect(plan.instanceId).toBe("board-orchestrator-claude_alt");
@@ -172,7 +214,13 @@ describe("the orchestrator instance", () => {
       },
     });
     const orchestrator = written(
-      planOrchestratorInstance({ providerInstances, base: claude, rules: "R", pluginDir: PLUGINS }),
+      planOrchestratorInstance({
+        providerInstances,
+        base: claude,
+        pstack: PSTACK,
+        rules: "R",
+        pluginDir: PLUGINS,
+      }),
     );
     const agentsPlan = planAgentsInstance({ providerInstances, base: claude, pluginDir: PLUGINS });
     const agents = written(agentsPlan);
@@ -201,6 +249,7 @@ describe("the orchestrator instance", () => {
     const orch = planOrchestratorInstance({
       providerInstances: instances({}),
       base: claude,
+      pstack: PSTACK,
       rules: "R",
       pluginDir: PLUGINS,
     });
@@ -217,6 +266,7 @@ describe("the orchestrator instance", () => {
       planOrchestratorInstance({
         providerInstances: settings,
         base: claude,
+        pstack: PSTACK,
         rules: "R",
         pluginDir: PLUGINS,
       }).mutation,
