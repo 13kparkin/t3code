@@ -28,15 +28,10 @@ import { issuePullAtom } from "../issues/issuePull";
 import { keptWorktreesAtom } from "../worktrees/mergeCleanupAtoms";
 import type { ValidBoard } from "../store/boardFiles";
 import { openAgentPanel } from "./agentPanel";
-import { deleteAudio, recordMenu, recorderAtom, splitHere } from "../calls/callAtoms";
+import { recordMenu, recorderAtom, splitHere } from "../calls/callAtoms";
+import { callMenuItems } from "../calls/moveMenu";
 import { useBoardCalls } from "../calls/useProjectCalls";
-import {
-  deleteCall,
-  moveFreeAgent,
-  saveCall,
-  setCardState,
-  startFreeAgent,
-} from "../state/boardCards";
+import { editSavedCall, moveFreeAgent, setCardState, startFreeAgent } from "../state/boardCards";
 import { agentRowCounts, archivedBesideLanes, splitCards } from "../state/cardStates";
 import { ContextMenu } from "../ui/ContextMenu";
 import type { PopMenuItem } from "../ui/MenuList";
@@ -188,29 +183,23 @@ export function BoardScreen({
   const openCallMenu = (event: MouseEvent, call: CallEvent) => {
     event.preventDefault();
     event.stopPropagation();
+    const at = { x: event.clientX, y: event.clientY };
     setMenu({
-      at: { x: event.clientX, y: event.clientY },
+      at,
       label: `${call.title} actions`,
-      items: [
-        { label: "Edit", onSelect: () => setEditing(call) },
-        callStates[call.id] === "done"
-          ? { label: "Move out of Done", onSelect: () => saveCard(call.id, null) }
-          : { label: "Move to Done", onSelect: () => saveCard(call.id, "done") },
-        { label: "Archive", onSelect: () => saveCard(call.id, "archived") },
-        {
-          label: "Delete",
-          onSelect: () =>
-            void deleteCall(registry, project, folderOf(call.id), call.id).then(setCardError),
-        },
-        ...(recorder?.recordings.some((take) => take.callId === call.id) === true
-          ? [
-              {
-                label: "Delete audio",
-                onSelect: () => void deleteAudio(call.id),
-              },
-            ]
-          : []),
-      ],
+      items: callMenuItems({
+        registry,
+        project,
+        listed,
+        boards: projectCalls.boards,
+        call,
+        folder: folderOf(call.id),
+        done: callStates[call.id] === "done",
+        saveCard,
+        edit: setEditing,
+        open: (items) => setMenu({ at, label: "Move to board", items }),
+        report: setCardError,
+      }),
     });
   };
   const archived = useMemo(
@@ -485,13 +474,14 @@ export function BoardScreen({
               at={menu.at}
               label={menu.label}
               items={menu.items}
-              onClose={() => setMenu(null)}
+              // A pick that opens a second menu must not be closed by the first one's blur.
+              onClose={() => setMenu((open) => (open === menu ? null : open))}
             />
           )}
           {editing !== null && (
             <CallEditor
               call={editing}
-              onSave={(call) => saveCall(registry, project, folderOf(call.id), call)}
+              onSave={(call) => editSavedCall(registry, project, folderOf(call.id), call)}
               onClose={() => setEditing(null)}
             />
           )}

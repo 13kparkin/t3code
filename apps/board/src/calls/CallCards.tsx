@@ -133,6 +133,7 @@ export function CallCards({
                     <p className="truncate text-[11px] text-muted">
                       {START.format(new Date(call.start))} · {CALL_APPS[call.app].title}
                       {done ? " · Done" : ""}
+                      {call.move === undefined ? "" : " · Moving"}
                     </p>
                   </div>
                   {live && (

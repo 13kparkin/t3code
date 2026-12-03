@@ -1,7 +1,7 @@
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { BOARDS_DIR, CallEvent, CardState, Instant, Text } from "./board";
+import { BOARDS_DIR, CallEvent, CardState, Folder, Instant, Text } from "./board";
 import {
   CallNotes,
   callNotesPath,
@@ -16,8 +16,6 @@ import {
 export const PROJECT_DIR = "_project";
 /** Relative to the project. Only the app writes it. */
 export const PROJECT_FILE = `${BOARDS_DIR}/${PROJECT_DIR}/project.json`;
-
-const Folder = Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/));
 
 const ItemRef = Schema.Struct({
   list: Schema.Literals(["ticketNotes", "newWork"]),

@@ -19,10 +19,13 @@ import { folderArchived } from "../state/cardStates";
 import { changeFileBox, fileBoxesAtom, isNoteShown, setNoteShown } from "./boardUi";
 import { openRecordingFile, recorderAtom, transcriptionsAtom } from "../calls/callAtoms";
 import { callNotesRequestsAtom, notesRequestKey, requestCallNotes } from "../calls/notesRequests";
+import { isLeaving } from "../calls/moveCall";
+import { moveItems } from "../calls/moveMenu";
 import { ROUTING_ROWS, RoutingCard } from "../calls/RoutingCard";
 import type { Artifact } from "../store/artifacts";
 import type { ValidBoard } from "../store/boardFiles";
 import { ContextMenu } from "../ui/ContextMenu";
+import type { PopMenuItem } from "../ui/MenuList";
 import { ArtifactCard } from "./ArtifactCard";
 import { CALL_NOTES_ROWS, CallNotesCard } from "./CallNotesCard";
 import { FileBox } from "./FileBox";
@@ -41,8 +44,9 @@ const TAKE_FILES = ["me.wav", "them.wav", "recording.json"] as const;
 
 /**
  * The board's files and its finished recorded calls, and the files sections they open. A folder or
- * a call opens its own section; a board file opens the viewer. Every card's right-click only
- * archives it, under `file:<path>`, `dir:<path>`, `take:<call>/<start>/<name>`, or the call's id.
+ * a call opens its own section; a board file opens the viewer. A card's right-click archives it,
+ * under `file:<path>`, `dir:<path>`, `take:<call>/<start>/<name>`, or the call's id. A board call's
+ * menu adds its move items from `moveItems`.
  */
 export function ArtifactArea({
   project,
@@ -77,6 +81,8 @@ export function ArtifactArea({
     key: string;
     label: string;
     from: HTMLElement;
+    /** The board list that Move to board… opens in place of the card's actions. */
+    items?: ReadonlyArray<PopMenuItem>;
   } | null>(null);
   const [notices, setNotices] = useState<{ readonly [key: string]: string }>({});
   const files = groups.board.filter((file) => states[`file:${file.path}`] !== "archived");
@@ -242,20 +248,22 @@ export function ArtifactArea({
     const scope = projectCalls.has(call.id) ? "Project · " : "";
     const takes = takesOf(call.id).length;
     const where =
-      takes > 0
-        ? ` · ${takes} ${takes === 1 ? "take" : "takes"}`
-        : transcribed(call.id)
-          ? " · transcribed"
-          : snapshot !== null && call.recordedAt !== undefined
-            ? " · recorded on another PC"
-            : "";
+      call.move !== undefined
+        ? " · moving"
+        : takes > 0
+          ? ` · ${takes} ${takes === 1 ? "take" : "takes"}`
+          : transcribed(call.id)
+            ? " · transcribed"
+            : snapshot !== null && call.recordedAt !== undefined
+              ? " · recorded on another PC"
+              : "";
     return archivable(
       call.id,
       call.title,
       <Tile
         icon={Phone}
         title={call.title}
-        hint={`${scope}${START.format(new Date(call.start))}${where}`}
+        hint={notices[call.id] ?? `${scope}${START.format(new Date(call.start))}${where}`}
         onClick={show(`call:${call.id}`)}
       />,
     );
@@ -354,6 +362,22 @@ export function ArtifactArea({
   const menuFile = groups.board.find((file) => `file:${file.path}` === menu?.key);
   const notePath = menuFile === undefined ? null : notePathOf(boardDir, menuFile.absolutePath);
   const noteShown = notePath !== null && isNoteShown(boxes, notePath);
+  const menuCall = calls.find((call) => call.id === menu?.key);
+  const moves =
+    menu === null || menuCall === undefined
+      ? []
+      : moveItems({
+          registry,
+          project,
+          listed,
+          boards,
+          call: menuCall,
+          open: (items) => setMenu({ ...menu, label: "Move to board", items }),
+          report: (failure) =>
+            setNotices(({ [menuCall.id]: _old, ...rest }) =>
+              failure === null ? rest : { ...rest, [menuCall.id]: failure },
+            ),
+        });
   const top = [...folderCards(""), ...callCards];
   const sections = opened.flatMap((key) => {
     if (key.startsWith("dir:")) {
@@ -399,32 +423,46 @@ export function ArtifactArea({
       {menu !== null && (
         <ContextMenu
           at={menu}
-          label={`${menu.label} actions`}
-          items={[
-            ...(notePath === null
-              ? []
+          label={menu.items === undefined ? `${menu.label} actions` : menu.label}
+          items={
+            menu.items ??
+            (menuCall !== undefined && isLeaving(menuCall, listed.folder)
+              ? moves
               : [
+                  ...(notePath === null
+                    ? []
+                    : [
+                        {
+                          label: noteShown ? "Remove from board" : "Show on board",
+                          onSelect: () =>
+                            void setNoteShown(registry, boardId, notePath, !noteShown),
+                        },
+                      ]),
+                  ...moves,
                   {
-                    label: noteShown ? "Remove from board" : "Show on board",
-                    onSelect: () => void setNoteShown(registry, boardId, notePath, !noteShown),
+                    label: "Archive",
+                    onSelect: () => {
+                      // The archived card leaves, so focus moves to the next card in its box, or the box's header.
+                      const next =
+                        menu.from.nextElementSibling?.querySelector("button") ??
+                        menu.from.closest("section")?.querySelector("header");
+                      next?.focus();
+                      void setCardState(
+                        registry,
+                        project,
+                        folderOf(menu.key),
+                        menu.key,
+                        "archived",
+                      );
+                    },
                   },
-                ]),
-            {
-              label: "Archive",
-              onSelect: () => {
-                // The archived card leaves, so focus moves to the next card in its box, or the box's header.
-                const next =
-                  menu.from.nextElementSibling?.querySelector("button") ??
-                  menu.from.closest("section")?.querySelector("header");
-                next?.focus();
-                void setCardState(registry, project, folderOf(menu.key), menu.key, "archived");
-              },
-            },
-          ]}
+                ])
+          }
           onClose={() => {
             // Escape or a pick leaves focus in the closing menu, so it goes back to the card's button.
             const inMenu = document.activeElement?.closest('[role="menu"]') != null;
-            setMenu(null);
+            // Move to board… replaces this menu with the board list, which this close must keep.
+            setMenu((open) => (open === menu ? null : open));
             if (inMenu) menu.from.querySelector("button")?.focus();
           }}
         />

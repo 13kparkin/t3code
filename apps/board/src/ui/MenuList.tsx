@@ -8,6 +8,10 @@ export interface PopMenuItem {
   readonly onSelect: () => void;
 }
 
+/** The item that takes focus when a menu opens: the first one that is on, or -1 for the menu itself, so Escape and a click away still reach it. */
+export const focusIndex = (items: ReadonlyArray<PopMenuItem>) =>
+  items.findIndex((item) => item.disabled !== true);
+
 /** The items of a menu. A pick closes the menu before it runs. */
 export function MenuList({
   id,
@@ -26,9 +30,12 @@ export function MenuList({
   style?: CSSProperties;
   autoFocus?: boolean;
 }) {
+  const focused = autoFocus ? focusIndex(items) : null;
   return (
     <div
       id={id}
+      ref={focused === -1 ? (node) => node?.focus() : undefined}
+      tabIndex={focused === -1 ? -1 : undefined}
       role="menu"
       aria-label={label}
       style={style}
@@ -37,7 +44,7 @@ export function MenuList({
       {items.map((item, at) => (
         <button
           key={item.label}
-          ref={autoFocus && at === 0 ? (node) => node?.focus() : undefined}
+          ref={at === focused ? (node) => node?.focus() : undefined}
           type="button"
           role="menuitem"
           disabled={item.disabled === true}

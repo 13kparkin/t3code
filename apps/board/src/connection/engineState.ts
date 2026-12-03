@@ -1,5 +1,6 @@
 import type { EditorId } from "@t3tools/contracts";
 
+import type { MoveAnswer, MoveFilesInput } from "../domain/board";
 import type { PhoneKeyState, PhoneSendResult } from "../domain/phones";
 import type { Recording, RecordingFile, RecordRequest, TrackRange } from "../domain/recording";
 import type { PhoneFirewall } from "../settings/phoneFirewall";
@@ -72,6 +73,8 @@ export interface BoardBridge {
     path: string,
     root: string,
   ) => Promise<string | null>;
+  /** Renames a call's artifacts folder from one board to another in the engine's Linux. */
+  readonly moveCallFiles: (input: MoveFilesInput) => Promise<MoveAnswer>;
   readonly migrateLegacyEvidence: (
     artifactsDir: string,
     worktrees: ReadonlyArray<string>,
