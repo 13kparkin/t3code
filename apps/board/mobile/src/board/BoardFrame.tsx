@@ -4,6 +4,8 @@ import type { ReactNode } from "react";
 import { View } from "react-native";
 
 import { AppText } from "../AppText";
+import { engineStatusAtom } from "../connection/engine";
+import { isLanOnlyOutage } from "../connection/status";
 import { styles } from "../styles";
 import { BoardPicker } from "./BoardPicker";
 import { useWide } from "../shell/useWide";
@@ -15,9 +17,14 @@ export type ShownBoard = BoardChoice & { readonly listed: Extract<ListedBoard, {
 export function BoardFrame({ children }: { children: (shown: ShownBoard) => ReactNode }) {
   const list = useAtomValue(boardListAtom);
   const shown = useAtomValue(shownBoardAtom);
+  const lanOnlyOutage = isLanOnlyOutage(useAtomValue(engineStatusAtom));
   // The wide layout's sidebar lists the boards.
   const wide = useWide();
-  if (list === null) return <AppText style={styles.body}>Looking for boards</AppText>;
+  if (list === null) {
+    // The notice above the screen says why no board will come.
+    if (lanOnlyOutage) return null;
+    return <AppText style={styles.body}>Looking for boards</AppText>;
+  }
   if (list instanceof Error) {
     return <AppText style={[styles.body, styles.error]}>{list.message}</AppText>;
   }

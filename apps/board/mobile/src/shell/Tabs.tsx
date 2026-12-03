@@ -10,9 +10,9 @@ import { pushSyncAtom } from "../notifications/register";
 import { ROUTE_TAB } from "../notifications/routes";
 import { notificationRouteAtom, routedBoardAtom } from "../notifications/routing";
 import { styles } from "../styles";
+import { ConnectionNotice } from "./ConnectionNotice";
 import { LoadingScreen } from "./LoadingScreen";
 import { PhoneSidebar } from "./PhoneSidebar";
-import { RefusedNotice } from "./RefusedNotice";
 import { PHONE_TABS, type PhoneTab } from "./tabs";
 import { useWide } from "./useWide";
 
@@ -28,7 +28,7 @@ const screenLayout: ComponentProps<typeof Tab.Navigator>["screenLayout"] = ({
 }) => (
   <View style={styles.fill}>
     {route.name !== "Settings" && (
-      <RefusedNotice onOpenSettings={() => navigation.navigate("Settings")} />
+      <ConnectionNotice onOpenSettings={() => navigation.navigate("Settings")} />
     )}
     {children}
   </View>

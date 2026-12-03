@@ -3,12 +3,14 @@ import { Pressable } from "react-native";
 
 import { AppText } from "../AppText";
 import { engineStatusAtom } from "../connection/engine";
+import { isLanOnlyOutage, LAN_ONLY_NOTICE } from "../connection/status";
 import { styles } from "../styles";
 
-/** Tells the other tabs that the PC refused this phone; the status lives in Settings. */
-export function RefusedNotice({ onOpenSettings }: { onOpenSettings: () => void }) {
+/** Tells the other tabs why the PC is out of reach; the status lives in Settings. */
+export function ConnectionNotice({ onOpenSettings }: { onOpenSettings: () => void }) {
   const status = useAtomValue(engineStatusAtom);
-  if (status.kind !== "refused") return null;
+  const refused = status.kind === "refused";
+  if (!refused && !isLanOnlyOutage(status)) return null;
   return (
     <Pressable
       accessibilityRole="button"
@@ -16,7 +18,9 @@ export function RefusedNotice({ onOpenSettings }: { onOpenSettings: () => void }
       onPress={onOpenSettings}
       style={styles.notice}
     >
-      <AppText style={styles.error}>Your PC refused this phone.</AppText>
+      <AppText style={[styles.fill, refused ? styles.error : styles.warn]}>
+        {refused ? "Your PC refused this phone." : LAN_ONLY_NOTICE}
+      </AppText>
       <AppText style={styles.link}>Settings</AppText>
     </Pressable>
   );

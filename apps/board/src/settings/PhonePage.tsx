@@ -144,8 +144,8 @@ export function PhonePage({ environmentId }: { environmentId: EnvironmentId }) {
               : endpoint === undefined
                 ? "The engine listens only on this PC, so a phone cannot reach it. Turn on Network access above."
                 : endpoint.kind === "lan"
-                  ? "Makes a one-time link through the engine. On this local network address the link and the phone's session travel unencrypted. A Tailscale address encrypts them."
-                  : "Makes a one-time link through the engine."
+                  ? "Makes a one-time link through the engine. It works only on this network, so to use the phone away from it, use Pair from anywhere below. On this local network address the link and the phone's session travel unencrypted. A Tailscale address encrypts them."
+                  : "Makes a one-time link through the engine. It works only over your Tailscale network, so to use the phone without Tailscale, use Pair from anywhere below."
           }
           control={
             <button

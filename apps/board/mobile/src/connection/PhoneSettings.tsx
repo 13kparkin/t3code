@@ -7,7 +7,7 @@ import { Pressable, View } from "react-native";
 import { AppText } from "../AppText";
 import { styles } from "../styles";
 import { boundToPhoneAtom, engineStatusAtom, unpair } from "./engine";
-import type { EngineStatus } from "./status";
+import { type EngineStatus, isLanOnlyOutage, LAN_ONLY_NOTICE } from "./status";
 
 type PairedStatus = Extract<EngineStatus, { environmentId: unknown }>;
 
@@ -41,6 +41,11 @@ export function PhoneSettings() {
         </AppText>
         <AppText style={styles.muted}>{STATE[status.kind]}</AppText>
       </View>
+      {isLanOnlyOutage(status) && (
+        <AppText style={styles.warn} accessibilityRole="alert">
+          {LAN_ONLY_NOTICE}
+        </AppText>
+      )}
       {status.kind === "refused" && (
         <AppText style={styles.error} accessibilityRole="alert">
           {status.detail}

@@ -3,6 +3,7 @@ import {
   AVAILABLE_CONNECTION_STATE,
   ConnectionBlockedError,
   ConnectionTransientError,
+  connectionRoutes,
   credentialConnectionId,
   CredentialStore,
 } from "@t3tools/client-runtime/connection";
@@ -46,7 +47,7 @@ export const engineStatusAtom = Atom.make((get): EngineStatus => {
     get(environmentCatalog.stateAtom(environmentId)),
     () => AVAILABLE_CONNECTION_STATE,
   );
-  return pairedEngineStatus(environmentId, label, state);
+  return pairedEngineStatus(environmentId, label, state, connectionRoutes(entry));
 }).pipe(Atom.withLabel("engine-status"));
 
 export const boundToPhoneAtom = connectionAtomRuntime
