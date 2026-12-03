@@ -42,7 +42,6 @@ export const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     flexDirection: "row",
     gap: 8,
-    justifyContent: "space-between",
     paddingHorizontal: 16,
     paddingVertical: 8,
   },

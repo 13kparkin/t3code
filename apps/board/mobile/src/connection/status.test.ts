@@ -33,6 +33,7 @@ const route = (httpBaseUrl: string): ConnectionRoute => {
 };
 const lan = route("http://192.168.1.20:3773/");
 const tunnel = route("https://desk.t3coderelay.com/");
+const tailnet = route("https://desk.tail1.ts.net/");
 
 describe("pairedEngineStatus", () => {
   it.each<[SupervisorConnectionPhase, ConnectionBlockedError | null, object]>([
@@ -62,9 +63,9 @@ describe("pairedEngineStatus", () => {
     ["its first attempt", false, "connecting", null, [lan]],
     ["a session just lost", false, "backoff", null, [lan]],
     ["a Tailscale IP", true, "backoff", timedOut, [route("http://100.101.102.103:3773/")]],
-    ["a Tailscale name", true, "backoff", timedOut, [route("https://desk.tail1.ts.net/")]],
+    ["a Tailscale name", true, "backoff", timedOut, [tailnet]],
     ["a tunnel", false, "backoff", timedOut, [tunnel]],
-    ["a tunnel that learned the LAN", false, "backoff", timedOut, [lan, tunnel]],
+    ["a tunnel that learned Tailscale", false, "backoff", timedOut, [tailnet, tunnel]],
   ])("reads %s as a LAN-only outage: %s", (_name, lanOnlyOutage, phase, lastFailure, routes) => {
     expect(
       pairedEngineStatus(
