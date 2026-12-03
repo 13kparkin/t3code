@@ -26,13 +26,13 @@ export function RecordProjectCallRow({
       <SidebarRow
         depth={1}
         icon={<Monitor className="size-3.5" />}
-        title={
-          screenUnavailable === null
-            ? "Record a project call with screen"
-            : `Record a project call with screen: ${screenUnavailable}`
-        }
-        {...(screenUnavailable === null ? { onClick: () => onClick(true) } : {})}
+        title="Record a project call with screen"
+        disabled={screenUnavailable !== null}
+        onClick={() => onClick(true)}
       />
+      {screenUnavailable !== null && (
+        <p className="py-0.5 pr-2 pl-9 text-[11px] break-words text-faint">{screenUnavailable}</p>
+      )}
     </>
   );
 }

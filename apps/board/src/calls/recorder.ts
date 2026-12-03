@@ -12,7 +12,7 @@ export const CONSENT_LINE = "I'm recording this call to take notes. Is everyone 
 export const SCREEN_CONSENT_LINE =
   "I'm recording this call and taking screenshots of my screen to take notes. Is everyone OK with that?";
 
-export interface RecordChoice {
+interface RecordChoice {
   readonly label: string;
   readonly project: boolean;
   readonly screen: boolean;
@@ -27,7 +27,7 @@ const choice = (
   screenUnavailable: string | null,
 ): RecordChoice => ({ label, project, screen, disabled: screen ? screenUnavailable : null });
 
-/** The Record split button: its main press records this board's audio only, as before screen capture. */
+/** The Record split button: its main press records this board's audio only. */
 export const recordChoices = (boards: number, screenUnavailable: string | null) => ({
   main: choice("Record a call", false, false, screenUnavailable),
   more: [

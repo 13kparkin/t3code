@@ -18,6 +18,16 @@ export type RecordRequest = typeof RecordRequest.Type;
 export const ScreenOff = Schema.Literals(["stopped", "closed", "lost"]);
 export type ScreenOff = typeof ScreenOff.Type;
 
+/** A take's screenshots folder, and each file's name by its second of the take's audio. */
+export const SCREENS_DIR = "screens";
+export const shotFile = (second: number) => `${String(Math.floor(second)).padStart(5, "0")}.webp`;
+const SHOT_FILE = /^(\d{5,})\.webp$/;
+/** The second a screenshot file was taken at, or null for any other file. */
+export const shotSecond = (name: string) => {
+  const second = SHOT_FILE.exec(name)?.[1];
+  return second === undefined ? null : Number(second);
+};
+
 /** One screenshot beside the transcript, timed in ms from the call's first take. */
 export interface Shot {
   readonly start: number;
@@ -28,7 +38,7 @@ export interface Shot {
 /** Where a call's screenshots are copied, beside its transcript. Main builds the path from these. */
 export const ScreenTarget = Schema.Struct({
   callId: CallId,
-  /** An absolute WSL path with no `.` or `..` part, so the copy cannot leave the project. */
+  /** An absolute WSL path with no `.` or `..` part, so the built path stays under it. */
   workspaceRoot: Schema.String.check(
     Schema.isMaxLength(4096),
     Schema.isPattern(/^(?!.*\/\.{1,2}(\/|$))\/[^\0\n]*$/),

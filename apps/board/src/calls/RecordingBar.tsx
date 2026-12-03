@@ -1,18 +1,18 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext } from "react";
 
-import type { RecorderState, Screen } from "../connection/engineState";
+import type { RecorderState, CallScreen } from "../connection/engineState";
 import { callPromptAtom, secondAtom, stopRecording, stopScreen } from "./callAtoms";
 import { CopyConsentLine } from "./CopyConsentLine";
 import { elapsed } from "./recorder";
 
 const SCREEN_SAYS = {
-  on: (screen: Screen) => `Screen: ${screen.name} · ${screen.shots} screenshots`,
+  on: (screen: CallScreen) => `Screen: ${screen.name} · ${screen.shots} screenshots`,
   full: () => "Screenshot limit reached",
-  stopped: () => "Screen capture off",
-  closed: () => "Screen capture stopped: the window closed",
-  lost: () => "Screen capture stopped when the board reloaded",
-} as const satisfies Record<Screen["status"], (screen: Screen) => string>;
+  stopped: () => "CallScreen capture off",
+  closed: () => "CallScreen capture stopped: the window closed",
+  lost: () => "CallScreen capture stopped when the board reloaded",
+} as const satisfies Record<CallScreen["status"], (screen: CallScreen) => string>;
 
 const PILL = "rounded-full px-2 py-0.5 text-muted hover:bg-hover hover:text-fg";
 

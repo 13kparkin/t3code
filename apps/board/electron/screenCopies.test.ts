@@ -162,11 +162,11 @@ describe("screenshot copies in the board folder", () => {
       () => [rig.take(FIRST, [1])],
     );
     NodeFS.writeFileSync(NodePath.join(rig.callDir(), "notes.json"), '{"callId":"call-1"}');
-    await rig.copies.settle(["call-1"]);
+    expect(await rig.copies.settle(["call-1"])).toBe(false);
     expect(rig.screens()).toEqual(["00001.webp"]);
 
     NodeFS.writeFileSync(NodePath.join(rig.callDir(), "notes.json"), NOTES);
-    await rig.copies.settle(["call-1"]);
+    expect(await rig.copies.settle(["call-1"])).toBe(true);
     expect(rig.screens()).toEqual([]);
     expect(rig.copies.list()).toEqual([]);
   });
@@ -191,12 +191,27 @@ describe("screenshot copies in the board folder", () => {
     expect(rig.copies.list()).toEqual([]);
   });
 
-  it("removes a project call's copy once the router's notes parse", async () => {
+  it("removes a project call's copy only once notes in the router's shape parse", async () => {
     const rig = setup();
     NodeFS.mkdirSync(NodePath.join(rig.workspaceRoot, ".agentboard", "_project"));
     const target = { callId: "call-1", workspaceRoot: rig.workspaceRoot, folder: "_project" };
     await rig.copies.place(target, () => [rig.take(FIRST, [1])]);
-    NodeFS.writeFileSync(NodePath.join(rig.callDir("_project"), "notes.json"), NOTES);
+    const notes = NodePath.join(rig.callDir("_project"), "notes.json");
+    const boardShaped = {
+      ...JSON.parse(NOTES),
+      ticketNotes: [{ ticket: "T-1", text: "Ship it." }],
+    };
+    NodeFS.writeFileSync(notes, JSON.stringify(boardShaped));
+    await rig.copies.settle(["call-1"]);
+    expect(rig.screens("_project")).toEqual(["00001.webp"]);
+
+    NodeFS.writeFileSync(
+      notes,
+      JSON.stringify({
+        ...boardShaped,
+        ticketNotes: [{ board: "main", ...boardShaped.ticketNotes[0] }],
+      }),
+    );
     await rig.copies.settle(["call-1"]);
     expect(rig.screens("_project")).toEqual([]);
   });

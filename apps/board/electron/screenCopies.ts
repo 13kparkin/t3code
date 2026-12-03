@@ -8,11 +8,18 @@ import * as Schema from "effect/Schema";
 import { BOARDS_DIR } from "../src/domain/board";
 import { parseCallNotes } from "../src/domain/callNotes";
 import { parseProjectCallNotes, PROJECT_DIR } from "../src/domain/projectCalls";
-import type { ScreenTarget, Shot } from "../src/domain/recording";
+import {
+  SCREENS_DIR,
+  type ScreenTarget,
+  type Shot,
+  shotFile,
+  shotSecond,
+} from "../src/domain/recording";
 import { createLocalStateFile } from "./localState";
 import { type LinuxHost, shellQuote } from "./wslEngine";
 
-const SHOT_FILE = /^(\d{5,})\.webp$/;
+/** Beside the transcript. The dot keeps it out of the Artifacts area's listing. */
+const COPIES_DIR = ".screens";
 const Copy = Schema.Struct({
   dir: Schema.String,
   folder: Schema.String,
@@ -24,13 +31,11 @@ const decodeCopies = Schema.decodeUnknownOption(
 );
 
 /** An ended take of a call on this PC. Its screenshots are in `screens/`, named by second. */
-export interface ScreenTake {
+interface ScreenTake {
   readonly dir: string;
   readonly startedAt: string;
   readonly deleteAfter: string;
 }
-
-const second = (ms: number) => String(Math.floor(ms / 1000)).padStart(5, "0");
 
 const shotsIn = (screens: string) => {
   try {
@@ -60,7 +65,7 @@ export function createScreenCopies(deps: {
     if (copy === undefined) return true;
     // A hand-edited file must not point `rm -rf` anywhere but a call's `.screens`.
     const gone =
-      !copy.dir.endsWith(`/artifacts/calls/${callId}/.screens`) ||
+      !copy.dir.endsWith(`/artifacts/calls/${callId}/${COPIES_DIR}`) ||
       (await deps.host.shell(`rm -rf ${shellQuote(copy.dir)}`)).exitCode === 0;
     if (gone) {
       const { [callId]: _copy, ...rest } = read();
@@ -91,18 +96,18 @@ export function createScreenCopies(deps: {
       );
       const first = Date.parse(ordered[0]?.startedAt ?? "");
       const files = ordered.flatMap((take) => {
-        const screens = NodePath.join(take.dir, "screens");
+        const screens = NodePath.join(take.dir, SCREENS_DIR);
         return shotsIn(screens).flatMap((name) => {
-          const seconds = SHOT_FILE.exec(name)?.[1];
-          if (seconds === undefined) return [];
-          const start = Date.parse(take.startedAt) - first + Number(seconds) * 1000;
-          return [{ screens, name, start, copy: `${second(start)}.webp` }];
+          const seconds = shotSecond(name);
+          if (seconds === null) return [];
+          const start = Date.parse(take.startedAt) - first + seconds * 1000;
+          return [{ screens, name, start, copy: shotFile(start / 1000) }];
         });
       });
       if (files.length === 0) return [];
 
       const board = `${workspaceRoot.replace(/\/+$/, "")}/${BOARDS_DIR}/${folder}`;
-      const dir = `${board}/artifacts/calls/${callId}/.screens`;
+      const dir = `${board}/artifacts/calls/${callId}/${COPIES_DIR}`;
       const deleteAfter = ordered.map((take) => take.deleteAfter).toSorted()[0] ?? "";
       // Written before the copy, so a copy that fails halfway still goes at 7 days.
       write({ ...read(), [callId]: { dir, folder, deleteAfter } });
@@ -124,16 +129,20 @@ export function createScreenCopies(deps: {
           copied.stderr.trim() || "The screenshots could not be copied to the board folder.",
         );
       }
-      return files.map((file) => ({ start: file.start, file: `.screens/${file.copy}` }));
+      return files.map((file) => ({ start: file.start, file: `${COPIES_DIR}/${file.copy}` }));
     },
-    /** Deletes each named copy whose notes parse or whose 7 days are up. One that cannot go stays listed. */
+    /** Deletes each named copy whose notes parse or whose 7 days are up, and says whether any went. One that cannot go stays listed. */
     settle: async (callIds: ReadonlyArray<string>) => {
       const now = deps.now().getTime();
+      let removed = false;
       for (const callId of callIds) {
         const copy = read()[callId];
         if (copy === undefined) continue;
-        if (Date.parse(copy.deleteAfter) <= now || (await notesSaved(copy))) await remove(callId);
+        if (Date.parse(copy.deleteAfter) <= now || (await notesSaved(copy))) {
+          removed = (await remove(callId)) || removed;
+        }
       }
+      return removed;
     },
   };
 }

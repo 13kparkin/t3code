@@ -103,7 +103,9 @@ export async function sampleScreen(recorder: RecorderHost, t: number) {
   const width = Math.round(frame.displayWidth * scale);
   const height = Math.round(frame.displayHeight * scale);
   const canvas = new OffscreenCanvas(width, height);
-  canvas.getContext("2d")?.drawImage(frame, 0, 0, width, height);
+  const picture = canvas.getContext("2d");
+  if (picture === null) return;
+  picture.drawImage(frame, 0, 0, width, height);
   const webp = await canvas.convertToBlob({ type: "image/webp", quality: WEBP_QUALITY });
   recorder.screenShot(t, await webp.arrayBuffer());
 }
@@ -113,7 +115,7 @@ export function followSnapshot(recorder: RecorderHost, { state }: RecorderSnapsh
   const active = state.status !== "idle";
   const on = state.status === "recording" && state.screen?.status === "on";
   const refused = live !== null && state.status === "idle" && state.failed?.callId === live.callId;
-  if ((before.active && !active) || (before.on && !on && active) || refused) closeScreen();
+  if ((before.active && !active) || (before.on && !on) || refused) closeScreen();
   else if (on && live === null) recorder.screenOff("lost");
   before = { active, on };
 }

@@ -17,7 +17,12 @@ import { clockAtom } from "../state/prStatus";
 import { useBoardCalls } from "../calls/useProjectCalls";
 import { folderArchived } from "../state/cardStates";
 import { changeFileBox, fileBoxesAtom, isNoteShown, setNoteShown } from "./boardUi";
-import { openRecordingFile, recorderAtom, transcriptionsAtom } from "../calls/callAtoms";
+import {
+  deleteScreens,
+  openRecordingFile,
+  recorderAtom,
+  transcriptionsAtom,
+} from "../calls/callAtoms";
 import { callNotesRequestsAtom, notesRequestKey, requestCallNotes } from "../calls/notesRequests";
 import { isLeaving } from "../calls/moveCall";
 import { moveItems } from "../calls/moveMenu";
@@ -288,7 +293,27 @@ export function ArtifactArea({
                 ]),
           ];
     if (takes.length === 0) {
-      if (transcribed(call.id)) return shown;
+      if (transcribed(call.id)) {
+        if (snapshot?.screenCopies.includes(call.id) !== true) return shown;
+        return [
+          ...shown,
+          <li
+            key="screens"
+            className="col-span-full flex items-center gap-1 text-[11px] text-faint"
+          >
+            <span className="min-w-0 flex-1">
+              Screenshots in the board folder until the call notes are written
+            </span>
+            <button
+              type="button"
+              onClick={() => void deleteScreens(call.id)}
+              className="shrink-0 rounded px-1.5 hover:bg-hover hover:text-fg"
+            >
+              Delete screenshots
+            </button>
+          </li>,
+        ];
+      }
       return [
         <li key="none" className="col-span-full text-[11px] text-faint">
           {snapshot !== null && call.recordedAt !== undefined

@@ -107,10 +107,10 @@ export type RecorderState =
       readonly startedAt: string;
       readonly micMissing: boolean;
       /** Null for audio only. */
-      readonly screen: Screen | null;
+      readonly screen: CallScreen | null;
     };
 
-export interface Screen {
+export interface CallScreen {
   /** The picked window's title or the screen's name. */
   readonly name: string;
   readonly status: "on" | "full" | ScreenOff;

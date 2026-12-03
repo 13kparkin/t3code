@@ -7,7 +7,7 @@ import { createRecorder, type Helper } from "./recorder";
 
 /** A recorder over a temp folder and a scripted helper, shared by the recorder's test files. */
 const folders: string[] = [];
-/** Removes every folder `setup` made. Each test file calls it after each test. */
+/** Removes every folder `setup` made. */
 export const removeFolders = () => {
   for (const folder of folders.splice(0)) NodeFS.rmSync(folder, { recursive: true, force: true });
 };

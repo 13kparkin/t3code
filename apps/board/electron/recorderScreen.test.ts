@@ -47,12 +47,18 @@ describe("screen capture beside the audio", () => {
     noConsent.recorder.screenGranted("Slides - Chrome");
     await noConsent.recorder.start({ ...REQUEST, screen: true });
     expect(noConsent.children).toEqual([]);
-    expect(noConsent.lastState()).toMatchObject({ status: "idle", failed: { callId: "call-1" } });
+    expect(noConsent.lastState()).toEqual({
+      status: "idle",
+      failed: { callId: "call-1", message: "Accept the screen notice to record the screen." },
+    });
 
     const unpicked = setup();
     await unpicked.recorder.start({ ...REQUEST, screen: true });
     expect(unpicked.children).toEqual([]);
-    expect(unpicked.lastState()).toMatchObject({ status: "idle", failed: { callId: "call-1" } });
+    expect(unpicked.lastState()).toEqual({
+      status: "idle",
+      failed: { callId: "call-1", message: "Pick a window or screen to record." },
+    });
   });
 
   it("Given a screen recording, then main asks for a screenshot every 2 s of audio and names each by its second", async () => {
@@ -110,5 +116,17 @@ describe("screen capture beside the audio", () => {
     child.print(level(5));
     expect(rig.lastState()).toMatchObject({ screen: { name: "Notes - Word", status: "on" } });
     expect(rig.samples).toEqual([1, 5]);
+  });
+
+  it("Given a take with screenshots, when its audio is deleted, then its screenshots go with it", async () => {
+    const rig = setup();
+    const child = await startScreenRecording(rig);
+    child.print(level(1));
+    rig.recorder.screenShot(1, webp());
+    child.print({ event: "stopped", reason: "stopped", seconds: 2 });
+    await child.close();
+    expect(screensOf(rig)).toEqual(["00001.webp"]);
+    expect(rig.recorder.remove("call-1")).toBe(true);
+    expect(NodeFS.existsSync(NodePath.join(rig.root, "call-1"))).toBe(false);
   });
 });

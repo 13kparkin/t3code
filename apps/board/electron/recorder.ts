@@ -4,14 +4,16 @@ import * as NodePath from "node:path";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import type { RecorderSnapshot, RecorderState, Screen } from "../src/connection/engineState";
+import type { RecorderSnapshot, RecorderState, CallScreen } from "../src/connection/engineState";
 import type { CallApp } from "../src/domain/board";
 import {
   CallId,
   Recording,
   type RecordingFile,
   RecordRequest,
+  SCREENS_DIR,
   type ScreenOff,
+  shotFile,
   type TrackRange,
   WINDOW_SAMPLES,
 } from "../src/domain/recording";
@@ -30,7 +32,6 @@ const FILES = { me: "me.wav", them: "them.wav" } as const;
 const SAMPLE_EVERY_S = 2;
 const MAX_SHOTS = 600;
 const MAX_SHOT_BYTES = 1024 * 1024;
-const SCREENS = "screens";
 const TRACKS: Recording["tracks"] = [
   { who: "me", file: FILES.me },
   { who: "them", file: FILES.them },
@@ -100,7 +101,7 @@ interface Take {
 
 interface SessionScreen {
   name: string;
-  status: Screen["status"];
+  status: CallScreen["status"];
   shots: number;
   askedAt: number;
   /** The `t` of the sample main is waiting on, so only an asked screenshot is written. */
@@ -157,7 +158,7 @@ const removeIfEmpty = (dir: string) => {
 const removeTake = (dir: string) => {
   try {
     for (const { file } of TRACKS) NodeFS.rmSync(NodePath.join(dir, file), { force: true });
-    NodeFS.rmSync(NodePath.join(dir, SCREENS), { recursive: true, force: true });
+    NodeFS.rmSync(NodePath.join(dir, SCREENS_DIR), { recursive: true, force: true });
   } catch {
     return;
   }
@@ -170,7 +171,7 @@ const isWebp = (bytes: Uint8Array) =>
   Buffer.from(bytes.subarray(0, 4)).toString("latin1") === "RIFF" &&
   Buffer.from(bytes.subarray(8, 12)).toString("latin1") === "WEBP";
 
-const screenOf = ({ name, status, shots }: SessionScreen): Screen => ({ name, status, shots });
+const screenOf = ({ name, status, shots }: SessionScreen): CallScreen => ({ name, status, shots });
 
 const recordingFile = (dir: string) => createLocalStateFile(NodePath.join(dir, "recording.json"));
 
@@ -459,12 +460,9 @@ export function createRecorder(deps: {
         return false;
       }
       screen.pending = null;
-      const folder = NodePath.join(current.dir, SCREENS);
+      const folder = NodePath.join(current.dir, SCREENS_DIR);
       NodeFS.mkdirSync(folder, { recursive: true });
-      NodeFS.writeFileSync(
-        NodePath.join(folder, `${String(Math.floor(t)).padStart(5, "0")}.webp`),
-        bytes,
-      );
+      NodeFS.writeFileSync(NodePath.join(folder, shotFile(t)), bytes);
       screen.shots += 1;
       if (screen.shots >= MAX_SHOTS) screen.status = "full";
       showScreen(current);
@@ -476,7 +474,7 @@ export function createRecorder(deps: {
       current.screen.status = reason;
       current.screen.pending = null;
       if (reason === "closed") {
-        deps.notice("Screen capture stopped: the window closed. Audio is still recording.");
+        deps.notice("CallScreen capture stopped: the window closed. Audio is still recording.");
       }
       showScreen(current);
     },

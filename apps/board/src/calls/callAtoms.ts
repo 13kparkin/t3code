@@ -286,12 +286,15 @@ export const deleteAudio = async (callId: string) => {
 };
 
 /** A call's menu items for what this PC keeps of it: its audio, and its screenshots in the board folder. */
+export const deleteScreens = (callId: string) =>
+  recorder?.deleteScreens(callId) ?? Promise.resolve(false);
+
 export const callFileItems = (snapshot: RecorderSnapshot | null, callId: string) => [
   ...(snapshot?.recordings.some((take) => take.callId === callId) === true
     ? [{ label: "Delete audio", onSelect: () => void deleteAudio(callId) }]
     : []),
   ...(snapshot?.screenCopies.includes(callId) === true
-    ? [{ label: "Delete screenshots", onSelect: () => void recorder?.deleteScreens(callId) }]
+    ? [{ label: "Delete screenshots", onSelect: () => void deleteScreens(callId) }]
     : []),
 ];
 
@@ -348,9 +351,7 @@ export const routeCallsAtom = Atom.make((get) => {
     // No in-flight guard: a second run keeps the saved shares and resends the same first shares.
     if (notes?.kind === "ok") {
       void routeCall(get.registry, call.project, call, notes.notes);
-      if (get(recorderAtom)?.screenCopies.includes(call.id) === true) {
-        recorder?.settleScreens(call.id);
-      }
+      recorder?.settleScreens(call.id);
     }
   }
 }).pipe(Atom.withLabel("route-calls"));

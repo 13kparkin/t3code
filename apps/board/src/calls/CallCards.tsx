@@ -47,7 +47,7 @@ export function CallCards({
   projectIssue: string | null;
   /** The split button's main press, which records audio only. */
   onRecord: () => void;
-  /** Its arrow, which offers the screen and project forms. */
+  /** Its arrow, which offers the other record choices. */
   onRecordMore: (event: MouseEvent) => void;
   onMenu: (event: MouseEvent, call: CallEvent) => void;
 }) {

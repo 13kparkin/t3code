@@ -203,8 +203,10 @@ export function registerRecorder(
     if (valid === undefined) throw new Error("The board folder for the screenshots is not valid.");
     return copies.place(valid, recorder.screenTakes).finally(recorder.refresh);
   });
-  const settle = (callIds: ReadonlyArray<string>) =>
-    copies.settle(callIds).finally(() => recorder.refresh());
+  // Publishes only when a copy went, so a snapshot never asks to settle the same copy again.
+  const settle = async (callIds: ReadonlyArray<string>) => {
+    if (await copies.settle(callIds)) recorder.refresh();
+  };
   ipcMain.on("board:screen-settle", (_event, callId) =>
     Option.map(decodeCallId(callId), (valid) => void settle([valid])),
   );
