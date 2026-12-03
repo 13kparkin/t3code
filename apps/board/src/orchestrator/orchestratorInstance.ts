@@ -8,18 +8,55 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
-import adapter from "../../pstack/pstack-t3.md?raw";
-import potetoMode from "../../pstack/poteto-mode.md?raw";
-
 import { orchestratorInstanceId, agentsInstanceId } from "../domain/orchestratorInstanceId";
+
+/** The pstack-t3 files a start needs. The two `agents/` files are where the board's pointer role files send a child. */
+export const PSTACK_FILES = [
+  "skills/poteto-mode/SKILL.md",
+  "skills/pstack-t3/SKILL.md",
+  "agents/comment-sicko.md",
+  "agents/poteto-agent.md",
+] as const;
+
+export interface PstackText {
+  readonly potetoMode: string;
+  readonly adapter: string;
+}
+
+const body = (text: string | null) => text?.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n+/, "").trim();
+
+/** Reads the checkout live, so nothing in the app can drift from pstack-t3. A missing, empty, or unreadable file fails the start. */
+export async function readPstack(
+  read: (path: string) => Promise<string | null>,
+  dir: string,
+): Promise<PstackText> {
+  const [potetoMode = "", adapter = ""] = await Promise.all(
+    PSTACK_FILES.map(async (file) => {
+      const path = `${dir}/${file}`;
+      const fix = "Set AGENT_BOARD_PSTACK_DIR to a pstack-t3 checkout on that machine.";
+      const text = await read(path).catch((cause: unknown) => {
+        throw new Error(
+          `pstack not loaded: ${path} could not be read on the engine's machine (${String(cause)}). ${fix}`,
+          { cause },
+        );
+      });
+      const found = body(text);
+      if (!found)
+        throw new Error(
+          `pstack not loaded: ${path} is missing or empty on the engine's machine. ${fix}`,
+        );
+      return found;
+    }),
+  );
+  return { potetoMode, adapter };
+}
 
 /**
  * Everything an orchestrator is told once and keeps through compaction: poteto-mode, the adapter
- * that maps it onto T3's tools, then the board's rules, which win where they differ. The two
- * skills are copies from the `pstack-t3` repo, refreshed with `scripts/vendor-pstack.mjs`.
+ * that maps it onto T3's tools, then the board's rules, which win where they differ.
  */
-export const standingInstructions = (rules: string) =>
-  `${potetoMode.trimEnd()}\n\n${adapter.trimEnd()}\n\n${rules}`;
+export const standingInstructions = (pstack: PstackText, rules: string) =>
+  `${pstack.potetoMode}\n\n${pstack.adapter}\n\n${rules}`;
 
 // T3 splits launch arguments like a shell does, so a double-quoted token holds any text once `\`, `"`, `$`, and backtick are escaped.
 const quote = (text: string) => `"${text.replace(/[\\"$`]/g, "\\$&")}"`;
@@ -133,10 +170,11 @@ function planCopy(input: {
 export function planOrchestratorInstance(input: {
   readonly providerInstances: ServerSettings["providerInstances"];
   readonly base: { readonly instanceId: string; readonly driver: string };
+  readonly pstack: PstackText;
   readonly rules: string;
   readonly pluginDir: string;
 }): OrchestratorInstancePlan {
-  const args = standingArgs(standingInstructions(input.rules));
+  const args = standingArgs(standingInstructions(input.pstack, input.rules));
   return planCopy({
     ...input,
     instanceId: orchestratorInstanceId(input.base.instanceId),

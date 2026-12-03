@@ -4,8 +4,6 @@ export interface PromptInput {
   readonly roleNames: ReadonlyArray<string>;
   /** The file names in `roles/`. */
   readonly roleFiles: ReadonlySet<string>;
-  /** The file names in `pstack/`, one per vendored skill. */
-  readonly pstackFiles: ReadonlySet<string>;
   /** The orchestrator's rules and a board's facts, as rendered. */
   readonly prompt: string;
 }
@@ -20,7 +18,7 @@ const backticked = (text: string) =>
   [...text.matchAll(/`([^`\s]+)`/g)].map((match) => match[1] ?? "");
 
 /** What is wrong with the prompt, one line each, or nothing when it passes. */
-export function checkPrompt({ roleNames, roleFiles, pstackFiles, prompt }: PromptInput): string[] {
+export function checkPrompt({ roleNames, roleFiles, prompt }: PromptInput): string[] {
   const problems = new Set<string>();
   for (const name of roleNames) {
     if (!roleFiles.has(`${name}.md`)) problems.add(`role ${name} has no file roles/${name}.md`);
@@ -28,11 +26,6 @@ export function checkPrompt({ roleNames, roleFiles, pstackFiles, prompt }: Promp
   for (const [, name] of prompt.matchAll(/\broles\/([a-z0-9-]+)\.md/g)) {
     if (!roleFiles.has(`${name}.md`)) {
       problems.add(`the prompt names roles/${name}.md, which roles/ does not have`);
-    }
-  }
-  for (const [, name] of prompt.matchAll(/\bskills\/([a-z0-9-]+)\/SKILL\.md/g)) {
-    if (!pstackFiles.has(`${name}.md`)) {
-      problems.add(`the prompt names skills/${name}/SKILL.md, which pstack/ does not vendor`);
     }
   }
   const names = backticked(prompt);

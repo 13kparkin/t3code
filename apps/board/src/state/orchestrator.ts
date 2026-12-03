@@ -26,6 +26,7 @@ import {
 import {
   planAgentsInstance,
   planOrchestratorInstance,
+  readPstack,
   standingInstructions,
 } from "../orchestrator/orchestratorInstance";
 import { resolveRoles, ROLES } from "../orchestrator/roles";
@@ -55,7 +56,7 @@ type BoardProject = Pick<
 
 // The adapter above is written for Claude Code, which loads the checkout as a plugin; other providers do not.
 const pluginlessNote = (dir: string) =>
-  `This provider does not load pstack-t3 as a plugin, and CLAUDE_CODE_PLUGIN_DIRS is not set. The checkout is \`${dir}\`: every skill is \`${dir}/skills/<name>/SKILL.md\` and the role files are in \`${dir}/agents/\`. Read a skill from there wherever the rules above say to load it. Your provider's own subagent tool is not turned off, so start agents only with \`delegate_task\`.`;
+  `This provider does not load pstack-t3 as a plugin, and CLAUDE_CODE_PLUGIN_DIRS is not set. The checkout is \`${dir}\`: every skill is \`${dir}/skills/<name>/SKILL.md\` and the role files are in \`${dir}/agents/\`. Read a skill from there wherever the rules above say to load it. Name that folder as the pstack-t3 folder in every agent's task, and tell the agent to name it in the task of any agent it starts. Your provider's own subagent tool is not turned off, so start agents only with \`delegate_task\`.`;
 
 /**
  * For Claude Code: the orchestrator instance for the picked instance, with the standing instructions
@@ -69,11 +70,14 @@ export async function ensureOrchestratorInstance(
   selection: OrchestratorSelection,
 ): Promise<OrchestratorTarget> {
   const pstack = await engineBridge.ensurePstack();
-  if (!pstack.ok) throw new Error(pstack.reason);
+  if (!pstack.ok) throw new Error(`pstack not loaded: ${pstack.reason}`);
+  const { files, run } = boardEngine(registry, environmentId);
+  // The full path goes as the relative path because only that field expands `~/` on the engine.
+  const text = await readPstack((path) => files.read(pstack.dir, path), pstack.dir);
   if (selection.driver !== "claudeAgent") {
     return {
       instanceId: selection.instanceId,
-      standing: `${standingInstructions(renderRules(resolveRoles(ROLES, selection)))}\n\n${pluginlessNote(pstack.dir)}`,
+      standing: `${standingInstructions(text, renderRules(resolveRoles(ROLES, selection)))}\n\n${pluginlessNote(pstack.dir)}`,
     };
   }
   const settings = registry.get(engineSettingsAtom);
@@ -87,12 +91,13 @@ export async function ensureOrchestratorInstance(
   const orchestrator = planOrchestratorInstance({
     providerInstances: settings.providerInstances,
     base,
+    pstack: text,
     rules: renderRules(resolveRoles(ROLES, { ...selection, instanceId: agents.instanceId })),
     pluginDir: pstack.dir,
   });
   for (const { mutation } of [agents, orchestrator]) {
     if (mutation === null) continue;
-    await boardEngine(registry, environmentId).run(
+    await run(
       runAtomCommand(
         registry,
         serverEnvironment.updateSettings,

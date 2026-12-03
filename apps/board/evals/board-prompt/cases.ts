@@ -28,7 +28,6 @@ const promptFor = (reviewTemplate: ReviewTemplate) =>
 const BOARD: PromptInput = {
   roleNames: ROLE_SPECS.map((role) => role.name),
   roleFiles: new Set([...filesIn("roles"), REGISTRY_FILE]),
-  pstackFiles: filesIn("pstack"),
   prompt: promptFor(SYSTEM_TEMPLATE),
 };
 
@@ -70,12 +69,6 @@ export const CASES: ReadonlyArray<PromptCase> = [
       "role verifier has no file roles/verifier.md",
       "the prompt names roles/verifier.md, which roles/ does not have",
     ],
-  },
-  {
-    id: "missing-skill",
-    source: "A pstack bump that drops or renames a skill the brief loads",
-    input: { ...BOARD, pstackFiles: without(BOARD.pstackFiles, "pstack-t3.md") },
-    expected: ["the prompt names skills/pstack-t3/SKILL.md, which pstack/ does not vendor"],
   },
   {
     id: "smoke-name-mismatch",

@@ -3,6 +3,7 @@ import * as NodePath from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
+import { PSTACK_FILES } from "./orchestratorInstance";
 import { resolveRoles, roleTargetProblem, ROLES } from "./roles";
 
 const rolesDir = NodePath.resolve(import.meta.dirname, "../../roles");
@@ -50,6 +51,21 @@ describe("the role registry", () => {
     expect(NodeFS.readdirSync(rolesDir).toSorted()).toEqual(
       ROLES.map((role) => role.file).toSorted(),
     );
+  });
+
+  // pstack-t3's own agent files are about 2 KB, so a copy pasted back in fails the size check.
+  it.each(PSTACK_FILES.flatMap((file) => /^agents\/(.+)\.md$/.exec(file)?.[1] ?? []))(
+    "Given pstack-t3 defines %s, when its board role file is read, then it points at pstack's file and holds no copy",
+    (name) => {
+      const text = NodeFS.readFileSync(NodePath.join(rolesDir, `${name}.md`), "utf8");
+      expect(text).toContain(`<checkout>/agents/${name}.md`);
+      expect(text).toContain("pstack not loaded");
+      expect(text.length).toBeLessThan(1_200);
+    },
+  );
+
+  it("Given pstack is read live, when the board app is read, then it bundles no pstack skills", () => {
+    expect(NodeFS.existsSync(NodePath.resolve(rolesDir, "../pstack"))).toBe(false);
   });
 
   it("Given no omp-only front matter keys, when roles/ is read, then none carries tools, model, spawns, or thinking-level", () => {
