@@ -13,6 +13,7 @@ import {
   RecordRequest,
   SCREENS_DIR,
   type ScreenOff,
+  isWebp,
   shotFile,
   type TrackRange,
   WINDOW_SAMPLES,
@@ -165,11 +166,6 @@ const removeTake = (dir: string) => {
   removeDir(dir);
   removeIfEmpty(NodePath.dirname(dir));
 };
-
-const isWebp = (bytes: Uint8Array) =>
-  bytes.length >= 12 &&
-  Buffer.from(bytes.subarray(0, 4)).toString("latin1") === "RIFF" &&
-  Buffer.from(bytes.subarray(8, 12)).toString("latin1") === "WEBP";
 
 const screenOf = ({ name, status, shots }: SessionScreen): CallScreen => ({ name, status, shots });
 
@@ -461,8 +457,13 @@ export function createRecorder(deps: {
       }
       screen.pending = null;
       const folder = NodePath.join(current.dir, SCREENS_DIR);
-      NodeFS.mkdirSync(folder, { recursive: true });
-      NodeFS.writeFileSync(NodePath.join(folder, shotFile(t)), bytes);
+      try {
+        NodeFS.mkdirSync(folder, { recursive: true });
+        NodeFS.writeFileSync(NodePath.join(folder, shotFile(t)), bytes);
+      } catch {
+        // A full disk or a locked folder loses this screenshot; the audio and later ones go on.
+        return false;
+      }
       screen.shots += 1;
       if (screen.shots >= MAX_SHOTS) screen.status = "full";
       showScreen(current);
@@ -474,7 +475,7 @@ export function createRecorder(deps: {
       current.screen.status = reason;
       current.screen.pending = null;
       if (reason === "closed") {
-        deps.notice("CallScreen capture stopped: the window closed. Audio is still recording.");
+        deps.notice("Screen capture stopped: the window closed. Audio is still recording.");
       }
       showScreen(current);
     },
@@ -492,11 +493,7 @@ export function createRecorder(deps: {
     screenTakes: (callId: string) =>
       takes()
         .filter(({ recording }) => recording.callId === callId && recording.endedAt !== null)
-        .map(({ dir, recording }) => ({
-          dir,
-          startedAt: recording.startedAt,
-          deleteAfter: recording.deleteAfter,
-        })),
+        .map(({ dir, recording }) => ({ ...recording, dir })),
     refresh: () => deps.publish(snapshot()),
     /** Closes the helper's stdin, which finalizes both files and ends the take as `app_quit`. */
     quit: () => session?.child.end(),

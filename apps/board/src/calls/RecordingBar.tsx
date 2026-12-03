@@ -9,9 +9,9 @@ import { elapsed } from "./recorder";
 const SCREEN_SAYS = {
   on: (screen: CallScreen) => `Screen: ${screen.name} · ${screen.shots} screenshots`,
   full: () => "Screenshot limit reached",
-  stopped: () => "CallScreen capture off",
-  closed: () => "CallScreen capture stopped: the window closed",
-  lost: () => "CallScreen capture stopped when the board reloaded",
+  stopped: () => "Screen capture off",
+  closed: () => "Screen capture stopped: the window closed",
+  lost: () => "Screen capture stopped when the board reloaded",
 } as const satisfies Record<CallScreen["status"], (screen: CallScreen) => string>;
 
 const PILL = "rounded-full px-2 py-0.5 text-muted hover:bg-hover hover:text-fg";

@@ -17,7 +17,13 @@ import {
   type WebFrameMain,
 } from "electron";
 
-import { RecordingFile, ScreenOff, ScreenTarget, TrackRange } from "../src/domain/recording";
+import {
+  CallId,
+  RecordingFile,
+  ScreenOff,
+  ScreenTarget,
+  TrackRange,
+} from "../src/domain/recording";
 import { createLocalStateFile } from "./localState";
 import {
   createRecorder,
@@ -45,6 +51,7 @@ const decodeScreenConsent = Schema.decodeUnknownOption(
 );
 const decodeScreenOff = Schema.decodeUnknownOption(ScreenOff);
 const decodeScreenTarget = Schema.decodeUnknownOption(ScreenTarget);
+const decodeCallOf = Schema.decodeUnknownOption(Schema.Struct({ callId: CallId }));
 const decodeSecond = Schema.decodeUnknownOption(Schema.Finite);
 
 /** `nativeImage.createFromBitmap` reads BGRA pixels. */
@@ -155,6 +162,7 @@ export function registerRecorder(
   let sources: ReadonlyArray<DesktopCapturerSource> = [];
   let armed: { readonly source: DesktopCapturerSource; readonly frame: WebFrameMain } | null = null;
   ipcMain.handle("board:screen-sources", async () => {
+    if (screenUnavailable !== null || !screenConsented()) return [];
     const own = new Set(windows().map((window) => window.getMediaSourceId()));
     sources = (
       await desktopCapturer.getSources({
@@ -199,6 +207,9 @@ export function registerRecorder(
   );
   ipcMain.on("board:screen-on", () => recorder.screenOn());
   ipcMain.handle("board:screen-place", async (_event, target) => {
+    // An audio-only call places nothing, so its transcript never waits on the target's checks.
+    const call = Option.getOrUndefined(decodeCallOf(target));
+    if (call === undefined || !copies.hasShots(recorder.screenTakes(call.callId))) return [];
     const valid = Option.getOrUndefined(decodeScreenTarget(target));
     if (valid === undefined) throw new Error("The board folder for the screenshots is not valid.");
     return copies.place(valid, recorder.screenTakes).finally(recorder.refresh);

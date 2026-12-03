@@ -37,6 +37,7 @@ interface ScreenTake {
   readonly deleteAfter: string;
 }
 
+const isShot = (name: string) => shotSecond(name) !== null;
 const shotsIn = (screens: string) => {
   try {
     return NodeFS.readdirSync(screens).toSorted();
@@ -85,6 +86,8 @@ export function createScreenCopies(deps: {
 
   return {
     list: () => Object.keys(read()),
+    hasShots: (takes: ReadonlyArray<ScreenTake>) =>
+      takes.some((take) => shotsIn(NodePath.join(take.dir, SCREENS_DIR)).some(isShot)),
     remove,
     /** Copies every take's screenshots beside the transcript, named by their second in the call. */
     place: async (
@@ -123,7 +126,8 @@ export function createScreenCopies(deps: {
             .map((file) => `cp "$src${index}/${file.name}" ${shellQuote(`${dir}/${file.copy}`)}`),
         ]),
       ].join("\n");
-      const copied = await deps.host.shell(script);
+      // Up to 600 files a take cross from the Windows drive, past the host's 20 s default.
+      const copied = await deps.host.shell(script, { timeoutMs: 120_000 });
       if (copied.exitCode !== 0) {
         throw new Error(
           copied.stderr.trim() || "The screenshots could not be copied to the board folder.",

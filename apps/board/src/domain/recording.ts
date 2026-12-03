@@ -22,6 +22,11 @@ export type ScreenOff = typeof ScreenOff.Type;
 export const SCREENS_DIR = "screens";
 export const shotFile = (second: number) => `${String(Math.floor(second)).padStart(5, "0")}.webp`;
 const SHOT_FILE = /^(\d{5,})\.webp$/;
+const ascii = (bytes: Uint8Array, from: number) =>
+  String.fromCharCode(...bytes.subarray(from, from + 4));
+/** A RIFF container holding WebP, by its first 12 bytes. */
+export const isWebp = (bytes: Uint8Array) =>
+  bytes.length >= 12 && ascii(bytes, 0) === "RIFF" && ascii(bytes, 8) === "WEBP";
 /** The second a screenshot file was taken at, or null for any other file. */
 export const shotSecond = (name: string) => {
   const second = SHOT_FILE.exec(name)?.[1];

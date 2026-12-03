@@ -116,7 +116,9 @@ describe("screenshot copies in the board folder", () => {
   it("places nothing and records nothing for a call without screenshots", async () => {
     const rig = setup();
     const target = { callId: "call-1", workspaceRoot: rig.workspaceRoot, folder: "main" };
-    expect(await rig.copies.place(target, () => [rig.take(FIRST, [])])).toEqual([]);
+    const audioOnly = [rig.take(FIRST, [])];
+    expect(rig.copies.hasShots(audioOnly)).toBe(false);
+    expect(await rig.copies.place(target, () => audioOnly)).toEqual([]);
     expect(rig.copies.list()).toEqual([]);
   });
 
