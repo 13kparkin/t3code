@@ -5,20 +5,18 @@ import { useContext } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText } from "../AppText";
-import { boardListAtom, pickedBoardAtom, shownBoardAtom } from "../board/files";
+import { ProjectBoards } from "../board/ProjectBoards";
 import { forYouOpenCountAtom } from "../foryou/forYouAtoms";
-import { type Icon, IconBoard, IconFold, IconProjects, IconUnfold } from "../icons";
+import { type Icon, IconFold, IconProjects, IconUnfold } from "../icons";
 import { styles } from "../styles";
 import { sidebarModeAtom } from "./sidebarMode";
-import { PHONE_TABS } from "./tabs";
+import { WIDE_TABS } from "./tabs";
 
 /** The desktop's left sidebar on a wide screen: the tabs, the boards by project, and the fold to its rail. */
 export function PhoneSidebar({ state, navigation }: BottomTabBarProps) {
   const registry = useContext(RegistryContext);
   const mode = useAtomValue(sidebarModeAtom);
   const openCount = useAtomValue(forYouOpenCountAtom);
-  const list = useAtomValue(boardListAtom);
-  const shown = useAtomValue(shownBoardAtom);
   const current = state.routes[state.index]?.name;
   const go = (name: string) => navigation.navigate(name);
   const setMode = (next: typeof mode) => registry.set(sidebarModeAtom, next);
@@ -29,7 +27,7 @@ export function PhoneSidebar({ state, navigation }: BottomTabBarProps) {
   if (mode === "rail") {
     return (
       <View style={styles.rail} accessibilityRole="menu" accessibilityLabel="Sidebar">
-        {PHONE_TABS.map(({ name, icon: TabIcon }) => (
+        {WIDE_TABS.map(({ name, icon: TabIcon }) => (
           <Pressable
             key={name}
             accessibilityRole="button"
@@ -63,8 +61,6 @@ export function PhoneSidebar({ state, navigation }: BottomTabBarProps) {
     );
   }
 
-  const boards = list === null || list instanceof Error ? [] : list.boards;
-  const projects = [...new Set(boards.map((choice) => choice.project.title))];
   return (
     <View style={styles.sidebar} accessibilityLabel="Sidebar">
       <View style={styles.brandRow}>
@@ -73,7 +69,7 @@ export function PhoneSidebar({ state, navigation }: BottomTabBarProps) {
         </View>
         <AppText style={styles.bold}>Agent Board</AppText>
       </View>
-      {PHONE_TABS.map(({ name, icon: TabIcon }) => (
+      {WIDE_TABS.map(({ name, icon: TabIcon }) => (
         <Pressable
           key={name}
           accessibilityRole="button"
@@ -92,34 +88,7 @@ export function PhoneSidebar({ state, navigation }: BottomTabBarProps) {
       ))}
       <AppText style={styles.sidebarSection}>Projects</AppText>
       <ScrollView style={styles.fill}>
-        {projects.map((title) => (
-          <View key={title}>
-            <AppText style={[styles.sidebarRow, styles.bold]}>{title}</AppText>
-            {boards
-              .filter((choice) => choice.project.title === title)
-              .map((choice) => (
-                <Pressable
-                  key={choice.key}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected: shown?.key === choice.key }}
-                  onPress={() => {
-                    registry.set(pickedBoardAtom, choice.key);
-                    go("Running");
-                  }}
-                  style={[
-                    styles.sidebarRow,
-                    styles.sidebarBoard,
-                    shown?.key === choice.key && styles.sidebarRowSelected,
-                  ]}
-                >
-                  {icon(IconBoard, true)}
-                  <AppText style={styles.fill} numberOfLines={1}>
-                    {choice.listed.ok ? choice.listed.board.name : choice.listed.folder}
-                  </AppText>
-                </Pressable>
-              ))}
-          </View>
-        ))}
+        <ProjectBoards navigation={navigation} />
       </ScrollView>
       <Pressable
         accessibilityRole="button"

@@ -232,6 +232,7 @@ export const styles = StyleSheet.create({
   },
   sidebarRowSelected: { backgroundColor: COLORS.hover },
   sidebarBoard: { paddingLeft: 22 },
+  touchRow: { minHeight: 48 },
   sidebarSection: { color: COLORS.muted, paddingHorizontal: 8, paddingTop: 16, paddingBottom: 4 },
   countUrgent: {
     backgroundColor: PALETTE["amber-500"],

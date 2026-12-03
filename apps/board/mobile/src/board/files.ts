@@ -1,7 +1,7 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { BOARDS_DIR, isArchivedBoard, type ListedBoard } from "@agent-board/app/domain/board";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import { Atom, type AtomRegistry } from "effect/reactivity";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
 import { AppState } from "react-native";
@@ -104,6 +104,16 @@ export const pickedBoardAtom = Atom.make<string | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("phone-picked-board"),
 );
+
+/** Picking from the project list shows the board on For you, Running and Chat, and opens Running. */
+export function chooseBoard(
+  registry: AtomRegistry.AtomRegistry,
+  navigation: { navigate: (tab: "Running") => void },
+  key: string,
+) {
+  registry.set(pickedBoardAtom, key);
+  navigation.navigate("Running");
+}
 
 export const shownBoardAtom = Atom.make((get): BoardChoice | null => {
   const list = get(boardListAtom);
