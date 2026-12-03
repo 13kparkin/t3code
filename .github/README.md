@@ -42,7 +42,7 @@ Follow [Run](../apps/board/README.md#run) in the Agent Board README.
 
 ## Upstream
 
-Board code stays in `apps/board/`, apart from [a few listed paths](../apps/board/README.md#the-engine-stays-upstream), so upstream merges stay clean.
+Board code stays in `apps/board/`, apart from [a few paths its check allows](../apps/board/scripts/check-engine-untouched.mjs), so upstream merges stay clean.
 T3 Code's own README is [`README.md`](../README.md) at the root.
 
 ## License
