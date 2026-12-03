@@ -83,6 +83,11 @@ describe("which calls the board transcribes by itself", () => {
       callsToTranscribe([{ id: "call-1" }], recordings, jobs, installed).map((call) => call.id),
     ).toEqual(ids);
   });
+
+  it("Given a stopped take of a call that is moving, then it waits for the move", () => {
+    const moving = { id: "call-1", move: { id: "m1", from: "a", to: "b" } };
+    expect(callsToTranscribe([moving], [take({})], {}, false)).toEqual([]);
+  });
 });
 
 describe("the recording bar's timer", () => {

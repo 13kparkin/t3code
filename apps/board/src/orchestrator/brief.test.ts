@@ -254,6 +254,17 @@ describe("call notes", () => {
       "When that `notes.json` exists and the message has no `Retry at` line, start nothing either.",
     );
   });
+
+  it("Given the rules, when a call moves to another board, then the source withdraws what it filed and files nothing, and a call that comes back files again", () => {
+    const rules = renderRules();
+    expect(rules).toContain("sends you a message that starts `Call moved:`");
+    expect(rules).toContain("Stop a running `call-notes` agent for it, and start none.");
+    expect(rules).toContain("A draft the user already approved is a ticket. Leave it.");
+    expect(rules).toContain("A `Call notes:` whose transcript is not at its path files nothing.");
+    expect(rules).toContain(
+      "so file nothing again, unless that item was resolved as `Call moved to …`. Then file it again, and reopen those ids with full `open` lines.",
+    );
+  });
 });
 
 describe("the review template and usage rules", () => {

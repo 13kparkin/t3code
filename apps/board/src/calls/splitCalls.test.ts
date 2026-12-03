@@ -43,6 +43,13 @@ describe("where each call goes", () => {
     ],
     ["a finished call without takes", [past], null, NO_TAKES, { ...none, stale: ["past"] }],
     [
+      "a finished call without takes that is moving",
+      [{ ...past, move: { id: "m1", from: "a", to: "b" } }],
+      null,
+      NO_TAKES,
+      { ...none, finished: ["past"] },
+    ],
+    [
       "a finished call recorded on another PC",
       [elsewhere],
       null,
