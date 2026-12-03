@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Recording, TrackRange } from "../domain/recording";
+import type { Recording, Shot, TrackRange } from "../domain/recording";
 import { sameTakes, transcribeTakes } from "./transcribe";
 
 const RATE = 16_000;
@@ -46,7 +46,12 @@ function track(seconds: number, tones: ReadonlyArray<readonly [number, number, n
 
 function setup(
   tracks: Readonly<Record<string, Int16Array>>,
-  options: { failAt?: number; failWrite?: boolean } = {},
+  options: {
+    failAt?: number;
+    failWrite?: boolean;
+    shots?: ReadonlyArray<Shot>;
+    failScreens?: boolean;
+  } = {},
 ) {
   const events: string[] = [];
   let calls = 0;
@@ -67,6 +72,10 @@ function setup(
       write: async (markdown) => {
         if (options.failWrite) throw new Error("The engine is not connected.");
         events.push(`write\n${markdown}`);
+      },
+      placeScreens: async () => {
+        if (options.failScreens) throw new Error("The board folder is not reachable.");
+        return options.shots ?? [];
       },
       deleteAudio: async () => {
         events.push("delete");
@@ -145,6 +154,26 @@ describe("transcribeTakes", () => {
     const { run, events } = setup(CALL, { failWrite: true });
     await expect(run()).rejects.toThrow("The engine is not connected.");
     expect(events).not.toContain("delete");
+  });
+
+  it("puts the placed screenshots in the transcript at their times", async () => {
+    const { run, events } = setup(CALL, {
+      shots: [{ start: 1_800_500, file: ".screens/01800.webp" }],
+    });
+    await run();
+    const written = events.find((event) => event.startsWith("write")) ?? "";
+    expect(written.split("\n").filter((line) => line.startsWith("- ["))).toEqual([
+      "- [00:00] Them: Can we move the release to Friday?",
+      "- [00:03] Me: Yes, if T-42 lands today.",
+      "- [30:00] Screen: .screens/01800.webp",
+      "- [30:01] Them: Thanks, bye.",
+    ]);
+  });
+
+  it("keeps the audio and writes nothing when the screenshots cannot be placed", async () => {
+    const { run, events } = setup(CALL, { failScreens: true });
+    await expect(run()).rejects.toThrow("The board folder is not reachable.");
+    expect(events.filter((event) => event.startsWith("write") || event === "delete")).toEqual([]);
   });
 
   it("keeps the audio when a take is no longer on this PC", async () => {

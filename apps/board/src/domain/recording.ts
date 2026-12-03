@@ -9,8 +9,33 @@ export const RecordRequest = Schema.Struct({
   boardId: Schema.String.check(Schema.isMaxLength(200)),
   title: Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(80)),
   app: CallApp,
+  /** Also takes screenshots of the source the user just picked. Omitted for audio only. */
+  screen: Schema.optionalKey(Schema.Boolean),
 });
 export type RecordRequest = typeof RecordRequest.Type;
+
+/** Why screenshots stopped while the audio records on. */
+export const ScreenOff = Schema.Literals(["stopped", "closed", "lost"]);
+export type ScreenOff = typeof ScreenOff.Type;
+
+/** One screenshot beside the transcript, timed in ms from the call's first take. */
+export interface Shot {
+  readonly start: number;
+  /** Relative to the transcript, as `.screens/<second>.webp`. */
+  readonly file: string;
+}
+
+/** Where a call's screenshots are copied, beside its transcript. Main builds the path from these. */
+export const ScreenTarget = Schema.Struct({
+  callId: CallId,
+  /** An absolute WSL path with no `.` or `..` part, so the copy cannot leave the project. */
+  workspaceRoot: Schema.String.check(
+    Schema.isMaxLength(4096),
+    Schema.isPattern(/^(?!.*\/\.{1,2}(\/|$))\/[^\0\n]*$/),
+  ),
+  folder: Schema.String.check(Schema.isPattern(/^(?!\.{1,2}$)[A-Za-z0-9._-]{1,100}$/)),
+});
+export type ScreenTarget = typeof ScreenTarget.Type;
 
 /** One file of a take on this PC, found by its call and start. Only the names the recorder writes. */
 export const RecordingFile = Schema.Struct({

@@ -1,9 +1,20 @@
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { useContext } from "react";
 
-import type { RecorderState } from "../connection/engineState";
-import { secondAtom, stopRecording } from "./callAtoms";
+import type { RecorderState, Screen } from "../connection/engineState";
+import { callPromptAtom, secondAtom, stopRecording, stopScreen } from "./callAtoms";
 import { CopyConsentLine } from "./CopyConsentLine";
 import { elapsed } from "./recorder";
+
+const SCREEN_SAYS = {
+  on: (screen: Screen) => `Screen: ${screen.name} · ${screen.shots} screenshots`,
+  full: () => "Screenshot limit reached",
+  stopped: () => "Screen capture off",
+  closed: () => "Screen capture stopped: the window closed",
+  lost: () => "Screen capture stopped when the board reloaded",
+} as const satisfies Record<Screen["status"], (screen: Screen) => string>;
+
+const PILL = "rounded-full px-2 py-0.5 text-muted hover:bg-hover hover:text-fg";
 
 /** Mount only while recording, because its timer ticks once a second while mounted. */
 export function RecordingBar({
@@ -11,7 +22,9 @@ export function RecordingBar({
 }: {
   state: Extract<RecorderState, { status: "recording" }>;
 }) {
+  const registry = useContext(RegistryContext);
   const now = useAtomValue(secondAtom);
+  const { screen } = state;
   return (
     <div
       role="status"
@@ -24,7 +37,26 @@ export function RecordingBar({
       {state.micMissing && (
         <span className="text-amber-300">Microphone off, recording the call only</span>
       )}
-      <CopyConsentLine className="rounded-full px-2 py-0.5 text-muted hover:bg-hover hover:text-fg" />
+      {screen !== null && (
+        <span className={`min-w-0 truncate ${screen.status === "on" ? "" : "text-amber-300"}`}>
+          {SCREEN_SAYS[screen.status](screen)}
+        </span>
+      )}
+      {screen?.status === "on" && (
+        <button type="button" onClick={stopScreen} className={PILL}>
+          Stop screen
+        </button>
+      )}
+      {screen !== null && screen.status !== "on" && screen.status !== "full" && (
+        <button
+          type="button"
+          onClick={() => registry.set(callPromptAtom, { kind: "screen", start: null })}
+          className={PILL}
+        >
+          Pick again
+        </button>
+      )}
+      <CopyConsentLine screen={screen !== null} className={PILL} />
       <button
         type="button"
         onClick={stopRecording}

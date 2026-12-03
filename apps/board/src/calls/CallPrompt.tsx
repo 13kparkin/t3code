@@ -8,10 +8,13 @@ import {
   acceptConsent,
   callPromptAtom,
   boardCallsAtom,
+  pickScreenAgain,
   recordNewCall,
+  recordScreenCall,
   recorderAtom,
 } from "./callAtoms";
 import { ConsentNotice } from "./ConsentNotice";
+import { ScreenPicker } from "./ScreenPicker";
 
 export function CallPrompt() {
   const registry = useContext(RegistryContext);
@@ -23,13 +26,25 @@ export function CallPrompt() {
   if (prompt.kind === "consent") {
     return (
       <ConsentNotice
+        screen={prompt.screen}
         onClose={close}
         onAccept={() => {
           close();
-          void acceptConsent().then(() =>
-            recordNewCall(registry, prompt.project, prompt.listed, prompt.report),
+          void acceptConsent(prompt.screen).then(() =>
+            recordNewCall(registry, prompt.project, prompt.listed, prompt.report, prompt.screen),
           );
         }}
+      />
+    );
+  }
+  if (prompt.kind === "screen") {
+    const { start } = prompt;
+    return (
+      <ScreenPicker
+        onClose={close}
+        onPick={(id) =>
+          start === null ? pickScreenAgain(registry, id) : recordScreenCall(registry, start, id)
+        }
       />
     );
   }

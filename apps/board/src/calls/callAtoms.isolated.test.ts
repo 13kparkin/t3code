@@ -14,7 +14,13 @@ const mocks = vi.hoisted(() => {
         recorder: {
           start,
           snapshot: () =>
-            Promise.resolve({ state: { status: "idle", failed: null }, recordings: [] }),
+            Promise.resolve({
+              state: { status: "idle", failed: null },
+              recordings: [],
+              screenUnavailable: null,
+              screenCopies: [],
+            }),
+          onSample: () => () => {},
           onSnapshot: (listener: (snapshot: RecorderSnapshot) => void) => {
             listeners.push(listener);
             return () => {};
@@ -137,7 +143,12 @@ describe("Record a call pressed twice", () => {
     expect(mocks.saveCall).toHaveBeenCalledTimes(1);
     expect(mocks.start).toHaveBeenCalledTimes(1);
     for (const listener of mocks.listeners) {
-      listener({ state: { status: "idle", failed: null }, recordings: [] });
+      listener({
+        state: { status: "idle", failed: null },
+        recordings: [],
+        screenUnavailable: null,
+        screenCopies: [],
+      });
     }
     await recordNewCall(registry, project, listed, report);
     expect(mocks.start).toHaveBeenCalledTimes(2);
