@@ -9,8 +9,9 @@ import { BOARDS_DIR } from "../src/domain/board";
 import { parseCallNotes } from "../src/domain/callNotes";
 import { parseProjectCallNotes, PROJECT_DIR } from "../src/domain/projectCalls";
 import {
+  CallId,
   SCREENS_DIR,
-  type ScreenTarget,
+  ScreenTarget,
   type Shot,
   shotFile,
   shotSecond,
@@ -26,6 +27,8 @@ const Copy = Schema.Struct({
   deleteAfter: Schema.String,
 });
 type Copy = typeof Copy.Type;
+const isCallId = Schema.is(CallId);
+const isFolder = Schema.is(ScreenTarget.fields.folder);
 const decodeCopies = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Record(Schema.String, Copy)),
 );
@@ -61,13 +64,31 @@ export function createScreenCopies(deps: {
   const write = (copies: Readonly<Record<string, Copy>>) =>
     store.write(JSON.stringify(copies, null, 2));
 
+  /**
+   * Runs `body` with `$d` set to the call's `.screens` and `$call` to its folder, on whichever board
+   * the call is on now, since moving a call renames its folder. A symlink on the way is skipped.
+   */
+  const onCopy = (copy: Copy, callId: string, body: string) =>
+    deps.host.shell(
+      [
+        `boards=${shellQuote(copy.dir.slice(0, -`/${copy.folder}/artifacts/calls/${callId}/${COPIES_DIR}`.length))}`,
+        `for d in "$boards"/*/artifacts/calls/${callId}/${COPIES_DIR}; do`,
+        `  call=\${d%/*}; calls=\${call%/*}; art=\${calls%/*}; board=\${art%/*}`,
+        `  for p in "$board" "$art" "$calls" "$call" "$d"; do [ ! -L "$p" ] || continue 2; done`,
+        `  if [ -d "$d" ]; then ${body}; fi`,
+        "done",
+      ].join("\n"),
+    );
+
   const remove = async (callId: string) => {
     const copy = read()[callId];
     if (copy === undefined) return true;
     // A hand-edited file must not point `rm -rf` anywhere but a call's `.screens`.
     const gone =
-      !copy.dir.endsWith(`/artifacts/calls/${callId}/${COPIES_DIR}`) ||
-      (await deps.host.shell(`rm -rf ${shellQuote(copy.dir)}`)).exitCode === 0;
+      !isCallId(callId) ||
+      !isFolder(copy.folder) ||
+      !copy.dir.endsWith(`/${copy.folder}/artifacts/calls/${callId}/${COPIES_DIR}`) ||
+      (await onCopy(copy, callId, 'rm -rf -- "$d" || exit 1')).exitCode === 0;
     if (gone) {
       const { [callId]: _copy, ...rest } = read();
       write(rest);
@@ -75,12 +96,15 @@ export function createScreenCopies(deps: {
     return gone;
   };
 
-  const notesSaved = async ({ dir, folder }: Copy) => {
-    const notes = await deps.host.shell(
-      `cat ${shellQuote(`${NodePath.posix.dirname(dir)}/notes.json`)}`,
+  const notesSaved = async (copy: Copy, callId: string) => {
+    if (!isCallId(callId) || !isFolder(copy.folder)) return false;
+    const notes = await onCopy(
+      copy,
+      callId,
+      '[ ! -L "$call/notes.json" ] && cat -- "$call/notes.json"; exit',
     );
     if (notes.exitCode !== 0) return false;
-    const parse = folder === PROJECT_DIR ? parseProjectCallNotes : parseCallNotes;
+    const parse = copy.folder === PROJECT_DIR ? parseProjectCallNotes : parseCallNotes;
     return Result.isSuccess(parse(notes.stdout));
   };
 
@@ -142,7 +166,7 @@ export function createScreenCopies(deps: {
       for (const callId of callIds) {
         const copy = read()[callId];
         if (copy === undefined) continue;
-        if (Date.parse(copy.deleteAfter) <= now || (await notesSaved(copy))) {
+        if (Date.parse(copy.deleteAfter) <= now || (await notesSaved(copy, callId))) {
           removed = (await remove(callId)) || removed;
         }
       }

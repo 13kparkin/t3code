@@ -228,4 +228,41 @@ describe("screenshot copies in the board folder", () => {
     expect(rig.screens()).toEqual([]);
     expect(rig.copies.list()).toEqual([]);
   });
+
+  it("finds a copy whose call moved to another board, once its notes parse and at 7 days", async () => {
+    const rig = setup();
+    const target = { callId: "call-1", workspaceRoot: rig.workspaceRoot, folder: "main" };
+    const move = () => {
+      NodeFS.mkdirSync(NodePath.dirname(rig.callDir("other")), { recursive: true });
+      NodeFS.renameSync(rig.callDir("main"), rig.callDir("other"));
+    };
+
+    await rig.copies.place(target, () => [rig.take(FIRST, [1])]);
+    move();
+    NodeFS.writeFileSync(NodePath.join(rig.callDir("other"), "notes.json"), NOTES);
+    expect(await rig.copies.settle(["call-1"])).toBe(true);
+    expect(rig.screens("other")).toEqual([]);
+
+    await rig.copies.place(target, () => [rig.take(FIRST, [1])]);
+    NodeFS.rmSync(rig.callDir("other"), { recursive: true });
+    move();
+    rig.advance(7 * DAY);
+    expect(await rig.copies.settle(["call-1"])).toBe(true);
+    expect(rig.screens("other")).toEqual([]);
+    expect(rig.copies.list()).toEqual([]);
+  });
+
+  it("never follows a call folder that is a symlink", async () => {
+    const rig = setup();
+    await rig.copies.place(
+      { callId: "call-1", workspaceRoot: rig.workspaceRoot, folder: "main" },
+      () => [rig.take(FIRST, [1])],
+    );
+    const outside = NodePath.join(NodePath.dirname(rig.workspaceRoot), "outside");
+    NodeFS.renameSync(rig.callDir("main"), outside);
+    NodeFS.mkdirSync(NodePath.dirname(rig.callDir("other")), { recursive: true });
+    NodeFS.symlinkSync(outside, rig.callDir("other"));
+    expect(await rig.copies.remove("call-1")).toBe(true);
+    expect(NodeFS.readdirSync(NodePath.join(outside, ".screens"))).toEqual(["00001.webp"]);
+  });
 });
