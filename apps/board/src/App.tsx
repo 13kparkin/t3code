@@ -11,6 +11,7 @@ import { ForYouPanel } from "./foryou/ForYouPanel";
 import { ArchivedPanel } from "./sidebar/ArchivedPanel";
 import { EngineStatus } from "./sidebar/EngineStatus";
 import { EngineVersion } from "./sidebar/EngineVersion";
+import { PhoneWarning } from "./sidebar/PhoneWarning";
 import { SettingsScreen } from "./settings/SettingsScreen";
 import type { SettingsPage } from "./settings/SettingsNav";
 import { ForYouToasts } from "./sidebar/ForYouToasts";
@@ -62,6 +63,7 @@ export function App() {
           <Sidebar
             footer={
               <>
+                <PhoneWarning />
                 <EngineStatus />
                 <EngineVersion />
               </>

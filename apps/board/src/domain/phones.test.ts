@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { nextPhones, type PhoneRow, phonesGetNothing, readPhones, withoutTokens } from "./phones";
+import {
+  nextPhones,
+  type PhoneRow,
+  phonesGetNothing,
+  readPhones,
+  sendLogLine,
+  withoutTokens,
+} from "./phones";
 
 const row = (
   deviceId: string,
@@ -72,5 +79,28 @@ describe("phonesGetNothing", () => {
     ["says nothing with no phone registered", [], { path: null, problem: null }, false],
   ])("%s", (_, phones, key, warns) => {
     expect(phonesGetNothing(phones, key)).toBe(warns);
+  });
+});
+
+describe("sendLogLine", () => {
+  const phones = [row("a", "tok-a"), { ...row("b", "tok-b"), name: "Fold" }];
+  it.each([
+    [
+      "names each phone with what came of it",
+      { ok: true as const, outcomes: ["sent" as const, "failed (404 NOT_FOUND)" as const] },
+      "Question, T-1: Pixel 9 sent, Fold failed (404 NOT_FOUND)",
+    ],
+    [
+      "says who was skipped and why",
+      { ok: false as const, reason: "No service-account key." },
+      "Question, T-1: not sent to Pixel 9, Fold: No service-account key.",
+    ],
+    [
+      "never writes a token a reason quotes",
+      new Error("refused tok-a,\ntok-b"),
+      "Question, T-1: error for Pixel 9, Fold: refused [token], [token]",
+    ],
+  ])("%s", (_, result, line) => {
+    expect(sendLogLine("Question, T-1", phones, result)).toBe(line);
   });
 });

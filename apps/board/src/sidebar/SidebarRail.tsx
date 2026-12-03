@@ -1,11 +1,14 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { FolderClosed, type LucideIcon, PanelLeftOpen, Settings } from "lucide-react";
+import { FolderClosed, type LucideIcon, PanelLeftOpen, Settings, Smartphone } from "lucide-react";
 import { useContext } from "react";
 
 import { sidebarModeAtom } from "../browser/panel";
+import { settingsPageAtom } from "../settings/settingsPage";
+import { phonesGetNothingAtom } from "../state/phonePush";
 import { updateNoticeAtom } from "../updates/updatesAtoms";
 import { Tooltip } from "../ui/Tooltip";
 import { useNavItems } from "./navItems";
+import { PHONE_WARNING } from "./PhoneWarning";
 
 const RAIL_BUTTON =
   "relative grid size-8 place-items-center text-fg opacity-60 hover:opacity-100 aria-[current=page]:opacity-100";
@@ -15,6 +18,7 @@ export function SidebarRail({ onOpenSettings }: { onOpenSettings: () => void }) 
   const registry = useContext(RegistryContext);
   const nav = useNavItems();
   const updateOffered = useAtomValue(updateNoticeAtom);
+  const phonesGetNothing = useAtomValue(phonesGetNothingAtom);
   const expand = () => registry.set(sidebarModeAtom, "expanded");
   const button = (
     key: string,
@@ -50,6 +54,10 @@ export function SidebarRail({ onOpenSettings }: { onOpenSettings: () => void }) 
       {button("projects", FolderClosed, "Projects", expand)}
       <div className="flex-1" />
       {item("archived")}
+      {phonesGetNothing &&
+        button("phones", Smartphone, PHONE_WARNING, () => registry.set(settingsPageAtom, "phone"), {
+          dot: "bg-amber-400",
+        })}
       {button(
         "settings",
         Settings,

@@ -1,7 +1,8 @@
 import * as Option from "effect/Option";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
-import type { PhonePush } from "../connection/engineState";
+import { engineBridge } from "../connection/bridge";
+import type { PhoneKeyState, PhonePush, PhoneSendResult } from "../connection/engineState";
 import type { BoardOpenItems } from "../domain/forYou";
 import {
   NO_PHONE_MEMORY,
@@ -9,10 +10,20 @@ import {
   phoneEvents,
   type PhoneMemory,
 } from "../domain/phoneEvents";
-import { PHONES_PATH, type PhoneRow, readPhones, withoutTokens } from "../domain/phones";
+import {
+  keyCanSend,
+  PHONES_PATH,
+  type PhoneRow,
+  phonesGetNothing,
+  readPhones,
+  sendLogLine,
+  withoutTokens,
+} from "../domain/phones";
 import { boardEngine } from "./boards";
 import { forYouBoardsAtom } from "../foryou/forYouAtoms";
+import { settingsPageAtom } from "../settings/settingsPage";
 import { engineEnvironmentIdAtom, environmentSnapshotAtom } from "./projects";
+import { clockAtom } from "./prStatus";
 
 const bridge = window.board?.phonePush;
 
@@ -86,13 +97,19 @@ async function pushToPhones(
     });
   const environmentId = registry.get(engineEnvironmentIdAtom);
   if (bridge === undefined || environmentId === null) return;
+  let phones: ReadonlyArray<PhoneRow> = [];
+  const log = (result: PhoneSendResult | Error) =>
+    engineBridge.logConnection(
+      `${new Date().toISOString()}\tphone-push\t${sendLogLine(push.title, phones, result)}`,
+    );
   try {
-    const phones = await readDevices(registry, projects);
+    phones = await readDevices(registry, projects);
     if (phones.length === 0) return record("no phone is registered.");
     const result = await bridge.send(
       push,
       phones.map((phone) => phone.token),
     );
+    log(result);
     if (!result.ok) return record(result.reason);
     const dead = new Set(
       phones
@@ -115,21 +132,51 @@ async function pushToPhones(
       if (next !== null) await files.write(project, PHONES_PATH, next);
     }
   } catch (cause) {
-    record(cause instanceof Error ? cause.message : String(cause));
+    const error = cause instanceof Error ? cause : new Error(String(cause));
+    log(error);
+    record(error.message);
   }
 }
 
-/** Every phone registered with a board project, read each time Settings, Phone opens and after a test. */
-export const registeredPhonesAtom = Atom.writable(
-  (get): ReadonlyArray<PhoneRow> | Error | null => {
-    void readDevices(get.registry, boardProjects(get.once(forYouBoardsAtom))).then(
-      (phones) => get.setSelf(phones),
-      (cause) => get.setSelf(cause instanceof Error ? cause : new Error(String(cause))),
-    );
-    return null;
+/** Nothing tells this app that a phone registered or the key file changed, so both are read again. */
+const readAgain = (get: Atom.AtomContext) => {
+  get(clockAtom);
+  get(settingsPageAtom);
+};
+
+/** The key the main process sends with. Null until read, and without the desktop app. */
+export const phoneKeyAtom = Atom.writable(
+  (get): PhoneKeyState | null => {
+    readAgain(get);
+    void bridge?.key().then((key) => get.setSelf(key));
+    return Option.getOrElse(get.self<PhoneKeyState | null>(), () => null);
   },
-  (context, next: ReadonlyArray<PhoneRow> | Error | null) => context.setSelf(next),
-).pipe(Atom.withLabel("phone-registered"));
+  (context, next: PhoneKeyState | null) => context.setSelf(next),
+).pipe(Atom.withLabel("phone-key"));
+
+/** One string, so a read follows a change of projects and not every change on a board. */
+const phoneProjectsAtom = Atom.make((get) =>
+  JSON.stringify(boardProjects(get(forYouBoardsAtom))),
+).pipe(Atom.withLabel("phone-projects"));
+
+/** Every phone registered with a board project. */
+export const registeredPhonesAtom = Atom.make((get): ReadonlyArray<PhoneRow> | Error | null => {
+  readAgain(get);
+  get(phoneProjectsAtom);
+  void readDevices(get.registry, boardProjects(get.once(forYouBoardsAtom))).then(
+    (phones) => get.setSelf(phones),
+    (cause) => get.setSelf(cause instanceof Error ? cause : new Error(String(cause))),
+  );
+  return Option.getOrElse(get.self<ReadonlyArray<PhoneRow> | Error | null>(), () => null);
+}).pipe(Atom.withLabel("phone-registered"));
+
+/** The phone list is read only while the key cannot send. */
+export const phonesGetNothingAtom = Atom.make((get): boolean => {
+  const key = get(phoneKeyAtom);
+  if (key === null || keyCanSend(key)) return false;
+  const phones = get(registeredPhonesAtom);
+  return Array.isArray(phones) && phonesGetNothing(phones, key);
+}).pipe(Atom.withLabel("phones-get-nothing"));
 
 export async function sendTestPush(registry: AtomRegistry.AtomRegistry): Promise<void> {
   await pushToPhones(registry, boardProjects(registry.get(forYouBoardsAtom)), {

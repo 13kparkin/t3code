@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 
 import { engineBridge } from "../connection/bridge";
 import { engineStatusAtom } from "../state/engine";
+import { StatusLines } from "./StatusLines";
 
 export function EngineStatus() {
   const status = useAtomValue(engineStatusAtom);
@@ -32,11 +33,7 @@ export function EngineStatus() {
   const dot = { ok: "bg-emerald-400", busy: "bg-amber-400", off: "bg-offline" }[status.tone];
   return (
     <div className="flex min-w-0 flex-col">
-      <span className="flex items-center gap-2">
-        <span className={`size-[7px] shrink-0 rounded-full ${dot}`} />
-        {status.text}
-      </span>
-      {status.detail && <span className="pl-[15px] break-words text-faint">{status.detail}</span>}
+      <StatusLines dot={dot} text={status.text} detail={status.detail} />
     </div>
   );
 }

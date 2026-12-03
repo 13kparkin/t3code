@@ -1,29 +1,25 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { Atom } from "effect/reactivity";
 import { useContext, useState } from "react";
 
-import type { PhoneKeyState } from "../connection/engineState";
-import { phoneLastSendAtom, registeredPhonesAtom, sendTestPush } from "../state/phonePush";
+import {
+  phoneKeyAtom,
+  phoneLastSendAtom,
+  phonesGetNothingAtom,
+  registeredPhonesAtom,
+  sendTestPush,
+} from "../state/phonePush";
 import { buttonClass } from "./controls/buttonClass";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 
 const bridge = window.board?.phonePush;
 
-/** Read again each time the page opens, so a key file fixed on disk shows as fixed. */
-const phoneKeyAtom = Atom.writable(
-  (get): PhoneKeyState | null => {
-    void bridge?.key().then((key) => get.setSelf(key));
-    return null;
-  },
-  (context, next: PhoneKeyState | null) => context.setSelf(next),
-).pipe(Atom.withLabel("phone-key"));
-
 /** The FCM key, the phones that turned notifications on, and a test send. */
 export function PhoneNotifications() {
   const registry = useContext(RegistryContext);
   const key = useAtomValue(phoneKeyAtom);
   const phones = useAtomValue(registeredPhonesAtom);
+  const getsNothing = useAtomValue(phonesGetNothingAtom);
   const last = useAtomValue(phoneLastSendAtom);
   const [sending, setSending] = useState(false);
 
@@ -58,6 +54,11 @@ export function PhoneNotifications() {
         {key?.problem != null && (
           <p role="alert" className="text-xs break-words text-red-400">
             {key.problem}
+          </p>
+        )}
+        {getsNothing && (
+          <p role="alert" data-testid="phone-key-warning" className="text-xs text-amber-300">
+            Registered phones get no notifications. Choose the service-account key here.
           </p>
         )}
       </SettingsRow>

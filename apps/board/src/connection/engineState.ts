@@ -1,5 +1,6 @@
 import type { EditorId } from "@t3tools/contracts";
 
+import type { PhoneKeyState, PhoneSendResult } from "../domain/phones";
 import type { Recording, RecordingFile, RecordRequest, TrackRange } from "../domain/recording";
 import type { PhoneFirewall } from "../settings/phoneFirewall";
 
@@ -144,11 +145,7 @@ export type PstackResult =
   | { readonly ok: true; readonly dir: string }
   | { readonly ok: false; readonly reason: string };
 
-/** The service-account key file the main process sends with. Settings shows the problem; the key never leaves main. */
-export interface PhoneKeyState {
-  readonly path: string | null;
-  readonly problem: string | null;
-}
+export type { PhoneKeyState, PhoneOutcome, PhoneSendResult } from "../domain/phones";
 
 /** One notification, as the phone reads it. `data` is null for a test, which opens the app's first tab. */
 export interface PhonePush {
@@ -156,14 +153,6 @@ export interface PhonePush {
   readonly body: string;
   readonly data: { readonly route: string; readonly project: string } | null;
 }
-
-/** FCM's answer for one token. `unregistered` means the phone no longer holds it. */
-export type PhoneOutcome = "sent" | "unregistered" | `failed (${string})`;
-
-/** One outcome per token, in order, or why nothing was sent. */
-export type PhoneSendResult =
-  | { readonly ok: true; readonly outcomes: ReadonlyArray<PhoneOutcome> }
-  | { readonly ok: false; readonly reason: string };
 
 export interface PhonePushHost {
   readonly key: () => Promise<PhoneKeyState>;
