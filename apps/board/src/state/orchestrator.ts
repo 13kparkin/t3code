@@ -71,7 +71,7 @@ export async function ensureOrchestratorInstance(
 ): Promise<OrchestratorTarget> {
   const pstack = await engineBridge.ensurePstack();
   if (!pstack.ok) throw new Error(`pstack not loaded: ${pstack.reason}`);
-  const { files } = boardEngine(registry, environmentId);
+  const { files, run } = boardEngine(registry, environmentId);
   // The full path goes as the relative path because only that field expands `~/` on the engine.
   const text = await readPstack((path) => files.read(pstack.dir, path), pstack.dir);
   if (selection.driver !== "claudeAgent") {
@@ -97,7 +97,7 @@ export async function ensureOrchestratorInstance(
   });
   for (const { mutation } of [agents, orchestrator]) {
     if (mutation === null) continue;
-    await boardEngine(registry, environmentId).run(
+    await run(
       runAtomCommand(
         registry,
         serverEnvironment.updateSettings,

@@ -3,6 +3,7 @@ import * as NodePath from "node:path";
 
 import { describe, expect, it } from "vite-plus/test";
 
+import { PSTACK_FILES } from "./orchestratorInstance";
 import { resolveRoles, roleTargetProblem, ROLES } from "./roles";
 
 const rolesDir = NodePath.resolve(import.meta.dirname, "../../roles");
@@ -53,7 +54,7 @@ describe("the role registry", () => {
   });
 
   // pstack-t3's own agent files are about 2 KB, so a copy pasted back in fails the size check.
-  it.each(["comment-sicko", "poteto-agent"])(
+  it.each(PSTACK_FILES.flatMap((file) => /^agents\/(.+)\.md$/.exec(file)?.[1] ?? []))(
     "Given pstack-t3 defines %s, when its board role file is read, then it points at pstack's file and holds no copy",
     (name) => {
       const text = NodeFS.readFileSync(NodePath.join(rolesDir, `${name}.md`), "utf8");

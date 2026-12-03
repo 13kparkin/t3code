@@ -1,6 +1,6 @@
 ---
 name: poteto-agent
-description: "Pstack workflow owner for long-lived T3 child sessions. Start a fresh poteto-agent for each new task and reuse one only when the new work strictly needs state that lives in it. Read poteto-mode before coordinating substantial work."
+description: "Owns a whole pstack workflow as a long-lived child."
 ---
 
 # Poteto agent

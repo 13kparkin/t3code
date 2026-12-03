@@ -33,15 +33,18 @@ export async function readPstack(
   const [potetoMode = "", adapter = ""] = await Promise.all(
     PSTACK_FILES.map(async (file) => {
       const path = `${dir}/${file}`;
+      const fix = "Set AGENT_BOARD_PSTACK_DIR to a pstack-t3 checkout on that machine.";
       const text = await read(path).catch((cause: unknown) => {
         throw new Error(
-          `pstack not loaded: ${path} could not be read on the engine's machine. ${String(cause)}`,
+          `pstack not loaded: ${path} could not be read on the engine's machine (${String(cause)}). ${fix}`,
           { cause },
         );
       });
       const found = body(text);
       if (!found)
-        throw new Error(`pstack not loaded: ${path} is missing or empty on the engine's machine.`);
+        throw new Error(
+          `pstack not loaded: ${path} is missing or empty on the engine's machine. ${fix}`,
+        );
       return found;
     }),
   );
