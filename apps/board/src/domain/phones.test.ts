@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { nextPhones, type PhoneRow, readPhones, withoutTokens } from "./phones";
+import { nextPhones, type PhoneRow, phonesGetNothing, readPhones, withoutTokens } from "./phones";
 
 const row = (
   deviceId: string,
@@ -60,5 +60,17 @@ describe("withoutTokens", () => {
   ])("%s", (_, text, rows) => {
     const written = withoutTokens(text, new Set(["t1"]));
     expect(written === null ? null : readPhones(written)).toEqual(rows);
+  });
+});
+
+describe("phonesGetNothing", () => {
+  const phone = [row("me", "t1")];
+  it.each([
+    ["warns for a registered phone and no key", phone, { path: null, problem: null }, true],
+    ["warns for a key file that cannot send", phone, { path: "/k.json", problem: "Bad." }, true],
+    ["says nothing once a usable key is set", phone, { path: "/k.json", problem: null }, false],
+    ["says nothing with no phone registered", [], { path: null, problem: null }, false],
+  ])("%s", (_, phones, key, warns) => {
+    expect(phonesGetNothing(phones, key)).toBe(warns);
   });
 });
