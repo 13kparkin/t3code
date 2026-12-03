@@ -34,6 +34,7 @@ const bridge: BoardBridge = {
   localEditors: () => ipcRenderer.invoke("board:local-editors"),
   openLocalEditor: (editor, path, root) =>
     ipcRenderer.invoke("board:open-local-editor", editor, path, root),
+  moveCallFiles: (input) => ipcRenderer.invoke("board:move-call-files", input),
   migrateLegacyEvidence: (artifactsDir, worktrees) =>
     ipcRenderer.invoke("board:migrate-legacy-evidence", artifactsDir, worktrees),
   browser: {

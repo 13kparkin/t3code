@@ -14,6 +14,7 @@ import {
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 import {
   type ChatAttachment,
+  CommandId,
   type EnvironmentId,
   MessageId,
   type OrchestrationV2ThreadProjection,
@@ -118,6 +119,8 @@ export async function messageOrchestrator(
   text: () => Promise<string>,
   beforeSend: () => void = () => undefined,
   attachments: ReadonlyArray<ChatAttachment> = [],
+  /** A fixed id makes a resend a no-op, because the engine replays a command id it already ran. */
+  commandId?: string,
 ): Promise<string | null> {
   if (orchestratorThreadId === null) return "Start this board's orchestrator before answering.";
   const threadId = ThreadId.make(orchestratorThreadId);
@@ -132,6 +135,7 @@ export async function messageOrchestrator(
       {
         environmentId,
         input: {
+          ...(commandId === undefined ? {} : { commandId: CommandId.make(commandId) }),
           threadId,
           message: {
             messageId: MessageId.make(newId()),

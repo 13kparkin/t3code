@@ -49,10 +49,10 @@ export type Transcription =
   | { readonly status: "written" };
 
 /**
- * The calls to transcribe now: every take on this PC has ended, and the call has no job yet or
- * failed only because the speech model was missing and it is installed now.
+ * The calls to transcribe now: every take on this PC has ended, the call is not moving, and it has
+ * no job yet or failed only because the speech model was missing and it is installed now.
  */
-export const callsToTranscribe = <C extends { readonly id: string }>(
+export const callsToTranscribe = <C extends { readonly id: string; readonly move?: unknown }>(
   calls: ReadonlyArray<C>,
   recordings: ReadonlyArray<Recording>,
   jobs: Readonly<Record<string, Transcription>>,
@@ -62,6 +62,7 @@ export const callsToTranscribe = <C extends { readonly id: string }>(
     const takes = recordings.filter((take) => take.callId === call.id);
     const job = jobs[call.id];
     return (
+      call.move === undefined &&
       takes.length > 0 &&
       takes.every((take) => take.endedAt !== null) &&
       (job === undefined || (job.status === "failed" && job.missingModel && modelInstalled))

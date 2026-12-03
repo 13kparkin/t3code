@@ -72,6 +72,8 @@ export interface BoardBridge {
     path: string,
     root: string,
   ) => Promise<string | null>;
+  /** Renames a call's artifacts folder from one board to another in the engine's Linux: `moved`, or `refused <reason>` when it changed nothing. */
+  readonly moveCallFiles: (input: MoveFilesInput) => Promise<string>;
   readonly migrateLegacyEvidence: (
     artifactsDir: string,
     worktrees: ReadonlyArray<string>,
@@ -80,6 +82,17 @@ export interface BoardBridge {
   readonly appUpdate: AppUpdateHost;
   readonly recorder: RecorderHost;
   readonly phonePush: PhonePushHost;
+}
+
+export interface MoveFilesInput {
+  /** The project's absolute root in the engine's Linux. */
+  readonly root: string;
+  readonly from: string;
+  readonly to: string;
+  readonly callId: string;
+  readonly moveId: string;
+  /** The source `board.json`'s id, so a root this shell can't see refuses instead of moving nothing. */
+  readonly fromBoardId: string;
 }
 
 export type RecorderState =

@@ -16,6 +16,7 @@ import { pickFolder, resolveFolder } from "./pickFolder";
 import { listAgentSkills } from "./agentSkills";
 import { headOnOrigin, listGitWorktrees } from "./gitWorktrees";
 import { migrateLegacyEvidence } from "./legacyEvidence";
+import { decodeMoveFiles, moveCallFiles } from "./moveCall";
 import { ensurePstack } from "./pstack";
 import { createWindowsEditors } from "./windowsEditors";
 import {
@@ -258,6 +259,12 @@ export function registerEngineIpc(options: {
       Option.getOrElse(decodeText(artifactsDir), () => ""),
       Option.getOrElse(decodeTexts(worktrees), () => []),
     ).catch(() => ""),
+  );
+  ipcMain.handle("board:move-call-files", (_event, request) =>
+    Option.match(decodeMoveFiles(request), {
+      onNone: () => "refused request",
+      onSome: (input) => moveCallFiles(host, input),
+    }),
   );
   const phonePush = createPhonePush({
     keyPath: createLocalStateFile(NodePath.join(userData, "phone-push-key")),

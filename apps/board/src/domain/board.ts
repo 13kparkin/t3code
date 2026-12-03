@@ -34,6 +34,13 @@ export const Instant = Text.check(
   }),
 );
 
+/** A board folder name under `.agentboard`. */
+export const Folder = Schema.String.check(Schema.isPattern(/^[a-z0-9-]+$/));
+
+/** A move to another board that has not finished. Both boards' copies of the call carry the same value. */
+const CallMove = Schema.Struct({ id: Text, from: Folder, to: Folder });
+export type CallMove = typeof CallMove.Type;
+
 export const CallEvent = Schema.Struct({
   id: Text,
   title: Text.check(Schema.isMaxLength(80)),
@@ -42,6 +49,7 @@ export const CallEvent = Schema.Struct({
   app: CallApp,
   /** When a take of the call first started on any PC, so a PC that holds no takes keeps the call while a take can exist. */
   recordedAt: Schema.optionalKey(Instant),
+  move: Schema.optionalKey(CallMove),
 });
 export type CallEvent = typeof CallEvent.Type;
 

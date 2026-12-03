@@ -8,6 +8,7 @@ import {
   BOARDS_DIR,
   type ListedBoard,
   type CallEvent,
+  type CallMove,
   type CardState,
   type FreeAgent,
   DEFAULT_BUILDER_CAP,
@@ -24,6 +25,7 @@ import {
   type ProjectStore,
   serializeProjectStore,
 } from "../domain/projectCalls";
+import { callNotesPath } from "../domain/callNotes";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE, REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
 
@@ -345,6 +347,70 @@ export const putCall = (files: ProjectFiles, cwd: string, folder: string, call: 
     calls: calls.some((entry) => entry.id === call.id)
       ? calls.map((entry) => (entry.id === call.id ? { ...entry, ...call } : entry))
       : [...calls, call],
+  }));
+
+/** Changes a call the editor opened, in its place. A call that left the board since is not added back. */
+export const editCall = (files: ProjectFiles, cwd: string, folder: string, call: CallEvent) =>
+  changeCallList(files, cwd, folder, ({ calls = [] }) => {
+    if (!calls.some((entry) => entry.id === call.id)) {
+      throw new Error("This call is no longer on this board.");
+    }
+    return { calls: calls.map((entry) => (entry.id === call.id ? { ...entry, ...call } : entry)) };
+  });
+
+/** The card-state keys that go with a call when it moves: its own, its takes', and its artifacts folder's. */
+const isCallKey = (id: string, key: string) =>
+  key === id ||
+  key.startsWith(`take:${id}/`) ||
+  key === `dir:artifacts/calls/${id}` ||
+  key.startsWith(`dir:artifacts/calls/${id}/`) ||
+  key.startsWith(`file:artifacts/calls/${id}/`);
+
+/** Sets `move` on a call that has none, and resolves to the call as saved, or undefined when the board no longer holds it. */
+export const markCallMove = async (files: ProjectFiles, cwd: string, move: CallMove, id: string) =>
+  (
+    await changeBoard(files, cwd, move.from, (board) => ({
+      ...board,
+      calls: (board.calls ?? []).map((call) =>
+        call.id === id && call.move === undefined ? { ...call, move } : call,
+      ),
+    }))
+  ).calls?.find((call) => call.id === id);
+
+/** Puts the source's call and its card states on the target, while the source still holds it. The source's notes.json key stays behind, so the target's new notes show. */
+export async function copyMovedCall(files: ProjectFiles, cwd: string, move: CallMove, id: string) {
+  const source = await readBoard(files, cwd, move.from);
+  const call = source.calls?.find((entry) => entry.id === id);
+  if (call === undefined) return;
+  const states = Object.entries(source.cardStates ?? {}).filter(
+    ([key]) => isCallKey(id, key) && key !== `file:${callNotesPath(id)}`,
+  );
+  await changeBoard(files, cwd, move.to, (board) => ({
+    ...board,
+    calls: [...(board.calls ?? []).filter((entry) => entry.id !== id), call],
+    cardStates: { ...board.cardStates, ...Object.fromEntries(states) },
+  }));
+}
+
+/** Removes the call and its card states from the board it left. */
+export const dropMovedCall = (files: ProjectFiles, cwd: string, folder: string, id: string) =>
+  changeBoard(files, cwd, folder, (board) => ({
+    ...board,
+    calls: (board.calls ?? []).filter((call) => call.id !== id),
+    cardStates: Object.fromEntries(
+      Object.entries(board.cardStates ?? {}).filter(([key]) => !isCallKey(id, key)),
+    ),
+  }));
+
+/** Removes `move` from the call, which ends the move or cancels one that changed nothing. */
+export const clearCallMove = (files: ProjectFiles, cwd: string, folder: string, id: string) =>
+  changeBoard(files, cwd, folder, (board) => ({
+    ...board,
+    calls: (board.calls ?? []).map((call) => {
+      if (call.id !== id) return call;
+      const { move: _move, ...rest } = call;
+      return rest;
+    }),
   }));
 
 /** Marks when a take of the call first started. A call already marked keeps its time. */

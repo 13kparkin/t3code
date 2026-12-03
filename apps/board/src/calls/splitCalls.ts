@@ -7,6 +7,7 @@ interface Timed {
   readonly id: string;
   readonly start: string;
   readonly recordedAt?: string;
+  readonly move?: unknown;
 }
 
 const isStarting = (call: Timed, now: number) => {
@@ -35,8 +36,12 @@ export function splitCalls<C extends Timed>(
   return {
     shown: sorted.filter(current),
     later: sorted.filter((call) => !current(call) && Date.parse(call.start) > now),
-    finished: past.filter((call) => marked(call) || takes?.has(call.id) !== false),
-    stale: past.filter((call) => !marked(call) && takes?.has(call.id) === false),
+    finished: past.filter(
+      (call) => marked(call) || takes?.has(call.id) !== false || call.move !== undefined,
+    ),
+    stale: past.filter(
+      (call) => !marked(call) && takes?.has(call.id) === false && call.move === undefined,
+    ),
     mark: sorted.flatMap((call) => {
       const recordedAt = takes?.get(call.id);
       return call.recordedAt === undefined && recordedAt !== undefined

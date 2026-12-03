@@ -9,6 +9,7 @@ import type { PickerValue } from "../domain/picker";
 import { modelSelectionOf, orchestratorPreset, pickableInstances } from "../providers/providers";
 import {
   changeCardState,
+  editCall,
   placeFreeAgent,
   type ProjectFiles,
   putCall,
@@ -70,6 +71,18 @@ export const saveCall = (
 ) =>
   changeBoardFile(registry, project, (files) =>
     putCall(files, project.workspaceRoot, folder, call),
+  );
+
+/** The call editor's Save, which never adds back a call that left the board. */
+export const editSavedCall = (
+  registry: AtomRegistry.AtomRegistry,
+  project: BoardProject,
+  /** A board folder, or `_project` for a project call. */
+  folder: string,
+  call: CallEvent,
+) =>
+  changeBoardFile(registry, project, (files) =>
+    editCall(files, project.workspaceRoot, folder, call),
   );
 
 export const deleteCall = (
