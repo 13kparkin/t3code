@@ -63,11 +63,11 @@ it("choosing a board makes it the one For you, Running and Chat show, then opens
   const { boards } = await loadBoards(registry);
   registry.mount(shownBoardAtom);
   expect(registry.get(shownBoardAtom)?.listed.folder).toBe("alpha");
-  const opened: Array<string | undefined> = [];
+  const opened: Array<ReadonlyArray<string | undefined>> = [];
   chooseBoard(
     registry,
-    { navigate: () => opened.push(registry.get(shownBoardAtom)?.listed.folder) },
+    { navigate: (tab) => opened.push([tab, registry.get(shownBoardAtom)?.listed.folder]) },
     boards[1]!.key,
   );
-  expect(opened).toEqual(["beta"]);
+  expect(opened).toEqual([["Running", "beta"]]);
 });
