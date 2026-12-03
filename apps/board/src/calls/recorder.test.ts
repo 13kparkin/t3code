@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Recording } from "../domain/recording";
 
+import { focusIndex } from "../ui/MenuList";
 import { callAudio, callsToTranscribe, elapsed, recordChoices } from "./recorder";
 
 const take = (fields: Partial<Recording>): Recording => ({
@@ -130,5 +131,14 @@ describe("recordChoices", () => {
       ["Record a project call", null],
       ["Record a project call with screen", URL_ENGINE],
     ]);
+    // The arrow's menu focuses its first enabled item, or itself with none, so Escape still closes it.
+    const menuOf = (choices: typeof more) =>
+      choices.map((choice) => ({
+        ...choice,
+        disabled: choice.disabled !== null,
+        onSelect: () => {},
+      }));
+    expect(focusIndex(menuOf(more))).toBe(1);
+    expect(focusIndex(menuOf(recordChoices(1, URL_ENGINE).more))).toBe(-1);
   });
 });
