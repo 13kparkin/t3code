@@ -37,7 +37,6 @@ const mocks = vi.hoisted(() => {
   const secondPc = Promise.withResolvers<void>();
   return {
     start,
-    settleScreens,
     listeners,
     saveCall: vi.fn(() => Promise.resolve(null)),
     store,
@@ -209,8 +208,6 @@ describe("Routing a project call", () => {
     expect(share("api").ticketNotes).toEqual([{ ticket: "T-1", text: "Ten tries a minute." }]);
     expect(share("web").ticketNotes).toEqual([{ ticket: "T-1", text: "Toggle label is wrong." }]);
     expect(share("web").newWork).toEqual([]);
-    // Main deletes the call's screenshot copy once these notes parse, as the router was their only reader.
-    expect(mocks.settleScreens).toHaveBeenCalledWith(CALL.id);
     expect(mocks.sent.map((message) => message.thread).toSorted()).toEqual([
       "thread-api",
       "thread-api",

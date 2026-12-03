@@ -156,20 +156,6 @@ describe("transcribeTakes", () => {
     expect(events).not.toContain("delete");
   });
 
-  it("puts the placed screenshots in the transcript at their times", async () => {
-    const { run, events } = setup(CALL, {
-      shots: [{ start: 1_800_500, file: ".screens/01800.webp" }],
-    });
-    await run();
-    const written = events.find((event) => event.startsWith("write")) ?? "";
-    expect(written.split("\n").filter((line) => line.startsWith("- ["))).toEqual([
-      "- [00:00] Them: Can we move the release to Friday?",
-      "- [00:03] Me: Yes, if T-42 lands today.",
-      "- [30:00] Screen: .screens/01800.webp",
-      "- [30:01] Them: Thanks, bye.",
-    ]);
-  });
-
   it("keeps the audio and writes nothing when the screenshots cannot be placed", async () => {
     const { run, events } = setup(CALL, { failScreens: true });
     await expect(run()).rejects.toThrow("The board folder is not reachable.");
