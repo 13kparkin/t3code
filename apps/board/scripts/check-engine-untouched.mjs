@@ -8,6 +8,7 @@ const ALLOWED = [
   ".vite-hooks/pre-push",
   ".claude/settings.json",
   ".github/workflows/agent-board.yml",
+  ".github/README.md",
   "pnpm-lock.yaml",
   "pnpm-workspace.yaml",
   ".gitignore",

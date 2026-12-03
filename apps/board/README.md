@@ -4,7 +4,7 @@ A desktop app that runs projects through an orchestrator on the T3 Code engine. 
 
 ## The engine stays upstream
 
-This fork tracks `pingdotgg/t3code`. Board code lives only in `apps/board/`, `.github/workflows/agent-board.yml`, `pnpm-lock.yaml`, `standards/`, and the phone app's two lines in `pnpm-workspace.yaml`, so merging upstream never conflicts. The check below enforces that and runs in CI on every pull request.
+This fork tracks `pingdotgg/t3code`. Board code lives only in `apps/board/`, `.github/workflows/agent-board.yml`, `.github/README.md`, `pnpm-lock.yaml`, `standards/`, and the phone app's two lines in `pnpm-workspace.yaml`, so merging upstream never conflicts. The check below enforces that and runs in CI on every pull request.
 
 ```sh
 git remote add upstream https://github.com/pingdotgg/t3code.git  # once
