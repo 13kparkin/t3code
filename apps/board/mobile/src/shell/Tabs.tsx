@@ -13,7 +13,7 @@ import { styles } from "../styles";
 import { LoadingScreen } from "./LoadingScreen";
 import { PhoneSidebar } from "./PhoneSidebar";
 import { RefusedNotice } from "./RefusedNotice";
-import { PHONE_TABS, type PhoneTab } from "./tabs";
+import { PHONE_TABS, type PhoneTab, WIDE_TABS } from "./tabs";
 import { useWide } from "./useWide";
 
 const Tab = createBottomTabNavigator();
@@ -62,7 +62,7 @@ export function Tabs() {
         tabBarBadgeStyle: { color: COLORS.bg },
       }}
     >
-      {PHONE_TABS.map(({ name, icon, component }) => (
+      {(wide ? WIDE_TABS : PHONE_TABS).map(({ name, icon, component }) => (
         <Tab.Screen
           key={name}
           name={name}
