@@ -10,7 +10,14 @@ import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
 import type { ValidBoard } from "../store/boardFiles";
 import type { PopMenuItem } from "../ui/MenuList";
 import { boardCallsAtom, deleteAudio, recorderAtom, transcriptionsAtom } from "./callAtoms";
-import { isLeaving, moveBlocker, moveCall, type MovePorts, resumeMoves } from "./moveCall";
+import {
+  cancelMove,
+  isLeaving,
+  moveBlocker,
+  moveCall,
+  type MovePorts,
+  resumeMoves,
+} from "./moveCall";
 import { callNotesRequestsAtom, notesRequestKey } from "./notesRequests";
 import { errorText } from "./speech";
 
@@ -74,7 +81,7 @@ export const resumeMovesAtom = Atom.make((get) => {
 
 /**
  * The move items of a board call's menu: **Move to board…**, plus **Finish move** while a move is
- * unfinished. On the source copy of a moving call they are **Finish move** and **Delete**, which
+ * unfinished. On the source copy of a moving call they are **Finish move**, **Cancel move** and **Delete**, which
  * replace the rest of the menu because an edit there would be lost. **Move to board…** opens a
  * second menu of the project's other boards through `open`.
  */
@@ -111,8 +118,20 @@ export function moveItems(input: {
           },
         ];
   if (leaving) {
+    const move = call.move;
     return [
       ...finish,
+      ...(move === undefined || moveCallFiles === undefined
+        ? []
+        : [
+            {
+              label: "Cancel move",
+              onSelect: () =>
+                void runMove(registry, project, (ports) => cancelMove(ports, move, call.id)).then(
+                  report,
+                ),
+            },
+          ]),
       {
         label: "Delete",
         onSelect: () => void deleteCall(registry, project, listed.folder, call.id).then(report),

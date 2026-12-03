@@ -105,16 +105,6 @@ async function finishMove(ports: MovePorts, move: CallMove, id: string, started:
     const taken = `notes.moved-${move.id}.json`;
     const sends: Array<[string | null, string, string]> = [
       [
-        source.orchestratorThreadId,
-        "left",
-        callMovedMessage({
-          callId: id,
-          title: call.title,
-          to: { folder: move.to, name: target.name },
-          notesTaken: (await hasFile(ports, move.to, id, taken)) ? `${dir}/${taken}` : null,
-        }),
-      ],
-      [
         target.orchestratorThreadId,
         "notes",
         callNotesMessage({
@@ -124,7 +114,18 @@ async function finishMove(ports: MovePorts, move: CallMove, id: string, started:
           notes: `${cwd}/${BOARDS_DIR}/${move.to}/${callNotesPath(id)}`,
         }),
       ],
+      [
+        source.orchestratorThreadId,
+        "left",
+        callMovedMessage({
+          callId: id,
+          title: call.title,
+          to: { folder: move.to, name: target.name },
+          notesTaken: (await hasFile(ports, move.to, id, taken)) ? `${dir}/${taken}` : null,
+        }),
+      ],
     ];
+    // The target goes first, so a source orchestrator that can't be reached never holds up its notes.
     // A board with no orchestrator is told nothing; the target's Write call notes sends later.
     for (const [thread, kind, text] of sends) {
       if (thread === null) continue;
@@ -133,6 +134,19 @@ async function finishMove(ports: MovePorts, move: CallMove, id: string, started:
     }
   }
   await clearCallMove(files, cwd, move.to, id);
+  return null;
+}
+
+/** Takes the mark off a move whose files never left the source. Resolves to why it can't, or null. */
+export async function cancelMove(ports: MovePorts, move: CallMove, id: string) {
+  const target = await readBoard(ports.files, ports.cwd, move.to);
+  if (
+    target.calls?.some((call) => call.id === id) === true ||
+    (await hasFile(ports, move.to, id, "transcript.md"))
+  ) {
+    return `The call is on ${target.name} already. Press Finish move.`;
+  }
+  await clearCallMove(ports.files, ports.cwd, move.from, id);
   return null;
 }
 

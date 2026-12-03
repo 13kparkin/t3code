@@ -4,10 +4,14 @@ import { type MoveAnswer, MoveFilesInput } from "../src/domain/board";
 import { type LinuxHost, shellQuote } from "./wslEngine";
 
 // `mv -T` renames the folder whole and never into an existing one. A source with no transcript
-// means the move is done, never transcribed, or holds a late agent's stray notes.
+// means the move is done, never transcribed, or holds a late agent's stray notes. Agents can write
+// under .agentboard, so a symlinked folder there is refused rather than followed out of it.
 const BODY = String.raw`
 src=$a/artifacts/calls/$id; dst=$b/artifacts/calls/$id
 grep -qF -- "\"id\": \"$board\"" "$a/board.json" 2>/dev/null && [ -f "$b/board.json" ] || { echo "refused boards"; exit 0; }
+for link in "$a/artifacts" "$a/artifacts/calls" "$b/artifacts" "$b/artifacts/calls" "$dst"; do
+  [ ! -L "$link" ] || { echo "refused link"; exit 0; }
+done
 [ -f "$src/transcript.md" ] || { echo moved; exit 0; }
 [ ! -f "$dst/transcript.md" ] || { echo "refused conflict"; exit 0; }
 [ ! -e "$dst" ] || mv -T "$dst" "$dst.stray-$move" || exit 1

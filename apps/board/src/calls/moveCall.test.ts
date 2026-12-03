@@ -11,7 +11,7 @@ import {
   putCall,
   updateBoard,
 } from "../store/boardFiles";
-import { moveBlocker, moveCall, type MovePorts, resumeMoves } from "./moveCall";
+import { cancelMove, moveBlocker, moveCall, type MovePorts, resumeMoves } from "./moveCall";
 
 const CWD = "/work/project";
 const CALL = "c0ffee00-1111-2222-3333-444455556666";
@@ -150,8 +150,8 @@ const DONE = {
     files: [`${DIR("b")}/notes.moved-m1.json`, `${DIR("b")}/transcript.md`],
   },
   messages: [
-    ["o-a", "board-move:m1:left:o-a"],
     ["o-b", "board-move:m1:notes:o-b"],
+    ["o-a", "board-move:m1:left:o-a"],
   ],
 };
 
@@ -162,7 +162,7 @@ describe("moving a call to another board", () => {
       await moveCall(fixture.ports, { from: "a", callId: CALL, to: "b", hasTakes: false }),
     ).toBeNull();
     expect(moved(fixture)).toEqual(DONE);
-    const [left, notes] = fixture.messages;
+    const [notes, left] = fixture.messages;
     expect(left?.text).toContain("Call moved: call");
     expect(left?.text).toContain(`${CWD}/${DIR("b")}/notes.moved-m1.json`);
     expect(notes?.text).toContain(`Transcript: \`${CWD}/${DIR("b")}/transcript.md\``);
@@ -210,6 +210,27 @@ describe("moving a call to another board", () => {
     ).not.toBeNull();
     expect(fixture.board("b").calls ?? []).toEqual([]);
     expect(fixture.messages).toEqual([]);
+  });
+
+  it("Given a move stopped before the files moved, when it is cancelled, then the call stays on the source with no mark; once the files moved, cancel is refused", async () => {
+    const fixture = await project();
+    fixture.failAt(2);
+    await moveCall(fixture.ports, { from: "a", callId: CALL, to: "b", hasTakes: false }).catch(
+      () => null,
+    );
+    fixture.failAt(0);
+    const move = { id: "m1", from: "a", to: "b" };
+    expect(await cancelMove(fixture.ports, move, CALL)).toBeNull();
+    expect(fixture.board("a").calls).toEqual([call]);
+
+    fixture.failAt(3);
+    await moveCall(fixture.ports, { from: "a", callId: CALL, to: "b", hasTakes: false }).catch(
+      () => null,
+    );
+    fixture.failAt(0);
+    expect(await cancelMove(fixture.ports, move, CALL)).not.toBeNull();
+    expect(await resumeMoves(fixture.ports)).toEqual([]);
+    expect(moved(fixture)).toEqual(DONE);
   });
 
   it("Given no audio on this PC and no transcript, when it moves, then it is refused with nothing written", async () => {
