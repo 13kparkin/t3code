@@ -57,6 +57,9 @@ export const MoveFilesInput = Schema.Struct({
 });
 export type MoveFilesInput = typeof MoveFilesInput.Type;
 
+/** `refused` means the main process changed nothing. */
+export type MoveAnswer = "moved" | `refused ${string}`;
+
 export const CallEvent = Schema.Struct({
   id: Text,
   title: Text.check(Schema.isMaxLength(80)),

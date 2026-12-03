@@ -19,6 +19,7 @@ import { folderArchived } from "../state/cardStates";
 import { changeFileBox, fileBoxesAtom, isNoteShown, setNoteShown } from "./boardUi";
 import { openRecordingFile, recorderAtom, transcriptionsAtom } from "../calls/callAtoms";
 import { callNotesRequestsAtom, notesRequestKey, requestCallNotes } from "../calls/notesRequests";
+import { isLeaving } from "../calls/moveCall";
 import { moveItems } from "../calls/moveMenu";
 import { ROUTING_ROWS, RoutingCard } from "../calls/RoutingCard";
 import type { Artifact } from "../store/artifacts";
@@ -43,9 +44,9 @@ const TAKE_FILES = ["me.wav", "them.wav", "recording.json"] as const;
 
 /**
  * The board's files and its finished recorded calls, and the files sections they open. A folder or
- * a call opens its own section; a board file opens the viewer. Every card's right-click archives
- * it, under `file:<path>`, `dir:<path>`, `take:<call>/<start>/<name>`, or the call's id, and a
- * board call's also moves it to another board.
+ * a call opens its own section; a board file opens the viewer. A card's right-click archives it,
+ * under `file:<path>`, `dir:<path>`, `take:<call>/<start>/<name>`, or the call's id. A board call's
+ * menu adds its move items from `moveItems`.
  */
 export function ArtifactArea({
   project,
@@ -425,7 +426,7 @@ export function ArtifactArea({
           label={menu.items === undefined ? `${menu.label} actions` : menu.label}
           items={
             menu.items ??
-            (menuCall?.move !== undefined
+            (menuCall !== undefined && isLeaving(menuCall, listed.folder)
               ? moves
               : [
                   ...(notePath === null

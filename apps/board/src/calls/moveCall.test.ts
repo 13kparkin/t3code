@@ -204,7 +204,7 @@ describe("moving a call to another board", () => {
 
   it("Given the engine still sees the source transcript after the main move, then the move stops before the target gets the call", async () => {
     const fixture = await project();
-    const ports = { ...fixture.ports, moveFiles: async () => "moved" };
+    const ports = { ...fixture.ports, moveFiles: async () => "moved" as const };
     expect(
       await moveCall(ports, { from: "a", callId: CALL, to: "b", hasTakes: false }),
     ).not.toBeNull();

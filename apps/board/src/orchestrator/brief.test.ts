@@ -262,7 +262,7 @@ describe("call notes", () => {
     expect(rules).toContain("A draft the user already approved is a ticket. Leave it.");
     expect(rules).toContain("A `Call notes:` whose transcript is not at its path files nothing.");
     expect(rules).toContain(
-      "so file nothing again, unless that item was resolved as `Call moved to …`. Then file it again, and reopen those ids with full `open` lines.",
+      "so file nothing again, unless that item was resolved as `Call moved to …`. Then file it again, and reopen the call's `-filed` and `-n-<n>` ids that were resolved that way with full `open` lines. Apart from that reopen, never post",
     );
   });
 });

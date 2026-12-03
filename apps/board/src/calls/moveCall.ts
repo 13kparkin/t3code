@@ -1,5 +1,11 @@
 import type { RecorderSnapshot } from "../connection/engineState";
-import { BOARDS_DIR, type CallEvent, type CallMove, type MoveFilesInput } from "../domain/board";
+import {
+  BOARDS_DIR,
+  type CallEvent,
+  type CallMove,
+  type MoveAnswer,
+  type MoveFilesInput,
+} from "../domain/board";
 import { callMovedMessage, callNotesMessage, callNotesPath } from "../domain/callNotes";
 import {
   clearCallMove,
@@ -16,12 +22,14 @@ import type { Transcription } from "./recorder";
 export interface MovePorts {
   readonly files: ProjectFiles;
   readonly cwd: string;
-  /** Renames the call's artifacts folder in the main process: `moved`, or `refused <reason>` when it changed nothing. */
-  readonly moveFiles: (input: MoveFilesInput) => Promise<string>;
+  readonly moveFiles: (input: MoveFilesInput) => Promise<MoveAnswer>;
   /** Sends one orchestrator message under a fixed command id, which the engine runs once. Resolves to the failure text, or null. */
   readonly send: (threadId: string, text: string, commandId: string) => Promise<string | null>;
   readonly newId: () => string;
 }
+
+/** The copy a move is leaving, which nothing may change until the move ends. */
+export const isLeaving = (call: CallEvent, folder: string) => call.move?.from === folder;
 
 const NO_AUDIO = "Its audio is on another PC, or its transcript isn't written yet.";
 

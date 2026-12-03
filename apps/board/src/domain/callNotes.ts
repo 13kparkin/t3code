@@ -66,6 +66,9 @@ export const callNotesMessage = (input: {
     `Notes: \`${input.notes}\``,
   ].join("\n");
 
+/** How the app's message about a moved call starts, which the brief names. */
+const CALL_MOVED_MESSAGE = "Call moved:";
+
 /** Tells the source board's orchestrator to withdraw what it filed from a call that moved away. */
 export const callMovedMessage = (input: {
   readonly callId: string;
@@ -74,7 +77,7 @@ export const callMovedMessage = (input: {
   readonly notesTaken: string | null;
 }) =>
   [
-    `Call moved: call \`${input.callId}\`, ${input.title}.`,
+    `${CALL_MOVED_MESSAGE} call \`${input.callId}\`, ${input.title}.`,
     `To board: \`${input.to.folder}\` (${input.to.name})`,
     ...(input.notesTaken === null ? [] : [`Notes taken here: \`${input.notesTaken}\``]),
   ].join("\n");

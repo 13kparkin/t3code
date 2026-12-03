@@ -1,6 +1,6 @@
 import * as Schema from "effect/Schema";
 
-import { MoveFilesInput } from "../src/domain/board";
+import { type MoveAnswer, MoveFilesInput } from "../src/domain/board";
 import { type LinuxHost, shellQuote } from "./wslEngine";
 
 // `mv -T` renames the folder whole and never into an existing one. A source with no transcript
@@ -17,11 +17,13 @@ mkdir -p "$b/artifacts/calls" && mv -T "$src" "$dst" && echo moved
 
 export const decodeMoveFiles = Schema.decodeUnknownOption(MoveFilesInput);
 
-/** Moves a call's artifacts folder between two boards in the engine's Linux. Resolves to `moved` or `refused <reason>`. */
+const isAnswer = (text: string): text is MoveAnswer =>
+  text === "moved" || text.startsWith("refused ");
+
 export async function moveCallFiles(
   host: Pick<LinuxHost, "shell">,
   input: MoveFilesInput,
-): Promise<string> {
+): Promise<MoveAnswer> {
   if (input.from === input.to) return "refused request";
   const script = [
     `a=${shellQuote(`${input.root}/.agentboard/${input.from}`)}`,
@@ -33,7 +35,7 @@ export async function moveCallFiles(
   ].join("\n");
   const result = await host.shell(script, { timeoutMs: 60_000 });
   const answer = result.stdout.trim();
-  if (result.exitCode !== 0 || answer === "") {
+  if (result.exitCode !== 0 || !isAnswer(answer)) {
     throw new Error(`The call's folder did not move. ${result.stderr.trim()}`);
   }
   return answer;

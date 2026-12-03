@@ -10,7 +10,7 @@ import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
 import type { ValidBoard } from "../store/boardFiles";
 import type { PopMenuItem } from "../ui/MenuList";
 import { boardCallsAtom, deleteAudio, recorderAtom, transcriptionsAtom } from "./callAtoms";
-import { moveBlocker, moveCall, type MovePorts, resumeMoves } from "./moveCall";
+import { isLeaving, moveBlocker, moveCall, type MovePorts, resumeMoves } from "./moveCall";
 import { callNotesRequestsAtom, notesRequestKey } from "./notesRequests";
 import { errorText } from "./speech";
 
@@ -19,7 +19,7 @@ type MoveProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceR
 /** Undefined in `dev:web`, which has no main process to move files with. */
 const moveCallFiles = window.board?.moveCallFiles;
 
-/** Projects with a move running here, so a second run of the same move waits for the next try. */
+/** One move run per project at a time, so two runs never race on the same files. */
 const running = new Set<string>();
 
 async function runMove(
@@ -27,7 +27,10 @@ async function runMove(
   project: MoveProject,
   work: (ports: MovePorts) => Promise<string | null>,
 ): Promise<string | null> {
-  if (moveCallFiles === undefined || running.has(project.id)) return null;
+  if (moveCallFiles === undefined) return null;
+  if (running.has(project.id)) {
+    return "Another move is running in this project. Try again when it ends.";
+  }
   running.add(project.id);
   try {
     return await work({
@@ -70,9 +73,10 @@ export const resumeMovesAtom = Atom.make((get) => {
 }).pipe(Atom.withLabel("resume-call-moves"));
 
 /**
- * The move items of a board call's menu: **Move to board…**, or **Finish move** and **Delete** on a
- * call whose move has not finished, which replace the rest of the menu because an edit there
- * would be lost. **Move to board…** opens a second menu of the project's other boards through `open`.
+ * The move items of a board call's menu: **Move to board…**, plus **Finish move** while a move is
+ * unfinished. On the source copy of a moving call they are **Finish move** and **Delete**, which
+ * replace the rest of the menu because an edit there would be lost. **Move to board…** opens a
+ * second menu of the project's other boards through `open`.
  */
 export function moveItems(input: {
   readonly registry: AtomRegistry.AtomRegistry;
@@ -87,38 +91,50 @@ export function moveItems(input: {
   const others = input.boards.filter((board) => board.folder !== listed.folder);
   // A project call is on every board already, so it has no board to move from.
   const own = listed.board.calls?.some((entry) => entry.id === call.id) === true;
-  if (moveCallFiles === undefined || !own) return [];
+  if (!own) return [];
   const nameOf = (board: ValidBoard) =>
     input.boards.some((other) => other !== board && other.board.name === board.board.name)
       ? `${board.board.name} (${board.folder})`
       : board.board.name;
-  if (call.move !== undefined) {
-    const to = input.boards.find((board) => board.folder === call.move?.to);
+  const leaving = isLeaving(call, listed.folder);
+  const to = input.boards.find((board) => board.folder === call.move?.to);
+  const finish =
+    call.move === undefined || moveCallFiles === undefined
+      ? []
+      : [
+          {
+            label: "Finish move",
+            hint: leaving
+              ? `Moving to ${to === undefined ? call.move.to : nameOf(to)}`
+              : "Sending notes",
+            onSelect: () => void finishMoves(registry, project).then(report),
+          },
+        ];
+  if (leaving) {
     return [
-      {
-        label: "Finish move",
-        hint: `Moving to ${to === undefined ? call.move.to : nameOf(to)}`,
-        onSelect: () => void finishMoves(registry, project).then(report),
-      },
+      ...finish,
       {
         label: "Delete",
         onSelect: () => void deleteCall(registry, project, listed.folder, call.id).then(report),
       },
     ];
   }
-  if (others.length === 0) return [];
+  if (moveCallFiles === undefined || others.length === 0) return finish;
   const recorder = registry.get(recorderAtom);
   const listing = registry.get(boardArtifactsAtom(boardArtifactsKey(project.id, listed.folder)));
-  const blocker = moveBlocker(call, {
-    recorder,
-    job: registry.get(transcriptionsAtom)[call.id],
-    notesSending:
-      registry.get(callNotesRequestsAtom)[notesRequestKey(listed.folder, call.id)]?.status ===
-      "sending",
-    // Unlisted yet: the move checks the files itself before it starts.
-    hasTranscript:
-      listing === null || listing.some((file) => file.path === transcriptPath(call.id)),
-  });
+  const blocker =
+    call.move !== undefined
+      ? "Moving"
+      : moveBlocker(call, {
+          recorder,
+          job: registry.get(transcriptionsAtom)[call.id],
+          notesSending:
+            registry.get(callNotesRequestsAtom)[notesRequestKey(listed.folder, call.id)]?.status ===
+            "sending",
+          // Unlisted yet: the move checks the files itself before it starts.
+          hasTranscript:
+            listing === null || listing.some((file) => file.path === transcriptPath(call.id)),
+        });
   const hasTakes = (recorder?.recordings ?? []).some((take) => take.callId === call.id);
   return [
     {
@@ -142,10 +158,10 @@ export function moveItems(input: {
           })),
         ),
     },
+    ...finish,
   ];
 }
 
-/** A Calls card's menu: Edit, Done, Archive, the move items, Delete, and Delete audio when this PC holds takes. */
 export function callMenuItems(
   input: Parameters<typeof moveItems>[0] & {
     /** The board folder, or `_project`, that holds the call's record. */
@@ -157,7 +173,7 @@ export function callMenuItems(
 ): ReadonlyArray<PopMenuItem> {
   const { registry, project, call, saveCard } = input;
   const moves = moveItems(input);
-  if (call.move !== undefined) return moves;
+  if (isLeaving(call, input.folder)) return moves;
   const hasTakes = registry.get(recorderAtom)?.recordings.some((take) => take.callId === call.id);
   return [
     { label: "Edit", onSelect: () => input.edit(call) },
