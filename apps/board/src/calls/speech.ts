@@ -69,7 +69,11 @@ export async function readSpeechStatus(
 }
 
 export const errorText = (cause: unknown) =>
-  cause instanceof Error ? cause.message : String(cause);
+  // Electron puts its own prefix before a main-process handler's error.
+  (cause instanceof Error ? cause.message : String(cause)).replace(
+    /^Error invoking remote method '[^']+': (?:Error: )?/,
+    "",
+  );
 
 /** Reads the status while something shows it. Holds why the read failed, or null. */
 export const speechCheckAtom = Atom.family((environmentId: EnvironmentId) =>

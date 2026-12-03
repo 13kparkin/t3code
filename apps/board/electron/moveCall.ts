@@ -41,7 +41,9 @@ export async function moveCallFiles(
   const result = await host.shell(script, { timeoutMs: 60_000 });
   const answer = result.stdout.trim();
   if (result.exitCode !== 0 || !isAnswer(answer)) {
-    throw new Error(`The call's folder did not move. ${result.stderr.trim()}`);
+    // `mv: cannot move '<long path>' to '<long path>': Permission denied` ends in its reason.
+    const reason = result.stderr.trim().split("\n").at(-1)?.split(": ").at(-1);
+    throw new Error(`The call's folder did not move: ${reason || "no answer"}.`);
   }
   return answer;
 }

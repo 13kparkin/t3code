@@ -164,6 +164,35 @@ describe("the main-process call folder move", () => {
     }
   });
 
+  it("Given the target board's calls folder is read-only, then the failure names mv's reason, not its paths", async () => {
+    const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "board-move-"));
+    try {
+      for (const [path, contents] of Object.entries({
+        ...BOARDS,
+        [`${src}/transcript.md`]: "t\n",
+      })) {
+        NodeFS.mkdirSync(NodePath.dirname(NodePath.join(root, path)), { recursive: true });
+        NodeFS.writeFileSync(NodePath.join(root, path), contents);
+      }
+      const calls = NodePath.join(root, ".agentboard/b/artifacts/calls");
+      NodeFS.mkdirSync(calls, { recursive: true });
+      NodeFS.chmodSync(calls, 0o555);
+      await expect(
+        moveCallFiles(host, {
+          root,
+          from: "a",
+          to: "b",
+          callId: CALL,
+          moveId: "m1",
+          fromBoardId: "board-a",
+        }),
+      ).rejects.toThrow("The call's folder did not move: Permission denied.");
+      NodeFS.chmodSync(calls, 0o755);
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it("Given a target folder holding only a late agent's notes, when the call moves back, then that folder is set aside and the call lands", async () => {
     expect(
       await moveIn({ [`${src}/transcript.md`]: "t\n", [`${dst}/notes.json`]: "late" }, 1),
