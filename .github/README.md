@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="../apps/board/docs/media/agent-board-hero.png" width="100%" alt="An Agent Board canvas with demo tickets in lanes for planned, building, reviewing, verifying, pull request and CI, awaiting approval, merged and off path" />
+  <img src="../apps/board/docs/media/readme-hero.png" width="100%" alt="An Agent Board canvas with tickets arranged in lanes by stage" />
 </p>
 
 **Agent Board is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code).**
