@@ -61,15 +61,67 @@ export const standingInstructions = (pstack: PstackText, rules: string) =>
 // T3 splits launch arguments like a shell does, so a double-quoted token holds any text once `\`, `"`, `$`, and backtick are escaped.
 const quote = (text: string) => `"${text.replace(/[\\"$`]/g, "\\$&")}"`;
 
-// T3 runs its three tracker write tools with no approval in any runtime mode. An ask rule on the
+const T3_ASK_TOOLS = ["create_issue", "comment_on_issue", "set_issue_state"];
+
+// Linear's MCP writes, on a server the operator names `linear`. A write tool missing here runs unasked.
+const LINEAR_WRITE_TOOLS = [
+  "create_attachment",
+  "create_attachment_from_upload",
+  "create_initiative_label",
+  "create_issue_label",
+  "delete_attachment",
+  "delete_comment",
+  "delete_customer",
+  "delete_customer_need",
+  "delete_diff_comment",
+  "delete_home_resource",
+  "delete_status_update",
+  "mark_notification",
+  "merge_diff",
+  "prepare_attachment_upload",
+  "prepare_file_upload",
+  "resolve_diff_thread",
+  "restore_initiative_label",
+  "restore_issue_label",
+  "restore_project_label",
+  "retire_initiative_label",
+  "retire_issue_label",
+  "retire_project_label",
+  "save_comment",
+  "save_customer",
+  "save_customer_need",
+  "save_diff_comment",
+  "save_document",
+  "save_home_pin",
+  "save_home_section",
+  "save_initiative",
+  "save_initiative_label",
+  "save_issue",
+  "save_issue_label",
+  "save_milestone",
+  "save_project",
+  "save_project_label",
+  "save_release",
+  "save_release_note",
+  "save_status_update",
+  "share_document",
+  "share_issue",
+  "submit_diff_review",
+  "unshare_document",
+  "unshare_issue",
+  "update_diff",
+];
+
+// Claude runs T3's tools unasked in every mode, and Linear's in full access. An ask rule on the
 // instance makes each wait as an engine approval, and covers every ticket worktree with nothing
 // written into the repository.
 const claudeTrackerArgs = `--settings ${quote(
   JSON.stringify({
     permissions: {
-      ask: ["create_issue", "comment_on_issue", "set_issue_state"].map(
-        (tool) => `mcp__t3-code__${tool}`,
-      ),
+      ask: [
+        ...T3_ASK_TOOLS.map((tool) => `mcp__t3-code__${tool}`),
+        ...LINEAR_WRITE_TOOLS.map((tool) => `mcp__linear__${tool}`),
+      ],
     },
   }),
 )}`;
