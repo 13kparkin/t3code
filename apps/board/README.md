@@ -175,7 +175,7 @@ The plugin loads in place from this checkout, so install from a checkout that st
 
 ## Linear's MCP server
 
-The orchestrator can search and change Linear through Linear's own MCP server, on Claude Code. Add it once at Claude user scope, in WSL, then sign in from `/mcp` in an interactive `claude` session:
+The orchestrator can search and change Linear through Linear's own MCP server, on Claude Code. After an app update, first send the orchestrator a message from the chat composer, which writes the new ask list to the board's instances. A session started on the old arguments would write to Linear with no card. Then add the server once at Claude user scope, in WSL, and sign in from `/mcp` in an interactive `claude` session:
 
 ```sh
 claude mcp add --transport http --scope user linear https://mcp.linear.app/mcp
@@ -184,7 +184,7 @@ claude    # type /mcp, pick linear, and sign in
 
 Keep the name `linear`, because the board's ask rules match `mcp__linear__*` tool names only. If the picked instance has its own Claude home, add the server to that home. The server reaches the board's orchestrator and agents when their sessions next start, and every other Claude Code session of your user too.
 
-On the board's two Claude instances, each Linear write tool waits for your approval on a For you card, on desktop and phone. That covers saving, creating and deleting, plus comments, attachments, labels, sharing, and diff reviews and merges. Declining changes nothing. In full access, reads run without asking. T3's tool for MCP server settings, `t3_mcp_server_update`, asks too. The list is by tool name, in `src/orchestrator/orchestratorInstance.ts`, so a write tool Linear adds later runs without a card until it is listed. A Claude Code session outside the board gets the server with no approval rule from the board.
+On the board's two Claude instances, each Linear write tool waits for your approval on a For you card, on desktop and phone. That covers saving, creating and deleting, plus comments, attachments and file uploads, labels, sharing, notifications, and diff reviews and merges. Declining changes nothing. In full access, reads run without asking. T3's tool for MCP server settings, `t3_mcp_server_update`, asks too. The list is by tool name, in `src/orchestrator/orchestratorInstance.ts`, so a write tool Linear adds later runs without a card until it is listed. A free agent you start from the board runs on the plain instance, so it gets the server with no approval rule from the board, as does any Claude Code session outside the board.
 
 To remove it, run `claude mcp remove --scope user linear`. The orchestrator then asks to change Linear with `tracker_write` items again.
 
