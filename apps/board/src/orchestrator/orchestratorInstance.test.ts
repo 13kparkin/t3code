@@ -49,7 +49,6 @@ const ASK = [
   "mcp__t3-code__create_issue",
   "mcp__t3-code__comment_on_issue",
   "mcp__t3-code__set_issue_state",
-  "mcp__t3-code__t3_mcp_server_update",
   "mcp__linear__create_attachment",
   "mcp__linear__create_attachment_from_upload",
   "mcp__linear__create_initiative_label",

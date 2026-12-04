@@ -61,13 +61,7 @@ export const standingInstructions = (pstack: PstackText, rules: string) =>
 // T3 splits launch arguments like a shell does, so a double-quoted token holds any text once `\`, `"`, `$`, and backtick are escaped.
 const quote = (text: string) => `"${text.replace(/[\\"$`]/g, "\\$&")}"`;
 
-// T3's tracker writes, and its MCP server settings, which can send a stored key to a new URL.
-const T3_ASK_TOOLS = [
-  "create_issue",
-  "comment_on_issue",
-  "set_issue_state",
-  "t3_mcp_server_update",
-];
+const T3_ASK_TOOLS = ["create_issue", "comment_on_issue", "set_issue_state"];
 
 // Linear's MCP writes, on a server the operator names `linear`. A write tool missing here runs unasked.
 const LINEAR_WRITE_TOOLS = [
