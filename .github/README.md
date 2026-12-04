@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <img src="../apps/board/docs/media/readme-hero.png" width="100%" alt="An Agent Board canvas with tickets arranged in lanes by stage" />
+  <img src="../apps/board/docs/media/readme-hero.png" width="100%" alt="Agent Board showing the T3-board project: the orchestrator card, calls, artifacts and planned order on top, For you, To do, Running and Waiting lanes below, and the orchestrator chat on the right." />
 </p>
 
 **Agent Board is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code).**
