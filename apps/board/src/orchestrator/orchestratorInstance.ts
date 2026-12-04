@@ -73,7 +73,6 @@ const T3_ASK_TOOLS = [
 const LINEAR_WRITE_TOOLS = [
   "create_attachment",
   "create_attachment_from_upload",
-  "create_document",
   "create_initiative_label",
   "create_issue_label",
   "delete_attachment",
@@ -81,6 +80,7 @@ const LINEAR_WRITE_TOOLS = [
   "delete_customer",
   "delete_customer_need",
   "delete_diff_comment",
+  "delete_home_resource",
   "delete_status_update",
   "mark_notification",
   "merge_diff",
@@ -98,6 +98,8 @@ const LINEAR_WRITE_TOOLS = [
   "save_customer_need",
   "save_diff_comment",
   "save_document",
+  "save_home_pin",
+  "save_home_section",
   "save_initiative",
   "save_initiative_label",
   "save_issue",
@@ -108,11 +110,12 @@ const LINEAR_WRITE_TOOLS = [
   "save_release",
   "save_release_note",
   "save_status_update",
+  "share_document",
   "share_issue",
   "submit_diff_review",
+  "unshare_document",
   "unshare_issue",
   "update_diff",
-  "update_document",
 ];
 
 // Claude runs T3's tools unasked in every mode, and Linear's in full access. An ask rule on the

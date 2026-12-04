@@ -52,7 +52,6 @@ const ASK = [
   "mcp__t3-code__t3_mcp_server_update",
   "mcp__linear__create_attachment",
   "mcp__linear__create_attachment_from_upload",
-  "mcp__linear__create_document",
   "mcp__linear__create_initiative_label",
   "mcp__linear__create_issue_label",
   "mcp__linear__delete_attachment",
@@ -60,6 +59,7 @@ const ASK = [
   "mcp__linear__delete_customer",
   "mcp__linear__delete_customer_need",
   "mcp__linear__delete_diff_comment",
+  "mcp__linear__delete_home_resource",
   "mcp__linear__delete_status_update",
   "mcp__linear__mark_notification",
   "mcp__linear__merge_diff",
@@ -77,6 +77,8 @@ const ASK = [
   "mcp__linear__save_customer_need",
   "mcp__linear__save_diff_comment",
   "mcp__linear__save_document",
+  "mcp__linear__save_home_pin",
+  "mcp__linear__save_home_section",
   "mcp__linear__save_initiative",
   "mcp__linear__save_initiative_label",
   "mcp__linear__save_issue",
@@ -87,11 +89,12 @@ const ASK = [
   "mcp__linear__save_release",
   "mcp__linear__save_release_note",
   "mcp__linear__save_status_update",
+  "mcp__linear__share_document",
   "mcp__linear__share_issue",
   "mcp__linear__submit_diff_review",
+  "mcp__linear__unshare_document",
   "mcp__linear__unshare_issue",
   "mcp__linear__update_diff",
-  "mcp__linear__update_document",
 ];
 const TRACKER_ASK = `--settings ${JSON.stringify(JSON.stringify({ permissions: { ask: ASK } }))}`;
 
