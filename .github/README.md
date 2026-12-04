@@ -31,6 +31,10 @@ Tickets sit in lanes, so it is easy to see and organize many agents at once.
 You talk to one orchestrator, a single orchestration layer.
 It plans tickets, starts the agents, and brings back what needs you.
 
+Work is organized per body of work, not per repo.
+A production-grade repo carries several streams of work at once, so one project (repo) can hold many boards.
+Each board has its own orchestrator, tickets and agents.
+
 ## What it does
 
 - **Orchestrator and tickets.** Each board has an orchestrator agent that you chat with. Its tickets sit on a canvas in lanes, and each card shows what its agents are doing.
