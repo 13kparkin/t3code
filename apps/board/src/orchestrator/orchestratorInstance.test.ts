@@ -45,8 +45,52 @@ const checkout = (overrides: Record<string, string | null | Error> = {}) => {
 };
 const RULES = 'Rule one.\nUse "quotes", $HOME, `ticks`, and a \\ backslash.\n';
 
-const TRACKER_ASK =
-  '--settings "{\\"permissions\\":{\\"ask\\":[\\"mcp__t3-code__create_issue\\",\\"mcp__t3-code__comment_on_issue\\",\\"mcp__t3-code__set_issue_state\\"]}}"';
+const ASK = [
+  "mcp__t3-code__create_issue",
+  "mcp__t3-code__comment_on_issue",
+  "mcp__t3-code__set_issue_state",
+  "mcp__t3-code__t3_mcp_server_update",
+  "mcp__linear__create_attachment",
+  "mcp__linear__create_attachment_from_upload",
+  "mcp__linear__create_document",
+  "mcp__linear__create_initiative_label",
+  "mcp__linear__create_issue_label",
+  "mcp__linear__delete_attachment",
+  "mcp__linear__delete_comment",
+  "mcp__linear__delete_customer",
+  "mcp__linear__delete_customer_need",
+  "mcp__linear__delete_diff_comment",
+  "mcp__linear__delete_status_update",
+  "mcp__linear__merge_diff",
+  "mcp__linear__resolve_diff_thread",
+  "mcp__linear__restore_initiative_label",
+  "mcp__linear__restore_issue_label",
+  "mcp__linear__restore_project_label",
+  "mcp__linear__retire_initiative_label",
+  "mcp__linear__retire_issue_label",
+  "mcp__linear__retire_project_label",
+  "mcp__linear__save_comment",
+  "mcp__linear__save_customer",
+  "mcp__linear__save_customer_need",
+  "mcp__linear__save_diff_comment",
+  "mcp__linear__save_document",
+  "mcp__linear__save_initiative",
+  "mcp__linear__save_initiative_label",
+  "mcp__linear__save_issue",
+  "mcp__linear__save_issue_label",
+  "mcp__linear__save_milestone",
+  "mcp__linear__save_project",
+  "mcp__linear__save_project_label",
+  "mcp__linear__save_release",
+  "mcp__linear__save_release_note",
+  "mcp__linear__save_status_update",
+  "mcp__linear__share_issue",
+  "mcp__linear__submit_diff_review",
+  "mcp__linear__unshare_issue",
+  "mcp__linear__update_diff",
+  "mcp__linear__update_document",
+];
+const TRACKER_ASK = `--settings ${JSON.stringify(JSON.stringify({ permissions: { ask: ASK } }))}`;
 
 const claude = { instanceId: "claudeAgent", driver: "claudeAgent" };
 const claudeAlt = ProviderInstanceId.make("claude_alt");
