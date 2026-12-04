@@ -1,9 +1,35 @@
-# Agent Board
+<p align="center">
+  <img src="../apps/board/docs/media/agent-board-mark.svg" width="80" height="80" alt="Agent Board mark" />
+</p>
 
-Agent Board is a desktop app, with a phone app, that runs projects through an orchestrator agent and a board of tickets on the T3 Code engine.
+<h1 align="center">Agent Board</h1>
+
+<p align="center">One board and one orchestrator for all your coding agents.</p>
+
+<p align="center">
+  <a href="https://github.com/13kparkin/t3code/releases/latest"><strong>Download</strong></a> ·
+  <a href="https://github.com/13kparkin/t3code/releases/latest">Phone APK</a> ·
+  <a href="../apps/board/README.md">Docs</a> ·
+  <a href="https://github.com/pingdotgg/t3code">Upstream</a>
+</p>
+
+<p align="center">
+  <img src="../apps/board/docs/media/readme-hero.png" width="100%" alt="Agent Board showing the T3-board project: the orchestrator card, calls, artifacts and planned order on top, For you, To do, Running and Waiting lanes below, and the orchestrator chat on the right." />
+</p>
 
 **Agent Board is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code).**
 **It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.**
+
+Agent Board changes how you work with coding agents.
+It is a desktop app, with a phone app, that runs projects through an orchestrator agent and a board of tickets on the T3 Code engine.
+
+## Why a board
+
+Today every harness gives you a chat per agent, and you jump between chats to keep track.
+Agent Board puts the work on a board instead.
+Tickets sit in lanes, so it is easy to see and organize many agents at once.
+You talk to one orchestrator, a single orchestration layer.
+It plans tickets, starts the agents, and brings back what needs you.
 
 ## What it does
 
@@ -16,10 +42,14 @@ Agent Board is a desktop app, with a phone app, that runs projects through an or
 
 ## Install
 
+| Platform        | File                                                                                                             |
+| --------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Windows desktop | `Agent-Board-Setup-<version>.exe` from the [latest release](https://github.com/13kparkin/t3code/releases/latest) |
+| Android phone   | The phone APK attached to the same [release](https://github.com/13kparkin/t3code/releases/latest)                |
+
 ### Windows desktop
 
-Download `Agent-Board-Setup-<version>.exe` from the [latest release](https://github.com/13kparkin/t3code/releases/latest).
-Run it for a per-user install.
+Run the installer for a per-user install.
 The installer is not code signed, so Windows SmartScreen warns on first run.
 
 The app uses the T3 Code engine as a background service in WSL.
@@ -30,7 +60,6 @@ Starting an orchestrator needs the `pstack-t3` skills, which are in a private re
 
 ### Android phone
 
-The phone APK is attached to the same release.
 There is no Play Store build.
 Open the APK on the phone and allow "Install unknown apps" for the browser.
 [Phone app](../apps/board/README.md#phone-app) covers pairing and notifications.
@@ -45,7 +74,7 @@ Follow [Run](../apps/board/README.md#run) in the Agent Board README.
 Board code stays in `apps/board/`, apart from [a few paths its check allows](../apps/board/scripts/check-engine-untouched.mjs), so upstream merges stay clean.
 T3 Code's own README is [`README.md`](../README.md) at the root.
 
-## License
+## License and trademark
 
 The source code is under the [MIT License](../LICENSE).
 The license does not cover T3 Tools, Inc.'s names, logos or icons.
