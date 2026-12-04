@@ -4,7 +4,7 @@
 
 <h1 align="center">Agent Board</h1>
 
-<p align="center">Run your projects through an orchestrator agent and a board of tickets.</p>
+<p align="center">One board and one orchestrator for all your coding agents.</p>
 
 <p align="center">
   <a href="https://github.com/13kparkin/t3code/releases/latest"><strong>Download</strong></a> ·
@@ -20,7 +20,16 @@
 **Agent Board is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code).**
 **It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.**
 
-Agent Board is a desktop app, with a phone app, that runs projects through an orchestrator agent and a board of tickets on the T3 Code engine.
+Agent Board changes how you work with coding agents.
+It is a desktop app, with a phone app, that runs projects through an orchestrator agent and a board of tickets on the T3 Code engine.
+
+## Why a board
+
+Today every harness gives you a chat per agent, and you jump between chats to keep track.
+Agent Board puts the work on a board instead.
+Tickets sit in lanes, so it is easy to see and organize many agents at once.
+You talk to one orchestrator, a single orchestration layer.
+It plans tickets, starts the agents, and brings back what needs you.
 
 ## What it does
 
