@@ -7,7 +7,7 @@ import {
 } from "@t3tools/contracts";
 import type { AtomRegistry } from "effect/reactivity";
 
-import { orchestratorMode } from "../orchestrator/launch";
+import { ORCHESTRATOR_MODE } from "../orchestrator/launch";
 import { modelSelectionOf, type PickableInstance, selectionOf } from "../providers/providers";
 import { uploadAttachments } from "./attachmentUploads";
 import { ensureOrchestratorInstance } from "../state/orchestrator";
@@ -35,7 +35,6 @@ export async function prepareSend(
   let selection: ModelSelection | null = null;
   // Rules a provider without launch arguments needs in the message that moves the thread onto it.
   let standing: string | null = null;
-  // A move onto another instance takes that provider's orchestrator mode, so a switch cannot keep full access.
   // Null when the mode stays, so the caller knows whether to change it.
   let runtimeMode: RuntimeMode | null = null;
   const picked = selectionOf(instances, pending.shown);
@@ -51,12 +50,10 @@ export async function prepareSend(
       }
       if (target.instanceId !== thread.modelSelection.instanceId) {
         standing = target.standing;
-        const mode = orchestratorMode(picked.driver);
-        // The mode would change under the running turn and every queued message.
-        if (mode !== thread.runtimeMode && busy) {
-          return { error: "Stop the turn before switching provider." };
+        if (thread.runtimeMode !== ORCHESTRATOR_MODE) {
+          if (busy) return { error: "Stop the turn before switching provider." };
+          runtimeMode = ORCHESTRATOR_MODE;
         }
-        if (mode !== thread.runtimeMode) runtimeMode = mode;
       }
     } catch (failure) {
       return { error: failure instanceof Error ? failure.message : String(failure) };
