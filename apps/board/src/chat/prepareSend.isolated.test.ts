@@ -1,10 +1,19 @@
 import { EnvironmentId, MessageId, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
 import { AtomRegistry } from "effect/reactivity";
 import * as Schema from "effect/Schema";
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
+import type { OrchestratorSelection } from "../orchestrator/launch";
 import { pickableInstances } from "../providers/providers";
 import { prepareSend } from "./prepareSend";
+
+vi.mock("../state/orchestrator", () => ({
+  ensureOrchestratorInstance: async (
+    _registry: AtomRegistry.AtomRegistry,
+    _environmentId: EnvironmentId,
+    picked: OrchestratorSelection,
+  ) => ({ instanceId: picked.instanceId, standing: "STANDING RULES" }),
+}));
 
 const decodeProvider = Schema.decodeSync(ServerProvider);
 
@@ -67,6 +76,55 @@ describe("prepareSend for a free agent", () => {
       thread,
       true,
       "agent",
+    );
+    expect(prepared).toEqual(expected);
+  });
+});
+
+const moved = {
+  selection: { instanceId: "codex", model: "gpt-6-luna" },
+  standing: "STANDING RULES",
+  attachments: [],
+};
+
+describe("prepareSend moving an orchestrator to another provider", () => {
+  it.each([
+    {
+      name: "a full-access chat switches during a running turn and its mode stays",
+      runtimeMode: "full-access",
+      busy: true,
+      expected: { ...moved, runtimeMode: null },
+    },
+    {
+      name: "an approval-required chat refuses the switch during a running turn",
+      runtimeMode: "approval-required",
+      busy: true,
+      expected: { error: "Stop the turn before switching provider." },
+    },
+    {
+      name: "an idle approval-required chat moves to full access",
+      runtimeMode: "approval-required",
+      busy: false,
+      expected: { ...moved, runtimeMode: "full-access" },
+    },
+  ] as const)("$name", async ({ runtimeMode, busy, expected }) => {
+    const prepared = await prepareSend(
+      AtomRegistry.make(),
+      EnvironmentId.make("local"),
+      {
+        threadId: "thread-1",
+        messageId: MessageId.make("message-1"),
+        text: "hello",
+        files: [],
+        fresh: false,
+        shown: { instanceId: "codex", model: "gpt-6-luna", effort: "" },
+        overridden: true,
+        state: { kind: "sending" },
+      },
+      instances,
+      { ...thread, runtimeMode },
+      busy,
+      "orchestrator",
     );
     expect(prepared).toEqual(expected);
   });

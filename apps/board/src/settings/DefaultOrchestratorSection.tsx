@@ -2,7 +2,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext, useState } from "react";
 
 import { ModelPicker } from "../chat/ModelPicker";
-import { asksNote, orchestratorMode } from "../orchestrator/launch";
+import { fullAccessWarning } from "../orchestrator/launch";
 import {
   DEFAULT_ORCHESTRATOR,
   orchestratorPreset,
@@ -21,7 +21,6 @@ export function DefaultOrchestratorSection() {
   const [open, setOpen] = useState(false);
   const preset = orchestratorPreset(instances, saved);
   const picked = instances.find((instance) => instance.instanceId === preset.value.instanceId);
-  const asks = picked !== undefined && orchestratorMode(picked.driver) === "approval-required";
 
   return (
     <SettingsSection title="Default orchestrator model" clip={false}>
@@ -30,7 +29,7 @@ export function DefaultOrchestratorSection() {
         description={[
           preset.reason ??
             `A new board, Start orchestrator, or Start agent on the canvas preselects this. You can change it there before the first turn. Built-in default: Claude Code on ${DEFAULT_ORCHESTRATOR.model}.`,
-          asks ? asksNote(picked.driver) : null,
+          picked === undefined ? null : fullAccessWarning(picked.driver),
         ]
           .filter((line) => line !== null)
           .join(" ")}

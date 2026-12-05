@@ -38,18 +38,8 @@ const unused = {} as never;
 
 it.each([
   {
-    name: "keeps the stricter mode when the old one was full access",
-    previous: "full-access",
-    next: "approval-required",
-    refuseRestore: false,
-    loseSetReply: false,
-    error: "dispatch refused",
-    modes: ["approval-required"],
-  },
-  {
     name: "puts back a stricter old mode",
     previous: "approval-required",
-    next: "full-access",
     refuseRestore: false,
     loseSetReply: false,
     error: "dispatch refused",
@@ -58,7 +48,6 @@ it.each([
   {
     name: "says which mode the thread was left in when the restore fails",
     previous: "approval-required",
-    next: "full-access",
     refuseRestore: true,
     loseSetReply: false,
     error: "The turn did not start, and the thread was left in full-access mode.",
@@ -67,7 +56,6 @@ it.each([
   {
     name: "puts a stricter old mode back when the first mode set loses its reply",
     previous: "approval-required",
-    next: "full-access",
     refuseRestore: false,
     loseSetReply: true,
     error: "reply lost",
@@ -76,20 +64,10 @@ it.each([
   {
     name: "puts auto back when a switch to full access fails",
     previous: "auto",
-    next: "full-access",
     refuseRestore: false,
     loseSetReply: false,
     error: "dispatch refused",
     modes: ["full-access", "auto"],
-  },
-  {
-    name: "keeps the stricter mode when the old one was auto",
-    previous: "auto",
-    next: "approval-required",
-    refuseRestore: false,
-    loseSetReply: false,
-    error: "dispatch refused",
-    modes: ["approval-required"],
   },
 ] as const)("a failed turn after a mode change $name", async (row) => {
   engine.modes.length = 0;
@@ -98,7 +76,7 @@ it.each([
   const turn = runStartTurn({
     threadId: ThreadId.make("t"),
     message: { messageId: MessageId.make("m"), role: "user", text: "", attachments: [] },
-    runtimeMode: row.next,
+    runtimeMode: "full-access",
     interactionMode: "default",
     previousRuntimeMode: row.previous,
   }).pipe(

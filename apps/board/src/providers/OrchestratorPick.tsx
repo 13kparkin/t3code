@@ -3,9 +3,9 @@ import { useState } from "react";
 
 import { ModelPicker } from "../chat/ModelPicker";
 import type { PickerValue } from "../domain/picker";
-import { asksNote, orchestratorMode } from "../orchestrator/launch";
 import { engineProvidersAtom } from "../state/server";
 import { engineEnvironmentIdAtom } from "../state/projects";
+import { FullAccessNote } from "./FullAccessNote";
 import { pickableInstances, type PickableInstance } from "./providers";
 import { SignIn } from "./SignIn";
 
@@ -60,9 +60,7 @@ export function OrchestratorPick({
           Runs on {selected.name}. {stateText(selected)}
         </p>
       )}
-      {selected !== undefined && orchestratorMode(selected.driver) === "approval-required" && (
-        <p className="text-[11px] text-amber-300">{asksNote(selected.driver)}</p>
-      )}
+      <FullAccessNote driver={selected?.driver} />
       {selected?.signIn === "signed-out" && environmentId !== null && (
         <SignIn environmentId={environmentId} instance={selected} />
       )}

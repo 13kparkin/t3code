@@ -107,13 +107,13 @@ describe("launching an orchestrator", () => {
     expect(launched[0]?.firstMessage).not.toContain("delegate_task");
   });
 
-  it("Given a provider that cannot carry standing rules, when the orchestrator launches, then it runs on the picked instance, every action asks, and the rules come before the facts", async () => {
+  it("Given a provider that cannot carry standing rules, when the orchestrator launches, then it runs on the picked instance with full access, and the rules come before the facts", async () => {
     const { ports, launched } = harness([
       { ...PENDING, messages: [{ role: "assistant", text: "Ready." }] },
     ]);
     await launchOrchestrator(ports, target, { ...SELECTION, instanceId: "codex", driver: "codex" });
     expect(launched[0]?.instanceId).toBe("codex");
-    expect(launched[0]?.runtimeMode).toBe("approval-required");
+    expect(launched[0]?.runtimeMode).toBe("full-access");
     expect(launched[0]?.firstMessage).toMatch(/^STANDING RULES\n\n.*\/work\/project/s);
   });
 

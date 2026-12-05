@@ -21,18 +21,12 @@ export interface OrchestratorTarget {
   readonly standing: string | null;
 }
 
-/**
- * Claude Code orchestrators keep full access, with the tracker-write ask rule in their launch
- * arguments. Any other provider takes no such rule, so every action it takes asks first.
- */
-export const orchestratorMode = (driver: string): RuntimeMode =>
-  driver === "claudeAgent" ? "full-access" : "approval-required";
+export const ORCHESTRATOR_MODE: RuntimeMode = "full-access";
 
-/** The approval note beside a non-Claude orchestrator; only Codex was checked on a real engine. */
-export const asksNote = (driver: string) =>
-  driver === "codex"
-    ? "Every command this orchestrator runs asks for your approval first, and so does a tool call that changes something, such as filing an issue. Read-only tool calls do not ask."
-    : "This orchestrator runs in approval mode, so its commands and the tool calls that change something should ask for your approval first. That was checked on Codex, not on this provider.";
+export const fullAccessWarning = (driver: string) =>
+  driver === "claudeAgent"
+    ? null
+    : "This orchestrator runs every action without asking, and so do the agents it starts. Only Claude Code asks before tracker and Linear writes.";
 
 export interface LaunchRequest {
   readonly title: string;
@@ -130,7 +124,7 @@ export async function launchOrchestrator(
     instanceId,
     model: selection.model,
     options: selection.options,
-    runtimeMode: orchestratorMode(selection.driver),
+    runtimeMode: ORCHESTRATOR_MODE,
   });
   const launched = await updateBoard(ports.files, cwd, folder, {
     orchestratorThreadId: threadId,
