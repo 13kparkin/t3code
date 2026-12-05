@@ -176,13 +176,22 @@ describe("the orchestrator's pick", () => {
     { slug: "claude-sonnet-5-5", efforts: ["low", "medium", "high"], defaultEffort: "high" },
   ];
 
-  it("Given a signed-in Claude Code that offers Opus 5.5, when nothing is picked, then it starts on Opus 5.5 at medium with no reason", () => {
-    const instances = pickableInstances([claude("authenticated")]);
-    expect(defaultPick(instances)).toEqual({
-      value: { instanceId: "claudeAgent", model: "claude-opus-5-5", effort: "medium" },
-      reason: null,
-    });
-  });
+  it.each([
+    ["alone", []],
+    [
+      "after a signed-in Antigravity that sorts first and offers it too",
+      [provider({ instanceId: "antigravity", driver: "antigravity", models: CLAUDE_MODELS })],
+    ],
+  ])(
+    "Given a signed-in Claude Code that offers Opus 5.5 %s, when nothing is picked, then it starts on Claude Code's Opus 5.5 at medium with no reason",
+    (_name, others) => {
+      const instances = pickableInstances([...others, claude("authenticated")]);
+      expect(defaultPick(instances)).toEqual({
+        value: { instanceId: "claudeAgent", model: "claude-opus-5-5", effort: "medium" },
+        reason: null,
+      });
+    },
+  );
 
   it("Given a signed-out Claude Code, when nothing is picked, then it cannot start and the reason says it is signed out", () => {
     const instances = pickableInstances([claude("unauthenticated")]);
