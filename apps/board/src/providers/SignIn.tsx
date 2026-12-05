@@ -10,7 +10,7 @@ import { type FormEvent, useContext, useState } from "react";
 
 import { failureText } from "../settings/failureText";
 import { serverEnvironment } from "../state/server";
-import type { PickableInstance } from "./providers";
+import { type PickableInstance, signInPageUrl } from "./providers";
 
 const button =
   "rounded-md border border-line px-2 py-0.5 text-fg hover:bg-hover disabled:opacity-50";
@@ -133,22 +133,28 @@ export function SignIn({
     void respond(response);
   };
 
+  const pageButton = (url: string, needsConsent: boolean) => (
+    <div>
+      <button
+        type="button"
+        className={button}
+        disabled={busy}
+        onClick={() => void openPage(url, needsConsent)}
+      >
+        Open the sign-in page
+      </button>
+    </div>
+  );
+  const pageUrl = signInPageUrl(auth);
+
   return (
     <div className="flex flex-col gap-1.5">
       {auth?.message && auth.phase !== "failed" && <p className="text-muted">{auth.message}</p>}
+      {pageUrl !== null && pageButton(pageUrl, false)}
       {interaction?.type === "browser" && (
         <>
           <p className="text-muted">Finish signing in in your browser.</p>
-          <div>
-            <button
-              type="button"
-              className={button}
-              disabled={busy}
-              onClick={() => void openPage(interaction.url, interaction.requiresConsent)}
-            >
-              Open the sign-in page
-            </button>
-          </div>
+          {pageButton(interaction.url, interaction.requiresConsent)}
           {interaction.acceptsCallback === true && flowId !== null && (
             <form
               className="flex gap-1.5"
