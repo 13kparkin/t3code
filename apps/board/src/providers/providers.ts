@@ -181,6 +181,7 @@ const instanceIsSignedIn = (instance: PickableInstance) =>
 export function defaultPick(instances: ReadonlyArray<PickableInstance>): DefaultPick {
   const preferred = instances.find(
     (instance) =>
+      instance.driver === "claudeAgent" &&
       instanceIsSignedIn(instance) &&
       instance.models.some((model) => model.slug === DEFAULT_ORCHESTRATOR.model),
   );
