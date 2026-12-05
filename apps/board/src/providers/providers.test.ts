@@ -13,6 +13,7 @@ import {
   searchModels,
   selectionOf,
   selectionWarning,
+  signInPageUrl,
   textInstances,
 } from "./providers";
 
@@ -390,4 +391,22 @@ describe("searching the picker's models", () => {
       searchModels(instances, query).map((row) => `${row.instance.instanceId}/${row.model.slug}`),
     ).toEqual(expected);
   });
+});
+
+describe("the sign-in page link beside a step", () => {
+  const url = "https://accounts.google.com/o/oauth2/v2/auth";
+  const code = { type: "credentials", id: "flow", fields: [] } as const;
+  const browser = { type: "browser", id: "flow", url, requiresConsent: false } as const;
+  const device = { type: "deviceCode", id: "flow", url, userCode: "ABCD" } as const;
+  it.each([
+    ["a code box and a page to open", code, url, url],
+    ["a code box and no page", code, null, null],
+    ["a browser step, which has its own button", browser, url, null],
+    ["a device code, which shows its own link", device, url, null],
+  ])(
+    "Given %s, then it offers the right link",
+    (_name, interaction, authorizationUrl, expected) => {
+      expect(signInPageUrl({ interaction, authorizationUrl })).toBe(expected);
+    },
+  );
 });

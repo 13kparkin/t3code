@@ -7,6 +7,7 @@ import {
 import {
   defaultInstanceIdForDriver,
   type ModelSelection,
+  type ProviderAuthState,
   ProviderInstanceId,
   type ProviderOptionSelection,
   type ServerProvider,
@@ -108,6 +109,14 @@ export function toPickable(provider: ServerProvider): PickableInstance {
     })),
     defaultModel: (models.find((model) => model.isDefault === true) ?? models[0])?.slug ?? null,
   };
+}
+
+/** The sign-in page to offer unless the step shows its own link, as browser and device codes do. */
+export function signInPageUrl(
+  auth: Pick<ProviderAuthState, "interaction" | "authorizationUrl"> | null,
+): string | null {
+  const step = auth?.interaction?.type;
+  return step === "browser" || step === "deviceCode" ? null : (auth?.authorizationUrl ?? null);
 }
 
 const byInstanceId = (left: PickableInstance, right: PickableInstance) =>
