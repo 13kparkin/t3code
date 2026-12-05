@@ -29,6 +29,7 @@ import {
 
 import { baseInstanceId } from "../domain/orchestratorInstanceId";
 import type { PickerValue } from "../domain/picker";
+import { FullAccessNote } from "../providers/FullAccessNote";
 import { NO_PICK, pickableInstances, pickOf } from "../providers/providers";
 import { failureText } from "../settings/failureText";
 import { newId } from "../state/boards";
@@ -148,6 +149,7 @@ export function Composer({
           instanceId: ProviderInstanceId.make(baseInstanceId(thread.modelSelection.instanceId)),
         }));
   const provider = providersForCwd.find((entry) => entry.instanceId === shown.instanceId);
+  const orchestratorDriver = chat.kind === "orchestrator" ? provider?.driver : undefined;
   const { refresh } = useWorkspaceSnapshot(environmentId, provider?.instanceId, cwd);
   const canFresh =
     useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
@@ -529,6 +531,7 @@ export function Composer({
             }}
           />
         )}
+        {placement !== "corner" && <FullAccessNote driver={orchestratorDriver} />}
       </div>
     </form>
   );

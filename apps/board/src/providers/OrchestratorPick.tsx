@@ -3,9 +3,9 @@ import { useState } from "react";
 
 import { ModelPicker } from "../chat/ModelPicker";
 import type { PickerValue } from "../domain/picker";
-import { fullAccessWarning } from "../orchestrator/launch";
 import { engineProvidersAtom } from "../state/server";
 import { engineEnvironmentIdAtom } from "../state/projects";
+import { FullAccessNote } from "./FullAccessNote";
 import { pickableInstances, type PickableInstance } from "./providers";
 import { SignIn } from "./SignIn";
 
@@ -36,7 +36,6 @@ export function OrchestratorPick({
   const environmentId = useAtomValue(engineEnvironmentIdAtom);
   const [open, setOpen] = useState(false);
   const selected = instances.find((instance) => instance.instanceId === value.instanceId);
-  const warning = selected === undefined ? null : fullAccessWarning(selected.driver);
 
   if (instances.length === 0) {
     return <p className="text-muted">The engine reports no provider that is on.</p>;
@@ -61,7 +60,7 @@ export function OrchestratorPick({
           Runs on {selected.name}. {stateText(selected)}
         </p>
       )}
-      {warning !== null && <p className="text-[11px] text-amber-300">{warning}</p>}
+      <FullAccessNote driver={selected?.driver} />
       {selected?.signIn === "signed-out" && environmentId !== null && (
         <SignIn environmentId={environmentId} instance={selected} />
       )}
