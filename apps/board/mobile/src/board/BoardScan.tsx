@@ -7,7 +7,7 @@ import { styles } from "../styles";
 import { boardListAtom } from "./files";
 
 /** The scan of the PC's projects: still looking, failed, its problems, or no board at all. */
-export function BoardScan({ above, children }: { above?: ReactNode; children: ReactNode }) {
+export function BoardScan({ children }: { children: ReactNode }) {
   const list = useAtomValue(boardListAtom);
   if (list === null) return <AppText style={styles.body}>Looking for boards</AppText>;
   if (list instanceof Error) {
@@ -15,7 +15,6 @@ export function BoardScan({ above, children }: { above?: ReactNode; children: Re
   }
   return (
     <View style={styles.fill}>
-      {above}
       {list.problems.map((problem) => (
         <AppText key={problem} style={[styles.banner, styles.error]}>
           {problem}

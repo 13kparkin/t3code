@@ -125,16 +125,6 @@ export const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   banner: { gap: 4, marginHorizontal: 16, marginTop: 8 },
-  chipRow: { flexGrow: 0 },
-  chips: { gap: 8, paddingHorizontal: 16, paddingVertical: 8 },
-  chip: {
-    borderColor: COLORS.line,
-    borderRadius: 6,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  chipPicked: { borderColor: COLORS.focus },
   options: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
   sheetTop: { paddingTop: 16 },
   roundButton: {
