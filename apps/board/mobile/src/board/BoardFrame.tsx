@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { AppText } from "../AppText";
 import { styles } from "../styles";
+import { BoardName } from "./BoardName";
 import { BoardScan } from "./BoardScan";
 import { type BoardChoice, shownBoardAtom } from "./files";
 
@@ -13,6 +14,7 @@ export function BoardFrame({ children }: { children: (shown: ShownBoard) => Reac
   const shown = useAtomValue(shownBoardAtom);
   return (
     <BoardScan>
+      <BoardName />
       {shown !== null &&
         (shown.listed.ok ? (
           children({ ...shown, listed: shown.listed })

@@ -1,7 +1,9 @@
 import { useAtomValue } from "@effect/atom-react";
 import { ThreadId } from "@t3tools/contracts";
+import { View } from "react-native";
 
-import { shownBoardAtom } from "../board/files";
+import { BoardName } from "../board/BoardName";
+import { type BoardChoice, shownBoardAtom } from "../board/files";
 import { AppText } from "../AppText";
 import { styles } from "../styles";
 import { Conversation } from "./Conversation";
@@ -11,6 +13,15 @@ export function ChatScreen() {
   if (shown === null) {
     return <AppText style={styles.body}>No board yet.</AppText>;
   }
+  return (
+    <View style={styles.fill}>
+      <BoardName />
+      {boardChat(shown)}
+    </View>
+  );
+}
+
+function boardChat(shown: BoardChoice) {
   if (!shown.listed.ok) {
     return <AppText style={[styles.body, styles.error]}>{shown.listed.issue.message}</AppText>;
   }
