@@ -14,6 +14,7 @@ import {
   spawn,
   startHeavyRun,
   ticketArgs,
+  treeChanges,
   usage,
   writeWhole,
 } from "./quality.mjs";
@@ -123,7 +124,7 @@ function runMutant({ name, blind, root, test }) {
   });
   const { problem } = restorePlanted();
   if (problem !== null) return { stop: problem };
-  if (git(["status", "--porcelain"]) !== "") {
+  if (treeChanges() !== "") {
     return { stop: `restoring ${path} left the worktree dirty; restore it by hand` };
   }
   return {

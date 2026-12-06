@@ -306,7 +306,7 @@ function stepRunner(config, root, env) {
       const { problem, restored } = restorePlanted();
       blocks.push(`=== restore: ${name} ===\n${problem ?? `restored ${restored.join(", ")}`}`);
     }
-    const left = git(["status", "--porcelain"]);
+    const left = treeChanges();
     if (left !== "") {
       dirty = true;
       blocks.push(`=== tree: ${name} left the worktree dirty ===\n${left}`);
@@ -361,6 +361,17 @@ function acceptanceEdits({ key, base, root, config, steps }) {
   return editedAcceptance(log.stdout, key);
 }
 
+/** `git status --porcelain` of `paths` (the whole tree when empty) from the root, empty only when clean. */
+export function treeChanges(paths = []) {
+  const result = spawn("git", ["status", "--porcelain", "--", ...paths], {
+    cwd: git(["rev-parse", "--show-toplevel"]),
+  });
+  // A failed status, such as a damaged index, counts as a change so every check fails closed.
+  return result.code === 0
+    ? result.stdout.trim()
+    : `git status failed: ${result.output.trim() || `exit ${result.code}`}`;
+}
+
 // `.git` is a file in a worktree, so the marker's path comes from git.
 export const mutantMarker = () =>
   NodePath.resolve(git(["rev-parse", "--git-path", "quality-mutant"]));
@@ -399,8 +410,7 @@ export function restorePlanted({ save = false } = {}) {
   if (missing !== undefined) return failed("HEAD", `${missing} is not in HEAD`);
   let saved = null;
   // Index and tree both, since a staged mutant can sit under a working file already back at HEAD.
-  const changed = () => git(["status", "--porcelain", "--", ...paths]);
-  const differs = changed() !== "";
+  const differs = treeChanges(paths) !== "";
   if (differs) {
     if (save) {
       // A killed run's file may since hold the builder's own edit, so it is saved before the checkout.
@@ -424,7 +434,7 @@ export function restorePlanted({ save = false } = {}) {
     const checkout = spawn("git", ["checkout", "HEAD", "--", ...modes], { cwd: root });
     if (checkout.code !== 0) return failed("git checkout of modes", checkout.output);
   }
-  const left = changed();
+  const left = treeChanges(paths);
   if (left !== "") return failed("the check after it", `git status still shows ${left}`);
   NodeFS.rmSync(marker);
   return { problem: null, restored: [...paths, ...modes], saved };
@@ -447,7 +457,7 @@ export function startHeavyRun(defer, refuse) {
       `restored ${restored.join(", ")}, which a killed run left changed${saved ? `. Their content before the restore is saved in the stash list: ${saved}` : ""}`,
     );
   }
-  if (git(["status", "--porcelain"]) !== "") {
+  if (treeChanges() !== "") {
     release();
     usage(
       "The worktree has uncommitted changes of your own. Commit or stash them, since the run is recorded against HEAD.",

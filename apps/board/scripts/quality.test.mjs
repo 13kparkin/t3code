@@ -267,7 +267,7 @@ function runOnBranch(t, mutation, checks, heldLock = false, before = () => {}) {
       `${process.pid} ${boot}`,
     );
   }
-  before(repo, git);
+  const cwd = NodePath.join(repo, before(repo, git) ?? "");
   const holder = emulatorUp(() => ({ stdout: "" }));
   const result = NodeChildProcess.spawnSync(
     process.execPath,
@@ -281,7 +281,7 @@ function runOnBranch(t, mutation, checks, heldLock = false, before = () => {}) {
       checks,
     ],
     {
-      cwd: repo,
+      cwd,
       env: { ...ENV, HOME: temp, PATH: `${bin}:${process.env.PATH}` },
       encoding: "utf8",
     },
@@ -418,6 +418,45 @@ NodeTest.test(
     NodeAssert.equal(
       NodeFS.existsSync(NodePath.join(repo, run.git("rev-parse", "--git-path", "quality-mutant"))),
       false,
+    );
+  },
+);
+
+NodeTest.test(
+  "Given a killed run's mutant and marker, When the next run starts from a subdirectory, Then it still restores the file and runs",
+  (t) => {
+    const run = runOnBranch(t, "true", "crap", false, (repo, git) => {
+      NodeFS.writeFileSync(
+        NodePath.join(repo, git("rev-parse", "--git-path", "quality-mutant")),
+        `${git("rev-parse", "HEAD")}\nsrc/a.ts\n`,
+      );
+      NodeFS.writeFileSync(NodePath.join(repo, "src", "a.ts"), "the killed run's mutant\n");
+      return "src";
+    });
+    if (run.holder !== null) return t.skip(`an emulator holds heavy runs: ${run.holder}`);
+    NodeAssert.equal(run.result.status, 0, run.text);
+    NodeAssert.equal(run.git("status", "--porcelain"), "");
+    NodeAssert.match(run.git("show", "refs/stash:src/a.ts"), /the killed run's mutant/);
+  },
+);
+
+NodeTest.test(
+  "Given a killed run's marker and a damaged index, When the next run starts, Then git status failing counts as a change, so it keeps the marker and refuses",
+  (t) => {
+    const run = runOnBranch(t, "true", "crap", false, (repo, git) => {
+      NodeFS.writeFileSync(
+        NodePath.join(repo, git("rev-parse", "--git-path", "quality-mutant")),
+        `${git("rev-parse", "HEAD")}\nsrc/a.ts\n`,
+      );
+      NodeFS.writeFileSync(NodePath.join(repo, git("rev-parse", "--git-path", "index")), "damaged");
+    });
+    if (run.holder !== null) return t.skip(`an emulator holds heavy runs: ${run.holder}`);
+    NodeAssert.equal(run.result.status, 1);
+    NodeAssert.match(run.text, /deferred: .*src\/a\.ts/);
+    const repo = NodePath.join(run.temp, "repo");
+    NodeAssert.equal(
+      NodeFS.existsSync(NodePath.join(repo, run.git("rev-parse", "--git-path", "quality-mutant"))),
+      true,
     );
   },
 );
