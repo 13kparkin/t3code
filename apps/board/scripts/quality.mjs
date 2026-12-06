@@ -373,7 +373,7 @@ export const markPlanted = (paths) =>
  * Puts back the files a run marked, and any mode it dropped, when HEAD has not moved. A moved HEAD
  * may hold a planted mutant in a commit, so it restores nothing and returns why.
  */
-export function restorePlanted() {
+export function restorePlanted({ save = false } = {}) {
   const marker = mutantMarker();
   const text = readOr(marker, null);
   if (text === null) return { problem: null, restored: [] };
@@ -389,16 +389,42 @@ export function restorePlanted() {
     };
   }
   const root = git(["rev-parse", "--show-toplevel"]);
-  // From HEAD, not the index, so a mutant staged after a kill is put back too.
-  spawn("git", ["checkout", "HEAD", "--", ...paths], { cwd: root });
+  const failed = (step, output) => ({
+    problem: `restoring ${paths.join(", ")} failed at ${step}: ${output.trim().split("\n")[0]}. The marker at ${marker} stays`,
+    restored: [],
+  });
+  const missing = paths.find(
+    (path) => spawn("git", ["cat-file", "-e", `HEAD:${path}`], { cwd: root }).code !== 0,
+  );
+  if (missing !== undefined) return failed("HEAD", `${missing} is not in HEAD`);
+  let saved = null;
+  const differs =
+    spawn("git", ["diff", "HEAD", "--quiet", "--", ...paths], { cwd: root }).code !== 0;
+  if (save && differs) {
+    // A killed run's file may since hold the builder's own edit, so it is stashed, not thrown away.
+    const stash = spawn(
+      "git",
+      ["stash", "push", "-q", "-m", `quality-mutant ${sha.slice(0, 7)}`, "--", ...paths],
+      { cwd: root },
+    );
+    if (stash.code !== 0) return failed("git stash push", stash.output);
+    saved = git(["rev-parse", "--short", "refs/stash"]);
+  } else if (differs) {
+    // From HEAD, not the index, so a mutant staged after a kill is put back too.
+    const checkout = spawn("git", ["checkout", "HEAD", "--", ...paths], { cwd: root });
+    if (checkout.code !== 0) return failed("git checkout", checkout.output);
+  }
   // Stryker's in-place restore drops +x, and a mode-only change loses no content.
   const modes = spawn("git", ["diff", "HEAD", "--numstat"], { cwd: root })
     .stdout.split("\n")
     .filter((line) => line.startsWith("0\t0\t"))
     .map((line) => line.slice(4));
-  if (modes.length > 0) spawn("git", ["checkout", "HEAD", "--", ...modes], { cwd: root });
+  if (modes.length > 0) {
+    const checkout = spawn("git", ["checkout", "HEAD", "--", ...modes], { cwd: root });
+    if (checkout.code !== 0) return failed("git checkout of modes", checkout.output);
+  }
   NodeFS.rmSync(marker);
-  return { problem: null, restored: [...paths, ...modes] };
+  return { problem: null, restored: [...paths, ...modes], saved };
 }
 
 /** Waits out an emulator or another heavy run through `defer`, then, holding the lock, restores what a killed run planted and refuses a dirty tree. Returns the lock's release. */
@@ -408,13 +434,16 @@ export function startHeavyRun(defer, refuse) {
   const release = takeLock(NodePath.join(NodeOS.homedir(), ".agent-board", "heavy.lock"));
   if (release === null) defer("another heavy run holds ~/.agent-board/heavy.lock");
   // Only after the lock, so a live run's marker is never taken for a killed one.
-  const { problem, restored } = restorePlanted();
+  const { problem, restored, saved } = restorePlanted({ save: true });
   if (problem !== null) {
     release();
     refuse(problem);
   }
-  if (restored.length > 0)
-    console.log(`restored ${restored.join(", ")}, which a killed run left changed`);
+  if (restored.length > 0) {
+    console.log(
+      `restored ${restored.join(", ")}, which a killed run left changed${saved ? `. Their content before the restore is saved: git stash apply ${saved}` : ""}`,
+    );
+  }
   if (git(["status", "--porcelain"]) !== "") {
     release();
     usage(

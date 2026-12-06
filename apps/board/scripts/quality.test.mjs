@@ -378,6 +378,45 @@ NodeTest.test(
 );
 
 NodeTest.test(
+  "Given the builder edited a file a killed run had planted, When the next run restores it, Then the edit is saved in a named stash, not lost",
+  (t) => {
+    const run = runOnBranch(t, "true", "crap", false, (repo, git) => {
+      NodeFS.writeFileSync(
+        NodePath.join(repo, git("rev-parse", "--git-path", "quality-mutant")),
+        `${git("rev-parse", "HEAD")}\nsrc/a.ts\n`,
+      );
+      NodeFS.writeFileSync(NodePath.join(repo, "src", "a.ts"), "the builder's fix\n");
+      git("add", "-A");
+    });
+    if (run.holder !== null) return t.skip(`an emulator holds heavy runs: ${run.holder}`);
+    NodeAssert.equal(run.git("status", "--porcelain"), "");
+    const stash = run.git("rev-parse", "--short", "refs/stash");
+    NodeAssert.match(run.result.stdout, new RegExp(`git stash apply ${stash}`));
+    NodeAssert.match(run.git("stash", "show", "-p", stash), /the builder's fix/);
+  },
+);
+
+NodeTest.test(
+  "Given a marker naming a file the restore cannot put back, When the next run starts, Then it keeps the marker and refuses instead of reporting it restored",
+  (t) => {
+    const run = runOnBranch(t, "true", "crap", false, (repo, git) => {
+      NodeFS.writeFileSync(
+        NodePath.join(repo, git("rev-parse", "--git-path", "quality-mutant")),
+        `${git("rev-parse", "HEAD")}\nsrc/missing.ts\n`,
+      );
+    });
+    if (run.holder !== null) return t.skip(`an emulator holds heavy runs: ${run.holder}`);
+    NodeAssert.equal(run.result.status, 1);
+    NodeAssert.match(run.text, /deferred: .*src\/missing\.ts/);
+    const repo = NodePath.join(run.temp, "repo");
+    NodeAssert.equal(
+      NodeFS.existsSync(NodePath.join(repo, run.git("rev-parse", "--git-path", "quality-mutant"))),
+      true,
+    );
+  },
+);
+
+NodeTest.test(
   "Given another live run holds the heavy-job lock and has a mutant planted, When the runner starts, Then it writes deferred, exits 75, and leaves that run's marker and mutant alone",
   (t) => {
     const { git, result, text, temp } = runOnBranch(t, "true", "crap", true, (repo, git) => {
