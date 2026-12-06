@@ -126,22 +126,35 @@ describe("role targets", () => {
       write,
     });
 
-  it("Given open role_target lines, when applied twice, then board.json holds the override and each result once, and foryou.jsonl is untouched", async () => {
+  it("Given open role_target lines, when applied twice, then board.json holds each applied target with its provider and each result once, and foryou.jsonl is untouched", async () => {
     const { files, store, target } = await boardWith("orchestrator");
     const lines = [
       request("rt-1", { role: "reviewer", model: "claude-opus-5-5", effort: "high" }),
       request("rt-2", { role: "reviewer", model: "claude-fable-5-2" }),
+      request("rt-7", {
+        role: "scout",
+        instanceId: "antigravity",
+        model: "gemini-4-neon",
+        effort: "high",
+      }),
+      request("rt-8", { role: "verifier", instanceId: "grok", model: "grok-5" }),
     ];
     const text = `${lines.join("\n")}\n`;
     store.set(FOR_YOU, text);
     await applyRoleTargetRequests(files, CWD, target.folder, instance, text, null);
     await applyRoleTargetRequests(files, CWD, target.folder, instance, text, null);
     expect(store.get(FOR_YOU)).toBe(text);
+    expect(savedBoard(store)?.roleTargets).toEqual({
+      reviewer: { model: "claude-opus-5-5", effort: "high" },
+      scout: { instanceId: "antigravity", model: "gemini-4-neon", effort: "high" },
+    });
     expect(savedBoard(store)).toMatchObject({
-      roleTargets: { reviewer: { model: "claude-opus-5-5", effort: "high" } },
       roleRequests: {
         "rt-1": "Applied: reviewer -> claude-opus-5-5, high",
         "rt-2": "Rejected: claudeAgent does not offer claude-fable-5-2.",
+        "rt-7":
+          "Applied: scout -> antigravity / gemini-4-neon, high. This agent runs tracker and Linear writes without asking",
+        "rt-8": "Rejected: Grok is signed out.",
       },
     });
   });

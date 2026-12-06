@@ -1,5 +1,5 @@
 import type { Board, RoleOverride } from "../domain/board";
-import { describeRoleTarget, mergeForYou } from "../domain/forYou";
+import { describeRoleTarget, mergeForYou, type RoleTargetWrite } from "../domain/forYou";
 import { type RoleContext, roleTargetProblem } from "../orchestrator/roles";
 import { changeRoleTarget, type ProjectFiles, readBoard, resolveRoleRequest } from "./boardFiles";
 
@@ -53,16 +53,30 @@ export async function applyRoleTargetRequests(
   if (held !== null && openRoleTargets(forYou, held.roleRequests).length === 0) return false;
   const board = await readBoard(files, cwd, folder);
   const requests = openRoleTargets(forYou, board.roleRequests);
+  const warning = ({ instanceId }: RoleTargetWrite) =>
+    instanceId === undefined ||
+    context.instances.find((entry) => entry.instanceId === instanceId)?.driver === "claudeAgent"
+      ? ""
+      : ". This agent runs tracker and Linear writes without asking";
   for (const { id, write } of requests) {
-    const { role, model, effort } = write;
-    const target = model === null ? null : { model, ...(effort === undefined ? {} : { effort }) };
+    const { role, instanceId, model, effort } = write;
+    const target =
+      model === null
+        ? null
+        : {
+            ...(instanceId === undefined ? {} : { instanceId }),
+            model,
+            ...(effort === undefined ? {} : { effort }),
+          };
     const problem = roleTargetProblem(role, target, context);
     await resolveRoleRequest(
       files,
       cwd,
       folder,
       id,
-      problem === null ? `Applied: ${describeRoleTarget(write)}` : `Rejected: ${problem}`,
+      problem === null
+        ? `Applied: ${describeRoleTarget(write)}${warning(write)}`
+        : `Rejected: ${problem}`,
       problem === null ? { role, target } : null,
     );
   }
