@@ -97,6 +97,8 @@ export const Board = Schema.Struct({
   hiddenAdditions: Schema.optionalKey(Schema.Array(Text)),
   /** The model and effort the user set for a role, by role name. Each overrides the registry's default. Only the app writes this. */
   roleTargets: Schema.optionalKey(Schema.Record(Text, RoleOverride)),
+  /** The all-boards picks as last saved from any client, so every client resolves the same registry. Only the app writes this. */
+  roleDefaults: Schema.optionalKey(Schema.Record(Text, RoleOverride)),
   /** Each resolved `role_target` item's result, `Applied: ...` or `Rejected: ...`, by item id. Only the app writes this. */
   roleRequests: Schema.optionalKey(Schema.Record(Text, Text)),
   /** Agents the user started from the canvas, outside the orchestrator, at their place on it. Only the app writes this. */

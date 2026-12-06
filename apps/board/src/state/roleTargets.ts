@@ -15,8 +15,14 @@ import {
   roleTargetProblem,
 } from "../orchestrator/roles";
 import { defaultPick, pickableInstances } from "../providers/providers";
-import { listBoards, readBoard, writeRegistry } from "../store/boardFiles";
-import { localState, localStateField } from "../store/localState";
+import {
+  changeRoleDefault,
+  listBoards,
+  readBoard,
+  updateBoard,
+  writeRegistry,
+} from "../store/boardFiles";
+import { type LocalState, localState, localStateField } from "../store/localState";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
 import { applyRoleTargetRequests, setRoleTarget } from "../store/roleTargets";
 import { boardEngine, projectBoardsAtom } from "./boards";
@@ -41,7 +47,8 @@ export function roleContext(
     thread === undefined
       ? defaultPick(instances).value.instanceId
       : baseInstanceId(thread.modelSelection.instanceId);
-  return { instances, boardInstanceId: id || null, nowMs: Date.now() };
+  const drivers = Object.fromEntries(providers.map((entry) => [entry.instanceId, entry.driver]));
+  return { instances, drivers, boardInstanceId: id || null, nowMs: Date.now() };
 }
 
 const contextFor = (
@@ -112,11 +119,17 @@ export async function writeBoardRegistry(
   boardInstanceId?: string,
 ): Promise<void> {
   const { files } = boardEngine(registry, project.environmentId);
-  const board = await readBoard(files, project.workspaceRoot, folder);
+  const read = await readBoard(files, project.workspaceRoot, folder);
+  const local = (await localState.read()).roleDefaults;
+  // A board with no copy yet takes this client's picks, so one client's picks reach every client.
+  const board =
+    read.roleDefaults === undefined && Object.keys(local).length > 0
+      ? await updateBoard(files, project.workspaceRoot, folder, { roleDefaults: local })
+      : read;
   const context = contextFor(registry, project.environmentId, board.orchestratorThreadId);
   const resolved = resolveRoles(
     ROLES,
-    { board: board.roleTargets, allBoards: (await localState.read()).roleDefaults },
+    { board: board.roleTargets, allBoards: board.roleDefaults },
     boardInstanceId === undefined ? context : { ...context, boardInstanceId },
   );
   const used = new Set(resolved.map((role) => role.target.providerInstanceId));
@@ -159,10 +172,13 @@ export async function saveRoleDefault(
 ): Promise<string | null> {
   const problem = roleTargetProblem(role, target, context);
   if (problem !== null) return problem;
+  let saved: LocalState["roleDefaults"];
   try {
-    await roleDefaults.change(registry, ({ [role]: _replaced, ...others }) =>
-      target === null ? others : { ...others, [role]: target },
-    );
+    saved = (
+      await roleDefaults.change(registry, ({ [role]: _replaced, ...others }) =>
+        target === null ? others : { ...others, [role]: target },
+      )
+    ).roleDefaults;
   } catch (failure) {
     return failure instanceof Error ? failure.message : String(failure);
   }
@@ -173,11 +189,13 @@ export async function saveRoleDefault(
       const files = boardEngine(registry, project.environmentId).files;
       for (const listed of await listBoards(files, project.workspaceRoot, false)) {
         if (!listed.ok || listed.board.archived) continue;
-        await writeBoardRegistry(registry, project, listed.folder).catch((failure) =>
-          failures.push(
-            `${project.title} / ${listed.board.name}: ${failure instanceof Error ? failure.message : String(failure)}`,
-          ),
-        );
+        await changeRoleDefault(files, project.workspaceRoot, listed.folder, role, target, saved)
+          .then(() => writeBoardRegistry(registry, project, listed.folder))
+          .catch((failure) =>
+            failures.push(
+              `${project.title} / ${listed.board.name}: ${failure instanceof Error ? failure.message : String(failure)}`,
+            ),
+          );
       }
     } catch (failure) {
       failures.push(

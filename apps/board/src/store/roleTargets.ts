@@ -37,8 +37,8 @@ export const openRoleTargets = (
 
 /**
  * Applies each open `role_target` item and records its result in `board.json`, which the app owns,
- * so a rerun changes nothing. Before any instance reports its models, items stay open for a later
- * run. `forYou` is the poll's `foryou.jsonl` text; a `held` board that already resolves every item
+ * so a rerun changes nothing. An item stays open for a later run while the instance it targets has
+ * not reported its models. `forYou` is the poll's `foryou.jsonl` text; a `held` board that already resolves every item
  * skips the `board.json` read. Resolves to whether any item was resolved.
  */
 export async function applyRoleTargetRequests(
@@ -52,10 +52,15 @@ export async function applyRoleTargetRequests(
   if (context.instances.every((instance) => instance.offered.length === 0)) return false;
   if (held !== null && openRoleTargets(forYou, held.roleRequests).length === 0) return false;
   const board = await readBoard(files, cwd, folder);
-  const requests = openRoleTargets(forYou, board.roleRequests);
+  const loading = ({ instanceId, model }: RoleTargetWrite) =>
+    model !== null &&
+    context.instances.find((entry) => entry.instanceId === (instanceId ?? context.boardInstanceId))
+      ?.offered.length === 0;
+  const requests = openRoleTargets(forYou, board.roleRequests).filter(
+    ({ write }) => !loading(write),
+  );
   const warning = ({ instanceId }: RoleTargetWrite) =>
-    instanceId === undefined ||
-    context.instances.find((entry) => entry.instanceId === instanceId)?.driver === "claudeAgent"
+    instanceId === undefined || context.drivers[instanceId] === "claudeAgent"
       ? ""
       : ". This agent runs tracker and Linear writes without asking";
   for (const { id, write } of requests) {

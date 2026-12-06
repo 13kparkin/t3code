@@ -110,7 +110,9 @@ describe("role targets", () => {
       pickable("claudeAgent", "Claude Code", "signed-in", "claude-opus-5-5", "effort"),
       pickable("antigravity", "Antigravity", "signed-in", "gemini-4-neon", "thought_level"),
       pickable("grok", "Grok", "signed-out", "grok-5", "reasoning"),
+      pickable("codex", "Codex", "signed-in", "gpt-5.5", "reasoningEffort"),
     ],
+    drivers: { claudeAgent: "claudeAgent" },
     boardInstanceId: "claudeAgent",
     nowMs: 0,
   };
@@ -209,6 +211,15 @@ describe("role targets", () => {
       {
         ...instance,
         instances: instance.instances.map((entry) => ({ ...entry, offered: [], models: [] })),
+      },
+    ],
+    [
+      "Codex loaded and Claude still probing, for a Claude model with no instanceId",
+      {
+        ...instance,
+        instances: instance.instances.map((entry) =>
+          entry.instanceId === "claudeAgent" ? { ...entry, offered: [], models: [] } : entry,
+        ),
       },
     ],
   ])(

@@ -53,7 +53,6 @@ export interface ResolvedRole extends Role {
 /** The parts of a provider instance a role target is resolved against. */
 export interface RoleInstance {
   readonly instanceId: string;
-  readonly driver: string;
   readonly name: string;
   readonly signIn: string;
   readonly unavailable: string | null;
@@ -71,6 +70,8 @@ export interface RoleInstance {
 export interface RoleContext {
   /** Every instance the user can pick, as the picker lists it. */
   readonly instances: ReadonlyArray<RoleInstance>;
+  /** Every instance the engine reports, turned off ones too, by id: its driver. */
+  readonly drivers: Readonly<Record<string, string>>;
   /** The board's own instance: its orchestrator's, or the default pick before it has one. */
   readonly boardInstanceId: string | null;
   readonly nowMs: number;
@@ -101,18 +102,21 @@ function runProblem(
   return instance.offered.includes(model) ? null : `${instanceId} does not offer ${model}.`;
 }
 
-const childInstanceId = (instance: RoleInstance | undefined, instanceId: string) =>
-  instance?.driver === "claudeAgent" ? agentsInstanceId(instanceId) : instanceId;
+// A Claude row names its agents copy even while the instance is off, so it never loses the ask rule.
+const childInstanceId = (context: RoleContext, instanceId: string) =>
+  context.drivers[instanceId] === "claudeAgent" ? agentsInstanceId(instanceId) : instanceId;
 
 function targetOn(
-  instance: RoleInstance | undefined,
+  context: RoleContext,
   instanceId: string,
   model: string,
   effort: string | undefined,
 ): RoleTarget {
-  const control = instance?.models.find((entry) => entry.slug === model)?.effort;
+  const control = context.instances
+    .find((entry) => entry.instanceId === instanceId)
+    ?.models.find((entry) => entry.slug === model)?.effort;
   return {
-    providerInstanceId: childInstanceId(instance, instanceId),
+    providerInstanceId: childInstanceId(context, instanceId),
     model,
     ...(effort === undefined || control == null ? {} : { options: { [control.id]: effort } }),
   };
@@ -140,7 +144,7 @@ export function resolveRoles(
       return {
         ...role,
         source,
-        target: targetOn(instance, id, pick.model, pick.effort),
+        target: targetOn(context, id, pick.model, pick.effort),
         note: runProblem(instance, id, pick.model, context.nowMs),
       };
     }
@@ -150,14 +154,14 @@ export function resolveRoles(
       return {
         ...role,
         source: "built-in",
-        target: targetOn(instance, id, role.model.slug, role.model.effort),
+        target: targetOn(context, id, role.model.slug, role.model.effort),
         note: null,
       };
     }
     return {
       ...role,
       source: "built-in",
-      target: id === null ? {} : { providerInstanceId: childInstanceId(instance, id) },
+      target: id === null ? {} : { providerInstanceId: childInstanceId(context, id) },
       note: `${role.model.slug} is not offered by ${id ?? "any provider"}, so it uses the orchestrator's model`,
     };
   });

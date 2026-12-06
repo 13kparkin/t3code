@@ -464,10 +464,33 @@ export const removeCall = (
     return { calls: calls.filter((call) => call.id !== id), cardStates };
   });
 
-function withRoleTarget(board: Board, role: string, target: RoleOverride | null): Board {
-  const { [role]: _replaced, ...others } = board.roleTargets ?? {};
-  return { ...board, roleTargets: target === null ? others : { ...others, [role]: target } };
+function withPick(
+  picks: Readonly<Record<string, RoleOverride>> | undefined,
+  role: string,
+  target: RoleOverride | null,
+) {
+  const { [role]: _replaced, ...others } = picks ?? {};
+  return target === null ? others : { ...others, [role]: target };
 }
+
+const withRoleTarget = (board: Board, role: string, target: RoleOverride | null): Board => ({
+  ...board,
+  roleTargets: withPick(board.roleTargets, role, target),
+});
+
+/** Sets one role's all-boards pick in the board's copy; a board with no copy yet starts from `saved`, the saving client's picks. */
+export const changeRoleDefault = (
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  role: string,
+  target: RoleOverride | null,
+  saved: Readonly<Record<string, RoleOverride>>,
+) =>
+  changeBoard(files, cwd, folder, (board) => ({
+    ...board,
+    roleDefaults: withPick(board.roleDefaults ?? saved, role, target),
+  }));
 
 /** Sets one role's target; null removes it. */
 export const changeRoleTarget = (

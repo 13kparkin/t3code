@@ -44,7 +44,8 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
   const choice = boards.find((entry) => keyOf(entry) === scope);
   const board = choice?.listed.board;
   const context = roleContext(providers, threads, board?.orchestratorThreadId ?? null);
-  const resolved = resolveRoles(ROLES, { board: board?.roleTargets, allBoards: defaults }, context);
+  const allBoards = board?.roleDefaults ?? defaults;
+  const resolved = resolveRoles(ROLES, { board: board?.roleTargets, allBoards }, context);
 
   const save = (role: string, target: RoleOverride | null) => {
     setStatus("Saving…");
@@ -91,7 +92,7 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
         />
         {resolved.map((role) => {
           const own = choice === undefined ? defaults[role.name] : board?.roleTargets?.[role.name];
-          const inherited = choice === undefined ? undefined : defaults[role.name];
+          const inherited = choice === undefined ? undefined : allBoards[role.name];
           const shown = own ?? inherited;
           const instanceId = shown?.instanceId ?? context.boardInstanceId ?? "";
           const driver = context.instances.find(

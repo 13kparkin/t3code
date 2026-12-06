@@ -48,7 +48,7 @@ const provider = (
     ...extra,
   });
 
-const INSTANCES = pickableInstances([
+const PROVIDERS = [
   provider("claudeAgent", "claudeAgent", "Claude Code", "effort", [
     "claude-opus-5-5",
     "claude-sonnet-5-5",
@@ -72,7 +72,12 @@ const INSTANCES = pickableInstances([
       ],
     },
   }),
-]);
+  provider("claude-work", "claudeAgent", "Claude work", "effort", ["claude-opus-5-5"], {
+    enabled: false,
+  }),
+];
+const INSTANCES = pickableInstances(PROVIDERS);
+const DRIVERS = Object.fromEntries(PROVIDERS.map((entry) => [entry.instanceId, entry.driver]));
 
 const rolesDir = NodePath.resolve(import.meta.dirname, "../../roles");
 
@@ -147,7 +152,12 @@ describe("the role registry", () => {
 });
 
 describe("resolving role targets", () => {
-  const context: RoleContext = { instances: INSTANCES, boardInstanceId: "claudeAgent", nowMs: NOW };
+  const context: RoleContext = {
+    instances: INSTANCES,
+    drivers: DRIVERS,
+    boardInstanceId: "claudeAgent",
+    nowMs: NOW,
+  };
   const neon = { instanceId: "antigravity", model: "gemini-4-neon", effort: "high" };
 
   it.each<[string, string, RolePicks, RoleContext, string, string, string | null]>([
@@ -209,6 +219,15 @@ describe("resolving role targets", () => {
       null,
     ],
     [
+      "a Claude pick on an instance that is off still runs on its agents copy",
+      "reviewer",
+      { board: { reviewer: { instanceId: "claude-work", model: "claude-opus-5-5" } } },
+      context,
+      "board",
+      '{"providerInstanceId":"board-agents-claude-work","model":"claude-opus-5-5"}',
+      "claude-work is not on.",
+    ],
+    [
       "with no pick a role keeps its own model",
       "reviewer",
       {},
@@ -240,7 +259,12 @@ describe("resolving role targets", () => {
 });
 
 describe("checking a role target", () => {
-  const context: RoleContext = { instances: INSTANCES, boardInstanceId: "claudeAgent", nowMs: NOW };
+  const context: RoleContext = {
+    instances: INSTANCES,
+    drivers: DRIVERS,
+    boardInstanceId: "claudeAgent",
+    nowMs: NOW,
+  };
 
   it.each([
     ["reviewer", { model: "claude-opus-5-5", effort: "high" }, null],
