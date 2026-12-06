@@ -6,7 +6,12 @@ import type { RoleTargetWrite } from "../domain/forYou";
 import type { RoleContext } from "../orchestrator/roles";
 import type { PickableInstance } from "../providers/providers";
 import { createBoard, type ProjectFiles, updateBoard } from "./boardFiles";
-import { applyRoleTargetRequests, openRoleTargets, setRoleTarget } from "./roleTargets";
+import {
+  applyRoleTargetRequests,
+  changeRoleDefaults,
+  openRoleTargets,
+  setRoleTarget,
+} from "./roleTargets";
 
 const CWD = "/work/project";
 
@@ -238,6 +243,14 @@ describe("role targets", () => {
       ]);
     },
   );
+
+  it("Given an archived board, when an all-boards pick is saved, then its copy changes and its registry is not rewritten", async () => {
+    const { files, store, target } = await boardWith(null);
+    await updateBoard(files, CWD, target.folder, { archived: true });
+    const neon = { instanceId: "antigravity", model: "gemini-4-neon", effort: "high" };
+    expect(await changeRoleDefaults(files, CWD, "reviewer", neon, { reviewer: neon })).toEqual([]);
+    expect(savedBoard(store)?.roleDefaults).toEqual({ reviewer: neon });
+  });
 
   it("Given a role on its own target, when it is reset by Settings or by a line, then the board drops it", async () => {
     const { files, store, target } = await boardWith("orchestrator");

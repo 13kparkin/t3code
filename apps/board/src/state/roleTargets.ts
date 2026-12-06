@@ -15,16 +15,10 @@ import {
   roleTargetProblem,
 } from "../orchestrator/roles";
 import { defaultPick, pickableInstances } from "../providers/providers";
-import {
-  changeRoleDefault,
-  listBoards,
-  readBoard,
-  updateBoard,
-  writeRegistry,
-} from "../store/boardFiles";
+import { readBoard, updateBoard, writeRegistry } from "../store/boardFiles";
 import { type LocalState, localState, localStateField } from "../store/localState";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
-import { applyRoleTargetRequests, setRoleTarget } from "../store/roleTargets";
+import { applyRoleTargetRequests, changeRoleDefaults, setRoleTarget } from "../store/roleTargets";
 import { boardEngine, projectBoardsAtom } from "./boards";
 import { environmentProjects, environmentSnapshotAtom } from "./projects";
 import { engineProvidersAtom, engineSettingsAtom, serverEnvironment } from "./server";
@@ -187,15 +181,18 @@ export async function saveRoleDefault(
     if (project.archivedAt != null) continue;
     try {
       const files = boardEngine(registry, project.environmentId).files;
-      for (const listed of await listBoards(files, project.workspaceRoot, false)) {
-        if (!listed.ok || listed.board.archived) continue;
-        await changeRoleDefault(files, project.workspaceRoot, listed.folder, role, target, saved)
-          .then(() => writeBoardRegistry(registry, project, listed.folder))
-          .catch((failure) =>
-            failures.push(
-              `${project.title} / ${listed.board.name}: ${failure instanceof Error ? failure.message : String(failure)}`,
-            ),
-          );
+      for (const board of await changeRoleDefaults(
+        files,
+        project.workspaceRoot,
+        role,
+        target,
+        saved,
+      )) {
+        await writeBoardRegistry(registry, project, board.folder).catch((failure) =>
+          failures.push(
+            `${project.title} / ${board.name}: ${failure instanceof Error ? failure.message : String(failure)}`,
+          ),
+        );
       }
     } catch (failure) {
       failures.push(
