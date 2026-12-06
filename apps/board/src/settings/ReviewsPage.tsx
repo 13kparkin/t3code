@@ -3,8 +3,9 @@ import { useContext, useState } from "react";
 
 import {
   type ReviewTemplate,
-  SYSTEM_TEMPLATE,
+  SHIPPED_TEMPLATES,
   takenNames,
+  templateChecks,
   withTemplate,
 } from "../domain/reviewTemplate";
 import { editReviewTemplate, reviewTemplatesAtom, saveReviewTemplates } from "../state/reviews";
@@ -15,7 +16,7 @@ import { TemplateEditor } from "./TemplateEditor";
 import { TicketSkillSection } from "./TicketSkillSection";
 
 const summary = (template: ReviewTemplate) =>
-  `Author checks: ${template.authorChecks.join(", ") || "none"}. Lanes: ${template.lanes.map((lane) => lane.skill).join(", ") || "none"}.`;
+  `Author checks: ${template.authorChecks.join(", ") || "none"}. Lanes: ${template.lanes.map((lane) => lane.skill).join(", ") || "none"}. Quality checks: ${templateChecks(template).join(", ") || "none"}.`;
 
 /** The review templates: the system one, and the ones built here, which each board can pick from its orchestrator card. */
 export function ReviewsPage() {
@@ -43,15 +44,17 @@ export function ReviewsPage() {
         title="Review templates"
         note="Every ticket runs its board's template with the review-loop skill's rules: a finding bar, fix rounds, and a question to you after two fix rounds with findings left."
       >
-        {[SYSTEM_TEMPLATE, ...custom].map((template) => (
+        {[...SHIPPED_TEMPLATES, ...custom].map((template) => (
           <SettingsRow
             key={template.name}
             title={template.name}
             description={summary(template)}
             control={
               <span className="flex items-center gap-2">
-                {template === SYSTEM_TEMPLATE && <span className="text-xs text-faint">System</span>}
-                {template !== SYSTEM_TEMPLATE && (
+                {SHIPPED_TEMPLATES.includes(template) && (
+                  <span className="text-xs text-faint">System</span>
+                )}
+                {!SHIPPED_TEMPLATES.includes(template) && (
                   <button
                     type="button"
                     aria-label={`Edit ${template.name}`}
@@ -69,7 +72,7 @@ export function ReviewsPage() {
                 >
                   Duplicate
                 </button>
-                {template !== SYSTEM_TEMPLATE && (
+                {!SHIPPED_TEMPLATES.includes(template) && (
                   <button
                     type="button"
                     aria-label={`Delete ${template.name}`}

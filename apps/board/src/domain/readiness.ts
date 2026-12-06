@@ -93,7 +93,7 @@ export type Smoke =
       readonly kind: "read";
       /** The text after `Surface:`, or null when the file has no such line. */
       readonly surface: string | null;
-      /** The `PARTIAL`, `PROXY` and `NOT RUN` item lines, as written. */
+      /** The `PARTIAL`, `PROXY`, `NOT RUN` and `NOT SAVED` item lines, as written. */
       readonly flagged: ReadonlyArray<string>;
     }
   | { readonly kind: "unreadable"; readonly reason: string };
@@ -101,8 +101,8 @@ export type Smoke =
 /** Reads a verifier's `smoke.txt`, which has a `Surface:` line and then one `PASS`, `PARTIAL`, `PROXY`, `FAIL`, or `NOT RUN` line per acceptance item. */
 export function parseSmoke(text: string): Smoke {
   const surface = /^Surface:(.*)$/im.exec(text)?.[1]?.trim() || null;
-  const flagged = [...text.matchAll(/^(?:PARTIAL|PROXY|NOT RUN)\b.*\S.*$/gm)].map((match) =>
-    match[0].trim(),
+  const flagged = [...text.matchAll(/^(?:PARTIAL|PROXY|NOT RUN|NOT SAVED)\b.*\S.*$/gm)].map(
+    (match) => match[0].trim(),
   );
   return { kind: "read", surface, flagged };
 }

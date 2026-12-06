@@ -3,7 +3,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { Check, ListChecks } from "lucide-react";
 import { useContext, useState } from "react";
 
-import { pickTemplate, SYSTEM_TEMPLATE } from "../domain/reviewTemplate";
+import { pickTemplate, SHIPPED_TEMPLATES, SYSTEM_TEMPLATE } from "../domain/reviewTemplate";
 import { reviewTemplatesAtom, setBoardReviewTemplate } from "../state/reviews";
 import type { ValidBoard } from "../store/boardFiles";
 import { FileBox } from "./FileBox";
@@ -33,7 +33,7 @@ export function ReviewSection({
       fallback={HOME}
       title={<SectionHeading name="Review" note={picked.name} />}
     >
-      {[SYSTEM_TEMPLATE, ...custom].map((template) => {
+      {[...SHIPPED_TEMPLATES, ...custom].map((template) => {
         const current = template.name === picked.name;
         return (
           <li key={template.name} className="min-w-0">

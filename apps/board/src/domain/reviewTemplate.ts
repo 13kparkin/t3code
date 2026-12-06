@@ -56,17 +56,31 @@ export const SYSTEM_TEMPLATE: ReviewTemplate = {
   ],
 };
 
-/** A custom template of the saved name, or the system template when the board has no pick or the pick is gone. */
+/** The review loop with every quality check on. Shipped read-only beside the system template. */
+export const STRICT_TEMPLATE: ReviewTemplate = {
+  ...SYSTEM_TEMPLATE,
+  name: "Strict",
+  checks: ["coverage", "crap", "acceptance"],
+};
+
+/** The templates the app ships, which nobody can edit or delete. */
+export const SHIPPED_TEMPLATES: ReadonlyArray<ReviewTemplate> = [SYSTEM_TEMPLATE, STRICT_TEMPLATE];
+
+/** A custom template of the saved name, then a shipped one, or the system template when the board has no pick or the pick is gone. */
 export function pickTemplate(
   name: string | undefined,
   custom: ReadonlyArray<ReviewTemplate>,
 ): ReviewTemplate {
-  return custom.find((template) => template.name === name) ?? SYSTEM_TEMPLATE;
+  return (
+    [...custom, ...SHIPPED_TEMPLATES].find((template) => template.name === name) ?? SYSTEM_TEMPLATE
+  );
 }
 
 /** The names a new template, or the edited one named `editing`, may not take. */
 export const takenNames = (custom: ReadonlyArray<ReviewTemplate>, editing: string | null) =>
-  [SYSTEM_TEMPLATE, ...custom].map((template) => template.name).filter((name) => name !== editing);
+  [...SHIPPED_TEMPLATES, ...custom]
+    .map((template) => template.name)
+    .filter((name) => name !== editing);
 
 /** The custom list with `next` in place of the template named `editing`, or last when it is new. */
 export const withTemplate = (
@@ -135,5 +149,10 @@ export function templateFacts(template: ReviewTemplate): string {
           (lane) =>
             `    - ${skillName(template, lane.skill)}${lane.mode === undefined ? "" : ` in ${lane.mode}`}: ${lane.runsWhen}.`,
         )),
+    ...(templateChecks(template).length === 0
+      ? []
+      : [
+          `  - Quality checks, which \`bin/quality.mjs\` measures on changed code as "Quality checks" says: ${templateChecks(template).join(", ")}.`,
+        ]),
   ].join("\n");
 }

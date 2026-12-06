@@ -6,6 +6,7 @@ import {
   projectSkillsOf,
   ReviewTemplate,
   skillRows,
+  STRICT_TEMPLATE,
   SYSTEM_TEMPLATE,
   takenNames,
   templateFacts,
@@ -51,6 +52,19 @@ describe("review templates", () => {
     });
   });
 
+  it("Given the Strict template and a saved template with a check a newer app added, when their facts render, then each names only the checks this app runs", () => {
+    expect(templateFacts(STRICT_TEMPLATE).split("\n").at(-1)).toBe(
+      '  - Quality checks, which `bin/quality.mjs` measures on changed code as "Quality checks" says: coverage, crap, acceptance.',
+    );
+    const newer = decodeTemplate({
+      name: "Newer",
+      authorChecks: [],
+      lanes: [],
+      checks: ["crap", "speed"],
+    });
+    expect(templateFacts(newer).split("\n").at(-1)).toContain("says: crap.");
+  });
+
   it("Given machine skills and two projects' skills, when the editor rows merge, then each name shows once, a project skill lists its projects, and a machine skill of the same name wins", () => {
     expect(
       skillRows(
@@ -90,15 +104,16 @@ describe("review templates", () => {
     expect(pickTemplate("Security only", custom)).toBe(custom[0]);
     expect(pickTemplate(undefined, custom)).toBe(SYSTEM_TEMPLATE);
     expect(pickTemplate("Deleted", custom)).toBe(SYSTEM_TEMPLATE);
+    expect(pickTemplate("Strict", custom)).toBe(STRICT_TEMPLATE);
   });
 
   it("Given an edited template, when names are checked, then its own name is free and the system's and other templates' names are taken", () => {
     const custom = [
       { name: "Lean", authorChecks: ["simplify"], lanes: [] },
-      { name: "Strict", authorChecks: ["simplify"], lanes: [] },
+      { name: "Tight", authorChecks: ["simplify"], lanes: [] },
     ];
-    expect(takenNames(custom, "Lean")).toEqual(["Review loop", "Strict"]);
-    expect(takenNames(custom, null)).toEqual(["Review loop", "Lean", "Strict"]);
+    expect(takenNames(custom, "Lean")).toEqual(["Review loop", "Strict", "Tight"]);
+    expect(takenNames(custom, null)).toEqual(["Review loop", "Strict", "Lean", "Tight"]);
   });
 
   it("Given an edit, when it is saved, then it replaces the template in place, and a new one goes last", () => {

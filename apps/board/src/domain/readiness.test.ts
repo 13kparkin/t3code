@@ -342,6 +342,8 @@ describe("smoke evidence", () => {
     "NOT RUN: item three",
     "PARTIAL 4 item four, without a colon",
     "NOT RUN 5 item five",
+    "SAVED AC1: acceptance/T-1-ac1.test.ts",
+    "NOT SAVED AC2: a visual check",
   ].join("\n");
 
   const unreadable: Smoke = { kind: "unreadable", reason: "smoke.txt is not text" };
@@ -395,7 +397,7 @@ describe("smoke evidence", () => {
     expect(quality?.missing).toBe("CRAP 10.5 over 10 in route (a.ts:4)");
   });
 
-  it("Given a smoke file with PARTIAL, PROXY and NOT RUN items, when readiness is computed, then the smoke condition lists them", () => {
+  it("Given a smoke file with PARTIAL, PROXY, NOT RUN and NOT SAVED items, when readiness is computed, then the smoke condition lists them", () => {
     const ticket = ticketOf({ key: "T-1", pr: 12, verdicts: clean });
     const conditions = evaluateReadiness({
       ticket,
@@ -414,6 +416,7 @@ describe("smoke evidence", () => {
       "NOT RUN: item three",
       "PARTIAL 4 item four, without a colon",
       "NOT RUN 5 item five",
+      "NOT SAVED AC2: a visual check",
     ]);
   });
 });
