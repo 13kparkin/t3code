@@ -354,7 +354,7 @@ NodeTest.test(
 );
 
 NodeTest.test(
-  "Given a killed mutation step left its mutant and marker, When the next run starts, Then it restores the file and runs; given edits with no marker, Then it refuses without telling anyone to commit",
+  "Given a killed mutation step left its mutant, staged, and its marker, When the next run starts, Then it restores the file from HEAD and runs; given edits with no marker, Then it refuses without telling anyone to commit",
   (t) => {
     const killed = runOnBranch(t, "true", "crap", false, (repo, git) => {
       NodeFS.writeFileSync(
@@ -362,6 +362,8 @@ NodeTest.test(
         `${git("rev-parse", "HEAD")}\nsrc/a.ts\n`,
       );
       NodeFS.writeFileSync(NodePath.join(repo, "src", "a.ts"), "instrumented by a killed run\n");
+      // A builder's `git add -A` after the kill stages the mutant.
+      git("add", "-A");
     });
     if (killed.holder !== null) return t.skip(`an emulator holds heavy runs: ${killed.holder}`);
     NodeAssert.equal(killed.git("status", "--porcelain"), "");
@@ -376,10 +378,25 @@ NodeTest.test(
 );
 
 NodeTest.test(
-  "Given another live run holds the heavy-job lock, When the runner starts, Then it writes deferred and exits 75",
+  "Given another live run holds the heavy-job lock and has a mutant planted, When the runner starts, Then it writes deferred, exits 75, and leaves that run's marker and mutant alone",
   (t) => {
-    const { git, result, text } = runOnBranch(t, "true", "crap", true);
+    const { git, result, text, temp } = runOnBranch(t, "true", "crap", true, (repo, git) => {
+      NodeFS.writeFileSync(
+        NodePath.join(repo, git("rev-parse", "--git-path", "quality-mutant")),
+        `${git("rev-parse", "HEAD")}\nsrc/a.ts\n`,
+      );
+      NodeFS.writeFileSync(NodePath.join(repo, "src", "a.ts"), "the live run's mutant\n");
+    });
     NodeAssert.equal(result.status, DEFERRED_EXIT);
     NodeAssert.ok(text.startsWith(`${git("rev-parse", "HEAD")}\ndeferred: `), text);
+    const repo = NodePath.join(temp, "repo");
+    NodeAssert.equal(
+      NodeFS.existsSync(NodePath.join(repo, git("rev-parse", "--git-path", "quality-mutant"))),
+      true,
+    );
+    NodeAssert.equal(
+      NodeFS.readFileSync(NodePath.join(repo, "src", "a.ts"), "utf8"),
+      "the live run's mutant\n",
+    );
   },
 );

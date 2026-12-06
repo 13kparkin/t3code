@@ -384,37 +384,43 @@ export function restorePlanted() {
       .split("\n")
       .join("; ");
     return {
-      problem: `HEAD moved from ${sha.slice(0, 7)} while ${paths.join(", ")} held a planted change; check ${commits || head.slice(0, 7)} for it`,
+      problem: `HEAD moved from ${sha.slice(0, 7)} while ${paths.join(", ")} held a planted change; check ${commits || head.slice(0, 7)} for it. Once no commit holds it, restore those files and delete ${marker} to clear this`,
       restored: [],
     };
   }
   const root = git(["rev-parse", "--show-toplevel"]);
-  spawn("git", ["checkout", "--", ...paths], { cwd: root });
+  // From HEAD, not the index, so a mutant staged after a kill is put back too.
+  spawn("git", ["checkout", "HEAD", "--", ...paths], { cwd: root });
   // Stryker's in-place restore drops +x, and a mode-only change loses no content.
-  const modes = spawn("git", ["diff", "--numstat"], { cwd: root })
+  const modes = spawn("git", ["diff", "HEAD", "--numstat"], { cwd: root })
     .stdout.split("\n")
     .filter((line) => line.startsWith("0\t0\t"))
     .map((line) => line.slice(4));
-  if (modes.length > 0) spawn("git", ["checkout", "--", ...modes], { cwd: root });
+  if (modes.length > 0) spawn("git", ["checkout", "HEAD", "--", ...modes], { cwd: root });
   NodeFS.rmSync(marker);
   return { problem: null, restored: [...paths, ...modes] };
 }
 
-/** Restores what a killed run planted, refuses a dirty tree, then waits out an emulator or another heavy run through `defer`. Returns the lock's release. */
+/** Waits out an emulator or another heavy run through `defer`, then, holding the lock, restores what a killed run planted and refuses a dirty tree. Returns the lock's release. */
 export function startHeavyRun(defer, refuse) {
-  const { problem, restored } = restorePlanted();
-  if (problem !== null) refuse(problem);
-  if (restored.length > 0)
-    console.log(`restored ${restored.join(", ")}, which a killed run left changed`);
-  if (git(["status", "--porcelain"]) !== "") {
-    usage(
-      "The worktree has uncommitted changes of your own. Commit or stash them, since the run is recorded against HEAD.",
-    );
-  }
   const emulator = emulatorUp();
   if (emulator !== null) defer(`an emulator is up: ${emulator}`);
   const release = takeLock(NodePath.join(NodeOS.homedir(), ".agent-board", "heavy.lock"));
   if (release === null) defer("another heavy run holds ~/.agent-board/heavy.lock");
+  // Only after the lock, so a live run's marker is never taken for a killed one.
+  const { problem, restored } = restorePlanted();
+  if (problem !== null) {
+    release();
+    refuse(problem);
+  }
+  if (restored.length > 0)
+    console.log(`restored ${restored.join(", ")}, which a killed run left changed`);
+  if (git(["status", "--porcelain"]) !== "") {
+    release();
+    usage(
+      "The worktree has uncommitted changes of your own. Commit or stash them, since the run is recorded against HEAD.",
+    );
+  }
   return release;
 }
 
