@@ -8,14 +8,38 @@ const Lane = Schema.Struct({
   mode: Schema.optionalKey(Text),
 });
 
+/** The measured checks a template can turn on, in the order the editor and the card list them. */
+export const QUALITY_CHECKS = ["coverage", "crap", "mutation", "acceptance"] as const;
+export type QualityCheck = (typeof QUALITY_CHECKS)[number];
+export const QUALITY_CHECK_LABELS = {
+  coverage: "Coverage and complexity on changed functions",
+  crap: "CRAP on changed functions, over 10 fails",
+  mutation: "Mutation testing on changed functions",
+  acceptance: "Saved acceptance tests, re-run on every ticket",
+} satisfies Record<QualityCheck, string>;
+
 export const ReviewTemplate = Schema.Struct({
   name: Text,
   authorChecks: Schema.Array(Text),
   lanes: Schema.Array(Lane),
   /** The names in `authorChecks` and `lanes` that each board finds in its own project's folder. */
   projectSkills: Schema.optionalKey(Schema.Array(Text)),
+  // Plain strings, because one name an older app does not know would fail the decode and reset all local state.
+  checks: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type ReviewTemplate = typeof ReviewTemplate.Type;
+
+export const BLIND_LANE = "blind-mutation";
+export type QualityGate = QualityCheck | "blind";
+
+/** The template's checks this app knows, in `QUALITY_CHECKS` order. */
+export const templateChecks = (template: ReviewTemplate): ReadonlyArray<QualityCheck> =>
+  QUALITY_CHECKS.filter((check) => template.checks?.includes(check) === true);
+
+export const qualityGates = (template: ReviewTemplate): ReadonlyArray<QualityGate> => [
+  ...templateChecks(template),
+  ...(template.lanes.some((lane) => lane.skill === BLIND_LANE) ? (["blind"] as const) : []),
+];
 
 export const EVERY_TICKET = "on every ticket";
 
@@ -40,17 +64,33 @@ export const SYSTEM_TEMPLATE: ReviewTemplate = {
   ],
 };
 
-/** A custom template of the saved name, or the system template when the board has no pick or the pick is gone. */
+export const STRICT_TEMPLATE: ReviewTemplate = {
+  ...SYSTEM_TEMPLATE,
+  name: "Strict",
+  lanes: [
+    ...SYSTEM_TEMPLATE.lanes,
+    { skill: BLIND_LANE, runsWhen: 'when the diff changes source code, as "Quality checks" says' },
+  ],
+  checks: [...QUALITY_CHECKS],
+};
+
+/** The templates the app ships, which nobody can edit or delete. */
+export const SHIPPED_TEMPLATES: ReadonlyArray<ReviewTemplate> = [SYSTEM_TEMPLATE, STRICT_TEMPLATE];
+
 export function pickTemplate(
   name: string | undefined,
   custom: ReadonlyArray<ReviewTemplate>,
 ): ReviewTemplate {
-  return custom.find((template) => template.name === name) ?? SYSTEM_TEMPLATE;
+  return (
+    [...custom, ...SHIPPED_TEMPLATES].find((template) => template.name === name) ?? SYSTEM_TEMPLATE
+  );
 }
 
 /** The names a new template, or the edited one named `editing`, may not take. */
 export const takenNames = (custom: ReadonlyArray<ReviewTemplate>, editing: string | null) =>
-  [SYSTEM_TEMPLATE, ...custom].map((template) => template.name).filter((name) => name !== editing);
+  [...SHIPPED_TEMPLATES, ...custom]
+    .map((template) => template.name)
+    .filter((name) => name !== editing);
 
 /** The custom list with `next` in place of the template named `editing`, or last when it is new. */
 export const withTemplate = (
@@ -119,5 +159,15 @@ export function templateFacts(template: ReviewTemplate): string {
           (lane) =>
             `    - ${skillName(template, lane.skill)}${lane.mode === undefined ? "" : ` in ${lane.mode}`}: ${lane.runsWhen}.`,
         )),
+    ...(qualityGates(template).length === 0
+      ? []
+      : [
+          `  - Quality checks, which \`bin/quality.mjs\` measures on changed code as "Quality checks" says: ${templateChecks(template).join(", ") || "none"}.`,
+        ]),
+    ...(qualityGates(template).includes("blind")
+      ? [
+          `  - The \`${BLIND_LANE}\` lane runs with the \`blind-mutator\` role as "Quality checks" says, never as a \`reviewer\` skill.`,
+        ]
+      : []),
   ].join("\n");
 }

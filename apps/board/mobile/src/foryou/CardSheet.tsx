@@ -75,6 +75,7 @@ export function CardSheet({
         {item.kind === "merge_approval" &&
           MERGE_CONDITIONS.map(({ key, label }) => {
             const condition = item.conditions[key];
+            if (condition === undefined) return null;
             return (
               <AppText key={key} style={condition.met ? undefined : styles.error}>
                 {condition.met ? "✓" : "✗"} {label}

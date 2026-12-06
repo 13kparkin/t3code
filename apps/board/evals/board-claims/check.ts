@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 import * as Result from "effect/Result";
 
 import { mergeForYou } from "../../src/domain/forYou";
+import { BLIND_FILE, parseBlind, parseQuality, QUALITY_FILE } from "../../src/domain/quality";
 import {
   CI_LOCAL_FILE,
   evaluateReadiness,
@@ -19,6 +20,7 @@ import {
   type Ticket,
   type TicketStage,
 } from "../../src/domain/ticket";
+import { QUALITY_CHECKS } from "../../src/domain/reviewTemplate";
 import { ROLE_SPECS } from "../../src/orchestrator/roleSpecs";
 
 const REVIEW_ROLES: ReadonlySet<string> = new Set(
@@ -77,6 +79,9 @@ export function checkClaims(boardDir: string): string[] {
       : [];
     const ciLocal = readText(NodePath.join(folder, CI_LOCAL_FILE));
     const smoke = readText(NodePath.join(folder, SMOKE_FILE));
+    const qualityText = readText(NodePath.join(folder, QUALITY_FILE));
+    const quality = qualityText === null ? null : parseQuality(qualityText);
+    const blindText = readText(NodePath.join(folder, BLIND_FILE));
     const gate = evaluateReadiness({
       ticket,
       tickets,
@@ -93,12 +98,24 @@ export function checkClaims(boardDir: string): string[] {
       },
       ciLocal: ciLocal === null ? null : parseCiLocal(ciLocal),
       smoke: smoke === null ? null : parseSmoke(smoke),
+      // A frozen folder has no template, so a card that claims quality is judged on the checks its files ran.
+      checks:
+        card.conditions.quality_passes === undefined
+          ? []
+          : [
+              ...(quality?.kind === "run"
+                ? QUALITY_CHECKS.filter((check) => quality.checks.includes(check))
+                : QUALITY_CHECKS),
+              ...(blindText === null ? [] : (["blind"] as const)),
+            ],
+      quality,
+      blind: blindText === null ? null : parseBlind(blindText),
       mergeOrderNote: card.conditions.parent_ready.note ?? null,
       reviewRoles: REVIEW_ROLES,
       now: 0,
     });
     return gate
-      .filter(({ key, missing }) => card.conditions[key].met && missing !== null)
+      .filter(({ key, missing }) => card.conditions[key]?.met === true && missing !== null)
       .map(({ key, missing }) => `${ticket.key} ${key} claimed met: ${missing}`);
   };
 

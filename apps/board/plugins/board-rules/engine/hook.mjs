@@ -16,7 +16,17 @@ const NEXT = "next";
 const VITE_PLUS_ENV =
   'if [ -f "$HOME/.config/vite-plus/env" ]; then . "$HOME/.config/vite-plus/env"; fi';
 
-const ROLE_LINE = /^Read \S*\/roles\/([\w-]+)\.md and act as that role\./m;
+const ROLE_LINE = /^Read (\S*\/roles\/([\w-]+)\.md) and act as that role\./m;
+const BLIND_ROLE = "blind-mutator";
+const BLIND_LINE = /^Blind folder: (\/\S+)$/m;
+const PATH_KEYS = {
+  Read: "file_path",
+  Write: "file_path",
+  Edit: "file_path",
+  MultiEdit: "file_path",
+  Glob: "path",
+  Grep: "path",
+};
 // Mirrors the readOnly roles in src/orchestrator/roles.ts; role files carry no read-only flag to read instead.
 const READ_ONLY_ROLES = new Set([
   "scout",
@@ -52,19 +62,61 @@ function claim(root, name) {
   }
 }
 
-function readStoredRole(root) {
+function readState(root, name) {
   try {
-    return NodeFS.readFileSync(NodePath.join(root, "role"), "utf8");
+    return NodeFS.readFileSync(NodePath.join(root, name), "utf8");
   } catch {
     return null;
   }
 }
 
+const readStoredRole = (root) => readState(root, "role");
+
 // The first prompt alone decides the role, an empty one included, so a later prompt quoting a role line changes nothing.
 function storeRole(root, prompt) {
   if (readStoredRole(root) !== null) return;
   NodeFS.mkdirSync(root, { recursive: true });
-  NodeFS.writeFileSync(NodePath.join(root, "role"), ROLE_LINE.exec(prompt ?? "")?.[1] ?? "");
+  const role = ROLE_LINE.exec(prompt ?? "");
+  NodeFS.writeFileSync(NodePath.join(root, "role"), role?.[2] ?? "");
+  if (role?.[2] !== BLIND_ROLE) return;
+  NodeFS.writeFileSync(NodePath.join(root, "role-file"), role[1]);
+  NodeFS.writeFileSync(NodePath.join(root, "blind"), BLIND_LINE.exec(prompt)?.[1] ?? "");
+}
+
+const deny = (reason) => ({
+  hookSpecificOutput: {
+    hookEventName: "PreToolUse",
+    permissionDecision: "deny",
+    permissionDecisionReason: reason,
+  },
+});
+
+const inside = (path, folder) => {
+  const relative = NodePath.relative(folder, path);
+  return relative === "" || (!relative.startsWith("..") && !NodePath.isAbsolute(relative));
+};
+
+function blindDecision(input, root) {
+  const folder = readState(root, "blind") ?? "";
+  const key = PATH_KEYS[input.tool_name];
+  const value = key === undefined ? undefined : input.tool_input?.[key];
+  const target = value == null ? null : NodePath.resolve(input.cwd ?? "/", String(value));
+  if (input.tool_name === "Read" && target === readState(root, "role-file")) return null;
+  const globs = [input.tool_input?.pattern, input.tool_input?.glob]
+    .filter((glob) => glob != null)
+    .map(String);
+  const escapes = globs.some((glob) => NodePath.isAbsolute(glob) || glob.split("/").includes(".."));
+  // Writes stay in mutants/, so src/ remains the true copy the run diffs each mutant against.
+  const writes = ["Write", "Edit", "MultiEdit"].includes(input.tool_name);
+  const allowed = writes ? NodePath.join(folder, "mutants") : folder;
+  if (folder !== "" && target !== null && inside(target, allowed) && !escapes) {
+    NodeFS.mkdirSync(folder, { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(folder, ".guarded"), "");
+    return null;
+  }
+  return deny(
+    `The blind-mutator role may use only Read, Write, Edit, Glob and Grep on paths inside ${folder || "its Blind folder, which its task did not name"}. It never runs shell commands or opens tests.`,
+  );
 }
 
 function enqueue(root, key, rule, source) {
@@ -125,15 +177,7 @@ function preToolUse(input, root, rules) {
   for (const rule of reminds) {
     enqueue(root, blocked ? NEXT : input.tool_use_id, rule, "tool");
   }
-  if (blocked) {
-    return {
-      hookSpecificOutput: {
-        hookEventName: "PreToolUse",
-        permissionDecision: "deny",
-        permissionDecisionReason: interrupts.map(interruptText).join("\n\n"),
-      },
-    };
-  }
+  if (blocked) return deny(interrupts.map(interruptText).join("\n\n"));
   if (asks.length === 0) return null;
   return {
     hookSpecificOutput: {
@@ -191,7 +235,12 @@ export function handle(input, env) {
 
   const root = stateRoot(input, env);
   if (input.hook_event_name === "UserPromptSubmit") storeRole(root, input.prompt);
-  if (READ_ONLY_ROLES.has(readStoredRole(root))) return null;
+  const role = readStoredRole(root);
+  if (role === BLIND_ROLE && input.hook_event_name === "PreToolUse") {
+    const decision = blindDecision(input, root);
+    if (decision !== null) return decision;
+  }
+  if (READ_ONLY_ROLES.has(role)) return null;
 
   const rules = loadRules(rulesDir);
   switch (input.hook_event_name) {

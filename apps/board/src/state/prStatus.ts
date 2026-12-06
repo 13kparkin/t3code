@@ -20,6 +20,8 @@ import {
   SMOKE_FILE,
   type Smoke,
 } from "../domain/readiness";
+import { BLIND_FILE, type Blind, type Quality, QUALITY_FILE } from "../domain/quality";
+import type { QualityGate } from "../domain/reviewTemplate";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { noteText } from "../domain/ticket";
 import type { Overlay } from "../domain/ticketOverlay";
@@ -34,6 +36,8 @@ import {
   ciLocalAtom,
   ciLocalKey,
   type LoadedArtifact,
+  blindAtom,
+  qualityAtom,
   smokeAtom,
 } from "./artifacts";
 import { threadFamilies } from "./family";
@@ -157,6 +161,10 @@ const NO_CI_LOCAL = Atom.make<CiLocal | null | undefined>(null).pipe(
   Atom.withLabel("board-ci-local:none"),
 );
 const NO_SMOKE = Atom.make<Smoke | null | undefined>(null).pipe(Atom.withLabel("board-smoke:none"));
+const NO_QUALITY = Atom.make<Quality | null | undefined>(null).pipe(
+  Atom.withLabel("board-quality:none"),
+);
+const NO_BLIND = Atom.make<Blind | null | undefined>(null).pipe(Atom.withLabel("board-blind:none"));
 
 export interface PrContextValue {
   readonly project: EnvironmentProject;
@@ -173,6 +181,8 @@ export interface PrContextValue {
   /** The `additions.json` items the user has not hidden, then the files the user pinned to the canvas. */
   readonly additions: ReadonlyArray<Addition>;
   readonly overlay: Overlay;
+  /** The quality checks and blind lane the board's review template turns on. */
+  readonly checks: ReadonlyArray<QualityGate>;
 }
 
 const PrContext = createContext<PrContextValue | null>(null);
@@ -227,18 +237,29 @@ export function useCiLocal(
   );
 }
 
-export function useTicketSmoke(view: TicketView | null): Smoke | null | undefined {
+function useEvidenceKey(view: TicketView | null, name: string): string | null {
   const { groups, files } = useArtifacts();
-  const smokeFile =
+  const file =
     view === null
       ? undefined
-      : groups.byTicket.get(view.ticket.key)?.find((artifact) => artifact.name === SMOKE_FILE);
-  const smokeAt = smokeFile === undefined ? null : locate(files.roots, smokeFile.absolutePath);
-  return useAtomValue(
-    smokeAt === null
-      ? NO_SMOKE
-      : smokeAtom(artifactContentsKey(files.environmentId, smokeAt.root.cwd, smokeAt.path)),
-  );
+      : groups.byTicket.get(view.ticket.key)?.find((artifact) => artifact.name === name);
+  const at = file === undefined ? null : locate(files.roots, file.absolutePath);
+  return at === null ? null : artifactContentsKey(files.environmentId, at.root.cwd, at.path);
+}
+
+export function useTicketSmoke(view: TicketView | null): Smoke | null | undefined {
+  const key = useEvidenceKey(view, SMOKE_FILE);
+  return useAtomValue(key === null ? NO_SMOKE : smokeAtom(key));
+}
+
+function useTicketQuality(view: TicketView | null, wanted: boolean): Quality | null | undefined {
+  const key = useEvidenceKey(view, QUALITY_FILE);
+  return useAtomValue(key === null || !wanted ? NO_QUALITY : qualityAtom(key));
+}
+
+function useTicketBlind(view: TicketView | null, wanted: boolean): Blind | null | undefined {
+  const key = useEvidenceKey(view, BLIND_FILE);
+  return useAtomValue(key === null || !wanted ? NO_BLIND : blindAtom(key));
 }
 
 const NO_NOTE = Atom.make<LoadedArtifact>({ status: "loading" }).pipe(
@@ -269,11 +290,11 @@ export const useTicketNotes = (view: TicketView) => ({
 });
 
 /**
- * The six merge-ready conditions for a ticket, computed from the board's files and the host's
+ * The merge-ready conditions for a ticket, computed from the board's files and the host's
  * checks. A null view has none.
  */
 export function useTicketReadiness(view: TicketView | null): ReadonlyArray<ConditionState> | null {
-  const { tickets, mergeOrderNotes } = usePrContext();
+  const { tickets, mergeOrderNotes, checks } = usePrContext();
   const { groups, loaded } = useArtifacts();
   const { live, now } = useTicketPr(view);
   const evidence = view === null ? undefined : groups.byTicket.get(view.ticket.key);
@@ -284,6 +305,11 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
       : undefined;
   const ciLocal = useCiLocal(ciFile, live?.headSha ?? view?.ticket.headSha ?? null);
   const smoke = useTicketSmoke(view);
+  const quality = useTicketQuality(
+    view,
+    checks.some((check) => check !== "blind"),
+  );
+  const blind = useTicketBlind(view, checks.includes("blind"));
   return useMemo(
     () =>
       view === null
@@ -295,10 +321,26 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
             live,
             ciLocal,
             smoke,
+            checks,
+            quality,
+            blind,
             mergeOrderNote: mergeOrderNotes.get(view.ticket.key) ?? null,
             reviewRoles: REVIEW_ROLES,
             now,
           }),
-    [view, tickets, evidence, loaded, live, ciLocal, smoke, mergeOrderNotes, now],
+    [
+      view,
+      tickets,
+      evidence,
+      loaded,
+      live,
+      ciLocal,
+      smoke,
+      checks,
+      quality,
+      blind,
+      mergeOrderNotes,
+      now,
+    ],
   );
 }

@@ -1,14 +1,17 @@
+import { useAtomValue } from "@effect/atom-react";
 import { getProviderSkillsForSlashMenu } from "@t3tools/client-runtime/providerSkills";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import * as Option from "effect/Option";
+import { useMemo } from "react";
 
 import { isArchivedBoard } from "../domain/board";
 import {
   pickTemplate,
   type ReviewTemplate,
   skillRows,
+  qualityGates,
   templateFacts,
   withTemplate,
 } from "../domain/reviewTemplate";
@@ -30,6 +33,11 @@ import { engineProvidersAtom, serverEnvironment } from "./server";
 const reviewTemplates = localStateField("reviewTemplates");
 /** The templates the user built on the Reviews page. The saved list replaces the empty one on launch. */
 export const reviewTemplatesAtom = reviewTemplates.atom;
+
+export function useQualityGates(name: string | undefined) {
+  const custom = useAtomValue(reviewTemplatesAtom);
+  return useMemo(() => qualityGates(pickTemplate(name, custom)), [name, custom]);
+}
 
 const ticketSkill = localStateField("ticketSkill");
 /** The skill every board writes new ticket details with, picked on the Reviews page; null for the default. */

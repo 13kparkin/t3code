@@ -1,6 +1,6 @@
 {
   "name": "board-rules",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Applies the omp rules in ~/.omp/agent/rules and the vp environment to Claude Code sessions",
   "author": {
     "name": "13kparkin"

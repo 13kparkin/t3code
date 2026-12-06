@@ -39,7 +39,7 @@ Data: <seeded, real, or scratch, and from where>
 Provider: <the real provider and model>
 ```
 
-Then write one line per acceptance item, each starting with `PASS:`, `PARTIAL:`, `PROXY:`, `FAIL:`, or `NOT RUN:`, followed by the item and what you saw. Paste tool output only. Never type a snapshot or an exit code by hand. Paste every exit line, failures included. A test run that finds zero tests is no evidence. A UI check includes at least one PNG. If any item is NOT RUN, do not report an overall PASS.
+Then write one line per acceptance item, each starting with `PASS:`, `PARTIAL:`, `PROXY:`, `FAIL:`, or `NOT RUN:`, followed by the item and what you saw. When your task says to save acceptance tests, also write each check you can automate as a test in your evidence folder's `acceptance/`, named `<ticket key>-ac<n>` in the project's own test form, run it once, and add one `SAVED ACn: <path>` or `NOT SAVED ACn: <reason>` line per criterion. A check only a person can judge by eye is a valid NOT SAVED. Paste tool output only. Never type a snapshot or an exit code by hand. Paste every exit line, failures included. A test run that finds zero tests is no evidence. A UI check includes at least one PNG. If any item is NOT RUN, do not report an overall PASS.
 </acceptance>
 
 <cleanup>

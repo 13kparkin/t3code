@@ -15,6 +15,7 @@ import {
   type Smoke,
   smokeState,
 } from "./readiness";
+import { parseBlind, parseQuality } from "./quality";
 import type { Ticket } from "./ticket";
 
 const REVIEW_ROLES: ReadonlySet<string> = new Set(["reviewer", "security-reviewer"]);
@@ -341,6 +342,8 @@ describe("smoke evidence", () => {
     "NOT RUN: item three",
     "PARTIAL 4 item four, without a colon",
     "NOT RUN 5 item five",
+    "SAVED AC1: acceptance/T-1-ac1.test.ts",
+    "NOT SAVED AC2: a visual check",
   ].join("\n");
 
   const unreadable: Smoke = { kind: "unreadable", reason: "smoke.txt is not text" };
@@ -369,7 +372,39 @@ describe("smoke evidence", () => {
     expect(smokeState(smoke)).toBe(missing);
   });
 
-  it("Given a smoke file with PARTIAL, PROXY and NOT RUN items, when readiness is computed, then the smoke condition lists them", () => {
+  it("Given a board with no quality checks, then a ticket's conditions leave quality out; given CRAP checks and a changed function over 10, then quality is missing with its function", () => {
+    const ticket = ticketOf({ key: "T-1", pr: 12, headSha: "abc1234", verdicts: clean });
+    const keys = (fields: Partial<ReadinessInput>) =>
+      evaluateReadiness({
+        ticket,
+        tickets: [ticket],
+        evidence,
+        live: green,
+        ciLocal: null,
+        smoke: smoked,
+        mergeOrderNote: null,
+        reviewRoles: REVIEW_ROLES,
+        now: NOW,
+        ...fields,
+      });
+    expect(keys({}).map((condition) => condition.key)).not.toContain("quality_passes");
+    const quality = keys({
+      checks: ["crap"],
+      quality: parseQuality(
+        "abc1234\nChecks: crap\nfn src/a.ts:4-40 route cc=6 cov=0.5\ncomplexity-exit=0",
+      ),
+    }).find((condition) => condition.key === "quality_passes");
+    expect(quality?.missing).toBe("CRAP 10.5 over 10 in route (a.ts:4)");
+    const blindOnly = keys({
+      checks: ["blind"],
+      blind: parseBlind("abc1234\nNOT RUN: board-rules is not installed and enabled for Claude"),
+    }).find((condition) => condition.key === "quality_passes");
+    expect(blindOnly?.missing).toBe(
+      "Blind lane NOT RUN: board-rules is not installed and enabled for Claude",
+    );
+  });
+
+  it("Given a smoke file with PARTIAL, PROXY, NOT RUN and NOT SAVED items, when readiness is computed, then the smoke condition lists them", () => {
     const ticket = ticketOf({ key: "T-1", pr: 12, verdicts: clean });
     const conditions = evaluateReadiness({
       ticket,
@@ -388,6 +423,7 @@ describe("smoke evidence", () => {
       "NOT RUN: item three",
       "PARTIAL 4 item four, without a colon",
       "NOT RUN 5 item five",
+      "NOT SAVED AC2: a visual check",
     ]);
   });
 });

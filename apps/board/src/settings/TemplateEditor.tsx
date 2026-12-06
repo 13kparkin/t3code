@@ -1,11 +1,19 @@
 import { useAtomValue } from "@effect/atom-react";
 import { type FormEvent, useState } from "react";
 
-import { EVERY_TICKET, projectSkillsOf, type ReviewTemplate } from "../domain/reviewTemplate";
+import {
+  BLIND_LANE,
+  EVERY_TICKET,
+  projectSkillsOf,
+  QUALITY_CHECK_LABELS,
+  QUALITY_CHECKS,
+  type ReviewTemplate,
+} from "../domain/reviewTemplate";
 import { templateSkillsAtom } from "../state/reviews";
 import { buttonClass } from "./controls/buttonClass";
 import { fieldClass } from "./controls/fieldClass";
 import { Select } from "./controls/Select";
+import { Switch } from "./controls/Switch";
 
 type Mark = "none" | "check" | "lane";
 
@@ -21,7 +29,6 @@ const marksOf = (template: ReviewTemplate) =>
     ...template.authorChecks.map((skill): [string, Mark] => [skill, "check"]),
   ]);
 
-/** A name and the skills of the machine and of each project, each marked as an author check or a reviewer lane. A copied or edited template starts with its own marks. */
 export function TemplateEditor({
   start,
   inPlace,
@@ -41,12 +48,15 @@ export function TemplateEditor({
   );
   const [query, setQuery] = useState("");
   const [marks, setMarks] = useState(start === null ? new Map<string, Mark>() : marksOf(start));
+  // A check name this app does not know is kept, so an older app never drops a newer one's pick.
+  const [checks, setChecks] = useState<ReadonlyArray<string>>(start?.checks ?? []);
   const [error, setError] = useState<string | null>(null);
   const skills = useAtomValue(templateSkillsAtom);
   const projectsOf = new Map(skills.map((skill) => [skill.name, skill.projects.join(", ")]));
-  const rows = [...new Set([...skills.map((skill) => skill.name), ...marks.keys()])].filter(
-    (skill) => skill.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  // The app ships the blind lane as a role, so no skill folder lists it.
+  const rows = [
+    ...new Set([...skills.map((skill) => skill.name), BLIND_LANE, ...marks.keys()]),
+  ].filter((skill) => skill.toLowerCase().includes(query.trim().toLowerCase()));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -55,8 +65,9 @@ export function TemplateEditor({
       [...marks].filter(([, used]) => used === mark).map(([skill]) => skill);
     if (trimmed === "") setError("Name the template.");
     else if (taken.includes(trimmed)) setError(`A template named ${trimmed} already exists.`);
-    else if (picked("check").length + picked("lane").length === 0) setError("Pick a skill.");
-    else {
+    else if (picked("check").length + picked("lane").length + checks.length === 0) {
+      setError("Pick a skill or a check.");
+    } else {
       const projectSkills = projectSkillsOf([...picked("check"), ...picked("lane")], skills, start);
       onSave({
         name: trimmed,
@@ -66,6 +77,7 @@ export function TemplateEditor({
             start?.lanes.find((lane) => lane.skill === skill) ?? { skill, runsWhen: EVERY_TICKET },
         ),
         ...(projectSkills.length > 0 ? { projectSkills } : {}),
+        ...(checks.length > 0 ? { checks } : {}),
       });
     }
   };
@@ -101,6 +113,20 @@ export function TemplateEditor({
               value={marks.get(skill) ?? "none"}
               options={MARKS}
               onChange={(mark) => setMarks(new Map(marks).set(skill, mark))}
+            />
+          </li>
+        ))}
+      </ul>
+      <ul aria-label="Quality checks" className="flex flex-col gap-1">
+        {QUALITY_CHECKS.map((check) => (
+          <li key={check} className="flex items-center justify-between gap-4">
+            <span className="text-[12px]">{QUALITY_CHECK_LABELS[check]}</span>
+            <Switch
+              label={QUALITY_CHECK_LABELS[check]}
+              checked={checks.includes(check)}
+              onChange={(on) =>
+                setChecks(on ? [...checks, check] : checks.filter((entry) => entry !== check))
+              }
             />
           </li>
         ))}

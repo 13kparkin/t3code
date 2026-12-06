@@ -91,6 +91,36 @@ NodeTest.describe("install-board-rules", () => {
   );
 
   NodeTest.test(
+    "Given an enabled copy older than this checkout, when the installer runs, then it updates the copy",
+    (t) => {
+      const { env, state } = makeFakeClaude(t, {
+        marketplaces: [{ name: "agent-board", path: PLUGINS_DIR }],
+        plugins: [
+          { id: "board-rules@agent-board", scope: "user", enabled: true, version: "0.1.0" },
+        ],
+      });
+      const { version } = JSON.parse(
+        NodeFS.readFileSync(
+          NodePath.join(PLUGINS_DIR, "board-rules", ".claude-plugin", "plugin.json"),
+          "utf8",
+        ),
+      );
+
+      NodeAssert.deepEqual(install(env), [
+        "marketplace agent-board: skipped, already added",
+        `plugin board-rules@agent-board: updated from 0.1.0 to ${version}`,
+        "plugin board-rules@agent-board: skipped, already installed and enabled",
+      ]);
+      NodeAssert.deepEqual(state().calls.at(-1).args, [
+        "update",
+        "board-rules@agent-board",
+        "--scope",
+        "user",
+      ]);
+    },
+  );
+
+  NodeTest.test(
     "Given the marketplace points at another checkout, when the installer runs, then it refuses",
     (t) => {
       const { env } = makeFakeClaude(t, {

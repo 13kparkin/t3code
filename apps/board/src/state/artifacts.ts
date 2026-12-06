@@ -21,9 +21,10 @@ import {
   localCiState,
   parseCiLocal,
   parseSmoke,
-  type Smoke,
+  SMOKE_FILE,
   smokeState,
 } from "../domain/readiness";
+import { BLIND_FILE, parseBlind, parseQuality, QUALITY_FILE } from "../domain/quality";
 import {
   type Artifact,
   type ArtifactContents,
@@ -60,8 +61,7 @@ const decodeBoardKey = Schema.decodeUnknownSync(
 const ARTIFACT_POLL_MS = 1_000;
 /** How often a ticket's `ci-local.txt` is read again, since a new run rewrites it in place. */
 const CI_LOCAL_POLL_MS = 5_000;
-/** How often a met `smoke.txt` is read again, since a re-verify rewrites it in place. */
-const SMOKE_MET_POLL_MS = 30_000;
+const SETTLED_POLL_MS = 30_000;
 
 export const NO_ARTIFACTS: ReadonlyArray<Artifact> = [];
 /** Stands in for `boardArtifactsAtom` where no listing is wanted. */
@@ -257,50 +257,72 @@ export const ciLocalKey = (
   head: string | null,
 ) => JSON.stringify([environmentId, cwd, path, head]);
 
-function smokeOf(contents: ArtifactContents): Smoke | null {
-  if (contents.kind === "missing") return null;
-  if (contents.kind === "binary") return { kind: "unreadable", reason: "smoke.txt is not text" };
-  // A cut file can lose its Surface: line or its PROXY items, so it never counts as read.
-  return contents.truncated
-    ? { kind: "unreadable", reason: "smoke.txt is past the engine's read limit" }
-    : parseSmoke(contents.contents);
-}
+type Unreadable = { readonly kind: "unreadable"; readonly reason: string };
 
 /**
- * A ticket's `smoke.txt`, keyed by `artifactContentsKey`. It reads the file again on a timer until
- * the card is closed, since a verifier writes it in place. It slows once the file names a surface. It is undefined until the first
- * read answers, and null when the file is gone.
+ * An evidence file that a re-run rewrites in place, keyed by `artifactContentsKey`. It reads the
+ * file again on a timer until the card is closed, slower once `settled` holds. It is undefined
+ * until the first read answers, and null when the file is gone.
  */
-export const smokeAtom = Atom.family((key: string) =>
-  Atom.make<Smoke | null | undefined>((get) => {
-    const [environmentId, cwd, path] = decodeContentsKey(key);
-    let stopped = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const read = async () => {
-      const next = await readArtifact(get.registry, EnvironmentId.make(environmentId), cwd, path)
-        .then(smokeOf)
-        .catch((error): Smoke => ({
-          kind: "unreadable",
-          reason: `smoke.txt could not be read: ${error instanceof Error ? error.message : String(error)}`,
-        }));
-      const before = Option.getOrUndefined(get.self<Smoke | null | undefined>());
-      if (!stopped && (before === undefined || JSON.stringify(next) !== JSON.stringify(before))) {
-        get.setSelf(next);
-      }
-      if (!stopped) {
-        timer = setTimeout(
-          () => void read(),
-          smokeState(next) === null ? SMOKE_MET_POLL_MS : CI_LOCAL_POLL_MS,
-        );
-      }
-    };
-    void read();
-    get.addFinalizer(() => {
-      stopped = true;
-      clearTimeout(timer);
-    });
-    return Option.getOrElse(get.self<Smoke | null | undefined>(), () => undefined);
-  }).pipe(Atom.withLabel(`board-smoke:${key}`)),
+const evidenceFileAtom = <T extends { readonly kind: string }>(
+  name: string,
+  parse: (text: string) => T,
+  settled: (value: T | Unreadable | null) => boolean,
+) =>
+  Atom.family((key: string) =>
+    Atom.make<T | Unreadable | null | undefined>((get) => {
+      const [environmentId, cwd, path] = decodeContentsKey(key);
+      const valueOf = (contents: ArtifactContents): T | Unreadable | null => {
+        if (contents.kind === "missing") return null;
+        if (contents.kind === "binary")
+          return { kind: "unreadable", reason: `${name} is not text` };
+        // A cut file can lose the lines the gate reads, so it never counts as read.
+        return contents.truncated
+          ? { kind: "unreadable", reason: `${name} is past the engine's read limit` }
+          : parse(contents.contents);
+      };
+      let stopped = false;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const read = async () => {
+        const next = await readArtifact(get.registry, EnvironmentId.make(environmentId), cwd, path)
+          .then(valueOf)
+          .catch((error): Unreadable => ({
+            kind: "unreadable",
+            reason: `${name} could not be read: ${error instanceof Error ? error.message : String(error)}`,
+          }));
+        const before = Option.getOrUndefined(get.self<T | Unreadable | null | undefined>());
+        if (!stopped && (before === undefined || JSON.stringify(next) !== JSON.stringify(before))) {
+          get.setSelf(next);
+        }
+        if (!stopped) {
+          timer = setTimeout(() => void read(), settled(next) ? SETTLED_POLL_MS : CI_LOCAL_POLL_MS);
+        }
+      };
+      void read();
+      get.addFinalizer(() => {
+        stopped = true;
+        clearTimeout(timer);
+      });
+      return Option.getOrElse(get.self<T | Unreadable | null | undefined>(), () => undefined);
+    }).pipe(Atom.withLabel(`board-evidence:${key}`)),
+  );
+
+export const smokeAtom = evidenceFileAtom(
+  SMOKE_FILE,
+  parseSmoke,
+  (smoke) => smokeState(smoke) === null,
+);
+
+export const qualityAtom = evidenceFileAtom(
+  QUALITY_FILE,
+  parseQuality,
+  (quality) => quality?.kind === "run",
+);
+
+export const blindAtom = evidenceFileAtom(
+  BLIND_FILE,
+  parseBlind,
+  (blind) => blind?.kind === "read",
 );
 
 const NOTE_LOADING: NoteContents = { kind: "loading" };

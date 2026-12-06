@@ -41,5 +41,6 @@ export default defineConfig({
       "scripts/**/*.test.ts",
       "evals/**/*.test.ts",
     ],
+    coverage: { provider: "v8" },
   },
 });

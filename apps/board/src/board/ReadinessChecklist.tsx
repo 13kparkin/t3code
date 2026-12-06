@@ -16,7 +16,7 @@ export function ReadinessChecklist({
   checks,
 }: {
   conditions: ReadonlyArray<ConditionState>;
-  claims?: Readonly<Record<ConditionKey, MergeCondition>>;
+  claims?: Readonly<Partial<Record<ConditionKey, MergeCondition>>>;
   checks?: { readonly runs: ReadonlyArray<CheckRun>; readonly now: number };
 }) {
   return (

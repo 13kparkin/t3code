@@ -4,8 +4,10 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   pickTemplate,
   projectSkillsOf,
+  qualityGates,
   ReviewTemplate,
   skillRows,
+  STRICT_TEMPLATE,
   SYSTEM_TEMPLATE,
   takenNames,
   templateFacts,
@@ -51,6 +53,29 @@ describe("review templates", () => {
     });
   });
 
+  it("Given Strict, a blind-lane-only template and a check a newer app added, when their facts render, then each names the checks this app runs and how the blind lane runs", () => {
+    expect(templateFacts(STRICT_TEMPLATE).split("\n").slice(-2)).toEqual([
+      '  - Quality checks, which `bin/quality.mjs` measures on changed code as "Quality checks" says: coverage, crap, mutation, acceptance.',
+      '  - The `blind-mutation` lane runs with the `blind-mutator` role as "Quality checks" says, never as a `reviewer` skill.',
+    ]);
+    const laneOnly = decodeTemplate({
+      name: "Blind only",
+      authorChecks: [],
+      lanes: [{ skill: "blind-mutation", runsWhen: "on every ticket" }],
+    });
+    expect(templateFacts(laneOnly).split("\n").slice(-2)).toEqual([
+      '  - Quality checks, which `bin/quality.mjs` measures on changed code as "Quality checks" says: none.',
+      '  - The `blind-mutation` lane runs with the `blind-mutator` role as "Quality checks" says, never as a `reviewer` skill.',
+    ]);
+    const newer = decodeTemplate({
+      name: "Newer",
+      authorChecks: [],
+      lanes: [],
+      checks: ["crap", "speed"],
+    });
+    expect(templateFacts(newer).split("\n").at(-1)).toContain("says: crap.");
+  });
+
   it("Given machine skills and two projects' skills, when the editor rows merge, then each name shows once, a project skill lists its projects, and a machine skill of the same name wins", () => {
     expect(
       skillRows(
@@ -90,15 +115,34 @@ describe("review templates", () => {
     expect(pickTemplate("Security only", custom)).toBe(custom[0]);
     expect(pickTemplate(undefined, custom)).toBe(SYSTEM_TEMPLATE);
     expect(pickTemplate("Deleted", custom)).toBe(SYSTEM_TEMPLATE);
+    expect(pickTemplate("Strict", custom)).toBe(STRICT_TEMPLATE);
+  });
+
+  it("Given each shipped template and a lane-only one, when the card's gates resolve, then Strict waits on every check and the blind lane, and Review loop on nothing", () => {
+    expect(qualityGates(STRICT_TEMPLATE)).toEqual([
+      "coverage",
+      "crap",
+      "mutation",
+      "acceptance",
+      "blind",
+    ]);
+    expect(qualityGates(SYSTEM_TEMPLATE)).toEqual([]);
+    expect(
+      qualityGates({
+        name: "Blind",
+        authorChecks: [],
+        lanes: [{ skill: "blind-mutation", runsWhen: "always" }],
+      }),
+    ).toEqual(["blind"]);
   });
 
   it("Given an edited template, when names are checked, then its own name is free and the system's and other templates' names are taken", () => {
     const custom = [
       { name: "Lean", authorChecks: ["simplify"], lanes: [] },
-      { name: "Strict", authorChecks: ["simplify"], lanes: [] },
+      { name: "Tight", authorChecks: ["simplify"], lanes: [] },
     ];
-    expect(takenNames(custom, "Lean")).toEqual(["Review loop", "Strict"]);
-    expect(takenNames(custom, null)).toEqual(["Review loop", "Lean", "Strict"]);
+    expect(takenNames(custom, "Lean")).toEqual(["Review loop", "Strict", "Tight"]);
+    expect(takenNames(custom, null)).toEqual(["Review loop", "Strict", "Lean", "Tight"]);
   });
 
   it("Given an edit, when it is saved, then it replaces the template in place, and a new one goes last", () => {
