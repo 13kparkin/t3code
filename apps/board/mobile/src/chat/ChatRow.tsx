@@ -13,7 +13,7 @@ export function ChatRow({ row, brief }: { row: TimelineRow; brief: boolean }) {
         <ChatBrief text={row.text} />
       ) : (
         <View style={styles.bubble}>
-          <AppText selectable>{row.text}</AppText>
+          <ChatMarkdown text={row.text} />
         </View>
       );
     case "assistant":

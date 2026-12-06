@@ -7,6 +7,7 @@ import {
   parseMarkdown,
   shouldRetryHistory,
   sourceOf,
+  tableColumnWidths,
   threadLive,
   userTurn,
 } from "./chat";
@@ -126,10 +127,9 @@ describe("parseMarkdown", () => {
     expect(quote && sourceOf(quote, text)).toBe(`${text.slice(18, 10_018)}…`);
   });
 
-  it("keeps a table as its written text", () => {
-    const text = "| a | b |\n| - | - |\n| 1 | 2 |";
+  it("sizes each table column from its longest cell, within a floor and a ceiling, including cells past the header", () => {
+    const text = `| a | b | c |\n| - | - | - |\n| 1 | a longer cell | ${"x".repeat(80)} |\n| 2 | 3 | 4 | a fourth |`;
     const [table] = parseMarkdown(text)?.children ?? [];
-    expect(table?.type).toBe("table");
-    expect(table && sourceOf(table, text)).toBe(text);
+    expect(table?.type === "table" && tableColumnWidths(table)).toEqual([64, 107, 220, 72]);
   });
 });
