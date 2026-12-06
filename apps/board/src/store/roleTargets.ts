@@ -61,8 +61,8 @@ export const openRoleTargets = (
 
 /**
  * Applies each open `role_target` item and records its result in `board.json`, which the app owns,
- * so a rerun changes nothing. An item stays open for a later run while the instance it targets has
- * not reported its models. `forYou` is the poll's `foryou.jsonl` text; a `held` board that already resolves every item
+ * so a rerun changes nothing. An item stays open for a later run while the instance it targets can
+ * start but has not reported its models. `forYou` is the poll's `foryou.jsonl` text; a `held` board that already resolves every item
  * skips the `board.json` read. Resolves to whether any item was resolved.
  */
 export async function applyRoleTargetRequests(
@@ -76,10 +76,18 @@ export async function applyRoleTargetRequests(
   if (context.instances.every((instance) => instance.offered.length === 0)) return false;
   if (held !== null && openRoleTargets(forYou, held.roleRequests).length === 0) return false;
   const board = await readBoard(files, cwd, folder);
-  const loading = ({ instanceId, model }: RoleTargetWrite) =>
-    model !== null &&
-    context.instances.find((entry) => entry.instanceId === (instanceId ?? context.boardInstanceId))
-      ?.offered.length === 0;
+  const loading = ({ instanceId, model }: RoleTargetWrite) => {
+    const instance = context.instances.find(
+      (entry) => entry.instanceId === (instanceId ?? context.boardInstanceId),
+    );
+    // A signed-out or unavailable instance never loads models, so its item is checked now.
+    return (
+      model !== null &&
+      instance?.offered.length === 0 &&
+      instance.signIn !== "signed-out" &&
+      instance.unavailable === null
+    );
+  };
   const requests = openRoleTargets(forYou, board.roleRequests).filter(
     ({ write }) => !loading(write),
   );

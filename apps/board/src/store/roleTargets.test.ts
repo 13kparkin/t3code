@@ -116,6 +116,7 @@ describe("role targets", () => {
       pickable("antigravity", "Antigravity", "signed-in", "gemini-4-neon", "thought_level"),
       pickable("grok", "Grok", "signed-out", "grok-5", "reasoning"),
       pickable("codex", "Codex", "signed-in", "gpt-5.5", "reasoningEffort"),
+      { ...pickable("cursor", "Cursor", "signed-out", "", "reasoning"), offered: [], models: [] },
     ],
     drivers: { claudeAgent: "claudeAgent" },
     boardInstanceId: "claudeAgent",
@@ -145,6 +146,7 @@ describe("role targets", () => {
         effort: "high",
       }),
       request("rt-8", { role: "verifier", instanceId: "grok", model: "grok-5" }),
+      request("rt-9", { role: "sonic", instanceId: "cursor", model: "composer-2" }),
     ];
     const text = `${lines.join("\n")}\n`;
     store.set(FOR_YOU, text);
@@ -162,6 +164,7 @@ describe("role targets", () => {
         "rt-7":
           "Applied: scout -> antigravity / gemini-4-neon, high. This agent runs tracker and Linear writes without asking",
         "rt-8": "Rejected: Grok is signed out.",
+        "rt-9": "Rejected: Cursor is signed out.",
       },
     });
   });
