@@ -30,7 +30,7 @@ export const asWritten = (text: string): string =>
 export const sourceOf = (node: Node, text: string): string =>
   asWritten(text.slice(node.position?.start.offset, node.position?.end.offset));
 
-const CELL_PX_PER_CHAR = 7;
+const CELL_PX_PER_CHAR = 10;
 const CELL_PADDING = 16;
 const MIN_CELL = 64;
 const MAX_CELL = 220;

@@ -130,6 +130,6 @@ describe("parseMarkdown", () => {
   it("sizes each table column from its longest cell, within a floor and a ceiling, including cells past the header", () => {
     const text = `| a | b | c |\n| - | - | - |\n| 1 | a longer cell | ${"x".repeat(80)} |\n| 2 | 3 | 4 | a fourth |`;
     const [table] = parseMarkdown(text)?.children ?? [];
-    expect(table?.type === "table" && tableColumnWidths(table)).toEqual([64, 107, 220, 72]);
+    expect(table?.type === "table" && tableColumnWidths(table)).toEqual([64, 146, 220, 96]);
   });
 });
