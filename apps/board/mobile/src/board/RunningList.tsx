@@ -3,7 +3,7 @@ import { findTicketView, type RunningItem, runningItems } from "@agent-board/app
 import { RegistryContext } from "@effect/atom-react";
 import { ThreadId } from "@t3tools/contracts";
 import { useContext, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView } from "react-native";
 
 import { AppText } from "../AppText";
 import { clearRoute, useRoutedId } from "../notifications/routing";
@@ -12,6 +12,7 @@ import type { ShownBoard } from "./BoardFrame";
 import { RunningTicket } from "./RunningTicket";
 import { ThreadActivity } from "./ThreadActivity";
 import { TicketSheet } from "./TicketSheet";
+import { TicketsBanner } from "./TicketsBanner";
 import { useBoardModel } from "./useBoardModel";
 
 const itemKey = (item: RunningItem) =>
@@ -36,16 +37,7 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
       : (findTicketView(split.model, routedTicket) ?? findTicketView(split.model, open));
   return (
     <>
-      {failure !== null && (
-        <View accessibilityRole="alert" style={styles.banner}>
-          <AppText style={[styles.error, styles.bold]}>
-            tickets.json has a bad {failure.fields.length === 1 ? "field" : "fields"}
-            {failure.fields.length > 0 ? `: ${failure.fields.join(", ")}` : ""}. Showing the last
-            valid layout.
-          </AppText>
-          <AppText style={[styles.error, styles.small]}>{failure.message}</AppText>
-        </View>
-      )}
+      <TicketsBanner failure={failure} />
       <ScrollView style={styles.readable} contentContainerStyle={styles.body}>
         {items.length === 0 && (
           <AppText style={styles.muted}>
