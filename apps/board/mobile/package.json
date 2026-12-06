@@ -47,6 +47,9 @@
     "@types/mdast": "^4.0.4",
     "@types/react": "catalog:"
   },
+  "peerDependencies": {
+    "@babel/core": "^7.29.7"
+  },
   "expo": {
     "autolinking": {
       "buildFromSource": [
