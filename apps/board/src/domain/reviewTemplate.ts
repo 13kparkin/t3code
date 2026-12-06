@@ -8,14 +8,30 @@ const Lane = Schema.Struct({
   mode: Schema.optionalKey(Text),
 });
 
+/** The measured checks a template can turn on, in the order the editor and the card list them. */
+export const QUALITY_CHECKS = ["coverage", "crap", "mutation", "acceptance"] as const;
+export type QualityCheck = (typeof QUALITY_CHECKS)[number];
+export const QUALITY_CHECK_LABELS = {
+  coverage: "Coverage and complexity on changed functions",
+  crap: "CRAP on changed functions, over 10 fails",
+  mutation: "Mutation testing on changed functions",
+  acceptance: "Saved acceptance tests, re-run on every ticket",
+} satisfies Record<QualityCheck, string>;
+
 export const ReviewTemplate = Schema.Struct({
   name: Text,
   authorChecks: Schema.Array(Text),
   lanes: Schema.Array(Lane),
   /** The names in `authorChecks` and `lanes` that each board finds in its own project's folder. */
   projectSkills: Schema.optionalKey(Schema.Array(Text)),
+  // Plain strings, because one name an older app does not know would fail the decode and reset all local state.
+  checks: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 export type ReviewTemplate = typeof ReviewTemplate.Type;
+
+/** The template's checks this app knows, in `QUALITY_CHECKS` order. */
+export const templateChecks = (template: ReviewTemplate): ReadonlyArray<QualityCheck> =>
+  QUALITY_CHECKS.filter((check) => template.checks?.includes(check) === true);
 
 export const EVERY_TICKET = "on every ticket";
 

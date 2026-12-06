@@ -14,6 +14,7 @@ import { OrchestratorPanel } from "../chat/OrchestratorPanel";
 import { MainTabs } from "../files/MainTabs";
 import type { CallEvent, CardState, FreeAgent } from "../domain/board";
 import { mergeTicketKey } from "../domain/readiness";
+import { useTemplateChecks } from "../state/reviews";
 import { applyThreadShown, threadKey, threadShownAtom } from "../chat/chatThread";
 import { fileBoxesAtom, filterFlipsAtom, frameOrderAtom } from "./boardUi";
 import { useThreadFamily } from "../state/family";
@@ -246,6 +247,7 @@ export function BoardScreen({
   );
   const tickets = useMemo(() => Object.values(fullModel.lanes).flat(), [fullModel]);
   const keptWorktrees = useAtomValue(keptWorktreesAtom(`${project.id}/${listed.folder}`));
+  const checks = useTemplateChecks(board.reviewTemplate);
   const prContext = useMemo(() => {
     const keys = tickets.map((view) => view.ticket.key);
     const mergeOrderNotes = new Map<string, string>();
@@ -267,6 +269,7 @@ export function BoardScreen({
       decisions,
       additions,
       overlay,
+      checks,
     };
   }, [
     project,
@@ -279,6 +282,7 @@ export function BoardScreen({
     decisions,
     additions,
     overlay,
+    checks,
   ]);
   const chatSlot = useAtomValue(chatSlotAtom);
   const ticketSlot = useAtomValue(ticketSlotAtom);

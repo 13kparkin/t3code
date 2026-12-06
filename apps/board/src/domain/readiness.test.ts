@@ -15,6 +15,7 @@ import {
   type Smoke,
   smokeState,
 } from "./readiness";
+import { parseQuality } from "./quality";
 import type { Ticket } from "./ticket";
 
 const REVIEW_ROLES: ReadonlySet<string> = new Set(["reviewer", "security-reviewer"]);
@@ -367,6 +368,31 @@ describe("smoke evidence", () => {
     ["a named surface", parseSmoke(SMOKE), null],
   ])("Given %s, when the gate is judged, then it is %j", (_name, smoke, missing) => {
     expect(smokeState(smoke)).toBe(missing);
+  });
+
+  it("Given a board with no quality checks, then a ticket's conditions leave quality out; given CRAP checks and a changed function over 10, then quality is missing with its function", () => {
+    const ticket = ticketOf({ key: "T-1", pr: 12, headSha: "abc1234", verdicts: clean });
+    const keys = (fields: Partial<ReadinessInput>) =>
+      evaluateReadiness({
+        ticket,
+        tickets: [ticket],
+        evidence,
+        live: green,
+        ciLocal: null,
+        smoke: smoked,
+        mergeOrderNote: null,
+        reviewRoles: REVIEW_ROLES,
+        now: NOW,
+        ...fields,
+      });
+    expect(keys({}).map((condition) => condition.key)).not.toContain("quality_passes");
+    const quality = keys({
+      checks: ["crap"],
+      quality: parseQuality(
+        "abc1234\nChecks: crap\nfn src/a.ts:4-40 route cc=6 cov=0.5\ncomplexity-exit=0",
+      ),
+    }).find((condition) => condition.key === "quality_passes");
+    expect(quality?.missing).toBe("CRAP 10.5 over 10 in route (a.ts:4)");
   });
 
   it("Given a smoke file with PARTIAL, PROXY and NOT RUN items, when readiness is computed, then the smoke condition lists them", () => {

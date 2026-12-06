@@ -1,4 +1,6 @@
 import { MERGE_CONDITIONS } from "./forYou";
+import { type Quality, qualityState } from "./quality";
+import type { QualityCheck } from "./reviewTemplate";
 import type { Ticket } from "./ticket";
 
 export type ConditionKey = (typeof MERGE_CONDITIONS)[number]["key"];
@@ -137,6 +139,10 @@ export interface ReadinessInput {
   readonly ciLocal: CiLocal | null | undefined;
   /** The ticket's `smoke.txt`. Null when there is none, undefined until read. */
   readonly smoke: Smoke | null | undefined;
+  /** The checks the board's review template turns on. None leaves `quality_passes` out. */
+  readonly checks?: ReadonlyArray<QualityCheck>;
+  /** The ticket's `quality.txt`. Null when there is none, undefined until read. */
+  readonly quality?: Quality | null | undefined;
   /** The orchestrator's note on the merge order, which only a parent that is ready and not yet merged needs. */
   readonly mergeOrderNote: string | null;
   /** The names of the roles that review, whose threads re-review a fix round. */
@@ -253,8 +259,13 @@ function parentState(input: ReadinessInput): string | null {
   return mergeOrderNote === null || mergeOrderNote.trim() === "" ? "No merge-order note" : null;
 }
 
-/** The six merge-ready conditions, in a card's order, each with what is missing. */
+/** The merge-ready conditions, in a card's order, each with what is missing. */
 export function evaluateReadiness(input: ReadinessInput): ReadonlyArray<ConditionState> {
+  const checks = input.checks ?? [];
+  const quality =
+    input.evidence === null || input.quality === undefined
+      ? undefined
+      : qualityState(input.quality, checks, input.live?.headSha ?? input.ticket.headSha ?? null);
   const missing = {
     ci_green: ciState(input),
     reviews_fixed: reviewsState(input.ticket),
@@ -263,16 +274,23 @@ export function evaluateReadiness(input: ReadinessInput): ReadonlyArray<Conditio
     parent_ready: parentState(input),
     smoke_named:
       input.evidence === null || input.smoke === undefined ? undefined : smokeState(input.smoke),
+    quality_passes: quality?.missing,
   } satisfies Record<ConditionKey, Verdict>;
-  const smokeNotes = input.smoke?.kind === "read" ? input.smoke.flagged : [];
-  return MERGE_CONDITIONS.map(({ key, label }) => ({
-    key,
-    label,
-    met: missing[key] === null,
-    checking: missing[key] === undefined,
-    missing: missing[key] ?? null,
-    notes: key === "smoke_named" ? smokeNotes : [],
-  }));
+  return MERGE_CONDITIONS.filter(({ key }) => key !== "quality_passes" || checks.length > 0).map(
+    ({ key, label }) => ({
+      key,
+      label,
+      met: missing[key] === null,
+      checking: missing[key] === undefined,
+      missing: missing[key] ?? null,
+      notes:
+        key === "smoke_named" && input.smoke?.kind === "read"
+          ? input.smoke.flagged
+          : key === "quality_passes"
+            ? (quality?.notes ?? [])
+            : [],
+    }),
+  );
 }
 
 /** The keys of the conditions that do not hold, in a card's order. */

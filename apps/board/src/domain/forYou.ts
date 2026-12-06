@@ -19,7 +19,7 @@ export type ForYouKind = (typeof FOR_YOU_KINDS)[number];
 export const FOR_YOU_STATUSES = ["open", "held", "resolved"] as const;
 export type ForYouStatus = (typeof FOR_YOU_STATUSES)[number];
 
-/** The six conditions the XEO workflow sets before a merge, in the order a card lists them. */
+/** The conditions the XEO workflow sets before a merge, in the order a card lists them. A board whose template turns on no quality check leaves out `quality_passes`. */
 export const MERGE_CONDITIONS = [
   { key: "ci_green", label: "CI green on the head" },
   { key: "reviews_fixed", label: "Independent reviews, introduced findings fixed" },
@@ -27,6 +27,7 @@ export const MERGE_CONDITIONS = [
   { key: "readmes_pass", label: "Touched READMEs pass" },
   { key: "parent_ready", label: "Parent merged or ready, with a merge-order note" },
   { key: "smoke_named", label: "Smoke evidence named" },
+  { key: "quality_passes", label: "Quality checks pass on changed code" },
 ] as const;
 
 // The orchestrator writes this file by hand, and a field it does not know yet is left out or null.
@@ -47,6 +48,7 @@ const Conditions = Schema.Struct({
   readmes_pass: Condition,
   parent_ready: Condition,
   smoke_named: Condition,
+  quality_passes: Schema.optionalKey(Condition),
 });
 
 const base = {
