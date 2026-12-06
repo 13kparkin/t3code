@@ -5,6 +5,7 @@ export {
   FolderClosed as IconProjects,
   Inbox as IconForYou,
   LayoutDashboard as IconBoard,
+  ListTodo as IconTodo,
   MessageSquare as IconChat,
   PanelLeftClose as IconFold,
   PanelLeftOpen as IconUnfold,

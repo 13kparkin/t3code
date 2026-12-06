@@ -1,0 +1,53 @@
+import { laneTickets } from "@agent-board/app/board/layout";
+import { findTicketView } from "@agent-board/app/state/cardStates";
+import { useState } from "react";
+import { Pressable, ScrollView } from "react-native";
+
+import { AppText } from "../AppText";
+import { styles } from "../styles";
+import type { ShownBoard } from "./BoardFrame";
+import { RunningTicket } from "./RunningTicket";
+import { TicketSheet } from "./TicketSheet";
+import { TicketsBanner } from "./TicketsBanner";
+import { useBoardModel } from "./useBoardModel";
+
+export function TodoList({ choice }: { choice: ShownBoard }) {
+  const { files, failure, tickets, split, now } = useBoardModel(choice);
+  const [open, setOpen] = useState<string | null>(null);
+  if (files === null) return <AppText style={styles.body}>Reading the board</AppText>;
+  const views = split === null ? [] : laneTickets(split.model, "todo", now);
+  const openView = split === null ? undefined : findTicketView(split.model, open);
+  return (
+    <>
+      <TicketsBanner failure={failure} />
+      <ScrollView style={styles.readable} contentContainerStyle={styles.body}>
+        {views.length === 0 && (
+          <AppText style={styles.muted}>
+            {split === null ? "Reading the agents" : "Nothing is queued."}
+          </AppText>
+        )}
+        {views.map((view) => (
+          <Pressable
+            key={view.ticket.key}
+            accessibilityRole="button"
+            accessibilityLabel={`${view.ticket.key} ${view.ticket.title}`}
+            onPress={() => setOpen(view.ticket.key)}
+            style={styles.card}
+          >
+            <RunningTicket view={view} tickets={tickets} now={now} />
+          </Pressable>
+        ))}
+      </ScrollView>
+      {openView !== undefined && (
+        <TicketSheet
+          ticket={openView.ticket}
+          tickets={tickets}
+          decisions={files.decisions}
+          agents={openView.agents}
+          environmentId={choice.project.environmentId}
+          onClose={() => setOpen(null)}
+        />
+      )}
+    </>
+  );
+}
