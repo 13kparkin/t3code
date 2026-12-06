@@ -159,10 +159,15 @@ export function templateFacts(template: ReviewTemplate): string {
           (lane) =>
             `    - ${skillName(template, lane.skill)}${lane.mode === undefined ? "" : ` in ${lane.mode}`}: ${lane.runsWhen}.`,
         )),
-    ...(templateChecks(template).length === 0
+    ...(qualityGates(template).length === 0
       ? []
       : [
-          `  - Quality checks, which \`bin/quality.mjs\` measures on changed code as "Quality checks" says: ${templateChecks(template).join(", ")}.`,
+          `  - Quality checks, which \`bin/quality.mjs\` measures on changed code as "Quality checks" says: ${templateChecks(template).join(", ") || "none"}.`,
         ]),
+    ...(qualityGates(template).includes("blind")
+      ? [
+          `  - The \`${BLIND_LANE}\` lane runs with the \`blind-mutator\` role as "Quality checks" says, never as a \`reviewer\` skill.`,
+        ]
+      : []),
   ].join("\n");
 }

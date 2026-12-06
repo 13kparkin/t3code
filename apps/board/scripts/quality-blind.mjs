@@ -7,9 +7,10 @@ import {
   changedSources,
   exitDeferred,
   git,
-  mutantMarker,
+  markPlanted,
   readConfig,
   readOr,
+  restorePlanted,
   spawn,
   startHeavyRun,
   ticketArgs,
@@ -89,33 +90,42 @@ function blindPrepare(argv) {
   console.log(`Blind folder: ${blind}`);
 }
 
-function runMutant({ name, blind, root, test, marker }) {
+/** The one copied source file mutant `name` changes, or why it is invalid. */
+function plantedPath(blind, name) {
+  const files = listFiles(NodePath.join(blind, "mutants", name));
+  if (files.length !== 1) return { invalid: `plants ${files.length} files, not 1` };
+  const original = readOr(NodePath.join(blind, "src", files[0]), null);
+  return original === null
+    ? { invalid: `names ${files[0]}, which is not a copied source file` }
+    : { path: files[0], original };
+}
+
+function runMutant({ name, blind, root, test }) {
   const mutants = NodePath.join(blind, "mutants");
   const observable = /^Observable: (.*\S)/m.exec(
     readOr(NodePath.join(mutants, `${name}.md`), ""),
   )?.[1];
   if (observable === undefined)
     return { line: `INVALID ${name} has no Observable: line in ${name}.md` };
-  const files = listFiles(NodePath.join(mutants, name));
-  if (files.length !== 1) return { line: `INVALID ${name} plants ${files.length} files, not 1` };
-  const path = files[0];
-  const original = readOr(NodePath.join(blind, "src", path), null);
-  if (original === null)
-    return { line: `INVALID ${name} names ${path}, which is not a copied source file` };
+  const planted = plantedPath(blind, name);
+  if (planted.invalid !== undefined) return { line: `INVALID ${name} ${planted.invalid}` };
+  const { path, original } = planted;
   const mutant = NodeFS.readFileSync(NodePath.join(mutants, name, path), "utf8");
   if (mutant === original) return { line: `INVALID ${name} leaves ${path} unchanged` };
   const before = original.split("\n");
   const at = mutant.split("\n").findIndex((text, index) => text !== before[index]) + 1;
-  NodeFS.writeFileSync(marker, path);
+  markPlanted([path]);
   NodeFS.writeFileSync(NodePath.join(root, path), mutant);
   const result = spawn(test, [], {
     cwd: root,
     env: { ...process.env, QUALITY_FILES: path },
     shell: true,
   });
-  spawn("git", ["checkout", "--", path], { cwd: root });
-  if (git(["status", "--porcelain"]) !== "") return { dirty: path };
-  NodeFS.rmSync(marker);
+  const { problem } = restorePlanted();
+  if (problem !== null) return { stop: problem };
+  if (git(["status", "--porcelain"]) !== "") {
+    return { stop: `restoring ${path} left the worktree dirty; restore it by hand` };
+  }
   return {
     line:
       result.code === 0
@@ -124,17 +134,31 @@ function runMutant({ name, blind, root, test, marker }) {
   };
 }
 
+/** Why the `Test:` command cannot judge a mutant: it already fails on HEAD for a planted file. */
+function failingBaseline(blind, names, root, test) {
+  const paths = new Set(names.map((name) => plantedPath(blind, name).path).filter(Boolean));
+  for (const path of paths) {
+    const { code } = spawn(test, [], {
+      cwd: root,
+      env: { ...process.env, QUALITY_FILES: path },
+      shell: true,
+    });
+    if (code !== 0) return `Test: fails on HEAD for ${path} (exit ${code})`;
+  }
+  return null;
+}
+
 function blindRun(argv) {
   const { evidence } = ticketArgs(
     argv.slice(1),
     "Usage: node <board folder>/bin/quality-blind.mjs run <ticket key> <evidence folder>",
   );
   const root = git(["rev-parse", "--show-toplevel"]);
-  const marker = mutantMarker();
   const sha = git(["rev-parse", "HEAD"]);
   const output = NodePath.join(evidence, "blind.txt");
-  const release = startHeavyRun((reason) =>
-    exitDeferred(output, `${sha}\nNOT RUN: deferred, ${reason}\n`),
+  const release = startHeavyRun(
+    (reason) => exitDeferred(output, `${sha}\nNOT RUN: deferred, ${reason}\n`),
+    (problem) => exitDeferred(output, `${sha}\nNOT RUN: ${problem}\n`, 1),
   );
   try {
     const blind = NodePath.join(evidence, "blind");
@@ -151,12 +175,12 @@ function blindRun(argv) {
       lines.push("NOT RUN: no board-rules hook governed the blind-mutator session");
     } else if (test === undefined) lines.push("NOT RUN: quality.md has no Test: line");
     else if (names.length === 0) lines.push("NOT RUN: the blind-mutator planted no bugs");
+    const baseline = lines.length > 1 ? null : failingBaseline(blind, names, root, test);
+    if (baseline !== null) lines.push(`NOT RUN: ${baseline}`);
     for (const name of lines.length > 1 ? [] : names) {
-      const result = runMutant({ name, blind, root, test, marker });
-      if (result.dirty !== undefined) {
-        lines.push(
-          `NOT RUN: restoring ${result.dirty} left the worktree dirty; restore it by hand`,
-        );
+      const result = runMutant({ name, blind, root, test });
+      if (result.stop !== undefined) {
+        lines.push(`NOT RUN: ${result.stop}`);
         process.exitCode = 1;
         break;
       }

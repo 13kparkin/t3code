@@ -214,7 +214,7 @@ const REPORT = JSON.stringify({
 });
 
 /** A repo with one commit that adds `route` and its test, a board folder holding the runner and `quality.md`, and one run. */
-function runOnBranch(t, mutation, checks, heldLock = false) {
+function runOnBranch(t, mutation, checks, heldLock = false, before = () => {}) {
   const temp = tempDir(t);
   const repo = NodePath.join(temp, "repo");
   const board = NodePath.join(temp, "board");
@@ -225,7 +225,7 @@ function runOnBranch(t, mutation, checks, heldLock = false) {
     NodePath.join(board, "quality.md"),
     [
       "Tests: **/*.test.ts",
-      `Complexity: node -e 'process.stdout.write(process.env.QUALITY_FILES === "src/a.ts" ? ${JSON.stringify(CSV)} : "")'`,
+      `Complexity: node -e 'process.stdout.write(process.env.QUALITY_FILES.split(" ").includes("src/a.ts") ? ${JSON.stringify(CSV)} : "")'`,
       `Coverage: node -e 'require("fs").writeFileSync(process.env.QUALITY_OUT + "/lcov.info", "SF:src/a.ts\\nDA:2,1\\nDA:3,0\\n")'`,
       `Mutation: ${mutation}`,
       "Acceptance folder: acc",
@@ -246,6 +246,7 @@ function runOnBranch(t, mutation, checks, heldLock = false) {
     "export function route(x) {\n  return x;\n}\n",
   );
   NodeFS.writeFileSync(NodePath.join(repo, "src", "a.test.ts"), "test\n");
+  NodeFS.writeFileSync(NodePath.join(repo, "run.sh"), "#!/bin/sh\n", { mode: 0o755 });
   git("add", ".");
   git("commit", "-q", "-m", "feat: route");
   // Stub adb so only /proc, which a test cannot clear, can still hold the run.
@@ -266,6 +267,7 @@ function runOnBranch(t, mutation, checks, heldLock = false) {
       `${process.pid} ${boot}`,
     );
   }
+  before(repo, git);
   const holder = emulatorUp(() => ({ stdout: "" }));
   const result = NodeChildProcess.spawnSync(
     process.execPath,
@@ -284,7 +286,9 @@ function runOnBranch(t, mutation, checks, heldLock = false) {
       encoding: "utf8",
     },
   );
-  const text = NodeFS.readFileSync(NodePath.join(evidence, "quality.txt"), "utf8");
+  const text = NodeFS.existsSync(NodePath.join(evidence, "quality.txt"))
+    ? NodeFS.readFileSync(NodePath.join(evidence, "quality.txt"), "utf8")
+    : "";
   const log = NodeFS.existsSync(NodePath.join(evidence, "quality.log"))
     ? NodeFS.readFileSync(NodePath.join(evidence, "quality.log"), "utf8")
     : "";
@@ -330,21 +334,44 @@ NodeTest.test(
 );
 
 NodeTest.test(
-  "Given a mutation command that leaves a mutant in the worktree, When the runner runs, Then it records the dirty tree and runs no later step",
+  "Given a mutation command that leaves a mutant and a dropped +x behind, When the runner runs, Then it restores both and runs the later steps",
   (t) => {
-    const { holder, lines, log } = runOnBranch(
+    const { holder, lines, log, git } = runOnBranch(
       t,
-      `node -e 'require("fs").writeFileSync("src/a.ts", "mutant")'`,
+      `node -e 'require("fs").writeFileSync("src/a.ts", "mutant")' && chmod -x run.sh`,
       "crap,mutation,acceptance",
     );
-    if (holder !== null) return;
+    if (holder !== null) return t.skip(`an emulator holds heavy runs: ${holder}`);
     NodeAssert.deepEqual(exitLines(lines), [
       "complexity-exit=0",
       "coverage-exit=0",
       "mutation-exit=0",
-      "tree-exit=1",
+      "acceptance-exit=3",
     ]);
-    NodeAssert.ok(log.split("\n").includes("M src/a.ts"));
+    NodeAssert.equal(git("status", "--porcelain"), "");
+    NodeAssert.match(log, /restored .*src\/a\.ts/);
+  },
+);
+
+NodeTest.test(
+  "Given a killed mutation step left its mutant and marker, When the next run starts, Then it restores the file and runs; given edits with no marker, Then it refuses without telling anyone to commit",
+  (t) => {
+    const killed = runOnBranch(t, "true", "crap", false, (repo, git) => {
+      NodeFS.writeFileSync(
+        NodePath.join(repo, git("rev-parse", "--git-path", "quality-mutant")),
+        `${git("rev-parse", "HEAD")}\nsrc/a.ts\n`,
+      );
+      NodeFS.writeFileSync(NodePath.join(repo, "src", "a.ts"), "instrumented by a killed run\n");
+    });
+    if (killed.holder !== null) return t.skip(`an emulator holds heavy runs: ${killed.holder}`);
+    NodeAssert.equal(killed.git("status", "--porcelain"), "");
+    NodeAssert.deepEqual(exitLines(killed.lines), ["complexity-exit=0", "coverage-exit=0"]);
+
+    const own = runOnBranch(t, "true", "crap", false, (repo) => {
+      NodeFS.writeFileSync(NodePath.join(repo, "src", "a.ts"), "the builder's own edit\n");
+    });
+    NodeAssert.equal(own.result.status, 1);
+    NodeAssert.doesNotMatch(own.result.stderr, /Commit your changes first/);
   },
 );
 

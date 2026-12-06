@@ -53,10 +53,20 @@ describe("review templates", () => {
     });
   });
 
-  it("Given the Strict template and a saved template with a check a newer app added, when their facts render, then each names only the checks this app runs", () => {
-    expect(templateFacts(STRICT_TEMPLATE).split("\n").at(-1)).toBe(
+  it("Given Strict, a blind-lane-only template and a check a newer app added, when their facts render, then each names the checks this app runs and how the blind lane runs", () => {
+    expect(templateFacts(STRICT_TEMPLATE).split("\n").slice(-2)).toEqual([
       '  - Quality checks, which `bin/quality.mjs` measures on changed code as "Quality checks" says: coverage, crap, mutation, acceptance.',
-    );
+      '  - The `blind-mutation` lane runs with the `blind-mutator` role as "Quality checks" says, never as a `reviewer` skill.',
+    ]);
+    const laneOnly = decodeTemplate({
+      name: "Blind only",
+      authorChecks: [],
+      lanes: [{ skill: "blind-mutation", runsWhen: "on every ticket" }],
+    });
+    expect(templateFacts(laneOnly).split("\n").slice(-2)).toEqual([
+      '  - Quality checks, which `bin/quality.mjs` measures on changed code as "Quality checks" says: none.',
+      '  - The `blind-mutation` lane runs with the `blind-mutator` role as "Quality checks" says, never as a `reviewer` skill.',
+    ]);
     const newer = decodeTemplate({
       name: "Newer",
       authorChecks: [],

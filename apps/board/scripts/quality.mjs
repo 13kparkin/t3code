@@ -291,9 +291,10 @@ function stepRunner(config, root, env) {
   const blocks = [];
   const exits = [];
   let dirty = false;
-  const run = (name, configKey) => {
+  const run = (name, configKey, planted = []) => {
     if (dirty) return { code: 1, stdout: "", output: "" };
     const command = config.get(configKey);
+    if (planted.length > 0) markPlanted(planted);
     const result =
       command === undefined
         ? { code: 2, stdout: "", output: `quality.md has no ${configKey}: line` }
@@ -301,6 +302,10 @@ function stepRunner(config, root, env) {
     console.log(result.output);
     blocks.push(`=== ${name}: ${command ?? "missing"} ===\n${tail(result.output)}`);
     exits.push(`${name}-exit=${result.code}`);
+    if (planted.length > 0) {
+      const { problem, restored } = restorePlanted();
+      blocks.push(`=== restore: ${name} ===\n${problem ?? `restored ${restored.join(", ")}`}`);
+    }
     const left = git(["status", "--porcelain"]);
     if (left !== "") {
       dirty = true;
@@ -329,7 +334,7 @@ function measure({ checks, ranges, sources, root, steps, scratch }) {
   let survivors = [];
   if (checks.includes("mutation")) {
     process.env.QUALITY_RANGES = changed.map((fn) => `${fn.path}:${fn.start}-${fn.end}`).join(",");
-    steps.run("mutation", "Mutation");
+    steps.run("mutation", "Mutation", sources);
     const report = readOr(NodePath.join(scratch, "mutation.json"), "{}");
     survivors = survivingMutants(JSON.parse(report), changed, root);
   }
@@ -356,25 +361,55 @@ function acceptanceEdits({ key, base, root, config, steps }) {
   return editedAcceptance(log.stdout, key);
 }
 
-/** Refuses a dirty tree, then waits out an emulator or another heavy run through `defer`. Returns the lock's release. */
 // `.git` is a file in a worktree, so the marker's path comes from git.
 export const mutantMarker = () =>
   NodePath.resolve(git(["rev-parse", "--git-path", "quality-mutant"]));
 
-// A killed blind run leaves a mutant that passes its tests, so every heavy run puts it back before anything can commit it.
-function healKilledRun() {
+/** Records, before a run changes them, the files it will plant changes in and the HEAD they belong to. */
+export const markPlanted = (paths) =>
+  NodeFS.writeFileSync(mutantMarker(), `${git(["rev-parse", "HEAD"])}\n${paths.join("\n")}\n`);
+
+/**
+ * Puts back the files a run marked, and any mode it dropped, when HEAD has not moved. A moved HEAD
+ * may hold a planted mutant in a commit, so it restores nothing and returns why.
+ */
+export function restorePlanted() {
   const marker = mutantMarker();
-  const path = readOr(marker, null)?.trim();
-  if (path === undefined) return;
-  spawn("git", ["checkout", "--", path], { cwd: git(["rev-parse", "--show-toplevel"]) });
+  const text = readOr(marker, null);
+  if (text === null) return { problem: null, restored: [] };
+  const [sha = "", ...paths] = text.trim().split("\n");
+  const head = git(["rev-parse", "HEAD"]);
+  if (head !== sha) {
+    const commits = git(["log", "--format=%h %s", `${sha}..HEAD`])
+      .split("\n")
+      .join("; ");
+    return {
+      problem: `HEAD moved from ${sha.slice(0, 7)} while ${paths.join(", ")} held a planted change; check ${commits || head.slice(0, 7)} for it`,
+      restored: [],
+    };
+  }
+  const root = git(["rev-parse", "--show-toplevel"]);
+  spawn("git", ["checkout", "--", ...paths], { cwd: root });
+  // Stryker's in-place restore drops +x, and a mode-only change loses no content.
+  const modes = spawn("git", ["diff", "--numstat"], { cwd: root })
+    .stdout.split("\n")
+    .filter((line) => line.startsWith("0\t0\t"))
+    .map((line) => line.slice(4));
+  if (modes.length > 0) spawn("git", ["checkout", "--", ...modes], { cwd: root });
   NodeFS.rmSync(marker);
-  console.log(`restored ${path}, which a killed blind run left mutated`);
+  return { problem: null, restored: [...paths, ...modes] };
 }
 
-export function startHeavyRun(defer) {
-  healKilledRun();
+/** Restores what a killed run planted, refuses a dirty tree, then waits out an emulator or another heavy run through `defer`. Returns the lock's release. */
+export function startHeavyRun(defer, refuse) {
+  const { problem, restored } = restorePlanted();
+  if (problem !== null) refuse(problem);
+  if (restored.length > 0)
+    console.log(`restored ${restored.join(", ")}, which a killed run left changed`);
   if (git(["status", "--porcelain"]) !== "") {
-    usage("Commit your changes first, since the run is recorded against HEAD.");
+    usage(
+      "The worktree has uncommitted changes of your own. Commit or stash them, since the run is recorded against HEAD.",
+    );
   }
   const emulator = emulatorUp();
   if (emulator !== null) defer(`an emulator is up: ${emulator}`);
@@ -383,10 +418,10 @@ export function startHeavyRun(defer) {
   return release;
 }
 
-export const exitDeferred = (output, text) => {
+export const exitDeferred = (output, text, code = DEFERRED_EXIT) => {
   writeWhole(output, text);
   console.log(text);
-  process.exit(DEFERRED_EXIT);
+  process.exit(code);
 };
 
 export function changedSources(config, base, root) {
@@ -409,7 +444,10 @@ function main(argv) {
   const root = git(["rev-parse", "--show-toplevel"]);
   const sha = git(["rev-parse", "HEAD"]);
   const output = NodePath.resolve(evidence, "quality.txt");
-  const release = startHeavyRun((reason) => exitDeferred(output, `${sha}\ndeferred: ${reason}\n`));
+  const release = startHeavyRun(
+    (reason) => exitDeferred(output, `${sha}\ndeferred: ${reason}\n`),
+    (problem) => exitDeferred(output, `${sha}\ndeferred: ${problem}\n`, 1),
+  );
   const scratch = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "quality-"));
   try {
     const config = readConfig();
