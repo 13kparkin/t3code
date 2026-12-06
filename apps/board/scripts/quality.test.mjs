@@ -391,8 +391,34 @@ NodeTest.test(
     if (run.holder !== null) return t.skip(`an emulator holds heavy runs: ${run.holder}`);
     NodeAssert.equal(run.git("status", "--porcelain"), "");
     const stash = run.git("rev-parse", "--short", "refs/stash");
-    NodeAssert.match(run.result.stdout, new RegExp(`git stash apply ${stash}`));
-    NodeAssert.match(run.git("stash", "show", "-p", stash), /the builder's fix/);
+    NodeAssert.match(run.result.stdout, new RegExp(`git checkout ${stash}\\S* -- src/a\\.ts`));
+    NodeAssert.match(run.git("show", `${stash}:src/a.ts`), /the builder's fix/);
+  },
+);
+
+NodeTest.test(
+  "Given a killed run's mutant is staged but its working file is back at HEAD, When the next run starts, Then the staged mutant is stashed and the marker cleared, never left in the index",
+  (t) => {
+    const run = runOnBranch(t, "true", "crap", false, (repo, git) => {
+      NodeFS.writeFileSync(
+        NodePath.join(repo, git("rev-parse", "--git-path", "quality-mutant")),
+        `${git("rev-parse", "HEAD")}\nsrc/a.ts\n`,
+      );
+      const file = NodePath.join(repo, "src", "a.ts");
+      const original = NodeFS.readFileSync(file, "utf8");
+      NodeFS.writeFileSync(file, "the staged mutant\n");
+      git("add", "src/a.ts");
+      NodeFS.writeFileSync(file, original);
+    });
+    if (run.holder !== null) return t.skip(`an emulator holds heavy runs: ${run.holder}`);
+    NodeAssert.equal(run.result.status, 0, run.text);
+    NodeAssert.equal(run.git("status", "--porcelain"), "");
+    NodeAssert.match(run.git("show", "refs/stash^2:src/a.ts"), /the staged mutant/);
+    const repo = NodePath.join(run.temp, "repo");
+    NodeAssert.equal(
+      NodeFS.existsSync(NodePath.join(repo, run.git("rev-parse", "--git-path", "quality-mutant"))),
+      false,
+    );
   },
 );
 

@@ -398,19 +398,20 @@ export function restorePlanted({ save = false } = {}) {
   );
   if (missing !== undefined) return failed("HEAD", `${missing} is not in HEAD`);
   let saved = null;
-  const differs =
-    spawn("git", ["diff", "HEAD", "--quiet", "--", ...paths], { cwd: root }).code !== 0;
-  if (save && differs) {
-    // A killed run's file may since hold the builder's own edit, so it is stashed, not thrown away.
-    const stash = spawn(
-      "git",
-      ["stash", "push", "-q", "-m", `quality-mutant ${sha.slice(0, 7)}`, "--", ...paths],
-      { cwd: root },
-    );
-    if (stash.code !== 0) return failed("git stash push", stash.output);
-    saved = git(["rev-parse", "--short", "refs/stash"]);
-  } else if (differs) {
-    // From HEAD, not the index, so a mutant staged after a kill is put back too.
+  // Index and tree both, since a staged mutant can sit under a working file already back at HEAD.
+  const changed = () => git(["status", "--porcelain", "--", ...paths]);
+  const differs = changed() !== "";
+  if (differs) {
+    if (save) {
+      // A killed run's file may since hold the builder's own edit, so it is saved before the checkout.
+      const message = `quality-mutant ${sha.slice(0, 7)}`;
+      const created = spawn("git", ["stash", "create", message], { cwd: root });
+      const commit = created.stdout.trim();
+      if (created.code !== 0 || commit === "") return failed("git stash create", created.output);
+      const stored = spawn("git", ["stash", "store", "-q", "-m", message, commit], { cwd: root });
+      if (stored.code !== 0) return failed("git stash store", stored.output);
+      saved = `git checkout ${commit.slice(0, 12)} -- ${paths.join(" ")}`;
+    }
     const checkout = spawn("git", ["checkout", "HEAD", "--", ...paths], { cwd: root });
     if (checkout.code !== 0) return failed("git checkout", checkout.output);
   }
@@ -423,6 +424,8 @@ export function restorePlanted({ save = false } = {}) {
     const checkout = spawn("git", ["checkout", "HEAD", "--", ...modes], { cwd: root });
     if (checkout.code !== 0) return failed("git checkout of modes", checkout.output);
   }
+  const left = changed();
+  if (left !== "") return failed("the check after it", `git status still shows ${left}`);
   NodeFS.rmSync(marker);
   return { problem: null, restored: [...paths, ...modes], saved };
 }
@@ -441,7 +444,7 @@ export function startHeavyRun(defer, refuse) {
   }
   if (restored.length > 0) {
     console.log(
-      `restored ${restored.join(", ")}, which a killed run left changed${saved ? `. Their content before the restore is saved: git stash apply ${saved}` : ""}`,
+      `restored ${restored.join(", ")}, which a killed run left changed${saved ? `. Their content before the restore is saved in the stash list: ${saved}` : ""}`,
     );
   }
   if (git(["status", "--porcelain"]) !== "") {
