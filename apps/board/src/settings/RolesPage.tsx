@@ -5,10 +5,15 @@ import { useContext, useState } from "react";
 import { ModelPicker } from "../chat/ModelPicker";
 import { DefaultOrchestratorSection } from "./DefaultOrchestratorSection";
 import type { RoleOverride } from "../domain/board";
-import { ROLES, roleTargetProblem } from "../orchestrator/roles";
-import { lastOpenedBoardAtom } from "../state/boards";
+import { resolveRoles, ROLES } from "../orchestrator/roles";
 import { environmentSnapshotAtom } from "../state/projects";
-import { activeBoardsAtom, roleContext, saveRoleTarget } from "../state/roleTargets";
+import {
+  activeBoardsAtom,
+  roleContext,
+  roleDefaultsAtom,
+  saveRoleDefault,
+  saveRoleTarget,
+} from "../state/roleTargets";
 import { engineProvidersAtom } from "../state/server";
 import { Select } from "./controls/Select";
 import { SettingsRow } from "./SettingsRow";
@@ -16,39 +21,38 @@ import { SettingsSection } from "./SettingsSection";
 
 const firstSentence = (text: string) => (text.split(/(?<=\.)\s/)[0] ?? text).replace(/\.?$/, ".");
 
-/** Each role's model and effort on one board, saved in `board.json`. */
+const ALL_BOARDS = "";
+
+const NOT_CLAUDE =
+  "This agent runs every action without asking. Only Claude Code asks before tracker and Linear writes.";
+
+const describePick = (pick: RoleOverride) =>
+  [pick.instanceId, pick.model].filter(Boolean).join(" / ") +
+  (pick.effort === undefined ? "" : ` at ${pick.effort}`);
+
 export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
   const registry = useContext(RegistryContext);
   const boards = useAtomValue(activeBoardsAtom);
-  const lastOpened = useAtomValue(lastOpenedBoardAtom);
+  const defaults = useAtomValue(roleDefaultsAtom);
   const providers = useAtomValue(engineProvidersAtom);
   const threads = useAtomValue(environmentSnapshotAtom(environmentId))?.threads;
-  const [picked, setPicked] = useState<string | null>(null);
+  const [scope, setScope] = useState(ALL_BOARDS);
   const [open, setOpen] = useState<string | null>(null);
   const [status, setStatus] = useState("");
 
   const keyOf = (choice: (typeof boards)[number]) => `${choice.project.id}/${choice.listed.folder}`;
-  const wanted =
-    picked ?? (lastOpened === null ? null : `${lastOpened.projectId}/${lastOpened.folder}`);
-  const choice = boards.find((entry) => keyOf(entry) === wanted) ?? boards[0];
-  if (choice === undefined) {
-    return (
-      <div className="flex flex-col gap-6">
-        <DefaultOrchestratorSection />
-        <p className="text-faint">No board yet. Create one from a project's + to set its roles.</p>
-      </div>
-    );
-  }
+  const choice = boards.find((entry) => keyOf(entry) === scope);
+  const board = choice?.listed.board;
+  const context = roleContext(providers, threads, board?.orchestratorThreadId ?? null);
+  const resolved = resolveRoles(ROLES, { board: board?.roleTargets, allBoards: defaults }, context);
 
-  const { board } = choice.listed;
-  const context = roleContext(providers, threads, board.orchestratorThreadId);
-  const instance =
-    context.instances.find((entry) => entry.instanceId === context.boardInstanceId) ?? null;
   const save = (role: string, target: RoleOverride | null) => {
     setStatus("Saving…");
-    void saveRoleTarget(registry, choice.project, choice.listed.folder, role, target, context).then(
-      (problem) => setStatus(problem ?? "Saved"),
-    );
+    void (
+      choice === undefined
+        ? saveRoleDefault(registry, role, target, context)
+        : saveRoleTarget(registry, choice.project, choice.listed.folder, role, target, context)
+    ).then((problem) => setStatus(problem ?? "Saved"));
   };
 
   return (
@@ -60,56 +64,67 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
         note="An agent the orchestrator starts after a change runs on the new model. Agents already running keep theirs. You can also ask the orchestrator in chat to change a role."
       >
         <SettingsRow
-          title="Board"
-          description={
-            instance === null
-              ? "No provider is running, so models cannot be picked."
-              : `Models from ${instance.name}.`
-          }
+          title="Boards"
+          description="All boards sets each role for every board. A board's own pick wins over it."
           control={
             <span className="flex items-center gap-3">
               <span role="status" className="text-xs text-faint">
                 {status}
               </span>
               <Select
-                label="Board"
-                value={keyOf(choice)}
-                options={boards.map((entry) => ({
-                  value: keyOf(entry),
-                  title: `${entry.project.title} / ${entry.listed.board.name}`,
-                }))}
+                label="Boards"
+                value={choice === undefined ? ALL_BOARDS : scope}
+                options={[
+                  { value: ALL_BOARDS, title: "All boards" },
+                  ...boards.map((entry) => ({
+                    value: keyOf(entry),
+                    title: `${entry.project.title} / ${entry.listed.board.name}`,
+                  })),
+                ]}
                 onChange={(next) => {
                   setStatus("");
-                  setPicked(next);
+                  setScope(next);
                 }}
               />
             </span>
           }
         />
-        {ROLES.map((role) => {
-          const own = board.roleTargets?.[role.name];
-          const shown = own ?? { model: role.model.slug, effort: role.model.effort };
-          const problem =
-            own === undefined || instance === null
-              ? null
-              : roleTargetProblem(role.name, own, context);
+        {resolved.map((role) => {
+          const own = choice === undefined ? defaults[role.name] : board?.roleTargets?.[role.name];
+          const inherited = choice === undefined ? undefined : defaults[role.name];
+          const shown = own ?? inherited;
+          const instanceId = shown?.instanceId ?? context.boardInstanceId ?? "";
+          const driver = context.instances.find(
+            (instance) => instance.instanceId === instanceId,
+          )?.driver;
           return (
             <SettingsRow
               key={role.name}
               title={role.name}
-              description={`${firstSentence(role.description)} Default: ${role.model.slug} at ${role.model.effort}.`}
+              description={[
+                firstSentence(role.description),
+                inherited === undefined
+                  ? `Default: ${role.model.slug} at ${role.model.effort}.`
+                  : `All boards: ${describePick(inherited)}.`,
+                shown !== undefined && driver !== undefined && driver !== "claudeAgent"
+                  ? NOT_CLAUDE
+                  : null,
+              ]
+                .filter((line) => line !== null)
+                .join(" ")}
               origin={{ inherited: own === undefined, onReset: () => save(role.name, null) }}
               control={
                 <ModelPicker
                   dropDown
-                  instances={instance === null ? [] : [instance]}
+                  instances={context.instances}
                   value={{
-                    instanceId: instance?.instanceId ?? "",
-                    model: shown.model,
-                    effort: shown.effort ?? "",
+                    instanceId,
+                    model: shown?.model ?? role.model.slug,
+                    effort: shown === undefined ? role.model.effort : (shown.effort ?? ""),
                   }}
                   onChange={(next) =>
                     save(role.name, {
+                      instanceId: next.instanceId,
                       model: next.model,
                       ...(next.effort === "" ? {} : { effort: next.effort }),
                     })
@@ -120,9 +135,9 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
                 />
               }
             >
-              {problem !== null && (
+              {role.source !== "built-in" && role.note !== null && (
                 <p role="alert" className="text-xs text-red-400">
-                  {problem}
+                  {role.note}
                 </p>
               )}
             </SettingsRow>
