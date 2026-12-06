@@ -2,7 +2,7 @@ import { isRunLive } from "@agent-board/app/chat/timeline";
 import type { StartThreadTurnInput } from "@t3tools/client-runtime/operations";
 import type { MessageId, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
-import type { Node, Root } from "mdast";
+import type { Node, PhrasingContent, Root, Table, TableCell } from "mdast";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -29,6 +29,30 @@ export const asWritten = (text: string): string =>
 /** A node's own text, for syntax the phone draws as written. */
 export const sourceOf = (node: Node, text: string): string =>
   asWritten(text.slice(node.position?.start.offset, node.position?.end.offset));
+
+const CELL_PX_PER_CHAR = 10;
+const CELL_PADDING = 16;
+const MIN_CELL = 64;
+const MAX_CELL = 220;
+
+const textLength = (node: PhrasingContent | TableCell): number =>
+  "value" in node
+    ? node.value.length
+    : "children" in node
+      ? node.children.reduce((total, child) => total + textLength(child), 0)
+      : 0;
+
+export const tableColumnWidths = (table: Table) => {
+  const longest: Array<number> = [];
+  for (const row of table.children) {
+    row.children.forEach((cell, column) => {
+      longest[column] = Math.max(longest[column] ?? 0, textLength(cell));
+    });
+  }
+  return longest.map((length) =>
+    Math.min(MAX_CELL, Math.max(MIN_CELL, length * CELL_PX_PER_CHAR + CELL_PADDING)),
+  );
+};
 
 /** Siblings never share a start, so it keys them without the array index. */
 export const keyOf = (node: Node): number => node.position?.start.offset ?? 0;

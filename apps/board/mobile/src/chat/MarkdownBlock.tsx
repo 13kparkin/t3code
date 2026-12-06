@@ -1,11 +1,11 @@
 import { isWebLink } from "@agent-board/app/browser/tabs";
-import type { ListItem, PhrasingContent, RootContent } from "mdast";
+import type { ListItem, PhrasingContent, RootContent, Table } from "mdast";
 import { Fragment, memo, type ReactNode } from "react";
-import { Linking, View } from "react-native";
+import { Linking, ScrollView, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { styles } from "../styles";
-import { asWritten, keyOf, parseMarkdown, sourceOf } from "./chat";
+import { asWritten, keyOf, parseMarkdown, sourceOf, tableColumnWidths } from "./chat";
 
 /** One block of a reply. It parses again only when its own text changes. */
 export const MarkdownBlock = memo(function MarkdownBlock({ text }: { text: string }) {
@@ -59,11 +59,40 @@ function block(node: RootContent, text: string, depth: number): ReactNode {
           {blocks(node.children, text, depth + 1)}
         </View>
       );
+    case "table":
+      return table(node, text);
     case "thematicBreak":
       return <View style={styles.rule} />;
     default:
       return <AppText selectable>{sourceOf(node, text)}</AppText>;
   }
+}
+
+function table(node: Table, text: string) {
+  const widths = tableColumnWidths(node);
+  return (
+    <ScrollView horizontal>
+      <View style={styles.table}>
+        {node.children.map((row, rowIndex) => (
+          <View key={keyOf(row)} style={styles.tableRow}>
+            {row.children.map((cell, column) => (
+              <AppText
+                key={keyOf(cell)}
+                selectable
+                style={[
+                  styles.tableCell,
+                  rowIndex === 0 && styles.bold,
+                  { textAlign: node.align?.[column] ?? "left", width: widths[column] },
+                ]}
+              >
+                {inline(cell.children, text)}
+              </AppText>
+            ))}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
+  );
 }
 
 function listRow(item: ListItem, marker: string, text: string, depth: number) {

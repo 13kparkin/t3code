@@ -5,7 +5,7 @@ import { styles } from "../styles";
 import { MarkdownBlock } from "./MarkdownBlock";
 
 /** A reply as the desktop draws it. While it streams, only its last block parses again. */
-export function ChatMarkdown({ text, streaming }: { text: string; streaming: boolean }) {
+export function ChatMarkdown({ text, streaming }: { text: string; streaming?: boolean }) {
   const blocks = (streaming ? splitMarkdownBlocks(text) : null) ?? [text];
   return (
     <View style={styles.markdown}>

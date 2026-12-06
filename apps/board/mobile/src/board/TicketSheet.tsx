@@ -8,6 +8,7 @@ import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "../AppText";
+import { ChatMarkdown } from "../chat/ChatMarkdown";
 import { useOnScreen } from "../notifications/routing";
 import { styles } from "../styles";
 import { ThreadActivity } from "./ThreadActivity";
@@ -67,17 +68,19 @@ export function TicketSheet({
             {line.text}
           </AppText>
         ))}
-        {ticket.summary != null && (
-          <View>
-            <AppText style={styles.bold}>Summary</AppText>
-            <AppText>{ticket.summary}</AppText>
-          </View>
-        )}
-        {ticket.why != null && (
-          <View>
-            <AppText style={styles.bold}>Why</AppText>
-            <AppText>{ticket.why}</AppText>
-          </View>
+        {(
+          [
+            ["Summary", ticket.summary],
+            ["Description", ticket.description],
+            ["Why", ticket.why],
+          ] as const
+        ).map(([label, text]) =>
+          text?.trim() ? (
+            <View key={label}>
+              <AppText style={styles.bold}>{label}</AppText>
+              <ChatMarkdown text={text} />
+            </View>
+          ) : null,
         )}
         <View>
           <AppText style={styles.bold}>Readiness</AppText>

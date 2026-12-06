@@ -14,6 +14,7 @@ import { Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "../AppText";
+import { ChatMarkdown } from "../chat/ChatMarkdown";
 import { useOnScreen } from "../notifications/routing";
 import { styles } from "../styles";
 import { answerItem, type ForYouTarget } from "./actions";
@@ -69,7 +70,7 @@ export function CardSheet({
     body = (
       <>
         {item.kind !== "role_target" && item.body.trim() !== "" && (
-          <AppText selectable>{item.body}</AppText>
+          <ChatMarkdown text={item.body} />
         )}
         {item.kind === "merge_approval" &&
           MERGE_CONDITIONS.map(({ key, label }) => {
