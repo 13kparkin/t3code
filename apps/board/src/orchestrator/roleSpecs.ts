@@ -22,6 +22,7 @@ const REVIEW: ClaudeModel = { slug: "claude-sonnet-5-5", effort: "medium" };
 const SECURITY: ClaudeModel = { slug: "claude-opus-5-5", effort: "high" };
 const SCOUT: ClaudeModel = { slug: "claude-sonnet-5-5", effort: "medium" };
 const TASK: ClaudeModel = { slug: "claude-sonnet-5-5", effort: "medium" };
+const DESIGN: ClaudeModel = { slug: "claude-opus-5-5", effort: "high" };
 const SONIC: ClaudeModel = { slug: "claude-haiku-5-5", effort: "low" };
 const DEFAULT: ClaudeModel = { slug: "claude-opus-5-5", effort: "medium" };
 
@@ -36,6 +37,7 @@ const spec = (
 /** The registry's roles without their files, which Metro can load as well as Vite. */
 export const ROLE_SPECS: ReadonlyArray<RoleSpec> = [
   spec("task", "implementation", "worktree", false, TASK),
+  spec("designer", "design", "shared", true, DESIGN),
   spec("scout", "research", "shared", true, SCOUT),
   spec("reviewer", "review", "shared", true, REVIEW),
   spec("security-reviewer", "review", "shared", true, SECURITY),
