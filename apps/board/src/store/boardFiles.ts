@@ -111,10 +111,10 @@ export const sha256 = async (text: string) =>
 const refreshing = new Map<string, Promise<void>>();
 
 /**
- * Writes the app's role files into the board, replacing a copy only when it still matches the
- * hash the app recorded when it last wrote it, or is empty. A non-empty copy the user edited, or
- * one with no record, is kept. A second call for the same board joins the running one, because
- * the engine fails a read that races a write creating the same file.
+ * Writes the app's role files, replacing a copy only when it matches the hash the app recorded or is
+ * empty, so a user's edit is kept. It writes the registry only when that file is missing or empty.
+ * A second call for the same board joins the running one, because the engine fails a read that races
+ * a write creating the same file.
  */
 export function refreshRoles(files: ProjectFiles, cwd: string, folder: string): Promise<void> {
   const key = `${cwd}/${BOARDS_DIR}/${folder}`;
@@ -129,11 +129,9 @@ async function writeRoles(files: ProjectFiles, cwd: string, folder: string) {
   const raw = await files.read(cwd, `${dir}/${ROLES_MANIFEST}`);
   const written = raw === null ? {} : Option.getOrElse(decodeManifest(raw), () => ({}));
   const next = { ...written };
-  const generated = [
-    ...ROLES.map((role) => [role.file, roleFiles.get(role.file)] as const),
-    [REGISTRY_FILE, REGISTRY_TEXT] as const,
-  ];
-  for (const [file, text] of generated) {
+  const registryPath = `${dir}/roles/${REGISTRY_FILE}`;
+  if (!(await files.read(cwd, registryPath))) await files.write(cwd, registryPath, REGISTRY_TEXT);
+  for (const [file, text] of ROLES.map((role) => [role.file, roleFiles.get(role.file)] as const)) {
     if (text === undefined) throw new Error(`The role file ${file} is missing from the app.`);
     const path = `${dir}/roles/${file}`;
     const current = await files.read(cwd, path);
@@ -150,6 +148,22 @@ async function writeRoles(files: ProjectFiles, cwd: string, folder: string) {
   if (JSON.stringify(next) !== JSON.stringify(written)) {
     await files.write(cwd, `${dir}/${ROLES_MANIFEST}`, JSON.stringify(next, null, 2));
   }
+}
+
+/** Writes the board's `roles/registry.md` when its text differs. It is generated routing, so an edit is replaced. */
+export function writeRegistry(files: ProjectFiles, cwd: string, folder: string, text: string) {
+  const key = `${cwd}/${BOARDS_DIR}/${folder}`;
+  const path = `${BOARDS_DIR}/${folder}/roles/${REGISTRY_FILE}`;
+  const running = (refreshing.get(key) ?? Promise.resolve())
+    .catch(() => undefined)
+    .then(async () => {
+      if ((await files.read(cwd, path)) !== text) await files.write(cwd, path, text);
+    })
+    .finally(() => {
+      if (refreshing.get(key) === running) refreshing.delete(key);
+    });
+  refreshing.set(key, running);
+  return running;
 }
 
 /** Boards read at once, which keeps a project with many boards from flooding the socket. */
@@ -450,10 +464,33 @@ export const removeCall = (
     return { calls: calls.filter((call) => call.id !== id), cardStates };
   });
 
-function withRoleTarget(board: Board, role: string, target: RoleOverride | null): Board {
-  const { [role]: _replaced, ...others } = board.roleTargets ?? {};
-  return { ...board, roleTargets: target === null ? others : { ...others, [role]: target } };
+function withPick(
+  picks: Readonly<Record<string, RoleOverride>> | undefined,
+  role: string,
+  target: RoleOverride | null,
+) {
+  const { [role]: _replaced, ...others } = picks ?? {};
+  return target === null ? others : { ...others, [role]: target };
 }
+
+const withRoleTarget = (board: Board, role: string, target: RoleOverride | null): Board => ({
+  ...board,
+  roleTargets: withPick(board.roleTargets, role, target),
+});
+
+/** Sets one role's all-boards pick in the board's copy; a board with no copy yet starts from `saved`, the saving client's picks. */
+export const changeRoleDefault = (
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  role: string,
+  target: RoleOverride | null,
+  saved: Readonly<Record<string, RoleOverride>>,
+) =>
+  changeBoard(files, cwd, folder, (board) => ({
+    ...board,
+    roleDefaults: withPick(board.roleDefaults ?? saved, role, target),
+  }));
 
 /** Sets one role's target; null removes it. */
 export const changeRoleTarget = (

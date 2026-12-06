@@ -15,7 +15,9 @@ export const Text = Schema.String.check(Schema.isNonEmpty());
 const Doc = Schema.Struct({ name: Text, sentAt: Text });
 export type Doc = typeof Doc.Type;
 
-const RoleOverride = Schema.Struct({
+export const RoleOverride = Schema.Struct({
+  /** The provider instance the user picked, never a `board-` copy. Missing: the board's own instance. */
+  instanceId: Schema.optionalKey(Text),
   model: Text,
   /** Missing means the model's own default. */
   effort: Schema.optionalKey(Text),
@@ -95,6 +97,8 @@ export const Board = Schema.Struct({
   hiddenAdditions: Schema.optionalKey(Schema.Array(Text)),
   /** The model and effort the user set for a role, by role name. Each overrides the registry's default. Only the app writes this. */
   roleTargets: Schema.optionalKey(Schema.Record(Text, RoleOverride)),
+  /** The all-boards picks as last saved from any client, so every client resolves the same registry. Only the app writes this. */
+  roleDefaults: Schema.optionalKey(Schema.Record(Text, RoleOverride)),
   /** Each resolved `role_target` item's result, `Applied: ...` or `Rejected: ...`, by item id. Only the app writes this. */
   roleRequests: Schema.optionalKey(Schema.Record(Text, Text)),
   /** Agents the user started from the canvas, outside the orchestrator, at their place on it. Only the app writes this. */

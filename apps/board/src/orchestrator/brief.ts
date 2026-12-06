@@ -5,7 +5,7 @@ import { type ReviewTemplate, templateFacts } from "../domain/reviewTemplate";
 import { parseTickets, type TicketStage } from "../domain/ticket";
 import { type UsageReading, usageFacts } from "../usage/usageNotice";
 import template from "./brief.md?raw";
-import { DEFAULT_ROLES, type ResolvedRole, rolesTable } from "./roles";
+import { ROLES, rolesTable } from "./roles";
 
 /** What differs between boards, which the first message carries. */
 export interface BoardFacts {
@@ -24,9 +24,9 @@ const FACTS_AT = template.indexOf("# Board facts");
 const RULES = template.slice(0, FACTS_AT).trimEnd();
 const FACTS = template.slice(FACTS_AT);
 
-/** The rules every board's orchestrator follows, with the role registry filled in. They hold nothing about one board. */
-export function renderRules(roles: ReadonlyArray<ResolvedRole> = DEFAULT_ROLES): string {
-  return RULES.replaceAll("{{roles}}", rolesTable(roles));
+/** The rules every board's orchestrator follows, with the roles filled in. They hold nothing about one board. */
+export function renderRules(): string {
+  return RULES.replaceAll("{{roles}}", rolesTable(ROLES));
 }
 
 /** The board's folder, builder cap, project, review template, and usage. */

@@ -29,14 +29,13 @@ import {
   readPstack,
   standingInstructions,
 } from "../orchestrator/orchestratorInstance";
-import { resolveRoles, ROLES } from "../orchestrator/roles";
 import { defaultSetupPatch } from "../settings/settingsModel";
 import type { ValidBoard } from "../store/boardFiles";
 import { readingsFor } from "../usage/usageNotice";
 import { localState } from "../store/localState";
 import { boardEngine, newId, projectBoardsAtom } from "./boards";
 import { runMergeCleanup } from "../worktrees/mergeCleanupAtoms";
-import { runRoleTargetRequests } from "./roleTargets";
+import { runRoleTargetRequests, writeBoardRegistry } from "./roleTargets";
 import { engineConnectionAtom, engineEnvironmentIdAtom, environmentProjects } from "./projects";
 import { engineProvidersAtom, engineSettingsAtom, serverEnvironment } from "./server";
 
@@ -77,7 +76,7 @@ export async function ensureOrchestratorInstance(
   if (selection.driver !== "claudeAgent") {
     return {
       instanceId: selection.instanceId,
-      standing: `${standingInstructions(text, renderRules(resolveRoles(ROLES, selection)))}\n\n${pluginlessNote(pstack.dir)}`,
+      standing: `${standingInstructions(text, renderRules())}\n\n${pluginlessNote(pstack.dir)}`,
     };
   }
   const settings = registry.get(engineSettingsAtom);
@@ -92,7 +91,7 @@ export async function ensureOrchestratorInstance(
     providerInstances: settings.providerInstances,
     base,
     pstack: text,
-    rules: renderRules(resolveRoles(ROLES, { ...selection, instanceId: agents.instanceId })),
+    rules: renderRules(),
     pluginDir: pstack.dir,
   });
   for (const { mutation } of [agents, orchestrator]) {
@@ -179,6 +178,7 @@ export async function startBoardOrchestrator(
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
   };
   try {
+    await writeBoardRegistry(registry, project, listed.folder, selection.instanceId);
     const saved = await localState.read();
     const board = await launchOrchestrator(
       ports,

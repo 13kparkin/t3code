@@ -277,12 +277,11 @@ describe("the orchestrator's pick", () => {
       instanceId: "claudeAgent",
       driver: "claudeAgent",
       model: "claude-opus-5-5",
-      offered: ["claude-opus-5-5", "claude-sonnet-5-5"],
       options: [{ id: "effort", value: "medium" }],
     });
   });
 
-  it("Given a typed model the instance does not list, when the selection is made, then the typed model is used with the offered list and no options", () => {
+  it("Given a typed model the instance does not list, when the selection is made, then the typed model is used with no options", () => {
     const instances = pickableInstances([claude("authenticated")]);
     expect(
       selectionOf(instances, { instanceId: "claudeAgent", model: " claude-nope ", effort: "high" }),
@@ -290,7 +289,6 @@ describe("the orchestrator's pick", () => {
       instanceId: "claudeAgent",
       driver: "claudeAgent",
       model: "claude-nope",
-      offered: ["claude-opus-5-5", "claude-sonnet-5-5"],
       options: [],
     });
   });

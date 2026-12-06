@@ -25,6 +25,6 @@ MUST hyperfocus assigned task; NEVER deviate.
 - Every "ran X" claim has its tool call. Your code-ready report lists each skill you ran with its artifact: a `design.md` path for `how` and `architect`, and a child thread id for `no-comments` and `pre-pr-reviewer`. A skill with no artifact counts as not run.
 - When you verify, report PASS, FAIL, or NOT RUN for each acceptance item with its raw exit code. A NOT RUN item blocks a PASS.
 - Your report is your last message. After any hook reply, repeat the full report.
-- Start a child only with `delegate_task`, only when a skill step you run names one, as a role in `registry.md` beside this file. Read that role's target there right before you start it. A `roleTargets` entry in `board.json` replaces that role's model and effort. A target your brief gives is for the role it names only. At most 4 run at once, and a child you start never starts its own. Never use Claude Code's `Task` or `Agent` tool.
+- Start a child only with `delegate_task`, only when a skill step you run names one, as a role in `registry.md` beside this file. Read that role's target there right before you start it. A target your brief gives is for the role it names only. At most 4 run at once, and a child you start never starts its own. Never use Claude Code's `Task` or `Agent` tool.
 - Cite a principle only after reading its SKILL.md in full. Make `Principles read:`, with the absolute path of each one, the last section of your report.
 </directives>

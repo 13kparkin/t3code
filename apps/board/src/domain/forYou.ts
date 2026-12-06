@@ -108,17 +108,22 @@ const TrackerWriteItem = Schema.Struct({
 });
 export type TrackerWriteItem = typeof TrackerWriteItem.Type;
 
-/** A role's new model and effort; `model: null` goes back to the registry's default. */
+/** A role's new provider, model and effort; `model: null` goes back to the all-boards pick or the role's default. */
 export const RoleTargetWrite = Schema.Struct({
   role: Schema.String.check(Schema.isNonEmpty()),
+  /** The provider instance to run the role on. Missing: the board's own instance. */
+  instanceId: Schema.optionalKey(Schema.String.check(Schema.isNonEmpty())),
   model: Schema.NullOr(Schema.String.check(Schema.isNonEmpty())),
   effort: Schema.optionalKey(Schema.String.check(Schema.isNonEmpty())),
 });
 export type RoleTargetWrite = typeof RoleTargetWrite.Type;
 
-/** The change as the card and the resolution word it: `reviewer -> claude-opus-5-5, high`. */
-export const describeRoleTarget = ({ role, model, effort }: RoleTargetWrite): string =>
-  `${role} -> ${model === null ? "default" : [model, effort].filter(Boolean).join(", ")}`;
+/** The change as the card and the resolution word it: `reviewer -> antigravity / gemini-4-neon, high`. */
+export function describeRoleTarget({ role, instanceId, model, effort }: RoleTargetWrite): string {
+  if (model === null) return `${role} -> default`;
+  const picked = [model, effort].filter(Boolean).join(", ");
+  return `${role} -> ${instanceId === undefined ? picked : `${instanceId} / ${picked}`}`;
+}
 
 const RoleTargetItem = Schema.Struct({
   ...base,
