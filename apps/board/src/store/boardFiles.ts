@@ -28,6 +28,7 @@ import {
 import { callNotesPath } from "../domain/callNotes";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE, REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
+import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 
 /**
  * The engine's project file calls. Every path is relative to the project, because
@@ -62,6 +63,7 @@ const STORE_FILES = {
   "preferences.md": "",
   "gates.md": "",
   "smoke.md": "",
+  "quality.md": "",
 };
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
@@ -110,8 +112,18 @@ export const sha256 = async (text: string) =>
 
 const refreshing = new Map<string, Promise<void>>();
 
+/** The files the app keeps in each board folder, by path under it, with their manifest key. */
+const APP_FILES = [
+  ...ROLES.map((role) => ({
+    key: role.file,
+    path: `roles/${role.file}`,
+    text: roleFiles.get(role.file),
+  })),
+  { key: "bin/quality.mjs", path: "bin/quality.mjs", text: QUALITY_SCRIPT },
+];
+
 /**
- * Writes the app's role files, replacing a copy only when it matches the hash the app recorded or is
+ * Writes the app's role files and `bin/quality.mjs`, replacing a copy only when it matches the hash the app recorded or is
  * empty, so a user's edit is kept. It writes the registry only when that file is missing or empty.
  * A second call for the same board joins the running one, because the engine fails a read that races
  * a write creating the same file.
@@ -131,19 +143,19 @@ async function writeRoles(files: ProjectFiles, cwd: string, folder: string) {
   const next = { ...written };
   const registryPath = `${dir}/roles/${REGISTRY_FILE}`;
   if (!(await files.read(cwd, registryPath))) await files.write(cwd, registryPath, REGISTRY_TEXT);
-  for (const [file, text] of ROLES.map((role) => [role.file, roleFiles.get(role.file)] as const)) {
-    if (text === undefined) throw new Error(`The role file ${file} is missing from the app.`);
-    const path = `${dir}/roles/${file}`;
+  for (const { key, path: file, text } of APP_FILES) {
+    if (text === undefined) throw new Error(`The board file ${file} is missing from the app.`);
+    const path = `${dir}/${file}`;
     const current = await files.read(cwd, path);
     const appHash = await sha256(text);
     if (current !== text) {
       // An empty copy is a write the disk lost, not an edit, with or without a record of it.
-      if (current && (await sha256(current)) !== written[file]) {
+      if (current && (await sha256(current)) !== written[key]) {
         continue;
       }
       await files.write(cwd, path, text);
     }
-    next[file] = appHash;
+    next[key] = appHash;
   }
   if (JSON.stringify(next) !== JSON.stringify(written)) {
     await files.write(cwd, `${dir}/${ROLES_MANIFEST}`, JSON.stringify(next, null, 2));

@@ -41,5 +41,7 @@ export default defineConfig({
       "scripts/**/*.test.ts",
       "evals/**/*.test.ts",
     ],
+    // quality.md's Coverage: line asks for LCOV on the files a branch changes.
+    coverage: { provider: "v8" },
   },
 });

@@ -66,6 +66,7 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
+    "@vitest/coverage-v8": "5.1.1",
     "dependency-cruiser": "^18.8.0",
     "electron": "44.10.1",
     "electron-builder": "26.16.1",

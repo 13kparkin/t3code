@@ -1,0 +1,253 @@
+import * as NodeAssert from "node:assert/strict";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeTest from "node:test";
+import * as NodeURL from "node:url";
+
+import {
+  changedRanges,
+  DEFERRED_EXIT,
+  editedAcceptance,
+  emulatorUp,
+  parseConfig,
+  parseLcov,
+  parseLizard,
+  scoreFunctions,
+  takeLock,
+} from "./quality.mjs";
+
+const SCRIPT = NodePath.join(
+  NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)),
+  "quality.mjs",
+);
+const ENV = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+
+const tempDir = (t) => {
+  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "board-quality-"));
+  t.after(() => NodeFS.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+};
+
+NodeTest.test(
+  "Given a -U0 diff, When it is read, Then each file has HEAD's added line ranges and deletions add none",
+  () => {
+    const diff = [
+      "diff --git a/src/a.ts b/src/a.ts",
+      "--- a/src/a.ts",
+      "+++ b/src/a.ts",
+      "@@ -3 +3 @@ x",
+      "@@ -10,2 +11,4 @@ y",
+      "@@ -20,3 +24,0 @@ z",
+      "diff --git a/src/new.ts b/src/new.ts",
+      "--- /dev/null",
+      "+++ b/src/new.ts",
+      "@@ -0,0 +1,7 @@",
+    ].join("\n");
+    NodeAssert.deepEqual(
+      changedRanges(diff),
+      new Map([
+        [
+          "src/a.ts",
+          [
+            [3, 3],
+            [11, 14],
+          ],
+        ],
+        ["src/new.ts", [[1, 7]]],
+      ]),
+    );
+  },
+);
+
+NodeTest.test(
+  "Given lizard CSV, LCOV and changed ranges, When functions are scored, Then only changed functions count, a file LCOV lacks is 0, and a function with no lines is left out",
+  () => {
+    const root = "/repo";
+    const csv = [
+      "NLOC,CCN,token,PARAM,length,location,file,function,long_name,start,end",
+      '9,4,60,2,10,"parse@10-19@src/a.ts","src/a.ts","parse","parse( text , root )",10,19',
+      '3,1,10,0,3,"idle@30-32@src/a.ts","src/a.ts","idle","idle( )",30,32',
+      '5,2,20,0,5,"types@40-44@src/a.ts","src/a.ts","types","types( )",40,44',
+      '6,7,30,1,6,"route@1-6@src/b.ts","src/b.ts","route","route( x )",1,6',
+    ].join("\n");
+    const lcov = [
+      "SF:/repo/src/a.ts",
+      "DA:11,1",
+      "DA:12,0",
+      "DA:13,3",
+      "DA:15,0",
+      "DA:31,1",
+      "end_of_record",
+    ].join("\n");
+    const ranges = new Map([
+      [
+        "src/a.ts",
+        [
+          [12, 12],
+          [40, 41],
+        ],
+      ],
+      ["src/b.ts", [[2, 2]]],
+    ]);
+    NodeAssert.deepEqual(scoreFunctions(parseLizard(csv, root), ranges, parseLcov(lcov, root)), [
+      { path: "src/a.ts", name: "parse", cc: 4, start: 10, end: 19, cov: 0.5 },
+      { path: "src/b.ts", name: "route", cc: 7, start: 1, end: 6, cov: 0 },
+    ]);
+  },
+);
+
+NodeTest.test(
+  "Given quality.md text, When it is read, Then each key with a value is kept and an empty one is left out",
+  () => {
+    const config = parseConfig(
+      "# Quality\nTests: **/*.test.ts, scripts/*.test.mjs\nMutation:\nAcceptance folder: apps/board/acceptance\n",
+    );
+    NodeAssert.equal(config.get("Tests"), "**/*.test.ts, scripts/*.test.mjs");
+    NodeAssert.equal(config.get("Acceptance folder"), "apps/board/acceptance");
+    NodeAssert.equal(config.has("Mutation"), false);
+  },
+);
+
+NodeTest.test(
+  "Given commits touching the acceptance folder, When they are judged, Then only the ticket's own test(acceptance) commits on its own files pass",
+  () => {
+    const log = [
+      "\0a1 test(acceptance): T-9\n\nA\tacc/T-9-ac1.test.ts\nM\tacc/T-9-ac2.test.ts\n",
+      "\0b2 test(acceptance): T-9\n\nM\tacc/T-4-ac1.test.ts\n",
+      "\0c3 fix(board): loosen a check\n\nM\tacc/T-9-ac1.test.ts\n",
+    ].join("");
+    NodeAssert.deepEqual(editedAcceptance(log, "T-9"), [
+      "b2 test(acceptance): T-9",
+      "c3 fix(board): loosen a check",
+    ]);
+  },
+);
+
+NodeTest.test(
+  "Given adb and /proc, When the emulator guard reads them, Then a booted device or an emulator process holds the run and an empty machine does not",
+  (t) => {
+    const proc = tempDir(t);
+    NodeFS.mkdirSync(NodePath.join(proc, "41"));
+    NodeFS.writeFileSync(NodePath.join(proc, "41", "comm"), "node\n");
+    const asked = [];
+    const devices = (adb) => {
+      asked.push(adb);
+      return {
+        stdout:
+          adb === "adb"
+            ? "List of devices attached\nemulator-5554\tdevice\n"
+            : "List of devices attached\n\n",
+      };
+    };
+    NodeAssert.equal(emulatorUp(devices, proc), null);
+    NodeAssert.deepEqual(asked, ["adb.exe"]);
+    NodeFS.mkdirSync(NodePath.join(proc, "net"));
+    NodeFS.writeFileSync(
+      NodePath.join(proc, "net", "tcp"),
+      "  sl  local_address rem_address   st\n   0: 0100007F:13AD 00000000:0000 0A 00000000:00000000\n",
+    );
+    NodeAssert.equal(emulatorUp(devices, proc), "adb lists emulator-5554");
+    const noDevices = () => ({ stdout: "List of devices attached\n\n" });
+    NodeFS.mkdirSync(NodePath.join(proc, "77"));
+    NodeFS.writeFileSync(NodePath.join(proc, "77", "comm"), "qemu-system-x86\n");
+    NodeAssert.equal(emulatorUp(noDevices, proc), "qemu-system-x86 is running (pid 77)");
+  },
+);
+
+NodeTest.test(
+  "Given the heavy-job lock, When a live run holds it, Then the next run waits, and a dead holder's lock is replaced",
+  (t) => {
+    const lock = NodePath.join(tempDir(t), "heavy.lock");
+    const release = takeLock(lock);
+    NodeAssert.notEqual(release, null);
+    NodeAssert.equal(takeLock(lock), null);
+    release();
+    const dead = NodeChildProcess.spawnSync(
+      process.execPath,
+      ["-e", "process.stdout.write(String(process.pid))"],
+      { encoding: "utf8" },
+    ).stdout;
+    NodeFS.writeFileSync(lock, dead);
+    const again = takeLock(lock);
+    NodeAssert.notEqual(again, null);
+    NodeAssert.equal(NodeFS.readFileSync(lock, "utf8"), String(process.pid));
+    again();
+  },
+);
+
+NodeTest.test(
+  "Given a board folder and a branch, When the runner runs, Then quality.txt holds HEAD, the checks, each changed function and each step's exit",
+  (t) => {
+    const temp = tempDir(t);
+    const repo = NodePath.join(temp, "repo");
+    const board = NodePath.join(temp, "board");
+    const evidence = NodePath.join(board, "artifacts", "T-9");
+    NodeFS.mkdirSync(NodePath.join(board, "bin"), { recursive: true });
+    NodeFS.copyFileSync(SCRIPT, NodePath.join(board, "bin", "quality.mjs"));
+    const csv = '9,12,60,1,10,"route@1-9@src/a.ts","src/a.ts","route","route( x )",1,9';
+    NodeFS.writeFileSync(
+      NodePath.join(board, "quality.md"),
+      [
+        "Tests: **/*.test.ts",
+        `Complexity: node -e 'process.stdout.write(process.env.QUALITY_FILES === "src/a.ts" ? ${JSON.stringify(csv)} : "")'`,
+        `Coverage: node -e 'require("fs").writeFileSync(process.env.QUALITY_OUT + "/lcov.info", "SF:src/a.ts\\nDA:2,1\\nDA:3,0\\n")'`,
+        "Acceptance folder: acc",
+        "Acceptance: node -e 'process.exit(3)'",
+      ].join("\n"),
+    );
+    const git = (...args) =>
+      NodeChildProcess.execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+        cwd: repo,
+        env: ENV,
+        encoding: "utf8",
+      }).trim();
+    NodeFS.mkdirSync(NodePath.join(repo, "src"), { recursive: true });
+    git("init", "-q", "-b", "main");
+    git("commit", "-q", "--allow-empty", "-m", "start");
+    NodeFS.writeFileSync(
+      NodePath.join(repo, "src", "a.ts"),
+      "export function route(x) {\n  return x;\n}\n",
+    );
+    NodeFS.writeFileSync(NodePath.join(repo, "src", "a.test.ts"), "test\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "feat: route");
+    const head = git("rev-parse", "HEAD");
+    const holder = emulatorUp();
+
+    const result = NodeChildProcess.spawnSync(
+      process.execPath,
+      [
+        NodePath.join(board, "bin", "quality.mjs"),
+        "T-9",
+        evidence,
+        "--base",
+        "HEAD~1",
+        "--checks",
+        "crap,acceptance",
+      ],
+      { cwd: repo, env: { ...ENV, HOME: temp }, encoding: "utf8" },
+    );
+    const text = NodeFS.readFileSync(NodePath.join(evidence, "quality.txt"), "utf8");
+
+    if (holder !== null) {
+      NodeAssert.equal(result.status, DEFERRED_EXIT);
+      NodeAssert.equal(text, `${head}\ndeferred: an emulator is up: ${holder}\n`);
+      return;
+    }
+    NodeAssert.equal(result.status, 1, result.stderr);
+    const lines = text.split("\n");
+    NodeAssert.deepEqual(lines.slice(0, 4), [
+      head,
+      `Base: ${git("rev-parse", "HEAD~1")}`,
+      "Checks: crap acceptance",
+      "fn src/a.ts:1-9 route cc=12 cov=0.50",
+    ]);
+    NodeAssert.deepEqual(
+      lines.filter((line) => /-exit=/.test(line)),
+      ["complexity-exit=0", "coverage-exit=0", "acceptance-exit=3"],
+    );
+    NodeAssert.equal(NodeFS.existsSync(NodePath.join(temp, ".agent-board", "heavy.lock")), false);
+  },
+);
