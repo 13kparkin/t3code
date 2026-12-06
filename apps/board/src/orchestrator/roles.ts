@@ -1,4 +1,6 @@
 import type { RoleOverride } from "../domain/board";
+import { agentsInstanceId } from "../domain/orchestratorInstanceId";
+import { formatReset } from "../usage/usage";
 import { ROLE_SPECS, type RoleSpec } from "./roleSpecs";
 
 export interface Role extends RoleSpec {
@@ -37,74 +39,161 @@ export interface RoleTarget {
   readonly providerInstanceId?: string;
   /** Left out when the child takes the orchestrator's model. */
   readonly model?: string;
-  readonly effort?: string;
+  /** The effort, under the option id the model's provider takes it as. */
+  readonly options?: Readonly<Record<string, string>>;
 }
 
 export interface ResolvedRole extends Role {
   readonly target: RoleTarget;
-  /** Why the role does not use its own model, or null. */
-  readonly fallback: string | null;
+  readonly source: "board" | "all-boards" | "built-in";
+  /** Why a pick cannot run now, or why a built-in role uses the orchestrator's model; null when neither. */
+  readonly note: string | null;
 }
 
-export interface OrchestratorModel {
+/** The parts of a provider instance a role target is resolved against. */
+export interface RoleInstance {
   readonly instanceId: string;
-  /** The slugs the orchestrator's instance offers. */
+  readonly driver: string;
+  readonly name: string;
+  readonly signIn: string;
+  readonly unavailable: string | null;
   readonly offered: ReadonlyArray<string>;
+  readonly models: ReadonlyArray<{
+    readonly slug: string;
+    readonly effort: {
+      readonly id: string;
+      readonly choices: ReadonlyArray<{ readonly id: string }>;
+    } | null;
+    readonly usageOut: { readonly resetsAt: string | null } | null;
+  }>;
+}
+
+export interface RoleContext {
+  /** Every instance the user can pick, as the picker lists it. */
+  readonly instances: ReadonlyArray<RoleInstance>;
+  /** The board's own instance: its orchestrator's, or the default pick before it has one. */
+  readonly boardInstanceId: string | null;
+  readonly nowMs: number;
+}
+
+/** The picks over the roles' own models, by role. A board's pick wins over the all-boards pick. */
+export interface RolePicks {
+  readonly board?: Readonly<Record<string, RoleOverride>> | undefined;
+  readonly allBoards?: Readonly<Record<string, RoleOverride>> | undefined;
+}
+
+const NO_PROVIDER = "No provider is running to check the model against.";
+
+function runProblem(
+  instance: RoleInstance | undefined,
+  instanceId: string,
+  model: string,
+  nowMs: number,
+): string | null {
+  if (instance === undefined) return `${instanceId} is not on.`;
+  if (instance.unavailable !== null) return `${instance.name}: ${instance.unavailable}`;
+  if (instance.signIn === "signed-out") return `${instance.name} is signed out.`;
+  const out = instance.models.find((entry) => entry.slug === model)?.usageOut;
+  if (out != null) {
+    const reset = out.resetsAt === null ? "" : `, resets in ${formatReset(out.resetsAt, nowMs)}`;
+    return `${instance.name} usage has run out${reset}.`;
+  }
+  return instance.offered.includes(model) ? null : `${instanceId} does not offer ${model}.`;
+}
+
+const childInstanceId = (instance: RoleInstance | undefined, instanceId: string) =>
+  instance?.driver === "claudeAgent" ? agentsInstanceId(instanceId) : instanceId;
+
+function targetOn(
+  instance: RoleInstance | undefined,
+  instanceId: string,
+  model: string,
+  effort: string | undefined,
+): RoleTarget {
+  const control = instance?.models.find((entry) => entry.slug === model)?.effort;
+  return {
+    providerInstanceId: childInstanceId(instance, instanceId),
+    model,
+    ...(effort === undefined || control == null ? {} : { options: { [control.id]: effort } }),
+  };
 }
 
 /**
- * Each role keeps its Claude model when the orchestrator's instance offers it. A Claude model the
- * instance does not offer falls back to the orchestrator's model. Every target names the picked instance.
+ * Each role's target: this board's pick, else the all-boards pick, else the role's own model on the
+ * board's instance. A pick is kept as picked even when it cannot run now, with the reason as its
+ * note. A role's own model the board's instance does not offer falls back to the orchestrator's model.
  */
 export function resolveRoles(
   roles: ReadonlyArray<Role>,
-  orchestrator: OrchestratorModel,
+  picks: RolePicks,
+  context: RoleContext,
 ): ReadonlyArray<ResolvedRole> {
+  const find = (id: string | null) => context.instances.find((entry) => entry.instanceId === id);
   return roles.map((role): ResolvedRole => {
-    const inherited = { providerInstanceId: orchestrator.instanceId };
-    if (!orchestrator.offered.includes(role.model.slug)) {
+    const own = picks.board?.[role.name];
+    const pick = own ?? picks.allBoards?.[role.name];
+    if (pick !== undefined) {
+      const source = own === undefined ? "all-boards" : "board";
+      const id = pick.instanceId ?? context.boardInstanceId;
+      if (id === null) return { ...role, source, target: {}, note: NO_PROVIDER };
+      const instance = find(id);
       return {
         ...role,
-        target: inherited,
-        fallback: `${role.model.slug} is not offered by ${orchestrator.instanceId}, so it uses the orchestrator's model`,
+        source,
+        target: targetOn(instance, id, pick.model, pick.effort),
+        note: runProblem(instance, id, pick.model, context.nowMs),
+      };
+    }
+    const id = context.boardInstanceId;
+    const instance = find(id);
+    if (id !== null && instance?.offered.includes(role.model.slug) === true) {
+      return {
+        ...role,
+        source: "built-in",
+        target: targetOn(instance, id, role.model.slug, role.model.effort),
+        note: null,
       };
     }
     return {
       ...role,
-      target: {
-        providerInstanceId: orchestrator.instanceId,
-        model: role.model.slug,
-        effort: role.model.effort,
-      },
-      fallback: null,
+      source: "built-in",
+      target: id === null ? {} : { providerInstanceId: childInstanceId(instance, id) },
+      note: `${role.model.slug} is not offered by ${id ?? "any provider"}, so it uses the orchestrator's model`,
     };
   });
 }
 
 /** The registry with each role on its own model, before any instance is known. */
-export const DEFAULT_ROLES: ReadonlyArray<ResolvedRole> = ROLES.map((role) => ({
+const DEFAULT_ROLES: ReadonlyArray<ResolvedRole> = ROLES.map((role) => ({
   ...role,
-  target: { model: role.model.slug, effort: role.model.effort },
-  fallback: null,
+  source: "built-in",
+  target: { model: role.model.slug, options: { effort: role.model.effort } },
+  note: null,
 }));
 
-function targetText({ target }: ResolvedRole): string {
-  const parts = [
-    ...(target.providerInstanceId === undefined
-      ? []
-      : [`"providerInstanceId":"${target.providerInstanceId}"`]),
-    ...(target.model === undefined ? [] : [`"model":"${target.model}"`]),
-    ...(target.effort === undefined ? [] : [`"options":{"effort":"${target.effort}"}`]),
-  ];
-  return `\`{${parts.join(",")}}\``;
+const useFor = (role: Role) =>
+  (role.description.split(/(?<=\.)\s/)[0] ?? role.description).replaceAll("|", "\\|");
+
+/** The roles without their targets, which the orchestrator reads from `roles/registry.md`. */
+export function rolesTable(roles: ReadonlyArray<Role>): string {
+  return [
+    "| Role | Use for | `role` | `isolation` | Read-only |",
+    "| --- | --- | --- | --- | --- |",
+    ...roles.map(
+      (role) =>
+        `| \`${role.name}\` | ${useFor(role)} | \`${role.t3Role}\` | \`${role.isolation}\` | ${role.readOnly ? "yes" : "no"} |`,
+    ),
+  ].join("\n");
 }
 
-export function rolesTable(roles: ReadonlyArray<ResolvedRole>): string {
+function targetsTable(roles: ReadonlyArray<ResolvedRole>): string {
   const rows = roles.map(
     (role) =>
-      `| \`${role.name}\` | ${(role.description.split(/(?<=\.)\s/)[0] ?? role.description).replaceAll("|", "\\|")} | \`${role.t3Role}\` | \`${role.isolation}\` | ${targetText(role)} | ${role.readOnly ? "yes" : "no"} |`,
+      `| \`${role.name}\` | ${useFor(role)} | \`${role.t3Role}\` | \`${role.isolation}\` | \`${JSON.stringify(role.target)}\` | ${role.readOnly ? "yes" : "no"} |`,
   );
-  const notes = roles.flatMap((role) => (role.fallback === null ? [] : [`- ${role.fallback}.`]));
+  const notes = roles.flatMap((role) =>
+    role.note === null ? [] : [`- \`${role.name}\`: ${role.note.replace(/\.?$/, ".")}`],
+  );
   return [
     "| Role | Use for | `role` | `isolation` | `target` | Read-only |",
     "| --- | --- | --- | --- | --- | --- |",
@@ -115,40 +204,38 @@ export function rolesTable(roles: ReadonlyArray<ResolvedRole>): string {
 
 export const REGISTRY_FILE = "registry.md";
 
-/** The registry written into the board's `roles/` folder, for agents that start their own children. */
-export const REGISTRY_TEXT = `# Role registry
+/** The registry written into the board's `roles/` folder, the one place an agent reads a role's target. */
+export const registryText = (roles: ReadonlyArray<ResolvedRole>) => `# Role registry
 
-The app writes this file. Start a child only as a role below, with \`delegate_task\`, and only when a skill step you run names one.
-- \`role\`, \`isolation\`, and \`target\`: copy the row. \`title\`: \`[<ticket key>] <role>\`. \`task\`: start with \`Read <this folder>/<role>.md and act as that role.\`
-- Before each call, read \`board.json\` in the folder above this one again. If \`roleTargets.<role>\` is there, its \`model\` and \`effort\` replace the row's.
-- A target names no instance, so the child runs on yours. If \`delegate_task\` refuses the model, start the child with no \`model\`, which runs it on your model.
+The app writes this file whenever the user changes a role, and replaces any edit. Start a child only as a role below, with \`delegate_task\`, and only when a skill step you run names one.
+- Read this file again right before each call. \`role\`, \`isolation\`, and \`target\`: copy the row as written. \`title\`: \`[<ticket key>] <role>\`. \`task\`: start with \`Read <this folder>/<role>.md and act as that role.\`
+- A target with no \`model\` runs the child on your model. A note below that says a role uses the orchestrator's model explains such a row.
+- Any other note below means the user's pick for that role cannot run now. Copy the row anyway. If \`delegate_task\` refuses it, or the child fails on usage or quota, never switch its provider or model. Put the blocker in your final reply.
+- A \`providerInstanceId\` that does not start with \`board-agents-\` loads no plugin. Name the pstack-t3 folder in that child's task. It is the entry of \`printenv CLAUDE_CODE_PLUGIN_DIRS\` that holds \`skills/pstack-t3/SKILL.md\`, or the folder your own task names.
 - A skill step may name a pstack role, such as \`watcher\`, \`explorer\`, or \`researcher\`, or no role. Map it with the Role map in \`skills/pstack-t3/SKILL.md\` under the entry of \`printenv CLAUDE_CODE_PLUGIN_DIRS\` that holds it, or, when that variable is unset, the pstack-t3 folder your task names.
 
-${rolesTable(DEFAULT_ROLES)}
+${targetsTable(roles)}
 `;
 
-/** The parts of a provider instance a role target is checked against. A picker's instance fits it. */
-export interface RoleInstance {
-  readonly instanceId: string;
-  readonly offered: ReadonlyArray<string>;
-  readonly models: ReadonlyArray<{
-    readonly slug: string;
-    readonly effort: { readonly choices: ReadonlyArray<{ readonly id: string }> } | null;
-  }>;
-}
+/** The registry a new board starts with, until the app knows its provider. */
+export const REGISTRY_TEXT = registryText(DEFAULT_ROLES);
 
-/** Why `role` cannot run on this model and effort, or null when it can. A null pick, the registry's default, needs only a known role. */
+/** Why `role` cannot run on this pick, or null when it can. A null pick, the role's inherited target, needs only a known role. */
 export function roleTargetProblem(
   role: string,
   pick: RoleOverride | null,
-  instance: RoleInstance | null,
+  context: RoleContext,
 ): string | null {
   if (!ROLES.some((entry) => entry.name === role)) return `${role} is not a role in the registry.`;
   if (pick === null) return null;
-  if (instance === null) return "No provider is running to check the model against.";
-  if (!instance.offered.includes(pick.model)) {
-    return `${instance.instanceId} does not offer ${pick.model}.`;
+  const id = pick.instanceId ?? context.boardInstanceId;
+  if (id === null) return NO_PROVIDER;
+  const instance = context.instances.find((entry) => entry.instanceId === id);
+  if (instance === undefined) {
+    return `${id} is not on. Instances on: ${context.instances.map((entry) => entry.instanceId).join(", ") || "none"}.`;
   }
+  const problem = runProblem(instance, id, pick.model, context.nowMs);
+  if (problem !== null) return problem;
   if (pick.effort === undefined) return null;
   const choices =
     instance.models

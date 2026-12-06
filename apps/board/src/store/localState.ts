@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { engineBridge } from "../connection/bridge";
+import { RoleOverride } from "../domain/board";
 import { ReviewTemplate } from "../domain/reviewTemplate";
 import { TicketSkill } from "../domain/ticketSkill";
 
@@ -75,6 +76,10 @@ const LocalState = Schema.Struct({
   defaultOrchestrator: Schema.NullOr(
     Schema.Struct({ instanceId: Schema.String, model: Schema.String, effort: Schema.String }),
   ).pipe(Schema.withDecodingDefaultKey(Effect.succeed(null))),
+  /** Each role's pick for every board. A board's own pick wins. */
+  roleDefaults: Schema.Record(Schema.String, RoleOverride).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed({})),
+  ),
 });
 export type LocalState = typeof LocalState.Type;
 
@@ -94,6 +99,7 @@ export const EMPTY_LOCAL_STATE: LocalState = {
   screenConsent: false,
   fileBoxes: {},
   defaultOrchestrator: null,
+  roleDefaults: {},
 };
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(LocalState));

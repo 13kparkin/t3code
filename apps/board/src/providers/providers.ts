@@ -32,6 +32,8 @@ export interface PickableModel {
   readonly effort: EffortControl | null;
   /** The engine still runs it but marks it old; the picker lists it under Legacy, as T3's does. */
   readonly legacy: boolean;
+  /** Set while a usage window that covers the model is used up, with when it resets if the engine says. */
+  readonly usageOut: { readonly resetsAt: string | null } | null;
 }
 
 /** Where a new orchestrator starts: Claude Code on this model at this effort. */
@@ -77,6 +79,14 @@ const SIGN_IN = {
   unknown: "unknown",
 } as const satisfies Record<ServerProvider["auth"]["status"], SignInState>;
 
+function usageOut(provider: ServerProvider, slug: string): PickableModel["usageOut"] {
+  const window = provider.usageLimits?.windows.find(
+    (entry) =>
+      entry.usedPercent >= 100 && (entry.modelIds === undefined || entry.modelIds.includes(slug)),
+  );
+  return window === undefined ? null : { resetsAt: window.resetsAt ?? null };
+}
+
 export function toPickable(provider: ServerProvider): PickableInstance {
   const models = provider.models.toSorted(
     (left, right) => Number(left.isLegacy === true) - Number(right.isLegacy === true),
@@ -106,6 +116,7 @@ export function toPickable(provider: ServerProvider): PickableInstance {
       name: model.name,
       effort: effortControl(model),
       legacy: model.isLegacy === true,
+      usageOut: usageOut(provider, model.slug),
     })),
     defaultModel: (models.find((model) => model.isDefault === true) ?? models[0])?.slug ?? null,
   };
@@ -265,7 +276,6 @@ export function selectionOf(
     instanceId: instance.instanceId,
     driver: instance.driver,
     model,
-    offered: instance.offered,
     options,
   };
 }

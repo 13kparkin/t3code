@@ -4,7 +4,7 @@ import { parseAdditions } from "../domain/additions";
 import { callNotesMessage } from "../domain/callNotes";
 import { SYSTEM_TEMPLATE } from "../domain/reviewTemplate";
 import { orchestratorStats, renderFacts, renderRules } from "./brief";
-import { resolveRoles, ROLES } from "./roles";
+import { ROLES } from "./roles";
 
 const FACTS = {
   boardDir: "/p/.agentboard/x",
@@ -90,23 +90,27 @@ describe("the orchestrator's standing rules and board facts", () => {
   it("Given the registry, when the rules render, then every role is listed with its delegate_task arguments", () => {
     const rules = renderRules();
     expect(rules).toContain(
-      '| `scout` | MUST be used for exploratory codebase research, rapid code analysis, and broad pattern searches. | `research` | `shared` | `{"model":"claude-sonnet-5-5","options":{"effort":"medium"}}` | yes |',
+      "| `scout` | MUST be used for exploratory codebase research, rapid code analysis, and broad pattern searches. | `research` | `shared` | yes |",
     );
     expect(ROLES.filter((role) => !rules.includes(`| \`${role.name}\` |`))).toEqual([]);
   });
 
-  it("Given the rules, when they render, then a board.json roleTargets entry wins over the table and changes go through role_target items", () => {
+  it("Given the rules, when they render, then targets come from registry.md, a pick that cannot run becomes a question, and changes go through role_target items", () => {
     const rules = renderRules();
     expect(rules).toContain(
-      "Before every `delegate_task`, read `board.json` again with a tool call, even if you read it a moment ago, because the user changes it from Settings at any time. If `roleTargets.<role>` is there, use its `model` and `effort` in the `target`. It wins over the table above.",
+      "Before every `delegate_task`, read `<board folder>/roles/registry.md` with a tool call, even if you read it a moment ago, and copy the role's `target` as written.",
     );
+    expect(rules).toContain(
+      "When `delegate_task` refuses it, or the agent fails on usage or quota, post a `question` item that names the role and the cause. Never switch it to another provider or model yourself.",
+    );
+    expect(rules).toContain("start two candidates on the `designer` role");
     expect(rules).toContain("- `role_target`:");
     expect(rules).toContain("Never edit `board.json` or `roles/` to change a role's model.");
     expect(rules).toContain(
-      "Children your agents start take their targets from `<board folder>/roles/registry.md`, with the same `roleTargets` rule. Never write a child role's target into an agent's brief.",
+      "Children your agents start take their targets from the same file. Never write a child role's target into an agent's brief.",
     );
     expect(rules).toContain(
-      "The agent reads each child's role and target from `<board folder>/roles/registry.md` and any `roleTargets` override in `board.json` itself, right before it starts that child. It uses a target its brief gives only for the role the brief names with it.",
+      "The agent reads each child's role and target from `<board folder>/roles/registry.md` itself, right before it starts that child. It uses a target its brief gives only for the role the brief names with it.",
     );
   });
 
@@ -122,16 +126,6 @@ describe("the orchestrator's standing rules and board facts", () => {
     );
     expect(rules).toContain(
       "The receipts lane also flags, as P2, each principle the work cites that is missing from the agent's `Principles read:` list.",
-    );
-  });
-
-  it("Given an instance that lacks a model, when the rules render, then the fallback is stated under the table", () => {
-    const roles = resolveRoles(ROLES, {
-      instanceId: "claudeAgent",
-      offered: ["claude-opus-5-5", "claude-sonnet-5-5"],
-    });
-    expect(renderRules(roles)).toContain(
-      "- claude-haiku-5-5 is not offered by claudeAgent, so it uses the orchestrator's model.",
     );
   });
 

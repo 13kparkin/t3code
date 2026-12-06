@@ -15,7 +15,9 @@ export const Text = Schema.String.check(Schema.isNonEmpty());
 const Doc = Schema.Struct({ name: Text, sentAt: Text });
 export type Doc = typeof Doc.Type;
 
-const RoleOverride = Schema.Struct({
+export const RoleOverride = Schema.Struct({
+  /** The provider instance the user picked, never a `board-` copy. Missing: the board's own instance. */
+  instanceId: Schema.optionalKey(Text),
   model: Text,
   /** Missing means the model's own default. */
   effort: Schema.optionalKey(Text),

@@ -1,10 +1,78 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
+import { ServerProvider } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
+import { pickableInstances } from "../providers/providers";
 import { PSTACK_FILES } from "./orchestratorInstance";
-import { resolveRoles, roleTargetProblem, ROLES } from "./roles";
+import { type RoleContext, type RolePicks, resolveRoles, roleTargetProblem, ROLES } from "./roles";
+
+const NOW = Date.parse("2026-12-06T12:00:00.000Z");
+const decodeProvider = Schema.decodeUnknownSync(ServerProvider);
+
+const provider = (
+  instanceId: string,
+  driver: string,
+  displayName: string,
+  optionId: string,
+  slugs: ReadonlyArray<string>,
+  extra: Partial<typeof ServerProvider.Encoded> = {},
+) =>
+  decodeProvider({
+    instanceId,
+    driver,
+    displayName,
+    enabled: true,
+    installed: true,
+    version: null,
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-12-06T11:00:00.000Z",
+    models: slugs.map((slug) => ({
+      slug,
+      name: slug,
+      isCustom: false,
+      capabilities: {
+        optionDescriptors: [
+          {
+            id: optionId,
+            label: "Effort",
+            type: "select",
+            options: ["low", "medium", "high"].map((id) => ({ id, label: id })),
+          },
+        ],
+      },
+    })),
+    ...extra,
+  });
+
+const INSTANCES = pickableInstances([
+  provider("claudeAgent", "claudeAgent", "Claude Code", "effort", [
+    "claude-opus-5-5",
+    "claude-sonnet-5-5",
+  ]),
+  provider("codex", "codex", "Codex", "reasoningEffort", ["gpt-5.5"]),
+  provider("antigravity", "antigravity", "Antigravity", "thought_level", ["gemini-4-neon"]),
+  provider("grok", "grok", "Grok", "reasoning", ["grok-5"], {
+    auth: { status: "unauthenticated" },
+  }),
+  provider("cursor", "cursor", "Cursor", "reasoning", ["composer-2"], {
+    usageLimits: {
+      checkedAt: "2026-12-06T11:00:00.000Z",
+      windows: [
+        {
+          id: "weekly",
+          kind: "weekly",
+          label: "Weekly",
+          usedPercent: 100,
+          resetsAt: "2026-12-06T15:00:00.000Z",
+        },
+      ],
+    },
+  }),
+]);
 
 const rolesDir = NodePath.resolve(import.meta.dirname, "../../roles");
 
@@ -76,46 +144,103 @@ describe("the role registry", () => {
       expect(frontMatter).not.toMatch(/^(tools|model|spawns|thinking-level|output):/m);
     }
   });
+});
 
-  it("Given an instance that offers every model, when the roles resolve, then each keeps its own model on that instance", () => {
-    const resolved = resolveRoles(ROLES, {
-      instanceId: "claudeAgent",
-      offered: ROLES.map((role) => role.model.slug),
-    });
-    expect(resolved.find((role) => role.name === "security-reviewer")).toMatchObject({
-      target: { providerInstanceId: "claudeAgent", model: "claude-opus-5-5", effort: "high" },
-      fallback: null,
-    });
-  });
+describe("resolving role targets", () => {
+  const context: RoleContext = { instances: INSTANCES, boardInstanceId: "claudeAgent", nowMs: NOW };
+  const neon = { instanceId: "antigravity", model: "gemini-4-neon", effort: "high" };
 
-  it("Given an instance without claude-haiku-5-5, when the roles resolve, then only sonic falls back and says why", () => {
-    const resolved = resolveRoles(ROLES, {
-      instanceId: "claudeAgent",
-      offered: ["claude-opus-5-5", "claude-sonnet-5-5"],
-    });
-    const fallen = resolved.filter((role) => role.fallback !== null);
-    expect(fallen.map((role) => role.name)).toEqual(["sonic"]);
-    expect(fallen[0]).toMatchObject({
-      target: { providerInstanceId: "claudeAgent" },
-      fallback:
-        "claude-haiku-5-5 is not offered by claudeAgent, so it uses the orchestrator's model",
-    });
-  });
+  it.each<[string, string, RolePicks, RoleContext, string, string, string | null]>([
+    [
+      "a board pick wins over the all-boards pick, with Codex's own effort option",
+      "reviewer",
+      {
+        board: { reviewer: { instanceId: "codex", model: "gpt-5.5", effort: "high" } },
+        allBoards: { reviewer: neon },
+      },
+      context,
+      "board",
+      '{"providerInstanceId":"codex","model":"gpt-5.5","options":{"reasoningEffort":"high"}}',
+      null,
+    ],
+    [
+      "the all-boards pick comes next, with Antigravity's thought_level",
+      "reviewer",
+      { allBoards: { reviewer: neon } },
+      context,
+      "all-boards",
+      '{"providerInstanceId":"antigravity","model":"gemini-4-neon","options":{"thought_level":"high"}}',
+      null,
+    ],
+    [
+      "a pick on a signed-out provider is kept, with the cause",
+      "reviewer",
+      { board: { reviewer: { instanceId: "grok", model: "grok-5", effort: "low" } } },
+      context,
+      "board",
+      '{"providerInstanceId":"grok","model":"grok-5","options":{"reasoning":"low"}}',
+      "Grok is signed out.",
+    ],
+    [
+      "a pick on a provider whose usage ran out is kept, with when it resets",
+      "reviewer",
+      { allBoards: { reviewer: { instanceId: "cursor", model: "composer-2" } } },
+      context,
+      "all-boards",
+      '{"providerInstanceId":"cursor","model":"composer-2"}',
+      "Cursor usage has run out, resets in 3h.",
+    ],
+    [
+      "a pick with no instance runs on the board's, and Claude Code runs on its agents copy",
+      "task",
+      { board: { task: { model: "claude-opus-5-5", effort: "high" } } },
+      context,
+      "board",
+      '{"providerInstanceId":"board-agents-claudeAgent","model":"claude-opus-5-5","options":{"effort":"high"}}',
+      null,
+    ],
+    [
+      "a pick with no instance on a Codex board runs on Codex itself",
+      "task",
+      { board: { task: { model: "gpt-5.5" } } },
+      { ...context, boardInstanceId: "codex" },
+      "board",
+      '{"providerInstanceId":"codex","model":"gpt-5.5"}',
+      null,
+    ],
+    [
+      "with no pick a role keeps its own model",
+      "reviewer",
+      {},
+      context,
+      "built-in",
+      '{"providerInstanceId":"board-agents-claudeAgent","model":"claude-sonnet-5-5","options":{"effort":"medium"}}',
+      null,
+    ],
+    [
+      "with no pick a model the board's instance does not offer falls back to the orchestrator's",
+      "sonic",
+      {},
+      context,
+      "built-in",
+      '{"providerInstanceId":"board-agents-claudeAgent"}',
+      "claude-haiku-5-5 is not offered by claudeAgent, so it uses the orchestrator's model",
+    ],
+  ])(
+    "Given %s, when the roles resolve, then the target and note are these",
+    (_case, name, picks, at, source, target, note) => {
+      const role = resolveRoles(ROLES, picks, at).find((entry) => entry.name === name);
+      expect([role?.source, JSON.stringify(role?.target), role?.note]).toEqual([
+        source,
+        target,
+        note,
+      ]);
+    },
+  );
 });
 
 describe("checking a role target", () => {
-  const efforts = ["low", "medium", "high"].map((id) => ({ id, label: id }));
-  const instance = {
-    instanceId: "claudeAgent",
-    offered: ["claude-opus-5-5"],
-    models: [
-      {
-        slug: "claude-opus-5-5",
-        name: "Opus",
-        effort: { id: "effort", choices: efforts, defaultChoice: "medium" },
-      },
-    ],
-  };
+  const context: RoleContext = { instances: INSTANCES, boardInstanceId: "claudeAgent", nowMs: NOW };
 
   it.each([
     ["reviewer", { model: "claude-opus-5-5", effort: "high" }, null],
@@ -129,13 +254,23 @@ describe("checking a role target", () => {
       { model: "claude-opus-5-5", effort: "max" },
       "claude-opus-5-5 has no effort max. Pick one of low, medium, high.",
     ],
+    ["reviewer", { instanceId: "grok", model: "grok-5" }, "Grok is signed out."],
+    [
+      "reviewer",
+      { instanceId: "board-agents-claudeAgent", model: "claude-opus-5-5" },
+      "board-agents-claudeAgent is not on. Instances on: antigravity, claudeAgent, codex, cursor, grok.",
+    ],
   ])("Given %s on %j, when checked, then the problem is %j", (role, pick, problem) => {
-    expect(roleTargetProblem(role, pick, instance)).toBe(problem);
+    expect(roleTargetProblem(role, pick, context)).toBe(problem);
   });
 
   it("Given no provider, when checked, then it says nothing can be checked", () => {
-    expect(roleTargetProblem("reviewer", { model: "claude-opus-5-5" }, null)).toBe(
-      "No provider is running to check the model against.",
-    );
+    expect(
+      roleTargetProblem(
+        "reviewer",
+        { model: "claude-opus-5-5" },
+        { ...context, boardInstanceId: null },
+      ),
+    ).toBe("No provider is running to check the model against.");
   });
 });

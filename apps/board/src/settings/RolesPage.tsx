@@ -8,7 +8,7 @@ import type { RoleOverride } from "../domain/board";
 import { ROLES, roleTargetProblem } from "../orchestrator/roles";
 import { lastOpenedBoardAtom } from "../state/boards";
 import { environmentSnapshotAtom } from "../state/projects";
-import { activeBoardsAtom, boardInstance, saveRoleTarget } from "../state/roleTargets";
+import { activeBoardsAtom, roleContext, saveRoleTarget } from "../state/roleTargets";
 import { engineProvidersAtom } from "../state/server";
 import { Select } from "./controls/Select";
 import { SettingsRow } from "./SettingsRow";
@@ -41,17 +41,14 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
   }
 
   const { board } = choice.listed;
-  const instance = boardInstance(providers, threads, board.orchestratorThreadId);
+  const context = roleContext(providers, threads, board.orchestratorThreadId);
+  const instance =
+    context.instances.find((entry) => entry.instanceId === context.boardInstanceId) ?? null;
   const save = (role: string, target: RoleOverride | null) => {
     setStatus("Saving…");
-    void saveRoleTarget(
-      registry,
-      choice.project,
-      choice.listed.folder,
-      role,
-      target,
-      instance,
-    ).then((problem) => setStatus(problem ?? "Saved"));
+    void saveRoleTarget(registry, choice.project, choice.listed.folder, role, target, context).then(
+      (problem) => setStatus(problem ?? "Saved"),
+    );
   };
 
   return (
@@ -95,7 +92,7 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
           const problem =
             own === undefined || instance === null
               ? null
-              : roleTargetProblem(role.name, own, instance);
+              : roleTargetProblem(role.name, own, context);
           return (
             <SettingsRow
               key={role.name}

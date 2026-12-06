@@ -1,6 +1,6 @@
 import type { Board, RoleOverride } from "../domain/board";
 import { describeRoleTarget, mergeForYou } from "../domain/forYou";
-import { type RoleInstance, roleTargetProblem } from "../orchestrator/roles";
+import { type RoleContext, roleTargetProblem } from "../orchestrator/roles";
 import { changeRoleTarget, type ProjectFiles, readBoard, resolveRoleRequest } from "./boardFiles";
 
 /** Checks, then saves one role's target in `board.json`; null removes it. Resolves to the problem, or null once saved. */
@@ -10,9 +10,9 @@ export async function setRoleTarget(
   folder: string,
   role: string,
   target: RoleOverride | null,
-  instance: RoleInstance | null,
+  context: RoleContext,
 ): Promise<string | null> {
-  const problem = roleTargetProblem(role, target, instance);
+  const problem = roleTargetProblem(role, target, context);
   if (problem !== null) return problem;
   try {
     await changeRoleTarget(files, cwd, folder, role, target);
@@ -37,7 +37,7 @@ export const openRoleTargets = (
 
 /**
  * Applies each open `role_target` item and records its result in `board.json`, which the app owns,
- * so a rerun changes nothing. Before the instance reports its models, items stay open for a later
+ * so a rerun changes nothing. Before any instance reports its models, items stay open for a later
  * run. `forYou` is the poll's `foryou.jsonl` text; a `held` board that already resolves every item
  * skips the `board.json` read. Resolves to whether any item was resolved.
  */
@@ -45,18 +45,18 @@ export async function applyRoleTargetRequests(
   files: ProjectFiles,
   cwd: string,
   folder: string,
-  instance: RoleInstance | null,
+  context: RoleContext,
   forYou: string | null,
   held: Board | null,
 ): Promise<boolean> {
-  if (instance === null || instance.offered.length === 0) return false;
+  if (context.instances.every((instance) => instance.offered.length === 0)) return false;
   if (held !== null && openRoleTargets(forYou, held.roleRequests).length === 0) return false;
   const board = await readBoard(files, cwd, folder);
   const requests = openRoleTargets(forYou, board.roleRequests);
   for (const { id, write } of requests) {
     const { role, model, effort } = write;
     const target = model === null ? null : { model, ...(effort === undefined ? {} : { effort }) };
-    const problem = roleTargetProblem(role, target, instance);
+    const problem = roleTargetProblem(role, target, context);
     await resolveRoleRequest(
       files,
       cwd,

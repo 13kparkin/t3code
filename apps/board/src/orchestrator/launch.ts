@@ -6,9 +6,9 @@ import type { TicketSkill } from "../domain/ticketSkill";
 import { type ProjectFiles, refreshRoles, updateBoard } from "../store/boardFiles";
 import type { UsageReading } from "../usage/usageNotice";
 import { renderFacts } from "./brief";
-import type { OrchestratorModel } from "./roles";
 
-export interface OrchestratorSelection extends OrchestratorModel {
+export interface OrchestratorSelection {
+  readonly instanceId: string;
   readonly driver: string;
   readonly model: string;
   /** The model's options, such as its effort. */
