@@ -29,9 +29,17 @@ export const ReviewTemplate = Schema.Struct({
 });
 export type ReviewTemplate = typeof ReviewTemplate.Type;
 
+export const BLIND_LANE = "blind-mutation";
+export type QualityGate = QualityCheck | "blind";
+
 /** The template's checks this app knows, in `QUALITY_CHECKS` order. */
 export const templateChecks = (template: ReviewTemplate): ReadonlyArray<QualityCheck> =>
   QUALITY_CHECKS.filter((check) => template.checks?.includes(check) === true);
+
+export const qualityGates = (template: ReviewTemplate): ReadonlyArray<QualityGate> => [
+  ...templateChecks(template),
+  ...(template.lanes.some((lane) => lane.skill === BLIND_LANE) ? (["blind"] as const) : []),
+];
 
 export const EVERY_TICKET = "on every ticket";
 
@@ -56,17 +64,19 @@ export const SYSTEM_TEMPLATE: ReviewTemplate = {
   ],
 };
 
-/** The review loop with every quality check on. Shipped read-only beside the system template. */
 export const STRICT_TEMPLATE: ReviewTemplate = {
   ...SYSTEM_TEMPLATE,
   name: "Strict",
+  lanes: [
+    ...SYSTEM_TEMPLATE.lanes,
+    { skill: BLIND_LANE, runsWhen: 'when the diff changes source code, as "Quality checks" says' },
+  ],
   checks: [...QUALITY_CHECKS],
 };
 
 /** The templates the app ships, which nobody can edit or delete. */
 export const SHIPPED_TEMPLATES: ReadonlyArray<ReviewTemplate> = [SYSTEM_TEMPLATE, STRICT_TEMPLATE];
 
-/** A custom template of the saved name, then a shipped one, or the system template when the board has no pick or the pick is gone. */
 export function pickTemplate(
   name: string | undefined,
   custom: ReadonlyArray<ReviewTemplate>,

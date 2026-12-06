@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { crap, parseQuality, qualityState } from "./quality";
+import { blindState, crap, parseBlind, parseQuality, qualityState } from "./quality";
 import type { QualityCheck } from "./reviewTemplate";
 
 const HEAD = "abc1234def";
@@ -111,4 +111,39 @@ describe("quality checks", () => {
     ]);
     expect(crap(9, 0.4)).toBeCloseTo(26.496);
   });
+
+  it.each([
+    ["no file", null, "No blind.txt in the evidence", []],
+    [
+      "a lane that could not run",
+      parseBlind(`${HEAD}\nNOT RUN: the blind-mutator target runs on codex`),
+      "Blind lane NOT RUN: the blind-mutator target runs on codex",
+      [],
+    ],
+    [
+      "a run on an older head",
+      parseBlind("9999999aaa\nCAUGHT 01 src/a.ts:3"),
+      "blind.txt ran on 9999999, not abc1234",
+      [],
+    ],
+    [
+      "only invalid bugs",
+      parseBlind(`${HEAD}\nINVALID 01 leaves src/a.ts unchanged`),
+      "blind.txt has no planted bug that ran",
+      ["INVALID 01 leaves src/a.ts unchanged"],
+    ],
+    [
+      "a caught and a surviving bug",
+      parseBlind(
+        `${HEAD}\nCAUGHT 01 src/a.ts:3\nSURVIVED 02 src/a.ts:9; Observable: the retry is dropped`,
+      ),
+      null,
+      ["SURVIVED 02 src/a.ts:9; Observable: the retry is dropped"],
+    ],
+  ] as const)(
+    "Given %s, when the blind lane is judged, then it is %j",
+    (_name, blind, missing, notes) => {
+      expect(blindState(blind, HEAD)).toEqual({ missing, notes });
+    },
+  );
 });

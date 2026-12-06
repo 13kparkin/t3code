@@ -1,6 +1,5 @@
 import type { QualityCheck } from "./reviewTemplate";
 
-/** The evidence file `quality.mjs` writes, which the board reads for `quality_passes`. */
 export const QUALITY_FILE = "quality.txt";
 export const CRAP_LIMIT = 10;
 
@@ -15,7 +14,6 @@ export interface ChangedFunction {
   readonly cov: number;
 }
 
-/** A ticket's `quality.txt`: the measurements of one run, a run that did not start, or the reason the board cannot judge it. */
 export type Quality =
   | {
       readonly kind: "run";
@@ -31,16 +29,21 @@ export type Quality =
   | { readonly kind: "deferred"; readonly headSha: string; readonly reason: string }
   | { readonly kind: "unreadable"; readonly reason: string };
 
+/** The head SHA on an evidence file's line 1, or null when line 1 is not one. */
+export const headShaOf = (text: string) => {
+  const line = text.split(/\r?\n/, 1)[0]?.trim() ?? "";
+  return /^[0-9a-f]{7,40}$/.test(line) ? line : null;
+};
+
 const FUNCTION_LINE = /^fn (\S+):(\d+)-\d+ (\S+) cc=(\d+) cov=(\d+(?:\.\d+)?)\s*$/gm;
 const linesAfter = (text: string, prefix: string) =>
   [...text.matchAll(new RegExp(`^${prefix} (.*\\S)\\s*$`, "gm"))].map((match) => match[1] ?? "");
 
 /** Reads a quality run: the head SHA on line 1, `Checks:`, then `fn`, `mutant` and `acceptance-edited` lines and each step's `<step>-exit=<code>`. */
 export function parseQuality(text: string): Quality {
-  const headSha = text.split(/\r?\n/, 1)[0]?.trim() ?? "";
-  if (!/^[0-9a-f]{7,40}$/.test(headSha)) {
+  const headSha = headShaOf(text);
+  if (headSha === null)
     return { kind: "unreadable", reason: "quality.txt has no head SHA on line 1" };
-  }
   const deferred = /^deferred: (.*\S)/m.exec(text)?.[1];
   if (deferred !== undefined) return { kind: "deferred", headSha, reason: deferred };
   const checks = /^Checks:(.*)$/m.exec(text)?.[1];
@@ -66,7 +69,7 @@ export function parseQuality(text: string): Quality {
   };
 }
 
-const sameCommit = (left: string, right: string) =>
+export const sameCommit = (left: string, right: string) =>
   left.startsWith(right) || right.startsWith(left);
 const where = (fn: ChangedFunction) =>
   `${fn.name} (${fn.path.slice(fn.path.lastIndexOf("/") + 1)}:${fn.start})`;
@@ -123,4 +126,48 @@ export function qualityState(
     ...edited.map((line) => `Edited outside test(acceptance): ${line}`),
   ];
   return { missing: problems.length === 0 ? null : problems.join("; "), notes };
+}
+
+export const BLIND_FILE = "blind.txt";
+
+export type Blind =
+  | {
+      readonly kind: "read";
+      readonly headSha: string;
+      readonly notRun: string | null;
+      readonly caught: number;
+      /** The `SURVIVED` and `INVALID` lines, as written. */
+      readonly flagged: ReadonlyArray<string>;
+    }
+  | { readonly kind: "unreadable"; readonly reason: string };
+
+/** Reads a blind run: the head SHA on line 1, then a `NOT RUN:` line or one `CAUGHT`, `SURVIVED` or `INVALID` line per planted bug. */
+export function parseBlind(text: string): Blind {
+  const headSha = headShaOf(text);
+  if (headSha === null)
+    return { kind: "unreadable", reason: "blind.txt has no head SHA on line 1" };
+  return {
+    kind: "read",
+    headSha,
+    notRun: /^NOT RUN: (.*\S)/m.exec(text)?.[1] ?? null,
+    caught: linesAfter(text, "CAUGHT").length,
+    flagged: [...text.matchAll(/^(?:SURVIVED|INVALID) .*\S/gm)].map((match) => match[0]),
+  };
+}
+
+/** What keeps the blind lane's run from counting toward `quality_passes` on `head`, null when it counts, and its card lines. */
+export function blindState(blind: Blind | null, head: string | null) {
+  const fail = (missing: string) => ({ missing, notes: [] });
+  if (blind === null) return fail("No blind.txt in the evidence");
+  if (blind.kind === "unreadable") return fail(blind.reason);
+  if (blind.notRun !== null) return fail(`Blind lane NOT RUN: ${blind.notRun}`);
+  if (head === null || !sameCommit(blind.headSha, head)) {
+    return fail(
+      `blind.txt ran on ${blind.headSha.slice(0, 7)}, not ${head?.slice(0, 7) ?? "a known head"}`,
+    );
+  }
+  const planted = blind.caught + blind.flagged.filter((line) => line.startsWith("SURVIVED")).length;
+  return planted === 0
+    ? { missing: "blind.txt has no planted bug that ran", notes: blind.flagged }
+    : { missing: null, notes: blind.flagged };
 }

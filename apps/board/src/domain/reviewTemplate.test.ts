@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   pickTemplate,
   projectSkillsOf,
+  qualityGates,
   ReviewTemplate,
   skillRows,
   STRICT_TEMPLATE,
@@ -105,6 +106,24 @@ describe("review templates", () => {
     expect(pickTemplate(undefined, custom)).toBe(SYSTEM_TEMPLATE);
     expect(pickTemplate("Deleted", custom)).toBe(SYSTEM_TEMPLATE);
     expect(pickTemplate("Strict", custom)).toBe(STRICT_TEMPLATE);
+  });
+
+  it("Given each shipped template and a lane-only one, when the card's gates resolve, then Strict waits on every check and the blind lane, and Review loop on nothing", () => {
+    expect(qualityGates(STRICT_TEMPLATE)).toEqual([
+      "coverage",
+      "crap",
+      "mutation",
+      "acceptance",
+      "blind",
+    ]);
+    expect(qualityGates(SYSTEM_TEMPLATE)).toEqual([]);
+    expect(
+      qualityGates({
+        name: "Blind",
+        authorChecks: [],
+        lanes: [{ skill: "blind-mutation", runsWhen: "always" }],
+      }),
+    ).toEqual(["blind"]);
   });
 
   it("Given an edited template, when names are checked, then its own name is free and the system's and other templates' names are taken", () => {

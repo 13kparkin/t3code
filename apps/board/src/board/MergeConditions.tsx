@@ -5,7 +5,6 @@ import { ClaimEvidence } from "./ClaimEvidence";
 
 type MergeItem = Extract<ForYouItem, { readonly kind: "merge_approval" }>;
 
-/** The merge-ready conditions as the orchestrator wrote them, each with whether it holds and the files that show it. */
 export function MergeConditions({ conditions }: { conditions: MergeItem["conditions"] }) {
   return (
     <ul aria-label="Merge conditions" className="flex flex-col gap-2">

@@ -1,8 +1,4 @@
 #!/usr/bin/env node
-// Measures the functions a branch changes and writes quality.txt; the board owns the rules.
-// The board writes it to <board folder>/bin/ and keeps the project's commands in <board folder>/quality.md.
-// Usage, from the builder's worktree: node <board folder>/bin/quality.mjs <ticket key> <evidence folder>
-//   --base <ref> --checks coverage,crap,mutation,acceptance [--cheap, which skips mutation]
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -13,7 +9,7 @@ export const DEFERRED_EXIT = 75;
 const TAIL_CHARS = 32_000;
 const KNOWN_CHECKS = ["coverage", "crap", "mutation", "acceptance"];
 
-/** The `<Key>: <value>` lines of quality.md, by key. A line with no value is left out. */
+/** A line with no value is left out. */
 export function parseConfig(text) {
   const config = new Map();
   for (const match of text.matchAll(/^([A-Z][\w ]*):[ \t]*(\S.*?)\s*$/gm)) {
@@ -75,7 +71,6 @@ export function parseLizard(csv, root) {
     }));
 }
 
-/** Each file's line hits from an LCOV tracefile's `SF` and `DA` records. */
 export function parseLcov(text, root) {
   const files = new Map();
   let hits = null;
@@ -108,7 +103,7 @@ export function scoreFunctions(functions, ranges, lcov) {
       ([from, to]) => from <= fn.end && to >= fn.start,
     );
     if (!changed) continue;
-    const hits = lcov?.get(fn.path);
+    const hits = lcov.get(fn.path);
     if (hits === undefined) {
       scored.push({ ...fn, cov: 0 });
       continue;
@@ -159,7 +154,7 @@ export function survivingMutants(report, functions, root) {
   return lines;
 }
 
-const readOr = (path, fallback) => {
+export const readOr = (path, fallback) => {
   try {
     return NodeFS.readFileSync(path, "utf8");
   } catch {
@@ -207,23 +202,27 @@ const alive = (pid) => {
 };
 
 /** Takes the machine's heavy-job lock, replacing one whose holder died. Returns the release, or null when a live run holds it. */
-export function takeLock(path) {
+export function takeLock(path, bootId = readOr("/proc/sys/kernel/random/boot_id", "").trim()) {
   NodeFS.mkdirSync(NodePath.dirname(path), { recursive: true });
   for (let attempt = 0; attempt < 2; attempt += 1) {
     try {
-      NodeFS.writeFileSync(path, String(process.pid), { flag: "wx" });
+      NodeFS.writeFileSync(path, `${process.pid} ${bootId}`, { flag: "wx" });
       return () => NodeFS.rmSync(path, { force: true });
     } catch (error) {
       if (error.code !== "EEXIST") throw error;
-      const holder = Number(NodeFS.readFileSync(path, "utf8"));
-      if (Number.isInteger(holder) && holder > 0 && alive(holder)) return null;
+      // A PID from before a reboot can belong to another process now, so it counts only on the same boot.
+      const [pid, boot = ""] = NodeFS.readFileSync(path, "utf8").split(" ");
+      const holder = Number(pid);
+      if (boot.trim() === bootId && Number.isInteger(holder) && holder > 0 && alive(holder)) {
+        return null;
+      }
       NodeFS.rmSync(path, { force: true });
     }
   }
   return null;
 }
 
-function spawn(command, args, options = {}) {
+export function spawn(command, args, options = {}) {
   const result = NodeChildProcess.spawnSync(command, args, {
     encoding: "utf8",
     maxBuffer: 256 * 1024 * 1024,
@@ -241,27 +240,36 @@ const tail = (text) =>
     ? `[${text.length - TAIL_CHARS} characters cut]\n${text.slice(-TAIL_CHARS)}`
     : text;
 
-function writeWhole(path, text) {
+export function writeWhole(path, text) {
   NodeFS.mkdirSync(NodePath.dirname(path), { recursive: true });
   // Written whole at the end, so a run cut short never leaves a file whose exit lines all pass.
   NodeFS.writeFileSync(`${path}.tmp`, text);
   NodeFS.renameSync(`${path}.tmp`, path);
 }
 
-function usage(message) {
+const USAGE =
+  "Usage: node <board folder>/bin/quality.mjs <ticket key> <evidence folder> --base <ref> --checks coverage,crap,mutation,acceptance [--cheap]";
+
+export function usage(message, line = USAGE) {
   console.error(message);
-  console.error(
-    "Usage: node <board folder>/bin/quality.mjs <ticket key> <evidence folder> --base <ref> --checks coverage,crap,mutation,acceptance [--cheap]",
-  );
+  console.error(line);
   process.exit(1);
 }
 
-function parseArgs(argv) {
-  const [key, evidence, ...rest] = argv;
+/** The ticket key, its evidence folder, and the flags after them. The folder must be named for the key. */
+export function ticketArgs([key, evidence, ...rest], line = USAGE) {
   if (!/^[A-Za-z][\w-]*$/.test(key ?? "") || NodePath.basename(evidence ?? "") !== key) {
-    usage("The second argument must be the ticket's evidence folder, named for the ticket key.");
+    usage(
+      "The second argument must be the ticket's evidence folder, named for the ticket key.",
+      line,
+    );
   }
   const flag = (name) => (rest.includes(name) ? rest[rest.indexOf(name) + 1] : undefined);
+  return { key, evidence: NodePath.resolve(evidence), rest, flag };
+}
+
+function parseArgs(argv) {
+  const { key, evidence, rest, flag } = ticketArgs(argv);
   const baseRef = flag("--base");
   const checks = (flag("--checks") ?? "")
     .split(",")
@@ -272,14 +280,13 @@ function parseArgs(argv) {
   return { key, evidence, baseRef, checks };
 }
 
-const git = (args) => spawn("git", args).stdout.trim();
+export const git = (args) => spawn("git", args).stdout.trim();
 
-function readConfig() {
+export function readConfig() {
   const boardDir = NodePath.dirname(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)));
   return parseConfig(readOr(NodePath.join(boardDir, "quality.md"), ""));
 }
 
-/** Runs quality.md's commands in order and records each one's output and exit, stopping when one leaves the tree dirty. */
 function stepRunner(config, root, env) {
   const blocks = [];
   const exits = [];
@@ -294,7 +301,6 @@ function stepRunner(config, root, env) {
     console.log(result.output);
     blocks.push(`=== ${name}: ${command ?? "missing"} ===\n${tail(result.output)}`);
     exits.push(`${name}-exit=${result.code}`);
-    // A step that leaves edits behind, such as a mutant, would make the file vouch for code HEAD lacks.
     const left = git(["status", "--porcelain"]);
     if (left !== "") {
       dirty = true;
@@ -315,12 +321,11 @@ function measure({ checks, ranges, sources, root, steps, scratch }) {
   }
   const functions = parseLizard(steps.run("complexity", "Complexity").stdout, root);
   const covered = checks.includes("coverage") || checks.includes("crap");
-  let lcov = null;
-  if (covered) {
-    steps.run("coverage", "Coverage");
-    lcov = parseLcov(readOr(NodePath.join(scratch, "lcov.info"), ""), root);
-  }
-  const changed = scoreFunctions(functions, ranges, lcov ?? new Map());
+  if (covered) steps.run("coverage", "Coverage");
+  const lcov = covered
+    ? parseLcov(readOr(NodePath.join(scratch, "lcov.info"), ""), root)
+    : new Map();
+  const changed = scoreFunctions(functions, ranges, lcov);
   let survivors = [];
   if (checks.includes("mutation")) {
     process.env.QUALITY_RANGES = changed.map((fn) => `${fn.path}:${fn.start}-${fn.end}`).join(",");
@@ -351,40 +356,65 @@ function acceptanceEdits({ key, base, root, config, steps }) {
   return editedAcceptance(log.stdout, key);
 }
 
-function main(argv) {
-  const { key, evidence, baseRef, checks } = parseArgs(argv);
-  const root = git(["rev-parse", "--show-toplevel"]);
-  const sha = git(["rev-parse", "HEAD"]);
-  // The file vouches for HEAD, so uncommitted edits would make it vouch for code HEAD lacks.
+/** Refuses a dirty tree, then waits out an emulator or another heavy run through `defer`. Returns the lock's release. */
+// `.git` is a file in a worktree, so the marker's path comes from git.
+export const mutantMarker = () =>
+  NodePath.resolve(git(["rev-parse", "--git-path", "quality-mutant"]));
+
+// A killed blind run leaves a mutant that passes its tests, so every heavy run puts it back before anything can commit it.
+function healKilledRun() {
+  const marker = mutantMarker();
+  const path = readOr(marker, null)?.trim();
+  if (path === undefined) return;
+  spawn("git", ["checkout", "--", path], { cwd: git(["rev-parse", "--show-toplevel"]) });
+  NodeFS.rmSync(marker);
+  console.log(`restored ${path}, which a killed blind run left mutated`);
+}
+
+export function startHeavyRun(defer) {
+  healKilledRun();
   if (git(["status", "--porcelain"]) !== "") {
     usage("Commit your changes first, since the run is recorded against HEAD.");
   }
-  const output = NodePath.resolve(evidence, "quality.txt");
-  const defer = (reason) => {
-    writeWhole(output, `${sha}\ndeferred: ${reason}\n`);
-    console.log(`deferred: ${reason}`);
-    process.exit(DEFERRED_EXIT);
-  };
   const emulator = emulatorUp();
   if (emulator !== null) defer(`an emulator is up: ${emulator}`);
   const release = takeLock(NodePath.join(NodeOS.homedir(), ".agent-board", "heavy.lock"));
   if (release === null) defer("another heavy run holds ~/.agent-board/heavy.lock");
+  return release;
+}
 
+export const exitDeferred = (output, text) => {
+  writeWhole(output, text);
+  console.log(text);
+  process.exit(DEFERRED_EXIT);
+};
+
+export function changedSources(config, base, root) {
+  const diff = spawn("git", ["diff", "-U0", "--no-renames", "--diff-filter=AM", base, "HEAD"], {
+    cwd: root,
+  });
+  const ranges = changedRanges(diff.stdout);
+  const tests = (config.get("Tests") ?? "")
+    .split(",")
+    .map((glob) => glob.trim())
+    .filter(Boolean);
+  const sources = [...ranges.keys()].filter(
+    (path) => !tests.some((glob) => NodePath.matchesGlob(path, glob)),
+  );
+  return { ranges, sources };
+}
+
+function main(argv) {
+  const { key, evidence, baseRef, checks } = parseArgs(argv);
+  const root = git(["rev-parse", "--show-toplevel"]);
+  const sha = git(["rev-parse", "HEAD"]);
+  const output = NodePath.resolve(evidence, "quality.txt");
+  const release = startHeavyRun((reason) => exitDeferred(output, `${sha}\ndeferred: ${reason}\n`));
   const scratch = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "quality-"));
   try {
     const config = readConfig();
     const base = git(["merge-base", "HEAD", baseRef]);
-    const diff = spawn("git", ["diff", "-U0", "--no-renames", "--diff-filter=AM", base, "HEAD"], {
-      cwd: root,
-    });
-    const ranges = changedRanges(diff.stdout);
-    const tests = (config.get("Tests") ?? "")
-      .split(",")
-      .map((glob) => glob.trim())
-      .filter(Boolean);
-    const sources = [...ranges.keys()].filter(
-      (path) => !tests.some((glob) => NodePath.matchesGlob(path, glob)),
-    );
+    const { ranges, sources } = changedSources(config, base, root);
     Object.assign(process.env, {
       QUALITY_FILES: sources.join(" "),
       QUALITY_OUT: scratch,
@@ -405,9 +435,13 @@ function main(argv) {
       ),
       ...survivors.map((line) => `mutant ${line}`),
       ...edited.map((commit) => `acceptance-edited ${commit}`),
-      ...steps.blocks,
       ...steps.exits,
     ];
+    // The board polls quality.txt over the socket, so each step's output goes in quality.log beside it.
+    writeWhole(
+      NodePath.join(NodePath.dirname(output), "quality.log"),
+      `${steps.blocks.join("\n")}\n`,
+    );
     writeWhole(output, `${lines.join("\n")}\n`);
     console.log(`wrote ${output}`);
     process.exitCode = steps.exits.every((line) => line.endsWith("=0")) ? 0 : 1;

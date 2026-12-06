@@ -11,7 +11,7 @@ import {
   pickTemplate,
   type ReviewTemplate,
   skillRows,
-  templateChecks,
+  qualityGates,
   templateFacts,
   withTemplate,
 } from "../domain/reviewTemplate";
@@ -34,10 +34,9 @@ const reviewTemplates = localStateField("reviewTemplates");
 /** The templates the user built on the Reviews page. The saved list replaces the empty one on launch. */
 export const reviewTemplatesAtom = reviewTemplates.atom;
 
-/** The quality checks of the template a board picked by `name`. */
-export function useTemplateChecks(name: string | undefined) {
+export function useQualityGates(name: string | undefined) {
   const custom = useAtomValue(reviewTemplatesAtom);
-  return useMemo(() => templateChecks(pickTemplate(name, custom)), [name, custom]);
+  return useMemo(() => qualityGates(pickTemplate(name, custom)), [name, custom]);
 }
 
 const ticketSkill = localStateField("ticketSkill");

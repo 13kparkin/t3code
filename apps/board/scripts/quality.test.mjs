@@ -157,22 +157,24 @@ NodeTest.test(
 );
 
 NodeTest.test(
-  "Given the heavy-job lock, When a live run holds it, Then the next run waits, and a dead holder's lock is replaced",
+  "Given the heavy-job lock, When a live run holds it, Then the next run waits, and a dead holder's lock or one from another boot is replaced",
   (t) => {
     const lock = NodePath.join(tempDir(t), "heavy.lock");
-    const release = takeLock(lock);
+    const release = takeLock(lock, "boot-a");
     NodeAssert.notEqual(release, null);
-    NodeAssert.equal(takeLock(lock), null);
-    release();
+    NodeAssert.equal(takeLock(lock, "boot-a"), null);
+    const afterReboot = takeLock(lock, "boot-b");
+    NodeAssert.notEqual(afterReboot, null);
+    afterReboot();
     const dead = NodeChildProcess.spawnSync(
       process.execPath,
       ["-e", "process.stdout.write(String(process.pid))"],
       { encoding: "utf8" },
     ).stdout;
-    NodeFS.writeFileSync(lock, dead);
-    const again = takeLock(lock);
+    NodeFS.writeFileSync(lock, `${dead} boot-a`);
+    const again = takeLock(lock, "boot-a");
     NodeAssert.notEqual(again, null);
-    NodeAssert.equal(NodeFS.readFileSync(lock, "utf8"), String(process.pid));
+    NodeAssert.equal(NodeFS.readFileSync(lock, "utf8"), `${process.pid} boot-a`);
     again();
   },
 );
@@ -194,13 +196,25 @@ const REPORT = JSON.stringify({
           mutatorName: "BlockStatement",
           replacement: "{}",
         },
+        {
+          status: "Survived",
+          location: { start: { line: 20 } },
+          mutatorName: "StringLiteral",
+          replacement: '""',
+        },
+        {
+          status: "NoCoverage",
+          location: { start: { line: 3 } },
+          mutatorName: "BooleanLiteral",
+          replacement: "false",
+        },
       ],
     },
   },
 });
 
 /** A repo with one commit that adds `route` and its test, a board folder holding the runner and `quality.md`, and one run. */
-function runOnBranch(t, mutation, checks) {
+function runOnBranch(t, mutation, checks, heldLock = false) {
   const temp = tempDir(t);
   const repo = NodePath.join(temp, "repo");
   const board = NodePath.join(temp, "board");
@@ -234,7 +248,25 @@ function runOnBranch(t, mutation, checks) {
   NodeFS.writeFileSync(NodePath.join(repo, "src", "a.test.ts"), "test\n");
   git("add", ".");
   git("commit", "-q", "-m", "feat: route");
-  const holder = emulatorUp();
+  // Stub adb so only /proc, which a test cannot clear, can still hold the run.
+  const bin = NodePath.join(temp, "bin");
+  NodeFS.mkdirSync(bin);
+  for (const adb of ["adb", "adb.exe"]) {
+    NodeFS.writeFileSync(NodePath.join(bin, adb), "#!/bin/sh\necho 'List of devices attached'\n", {
+      mode: 0o755,
+    });
+  }
+  if (heldLock) {
+    NodeFS.mkdirSync(NodePath.join(temp, ".agent-board"));
+    const boot = NodeFS.existsSync("/proc/sys/kernel/random/boot_id")
+      ? NodeFS.readFileSync("/proc/sys/kernel/random/boot_id", "utf8").trim()
+      : "";
+    NodeFS.writeFileSync(
+      NodePath.join(temp, ".agent-board", "heavy.lock"),
+      `${process.pid} ${boot}`,
+    );
+  }
+  const holder = emulatorUp(() => ({ stdout: "" }));
   const result = NodeChildProcess.spawnSync(
     process.execPath,
     [
@@ -246,10 +278,17 @@ function runOnBranch(t, mutation, checks) {
       "--checks",
       checks,
     ],
-    { cwd: repo, env: { ...ENV, HOME: temp }, encoding: "utf8" },
+    {
+      cwd: repo,
+      env: { ...ENV, HOME: temp, PATH: `${bin}:${process.env.PATH}` },
+      encoding: "utf8",
+    },
   );
   const text = NodeFS.readFileSync(NodePath.join(evidence, "quality.txt"), "utf8");
-  return { temp, git, holder, result, text, lines: text.split("\n") };
+  const log = NodeFS.existsSync(NodePath.join(evidence, "quality.log"))
+    ? NodeFS.readFileSync(NodePath.join(evidence, "quality.log"), "utf8")
+    : "";
+  return { temp, git, holder, result, text, lines: text.split("\n"), log };
 }
 
 const exitLines = (lines) => lines.filter((line) => /-exit=/.test(line));
@@ -272,12 +311,13 @@ NodeTest.test(
       return;
     }
     NodeAssert.equal(result.status, 1, result.stderr);
-    NodeAssert.deepEqual(lines.slice(0, 5), [
+    NodeAssert.deepEqual(lines.slice(0, 6), [
       git("rev-parse", "HEAD"),
       `Base: ${git("rev-parse", "HEAD~1")}`,
       "Checks: crap mutation acceptance",
       "fn src/a.ts:1-9 route cc=12 cov=0.50",
       "mutant Survived src/a.ts:2 ArrowFunction () => undefined",
+      "mutant NoCoverage src/a.ts:3 BooleanLiteral false",
     ]);
     NodeAssert.deepEqual(exitLines(lines), [
       "complexity-exit=0",
@@ -292,7 +332,7 @@ NodeTest.test(
 NodeTest.test(
   "Given a mutation command that leaves a mutant in the worktree, When the runner runs, Then it records the dirty tree and runs no later step",
   (t) => {
-    const { holder, lines } = runOnBranch(
+    const { holder, lines, log } = runOnBranch(
       t,
       `node -e 'require("fs").writeFileSync("src/a.ts", "mutant")'`,
       "crap,mutation,acceptance",
@@ -304,6 +344,15 @@ NodeTest.test(
       "mutation-exit=0",
       "tree-exit=1",
     ]);
-    NodeAssert.ok(lines.includes("M src/a.ts"));
+    NodeAssert.ok(log.split("\n").includes("M src/a.ts"));
+  },
+);
+
+NodeTest.test(
+  "Given another live run holds the heavy-job lock, When the runner starts, Then it writes deferred and exits 75",
+  (t) => {
+    const { git, result, text } = runOnBranch(t, "true", "crap", true);
+    NodeAssert.equal(result.status, DEFERRED_EXIT);
+    NodeAssert.ok(text.startsWith(`${git("rev-parse", "HEAD")}\ndeferred: `), text);
   },
 );

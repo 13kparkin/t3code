@@ -1,5 +1,5 @@
-// The board's quality.md runs this with `--mutate` set to the changed functions. The sandbox copy breaks
-// the relative tsconfig `extends`, so mutants run in place and the runner refuses a tree left dirty.
+// Stryker's sandbox copy breaks the relative tsconfig `extends`, so mutants run in place and the
+// runner refuses a tree left dirty.
 const { QUALITY_OUT, QUALITY_STATE } = process.env;
 
 export default {

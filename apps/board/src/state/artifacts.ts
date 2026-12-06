@@ -24,7 +24,7 @@ import {
   SMOKE_FILE,
   smokeState,
 } from "../domain/readiness";
-import { parseQuality, QUALITY_FILE } from "../domain/quality";
+import { BLIND_FILE, parseBlind, parseQuality, QUALITY_FILE } from "../domain/quality";
 import {
   type Artifact,
   type ArtifactContents,
@@ -61,8 +61,7 @@ const decodeBoardKey = Schema.decodeUnknownSync(
 const ARTIFACT_POLL_MS = 1_000;
 /** How often a ticket's `ci-local.txt` is read again, since a new run rewrites it in place. */
 const CI_LOCAL_POLL_MS = 5_000;
-/** How often a met `smoke.txt`, or a `quality.txt` that ran, is read again, since a re-run rewrites it in place. */
-const SMOKE_MET_POLL_MS = 30_000;
+const SETTLED_POLL_MS = 30_000;
 
 export const NO_ARTIFACTS: ReadonlyArray<Artifact> = [];
 /** Stands in for `boardArtifactsAtom` where no listing is wanted. */
@@ -296,10 +295,7 @@ const evidenceFileAtom = <T extends { readonly kind: string }>(
           get.setSelf(next);
         }
         if (!stopped) {
-          timer = setTimeout(
-            () => void read(),
-            settled(next) ? SMOKE_MET_POLL_MS : CI_LOCAL_POLL_MS,
-          );
+          timer = setTimeout(() => void read(), settled(next) ? SETTLED_POLL_MS : CI_LOCAL_POLL_MS);
         }
       };
       void read();
@@ -311,18 +307,22 @@ const evidenceFileAtom = <T extends { readonly kind: string }>(
     }).pipe(Atom.withLabel(`board-evidence:${key}`)),
   );
 
-/** A ticket's `smoke.txt`, which a verifier writes in place. */
 export const smokeAtom = evidenceFileAtom(
   SMOKE_FILE,
   parseSmoke,
   (smoke) => smokeState(smoke) === null,
 );
 
-/** A ticket's `quality.txt`, which each local CI run rewrites. */
 export const qualityAtom = evidenceFileAtom(
   QUALITY_FILE,
   parseQuality,
   (quality) => quality?.kind === "run",
+);
+
+export const blindAtom = evidenceFileAtom(
+  BLIND_FILE,
+  parseBlind,
+  (blind) => blind?.kind === "read",
 );
 
 const NOTE_LOADING: NoteContents = { kind: "loading" };

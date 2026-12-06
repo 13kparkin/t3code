@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import { type FormEvent, useState } from "react";
 
 import {
+  BLIND_LANE,
   EVERY_TICKET,
   projectSkillsOf,
   QUALITY_CHECK_LABELS,
@@ -28,7 +29,6 @@ const marksOf = (template: ReviewTemplate) =>
     ...template.authorChecks.map((skill): [string, Mark] => [skill, "check"]),
   ]);
 
-/** A name, the skills of the machine and of each project, each marked as an author check or a reviewer lane, and the quality checks. A copied or edited template starts with its own marks. */
 export function TemplateEditor({
   start,
   inPlace,
@@ -53,9 +53,10 @@ export function TemplateEditor({
   const [error, setError] = useState<string | null>(null);
   const skills = useAtomValue(templateSkillsAtom);
   const projectsOf = new Map(skills.map((skill) => [skill.name, skill.projects.join(", ")]));
-  const rows = [...new Set([...skills.map((skill) => skill.name), ...marks.keys()])].filter(
-    (skill) => skill.toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  // The app ships the blind lane as a role, so no skill folder lists it.
+  const rows = [
+    ...new Set([...skills.map((skill) => skill.name), BLIND_LANE, ...marks.keys()]),
+  ].filter((skill) => skill.toLowerCase().includes(query.trim().toLowerCase()));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

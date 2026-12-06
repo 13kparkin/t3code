@@ -4,7 +4,7 @@ import * as NodePath from "node:path";
 import * as Result from "effect/Result";
 
 import { mergeForYou } from "../../src/domain/forYou";
-import { parseQuality, QUALITY_FILE } from "../../src/domain/quality";
+import { BLIND_FILE, parseBlind, parseQuality, QUALITY_FILE } from "../../src/domain/quality";
 import {
   CI_LOCAL_FILE,
   evaluateReadiness,
@@ -81,6 +81,7 @@ export function checkClaims(boardDir: string): string[] {
     const smoke = readText(NodePath.join(folder, SMOKE_FILE));
     const qualityText = readText(NodePath.join(folder, QUALITY_FILE));
     const quality = qualityText === null ? null : parseQuality(qualityText);
+    const blindText = readText(NodePath.join(folder, BLIND_FILE));
     const gate = evaluateReadiness({
       ticket,
       tickets,
@@ -97,14 +98,18 @@ export function checkClaims(boardDir: string): string[] {
       },
       ciLocal: ciLocal === null ? null : parseCiLocal(ciLocal),
       smoke: smoke === null ? null : parseSmoke(smoke),
-      // A frozen folder has no template, so a card that claims quality is judged on the checks its file ran.
+      // A frozen folder has no template, so a card that claims quality is judged on the checks its files ran.
       checks:
         card.conditions.quality_passes === undefined
           ? []
-          : quality?.kind === "run"
-            ? QUALITY_CHECKS.filter((check) => quality.checks.includes(check))
-            : QUALITY_CHECKS,
+          : [
+              ...(quality?.kind === "run"
+                ? QUALITY_CHECKS.filter((check) => quality.checks.includes(check))
+                : QUALITY_CHECKS),
+              ...(blindText === null ? [] : (["blind"] as const)),
+            ],
       quality,
+      blind: blindText === null ? null : parseBlind(blindText),
       mergeOrderNote: card.conditions.parent_ready.note ?? null,
       reviewRoles: REVIEW_ROLES,
       now: 0,

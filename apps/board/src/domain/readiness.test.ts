@@ -15,7 +15,7 @@ import {
   type Smoke,
   smokeState,
 } from "./readiness";
-import { parseQuality } from "./quality";
+import { parseBlind, parseQuality } from "./quality";
 import type { Ticket } from "./ticket";
 
 const REVIEW_ROLES: ReadonlySet<string> = new Set(["reviewer", "security-reviewer"]);
@@ -395,6 +395,13 @@ describe("smoke evidence", () => {
       ),
     }).find((condition) => condition.key === "quality_passes");
     expect(quality?.missing).toBe("CRAP 10.5 over 10 in route (a.ts:4)");
+    const blindOnly = keys({
+      checks: ["blind"],
+      blind: parseBlind("abc1234\nNOT RUN: board-rules is not installed and enabled for Claude"),
+    }).find((condition) => condition.key === "quality_passes");
+    expect(blindOnly?.missing).toBe(
+      "Blind lane NOT RUN: board-rules is not installed and enabled for Claude",
+    );
   });
 
   it("Given a smoke file with PARTIAL, PROXY, NOT RUN and NOT SAVED items, when readiness is computed, then the smoke condition lists them", () => {

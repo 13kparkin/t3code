@@ -20,8 +20,8 @@ import {
   SMOKE_FILE,
   type Smoke,
 } from "../domain/readiness";
-import { type Quality, QUALITY_FILE } from "../domain/quality";
-import type { QualityCheck } from "../domain/reviewTemplate";
+import { BLIND_FILE, type Blind, type Quality, QUALITY_FILE } from "../domain/quality";
+import type { QualityGate } from "../domain/reviewTemplate";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { noteText } from "../domain/ticket";
 import type { Overlay } from "../domain/ticketOverlay";
@@ -36,6 +36,7 @@ import {
   ciLocalAtom,
   ciLocalKey,
   type LoadedArtifact,
+  blindAtom,
   qualityAtom,
   smokeAtom,
 } from "./artifacts";
@@ -163,6 +164,7 @@ const NO_SMOKE = Atom.make<Smoke | null | undefined>(null).pipe(Atom.withLabel("
 const NO_QUALITY = Atom.make<Quality | null | undefined>(null).pipe(
   Atom.withLabel("board-quality:none"),
 );
+const NO_BLIND = Atom.make<Blind | null | undefined>(null).pipe(Atom.withLabel("board-blind:none"));
 
 export interface PrContextValue {
   readonly project: EnvironmentProject;
@@ -179,8 +181,8 @@ export interface PrContextValue {
   /** The `additions.json` items the user has not hidden, then the files the user pinned to the canvas. */
   readonly additions: ReadonlyArray<Addition>;
   readonly overlay: Overlay;
-  /** The quality checks the board's review template turns on. */
-  readonly checks: ReadonlyArray<QualityCheck>;
+  /** The quality checks and blind lane the board's review template turns on. */
+  readonly checks: ReadonlyArray<QualityGate>;
 }
 
 const PrContext = createContext<PrContextValue | null>(null);
@@ -235,7 +237,6 @@ export function useCiLocal(
   );
 }
 
-/** The contents key of one of a ticket's evidence files, or null when it has none. */
 function useEvidenceKey(view: TicketView | null, name: string): string | null {
   const { groups, files } = useArtifacts();
   const file =
@@ -251,10 +252,14 @@ export function useTicketSmoke(view: TicketView | null): Smoke | null | undefine
   return useAtomValue(key === null ? NO_SMOKE : smokeAtom(key));
 }
 
-/** A ticket's `quality.txt`, read only on a board whose template turns on a check. */
 function useTicketQuality(view: TicketView | null, wanted: boolean): Quality | null | undefined {
   const key = useEvidenceKey(view, QUALITY_FILE);
   return useAtomValue(key === null || !wanted ? NO_QUALITY : qualityAtom(key));
+}
+
+function useTicketBlind(view: TicketView | null, wanted: boolean): Blind | null | undefined {
+  const key = useEvidenceKey(view, BLIND_FILE);
+  return useAtomValue(key === null || !wanted ? NO_BLIND : blindAtom(key));
 }
 
 const NO_NOTE = Atom.make<LoadedArtifact>({ status: "loading" }).pipe(
@@ -300,7 +305,11 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
       : undefined;
   const ciLocal = useCiLocal(ciFile, live?.headSha ?? view?.ticket.headSha ?? null);
   const smoke = useTicketSmoke(view);
-  const quality = useTicketQuality(view, checks.length > 0);
+  const quality = useTicketQuality(
+    view,
+    checks.some((check) => check !== "blind"),
+  );
+  const blind = useTicketBlind(view, checks.includes("blind"));
   return useMemo(
     () =>
       view === null
@@ -314,10 +323,24 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
             smoke,
             checks,
             quality,
+            blind,
             mergeOrderNote: mergeOrderNotes.get(view.ticket.key) ?? null,
             reviewRoles: REVIEW_ROLES,
             now,
           }),
-    [view, tickets, evidence, loaded, live, ciLocal, smoke, checks, quality, mergeOrderNotes, now],
+    [
+      view,
+      tickets,
+      evidence,
+      loaded,
+      live,
+      ciLocal,
+      smoke,
+      checks,
+      quality,
+      blind,
+      mergeOrderNotes,
+      now,
+    ],
   );
 }

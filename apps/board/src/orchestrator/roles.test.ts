@@ -82,7 +82,7 @@ const DRIVERS = Object.fromEntries(PROVIDERS.map((entry) => [entry.instanceId, e
 const rolesDir = NodePath.resolve(import.meta.dirname, "../../roles");
 
 describe("the role registry", () => {
-  it("Given the registry, when it is read, then it is these 20 roles on these models", () => {
+  it("Given the registry, when it is read, then it is these 21 roles on these models", () => {
     const SONNET = ["claude-sonnet-5-5", "medium"];
     const OPUS = ["claude-opus-5-5", "medium"];
     expect(
@@ -101,6 +101,7 @@ describe("the role registry", () => {
       ["security-reviewer", "review", "shared", "claude-opus-5-5", "high"],
       ["sonic", "implementation", "shared", "claude-haiku-5-5", "low"],
       ["verifier", "test", "shared", ...SONNET],
+      ["blind-mutator", "test", "shared", ...SONNET],
       ["comment-sicko", "review", "shared", ...OPUS],
       ["poteto-agent", "general", "worktree", ...OPUS],
       ["egm-bootstrap-orchestrator", "general", "worktree", ...OPUS],

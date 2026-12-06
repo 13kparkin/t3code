@@ -1,6 +1,13 @@
 import { MERGE_CONDITIONS } from "./forYou";
-import { type Quality, qualityState } from "./quality";
-import type { QualityCheck } from "./reviewTemplate";
+import {
+  type Blind,
+  blindState,
+  type Quality,
+  qualityState,
+  headShaOf,
+  sameCommit,
+} from "./quality";
+import { QUALITY_CHECKS, type QualityGate } from "./reviewTemplate";
 import type { Ticket } from "./ticket";
 
 export type ConditionKey = (typeof MERGE_CONDITIONS)[number]["key"];
@@ -74,8 +81,8 @@ export type CiLocal =
 
 /** Reads a local CI run, which has the head SHA on line 1 and then each step's output ending in `<step>-exit=<code>`. */
 export function parseCiLocal(text: string): CiLocal {
-  const headSha = text.split(/\r?\n/, 1)[0]?.trim() ?? "";
-  if (!/^[0-9a-f]{7,40}$/.test(headSha)) {
+  const headSha = headShaOf(text);
+  if (headSha === null) {
     return { kind: "unreadable", reason: "ci-local.txt has no head SHA on line 1" };
   }
   const exits = [...text.matchAll(/^((?:\S+-)?exit)=(-?\d+)\s*$/gm)].map((match) => ({
@@ -139,10 +146,12 @@ export interface ReadinessInput {
   readonly ciLocal: CiLocal | null | undefined;
   /** The ticket's `smoke.txt`. Null when there is none, undefined until read. */
   readonly smoke: Smoke | null | undefined;
-  /** The checks the board's review template turns on. None leaves `quality_passes` out. */
-  readonly checks?: ReadonlyArray<QualityCheck>;
+  /** The quality checks and blind lane the board's review template turns on. None leaves `quality_passes` out. */
+  readonly checks?: ReadonlyArray<QualityGate>;
   /** The ticket's `quality.txt`. Null when there is none, undefined until read. */
   readonly quality?: Quality | null | undefined;
+  /** The ticket's `blind.txt`. Null when there is none, undefined until read. */
+  readonly blind?: Blind | null | undefined;
   /** The orchestrator's note on the merge order, which only a parent that is ready and not yet merged needs. */
   readonly mergeOrderNote: string | null;
   /** The names of the roles that review, whose threads re-review a fix round. */
@@ -169,8 +178,6 @@ export function rollupChecks(checks: ReadonlyArray<CheckRun>): ChecksState | nul
 }
 
 export const plural = (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`;
-const sameCommit = (left: string, right: string) =>
-  left.startsWith(right) || right.startsWith(left);
 
 /** What keeps a local CI run from meeting `ci_green` on `head`, or null when it meets it. */
 export function localCiState(ciLocal: CiLocal | null, head: string | null): string | null {
@@ -259,13 +266,32 @@ function parentState(input: ReadinessInput): string | null {
   return mergeOrderNote === null || mergeOrderNote.trim() === "" ? "No merge-order note" : null;
 }
 
+/** `quality_passes` from `quality.txt` and `blind.txt`, or undefined until each wanted file is read. */
+function qualityVerdict(input: ReadinessInput) {
+  const checks = input.checks ?? [];
+  const wanted = QUALITY_CHECKS.filter((check) => checks.includes(check));
+  const head = input.live?.headSha ?? input.ticket.headSha ?? null;
+  if (input.evidence === null) return undefined;
+  const states = [];
+  if (wanted.length > 0) {
+    if (input.quality === undefined) return undefined;
+    states.push(qualityState(input.quality, wanted, head));
+  }
+  if (checks.includes("blind")) {
+    if (input.blind === undefined) return undefined;
+    states.push(blindState(input.blind, head));
+  }
+  const missing = states.flatMap((state) => (state.missing === null ? [] : [state.missing]));
+  return {
+    missing: missing.length === 0 ? null : missing.join("; "),
+    notes: states.flatMap((state) => state.notes),
+  };
+}
+
 /** The merge-ready conditions, in a card's order, each with what is missing. */
 export function evaluateReadiness(input: ReadinessInput): ReadonlyArray<ConditionState> {
   const checks = input.checks ?? [];
-  const quality =
-    input.evidence === null || input.quality === undefined
-      ? undefined
-      : qualityState(input.quality, checks, input.live?.headSha ?? input.ticket.headSha ?? null);
+  const quality = qualityVerdict(input);
   const missing = {
     ci_green: ciState(input),
     reviews_fixed: reviewsState(input.ticket),

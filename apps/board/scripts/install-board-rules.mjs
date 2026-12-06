@@ -2,6 +2,7 @@
 // Installs the board-rules plugin into Claude Code's user scope.
 // `--config-dir <dir>` (or CLAUDE_CONFIG_DIR) targets an isolated Claude config instead of ~/.claude.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 import * as NodeUtil from "node:util";
@@ -11,6 +12,12 @@ const PLUGIN = "board-rules";
 const PLUGIN_ID = `${PLUGIN}@${MARKETPLACE}`;
 const RENAMED_FROM_ID = `omp-kit@${MARKETPLACE}`;
 const MARKETPLACE_DIR = NodeURL.fileURLToPath(new URL("../plugins", import.meta.url));
+const FOLDER_VERSION = JSON.parse(
+  NodeFS.readFileSync(
+    NodePath.join(MARKETPLACE_DIR, PLUGIN, ".claude-plugin", "plugin.json"),
+    "utf8",
+  ),
+).version;
 
 /** Runs each step that is not done yet and returns one status line per step. */
 export function install(env) {
@@ -39,6 +46,11 @@ export function install(env) {
   }
 
   const plugin = installed.find((entry) => entry.id === PLUGIN_ID);
+  // Claude runs its cached copy, so a copy older than this checkout lacks its newer hooks.
+  if (plugin?.version !== undefined && plugin.version !== FOLDER_VERSION) {
+    claude("update", PLUGIN_ID, "--scope", "user");
+    lines.push(`plugin ${PLUGIN_ID}: updated from ${plugin.version} to ${FOLDER_VERSION}`);
+  }
   if (plugin?.enabled) {
     lines.push(`plugin ${PLUGIN_ID}: skipped, already installed and enabled`);
   } else if (plugin) {
