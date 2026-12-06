@@ -23,7 +23,7 @@ describe("quality checks", () => {
     ["no Checks: line", run(["coverage-exit=0"]), ALL, "quality.txt has no Checks: line"],
     [
       "a run on an older head",
-      parseQuality(`9999999\nChecks: crap`),
+      parseQuality(`9999999aaa\nChecks: crap`),
       ["crap"],
       "quality.txt ran on 9999999, not abc1234",
     ],
@@ -82,12 +82,19 @@ describe("quality checks", () => {
   ] as const)(
     "Given %s, when the condition is judged, then it is %j",
     (_name, quality, wanted, missing) => {
-      expect(qualityState(quality, wanted, HEAD.slice(0, 7)).missing).toBe(missing);
+      expect(qualityState(quality, wanted, HEAD).missing).toBe(missing);
     },
   );
 
-  it("Given an unknown head, when the condition is judged, then it is missing", () => {
-    expect(qualityState(run(CLEAN), ALL, null).missing).toBe("The pull request's head is unknown");
+  it("Given an unknown head or a board without coverage, when the condition is judged, then the card shows no function lines", () => {
+    expect(qualityState(run(CLEAN), ALL, null)).toEqual({
+      missing: "The pull request's head is unknown",
+      notes: [],
+    });
+    expect(qualityState(run(CLEAN), ["crap"], HEAD.slice(0, 7))).toEqual({
+      missing: null,
+      notes: [],
+    });
   });
 
   it("Given coverage, a survivor and an edited test, when the card lines render, then each shows once with its numbers", () => {

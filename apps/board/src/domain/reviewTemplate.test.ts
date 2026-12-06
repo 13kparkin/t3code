@@ -54,7 +54,7 @@ describe("review templates", () => {
 
   it("Given the Strict template and a saved template with a check a newer app added, when their facts render, then each names only the checks this app runs", () => {
     expect(templateFacts(STRICT_TEMPLATE).split("\n").at(-1)).toBe(
-      '  - Quality checks, which `bin/quality.mjs` measures on changed code as "Quality checks" says: coverage, crap, acceptance.',
+      '  - Quality checks, which `bin/quality.mjs` measures on changed code as "Quality checks" says: coverage, crap, mutation, acceptance.',
     );
     const newer = decodeTemplate({
       name: "Newer",

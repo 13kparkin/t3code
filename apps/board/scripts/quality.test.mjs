@@ -177,77 +177,133 @@ NodeTest.test(
   },
 );
 
-NodeTest.test(
-  "Given a board folder and a branch, When the runner runs, Then quality.txt holds HEAD, the checks, each changed function and each step's exit",
-  (t) => {
-    const temp = tempDir(t);
-    const repo = NodePath.join(temp, "repo");
-    const board = NodePath.join(temp, "board");
-    const evidence = NodePath.join(board, "artifacts", "T-9");
-    NodeFS.mkdirSync(NodePath.join(board, "bin"), { recursive: true });
-    NodeFS.copyFileSync(SCRIPT, NodePath.join(board, "bin", "quality.mjs"));
-    const csv = '9,12,60,1,10,"route@1-9@src/a.ts","src/a.ts","route","route( x )",1,9';
-    NodeFS.writeFileSync(
-      NodePath.join(board, "quality.md"),
-      [
-        "Tests: **/*.test.ts",
-        `Complexity: node -e 'process.stdout.write(process.env.QUALITY_FILES === "src/a.ts" ? ${JSON.stringify(csv)} : "")'`,
-        `Coverage: node -e 'require("fs").writeFileSync(process.env.QUALITY_OUT + "/lcov.info", "SF:src/a.ts\\nDA:2,1\\nDA:3,0\\n")'`,
-        "Acceptance folder: acc",
-        "Acceptance: node -e 'process.exit(3)'",
-      ].join("\n"),
-    );
-    const git = (...args) =>
-      NodeChildProcess.execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
-        cwd: repo,
-        env: ENV,
-        encoding: "utf8",
-      }).trim();
-    NodeFS.mkdirSync(NodePath.join(repo, "src"), { recursive: true });
-    git("init", "-q", "-b", "main");
-    git("commit", "-q", "--allow-empty", "-m", "start");
-    NodeFS.writeFileSync(
-      NodePath.join(repo, "src", "a.ts"),
-      "export function route(x) {\n  return x;\n}\n",
-    );
-    NodeFS.writeFileSync(NodePath.join(repo, "src", "a.test.ts"), "test\n");
-    git("add", ".");
-    git("commit", "-q", "-m", "feat: route");
-    const head = git("rev-parse", "HEAD");
-    const holder = emulatorUp();
-
-    const result = NodeChildProcess.spawnSync(
-      process.execPath,
-      [
-        NodePath.join(board, "bin", "quality.mjs"),
-        "T-9",
-        evidence,
-        "--base",
-        "HEAD~1",
-        "--checks",
-        "crap,acceptance",
+const CSV = '9,12,60,1,10,"route@1-9@src/a.ts","src/a.ts","route","route( x )",1,9';
+const REPORT = JSON.stringify({
+  files: {
+    "src/a.ts": {
+      mutants: [
+        {
+          status: "Survived",
+          location: { start: { line: 2 } },
+          mutatorName: "ArrowFunction",
+          replacement: "() => undefined",
+        },
+        {
+          status: "Killed",
+          location: { start: { line: 2 } },
+          mutatorName: "BlockStatement",
+          replacement: "{}",
+        },
       ],
-      { cwd: repo, env: { ...ENV, HOME: temp }, encoding: "utf8" },
-    );
-    const text = NodeFS.readFileSync(NodePath.join(evidence, "quality.txt"), "utf8");
+    },
+  },
+});
 
+/** A repo with one commit that adds `route` and its test, a board folder holding the runner and `quality.md`, and one run. */
+function runOnBranch(t, mutation, checks) {
+  const temp = tempDir(t);
+  const repo = NodePath.join(temp, "repo");
+  const board = NodePath.join(temp, "board");
+  const evidence = NodePath.join(board, "artifacts", "T-9");
+  NodeFS.mkdirSync(NodePath.join(board, "bin"), { recursive: true });
+  NodeFS.copyFileSync(SCRIPT, NodePath.join(board, "bin", "quality.mjs"));
+  NodeFS.writeFileSync(
+    NodePath.join(board, "quality.md"),
+    [
+      "Tests: **/*.test.ts",
+      `Complexity: node -e 'process.stdout.write(process.env.QUALITY_FILES === "src/a.ts" ? ${JSON.stringify(CSV)} : "")'`,
+      `Coverage: node -e 'require("fs").writeFileSync(process.env.QUALITY_OUT + "/lcov.info", "SF:src/a.ts\\nDA:2,1\\nDA:3,0\\n")'`,
+      `Mutation: ${mutation}`,
+      "Acceptance folder: acc",
+      "Acceptance: node -e 'process.exit(3)'",
+    ].join("\n"),
+  );
+  const git = (...args) =>
+    NodeChildProcess.execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], {
+      cwd: repo,
+      env: ENV,
+      encoding: "utf8",
+    }).trim();
+  NodeFS.mkdirSync(NodePath.join(repo, "src"), { recursive: true });
+  git("init", "-q", "-b", "main");
+  git("commit", "-q", "--allow-empty", "-m", "start");
+  NodeFS.writeFileSync(
+    NodePath.join(repo, "src", "a.ts"),
+    "export function route(x) {\n  return x;\n}\n",
+  );
+  NodeFS.writeFileSync(NodePath.join(repo, "src", "a.test.ts"), "test\n");
+  git("add", ".");
+  git("commit", "-q", "-m", "feat: route");
+  const holder = emulatorUp();
+  const result = NodeChildProcess.spawnSync(
+    process.execPath,
+    [
+      NodePath.join(board, "bin", "quality.mjs"),
+      "T-9",
+      evidence,
+      "--base",
+      "HEAD~1",
+      "--checks",
+      checks,
+    ],
+    { cwd: repo, env: { ...ENV, HOME: temp }, encoding: "utf8" },
+  );
+  const text = NodeFS.readFileSync(NodePath.join(evidence, "quality.txt"), "utf8");
+  return { temp, git, holder, result, text, lines: text.split("\n") };
+}
+
+const exitLines = (lines) => lines.filter((line) => /-exit=/.test(line));
+
+NodeTest.test(
+  "Given a board folder and a branch, When the runner runs, Then quality.txt holds HEAD, the checks, each changed function, each survivor inside it and each step's exit",
+  (t) => {
+    const writeReport = `node -e 'if (process.env.QUALITY_RANGES === "src/a.ts:1-9") require("fs").writeFileSync(process.env.QUALITY_OUT + "/mutation.json", ${JSON.stringify(REPORT)})'`;
+    const { temp, git, holder, result, text, lines } = runOnBranch(
+      t,
+      writeReport,
+      "crap,mutation,acceptance",
+    );
     if (holder !== null) {
       NodeAssert.equal(result.status, DEFERRED_EXIT);
-      NodeAssert.equal(text, `${head}\ndeferred: an emulator is up: ${holder}\n`);
+      NodeAssert.equal(
+        text,
+        `${git("rev-parse", "HEAD")}\ndeferred: an emulator is up: ${holder}\n`,
+      );
       return;
     }
     NodeAssert.equal(result.status, 1, result.stderr);
-    const lines = text.split("\n");
-    NodeAssert.deepEqual(lines.slice(0, 4), [
-      head,
+    NodeAssert.deepEqual(lines.slice(0, 5), [
+      git("rev-parse", "HEAD"),
       `Base: ${git("rev-parse", "HEAD~1")}`,
-      "Checks: crap acceptance",
+      "Checks: crap mutation acceptance",
       "fn src/a.ts:1-9 route cc=12 cov=0.50",
+      "mutant Survived src/a.ts:2 ArrowFunction () => undefined",
     ]);
-    NodeAssert.deepEqual(
-      lines.filter((line) => /-exit=/.test(line)),
-      ["complexity-exit=0", "coverage-exit=0", "acceptance-exit=3"],
-    );
+    NodeAssert.deepEqual(exitLines(lines), [
+      "complexity-exit=0",
+      "coverage-exit=0",
+      "mutation-exit=0",
+      "acceptance-exit=3",
+    ]);
     NodeAssert.equal(NodeFS.existsSync(NodePath.join(temp, ".agent-board", "heavy.lock")), false);
+  },
+);
+
+NodeTest.test(
+  "Given a mutation command that leaves a mutant in the worktree, When the runner runs, Then it records the dirty tree and runs no later step",
+  (t) => {
+    const { holder, lines } = runOnBranch(
+      t,
+      `node -e 'require("fs").writeFileSync("src/a.ts", "mutant")'`,
+      "crap,mutation,acceptance",
+    );
+    if (holder !== null) return;
+    NodeAssert.deepEqual(exitLines(lines), [
+      "complexity-exit=0",
+      "coverage-exit=0",
+      "mutation-exit=0",
+      "tree-exit=1",
+    ]);
+    NodeAssert.ok(lines.includes("M src/a.ts"));
   },
 );

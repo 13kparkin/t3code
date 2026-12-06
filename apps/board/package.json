@@ -30,6 +30,7 @@
     "package": "electron-builder --config electron-builder.yml --win --publish never",
     "check:boundary": "node scripts/check-engine-untouched.mjs",
     "ci:local": "node scripts/ci-local.mjs",
+    "mutation": "stryker run scripts/stryker.config.mjs",
     "phone-push:smoke": "node scripts/phone-push-smoke.mjs",
     "eval:board-lanes": "node evals/board-lanes/run.ts",
     "eval:board-router": "node evals/board-router/run.ts",
@@ -62,6 +63,8 @@
     "tailwindcss": "catalog:"
   },
   "devDependencies": {
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@types/hast": "^3.0.4",
     "@types/node": "catalog:",
     "@types/react": "catalog:",

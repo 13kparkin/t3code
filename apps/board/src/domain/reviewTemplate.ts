@@ -60,7 +60,7 @@ export const SYSTEM_TEMPLATE: ReviewTemplate = {
 export const STRICT_TEMPLATE: ReviewTemplate = {
   ...SYSTEM_TEMPLATE,
   name: "Strict",
-  checks: ["coverage", "crap", "acceptance"],
+  checks: [...QUALITY_CHECKS],
 };
 
 /** The templates the app ships, which nobody can edit or delete. */
