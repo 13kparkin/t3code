@@ -12,7 +12,6 @@ vi.mock("../state/artifacts", () => ({
     url: `http://127.0.0.1:1/${threadId}${path}`,
   }),
 }));
-// The row's toolbar reads a clock store with no server snapshot.
 vi.mock("./MessageActions", () => ({ MessageActions: () => null }));
 const { ChatMarkdown } = await import("./Markdown");
 const { TimelineRowView } = await import("./TimelineRowView");
