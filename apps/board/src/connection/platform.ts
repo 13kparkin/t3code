@@ -19,6 +19,7 @@ import {
 import {
   ClientCapabilities,
   EMPTY_CONNECTION_CATALOG_DOCUMENT,
+  forgetRemovedConnectionsInCatalog,
   type ConnectionCatalogDocument,
   Persistence,
   PlatformConnectionSource,
@@ -28,6 +29,7 @@ import {
   removeConnectionFromCatalog,
   replaceCatalogValue,
   setConnectionEnabledInCatalog,
+  setConnectionPinnedInCatalog,
   setRoutesInCatalog,
 } from "@t3tools/client-runtime/platform";
 import * as Context from "effect/Context";
@@ -92,16 +94,21 @@ const layerPersistence = Layer.effectContext(
     const targetStore = Persistence.ConnectionTargetStore.of({
       list: Effect.map(read, (document) => document.targets),
       listDisabled: Effect.map(read, (document) => document.disabledEnvironmentIds),
+      listRemoved: Effect.map(read, (document) => document.removedEnvironmentIds ?? []),
+      listPinned: Effect.map(read, (document) => document.pinnedEnvironmentIds),
     });
     const registrationStore = Persistence.ConnectionRegistrationStore.of({
       register: (registration, routes) =>
         update((document) => registerConnectionInCatalog(document, registration, routes)),
       setRoutes: (environmentId, routes) =>
         update((document) => setRoutesInCatalog(document, environmentId, routes)),
-      remove: (environmentId) =>
-        update((document) => removeConnectionFromCatalog(document, environmentId)),
+      remove: (environmentId, options) =>
+        update((document) => removeConnectionFromCatalog(document, environmentId, options)),
       setEnabled: (environmentId, enabled) =>
         update((document) => setConnectionEnabledInCatalog(document, environmentId, enabled)),
+      forgetRemoved: update(forgetRemovedConnectionsInCatalog),
+      setPinned: (environmentId, pinned) =>
+        update((document) => setConnectionPinnedInCatalog(document, environmentId, pinned)),
     });
     const profileStore = ProfileStore.make({
       get: (connectionId) =>

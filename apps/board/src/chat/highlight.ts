@@ -1,11 +1,10 @@
-import "@t3tools/client-runtime/assembly-highlighting";
+import "@t3tools/client-runtime/highlighting-extensions";
 import {
   type DiffsHighlighter,
   type DiffsThemeNames,
   getSharedHighlighter,
   type HighlighterTypes,
   renderTokenLines,
-  setCustomExtension,
   type SupportedLanguages,
   type ThemedToken,
   type TokensResult,
@@ -14,11 +13,6 @@ import type { ElementContent, Root } from "hast";
 
 /** The board is dark only, so it uses the dark theme of T3's code surfaces. */
 export const CODE_THEME = "pierre-dark";
-
-// Highlights has no lexer for these dialects, so they use their base language's.
-setCustomExtension("luau", "lua");
-setCustomExtension("xsl", "xml");
-setCustomExtension("xslt", "xml");
 
 // Only one highlighter type can be active per thread, so every creation site must pass this value.
 export const PREFERRED_HIGHLIGHTER: HighlighterTypes = "highlights";

@@ -12,6 +12,7 @@ import {
 import {
   ClientCapabilities,
   type ConnectionCatalogDocument,
+  forgetRemovedConnectionsInCatalog,
   Persistence,
   PlatformConnectionSource,
   putRemoteDpopTokenInCatalog,
@@ -20,6 +21,7 @@ import {
   removeConnectionFromCatalog,
   replaceCatalogValue,
   setConnectionEnabledInCatalog,
+  setConnectionPinnedInCatalog,
   setRoutesInCatalog,
 } from "@t3tools/client-runtime/platform";
 import * as Context from "effect/Context";
@@ -123,6 +125,14 @@ const layerPersistence = Layer.effectContext(
         Effect.map((document) => document.disabledEnvironmentIds),
         Effect.mapError(persistenceError("list-disabled-targets")),
       ),
+      listRemoved: read.pipe(
+        Effect.map((document) => document.removedEnvironmentIds ?? []),
+        Effect.mapError(persistenceError("list-targets")),
+      ),
+      listPinned: read.pipe(
+        Effect.map((document) => document.pinnedEnvironmentIds),
+        Effect.mapError(persistenceError("list-pinned-targets")),
+      ),
     });
     const registrationStore = Persistence.ConnectionRegistrationStore.of({
       register: (registration, routes) =>
@@ -133,13 +143,18 @@ const layerPersistence = Layer.effectContext(
         save("set-connection-routes", (document) =>
           setRoutesInCatalog(document, environmentId, routes),
         ),
-      remove: (environmentId) =>
+      remove: (environmentId, options) =>
         save("remove-connection", (document) =>
-          removeConnectionFromCatalog(document, environmentId),
+          removeConnectionFromCatalog(document, environmentId, options),
         ),
       setEnabled: (environmentId, enabled) =>
         save("set-connection-enabled", (document) =>
           setConnectionEnabledInCatalog(document, environmentId, enabled),
+        ),
+      forgetRemoved: save("remove-connection", forgetRemovedConnectionsInCatalog),
+      setPinned: (environmentId, pinned) =>
+        save("set-connection-pinned", (document) =>
+          setConnectionPinnedInCatalog(document, environmentId, pinned),
         ),
     });
     const profileStore = ProfileStore.make({

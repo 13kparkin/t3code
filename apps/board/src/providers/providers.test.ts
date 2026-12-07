@@ -82,10 +82,10 @@ const provider = (fixture: Fixture) =>
   });
 
 describe("the provider picker's instances", () => {
-  it("Given Cursor, an unavailable Grok, a turned-off Codex and two Claude Code instances, when they are listed, then every enabled one is named with why it cannot start", () => {
+  it("Given Grok Build, an unavailable Kiro, a turned-off Codex and two Claude Code instances, when they are listed, then every enabled one is named with why it cannot start", () => {
     const listed = pickableInstances([
       provider({ instanceId: "cursor", driver: "cursor" }),
-      provider({ instanceId: "grok", driver: "grok", unavailableReason: "Grok needs an update" }),
+      provider({ instanceId: "kiro", driver: "kiro", unavailableReason: "Kiro needs an update" }),
       provider({ instanceId: "codex", driver: "codex", enabled: false }),
       provider({ instanceId: "claudeZ", driver: "claudeAgent", displayName: "Claude Z" }),
       provider({ instanceId: "claudeAgent", driver: "claudeAgent", displayName: "Claude" }),
@@ -95,8 +95,8 @@ describe("the provider picker's instances", () => {
     ).toEqual([
       ["claudeAgent", "Claude Code", null],
       ["claudeZ", "Claude Z", null],
-      ["cursor", "Cursor", null],
-      ["grok", "Grok", "Grok needs an update"],
+      ["cursor", "Grok Build", null],
+      ["kiro", "Kiro", "Kiro needs an update"],
     ]);
   });
 
