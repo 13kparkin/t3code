@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from "vite-plus/test";
 // The markdown module graph reads the Electron bridge and local storage when it loads.
 vi.stubGlobal("window", {});
 vi.stubGlobal("localStorage", { getItem: () => null });
-// The engine signs the URL, so a stand-in shows which thread and path it was asked for.
 vi.mock("../state/artifacts", () => ({
   useMediaFileUrl: (_environmentId: string, threadId: string, path: string) => ({
     _tag: "Success",

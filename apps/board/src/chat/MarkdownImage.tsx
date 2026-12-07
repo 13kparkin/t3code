@@ -5,7 +5,6 @@ import type { ExtraProps } from "react-markdown";
 
 import { HostImage, MediaHostContext } from "./HostImage";
 
-/** An image in a reply. A path names a file on the engine's host, never one the page can load. */
 export function MarkdownImage({ node, src, alt, ...props }: ComponentProps<"img"> & ExtraProps) {
   const host = useContext(MediaHostContext);
   const source = classifyMarkdownImageSource(

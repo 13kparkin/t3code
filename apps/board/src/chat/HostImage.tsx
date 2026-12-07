@@ -8,10 +8,8 @@ interface MediaHost {
   readonly threadId: ThreadId;
 }
 
-/** The thread whose engine serves a reply's files. Without one, a file path shows as alt text. */
 export const MediaHostContext = createContext<MediaHost | null>(null);
 
-/** An image file on the engine's host, drawn from its signed URL. */
 export function HostImage({
   host,
   path,
