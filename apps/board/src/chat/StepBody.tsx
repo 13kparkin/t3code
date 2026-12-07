@@ -56,7 +56,7 @@ export function StepBody({
         detail.output !== "" &&
         step.family !== "edit" &&
         (step.family === "agent" ? (
-          <div className="max-h-96 overflow-auto rounded-md border border-line bg-bg p-2 text-fg">
+          <div className="max-h-96 overflow-auto rounded-md border border-line bg-bg p-2 break-words text-fg">
             <ChatMarkdown text={detail.output} />
           </div>
         ) : (
