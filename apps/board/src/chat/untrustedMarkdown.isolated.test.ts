@@ -10,6 +10,16 @@ const { ChatMarkdown } = await import("./Markdown");
 const html = (text: string, trust: "other" | "file") =>
   renderToStaticMarkup(createElement(ChatMarkdown, { text, trust }));
 
+describe("markdown from an agent", () => {
+  it("Given an image at a path on the engine's host, when a reply renders, then the page does not load that path", () => {
+    const out = renderToStaticMarkup(
+      createElement(ChatMarkdown, { text: "![shot](/home/u/shot.png)" }),
+    );
+    expect(out).not.toContain('src="/home/u/shot.png"');
+    expect(out).toContain("shot");
+  });
+});
+
 describe("markdown from other people", () => {
   it("Given an image from a loopback address, when untrusted text renders, then no image is drawn and its alt text stays", () => {
     const out = html("![probe](http://127.0.0.1:3813/api/x.png)", "other");
