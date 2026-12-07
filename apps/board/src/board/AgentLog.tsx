@@ -16,7 +16,8 @@ export function AgentLog({
   threadId: string;
   role: string;
 }) {
-  const state = useEnvironmentThread(environmentId, ThreadId.make(threadId));
+  const id = ThreadId.make(threadId);
+  const state = useEnvironmentThread(environmentId, id);
   const projection = Option.getOrNull(state.data);
   const rows = useMemo(
     () => (projection === null ? [] : timelineRows(timelineSource(projection))),
@@ -49,7 +50,13 @@ export function AgentLog({
       {projection === null && failure === null && <p className="text-faint">Reading the thread</p>}
       {projection !== null && rows.length === 0 && <p className="text-faint">Nothing yet</p>}
       {rows.map((row) => (
-        <TimelineRowView key={row.id} row={row} brief={false} environmentId={environmentId} />
+        <TimelineRowView
+          key={row.id}
+          row={row}
+          brief={false}
+          environmentId={environmentId}
+          threadId={id}
+        />
       ))}
     </div>
   );
