@@ -136,7 +136,7 @@ describe("describeUsage", () => {
     ]);
   });
 
-  it("Given a disabled provider, a Kiro that reports no limits and a Cursor with limits beside Claude Code, when described, then every enabled one has a section and Kiro says it reports no limits", () => {
+  it("Given a disabled provider, a Kiro that reports no limits and a Grok Build with limits beside Claude Code, when described, then every enabled one has a section and Kiro says it reports no limits", () => {
     const limits = { checkedAt: at(0), windows: [window({ id: "w", usedPercent: 1 })] };
     const described = describeUsage(
       [
@@ -161,7 +161,7 @@ describe("describeUsage", () => {
       described.map((entry) => [entry.name, entry.segments.map((segment) => segment.title)]),
     ).toEqual([
       ["Kiro", ["Kiro reports no usage limits."]],
-      ["Cursor", ["Session"]],
+      ["Grok Build", ["Session"]],
       ["Claude", ["Session"]],
     ]);
   });
