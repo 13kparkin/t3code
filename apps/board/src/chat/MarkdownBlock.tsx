@@ -20,6 +20,7 @@ import { Details } from "./Details";
 import { FileAnchor } from "./FileAnchor";
 import { MarkdownAnchor } from "./MarkdownAnchor";
 import { MarkdownCode } from "./MarkdownCode";
+import { MarkdownImage } from "./MarkdownImage";
 import { MarkdownPre } from "./MarkdownPre";
 import { withSkillChips } from "./SkillText";
 import { Table } from "./Table";
@@ -85,6 +86,7 @@ const components: Components = {
   h4: ({ node: _node, ...props }) => <h4 className="mt-2 mb-1 font-semibold" {...props} />,
   hr: ({ node: _node, ...props }) => <hr className="my-3 border-line" {...props} />,
   a: MarkdownAnchor,
+  img: MarkdownImage,
   blockquote: ({ node, children, ...props }) => {
     const alert = ALERTS.get(String(node?.properties["dataAlert"] ?? ""));
     if (alert === undefined) {

@@ -1,3 +1,4 @@
+import { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -5,18 +6,32 @@ import { describe, expect, it, vi } from "vite-plus/test";
 // The markdown module graph reads the Electron bridge and local storage when it loads.
 vi.stubGlobal("window", {});
 vi.stubGlobal("localStorage", { getItem: () => null });
+// The engine signs the URL, so a stand-in shows which thread and path it was asked for.
+vi.mock("../state/artifacts", () => ({
+  useMediaFileUrl: (_environmentId: string, threadId: string, path: string) => ({
+    _tag: "Success",
+    url: `http://127.0.0.1:1/${threadId}${path}`,
+  }),
+}));
 const { ChatMarkdown } = await import("./Markdown");
+const { MediaHostContext } = await import("./HostImage");
 
 const html = (text: string, trust: "other" | "file") =>
   renderToStaticMarkup(createElement(ChatMarkdown, { text, trust }));
 
 describe("markdown from an agent", () => {
+  const reply = createElement(ChatMarkdown, { text: "![shot](/home/u/shot.png)" });
+
   it("Given an image at a path on the engine's host, when a reply renders, then the page does not load that path", () => {
-    const out = renderToStaticMarkup(
-      createElement(ChatMarkdown, { text: "![shot](/home/u/shot.png)" }),
-    );
+    const out = renderToStaticMarkup(reply);
     expect(out).not.toContain('src="/home/u/shot.png"');
     expect(out).toContain("shot");
+  });
+
+  it("Given a thread to serve it, when a reply renders a host image, then the image loads by the engine's URL", () => {
+    const host = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("t1") };
+    const out = renderToStaticMarkup(createElement(MediaHostContext, { value: host }, reply));
+    expect(out).toContain('src="http://127.0.0.1:1/t1/home/u/shot.png"');
   });
 });
 

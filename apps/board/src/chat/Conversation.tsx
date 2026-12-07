@@ -22,6 +22,7 @@ import { ArtifactLookup, ArtifactLookupContext } from "./artifactLookup";
 import { setThreadShown, threadKey } from "./chatThread";
 import type { ChatSubject } from "./chatSubject";
 import { Composer } from "./Composer";
+import { MediaHostContext } from "./HostImage";
 import { timelineSource } from "./projectionSource";
 import {
   isBrief,
@@ -111,6 +112,7 @@ export function Conversation({
   const lookup = useMemo(() => new ArtifactLookup(), []);
   useLayoutEffect(() => lookup.update(artifacts, openArtifact), [lookup, artifacts, openArtifact]);
   const skills = useThreadSkills(project, projection?.thread.modelSelection.instanceId);
+  const media = useMemo(() => ({ environmentId, threadId }), [environmentId, threadId]);
 
   // A token is stamped as it reaches the thread state, ahead of the render that paints it.
   const stateAtom = environmentThreads.stateAtom(environmentId, threadId);
@@ -155,16 +157,18 @@ export function Conversation({
                 : "Reading the thread"}
             </p>
           )}
-          {rows.map((row, index) => (
-            <TimelineRowView
-              key={row.id}
-              row={row}
-              brief={
-                chat.kind === "orchestrator" && isBrief(row, index, state.history.hasMoreHistory)
-              }
-              environmentId={environmentId}
-            />
-          ))}
+          <MediaHostContext value={media}>
+            {rows.map((row, index) => (
+              <TimelineRowView
+                key={row.id}
+                row={row}
+                brief={
+                  chat.kind === "orchestrator" && isBrief(row, index, state.history.hasMoreHistory)
+                }
+                environmentId={environmentId}
+              />
+            ))}
+          </MediaHostContext>
           {live && rows.at(-1)?.kind === "user" && pending.at(-1)?.state.kind !== "failed" && (
             <p className="text-faint">Thinking</p>
           )}
