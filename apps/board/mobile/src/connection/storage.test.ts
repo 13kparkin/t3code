@@ -45,6 +45,7 @@ describe("makeCatalogStore", () => {
         ],
         remoteDpopTokens: [],
         disabledEnvironmentIds: [],
+        pinnedEnvironmentIds: [],
       });
     }),
   );

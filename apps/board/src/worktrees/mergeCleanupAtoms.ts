@@ -66,7 +66,7 @@ function cleanupPorts(registry: AtomRegistry.AtomRegistry, project: CleanupProje
         { environmentId, input: { cwd: path } },
         { reportFailure: false },
       );
-      if (result._tag !== "Success") return null;
+      if (result._tag !== "Success" || "omitted" in result.value) return null;
       const status = result.value;
       return status.refName === null
         ? { ...status, headOnOrigin: await engineBridge.headOnOrigin(path) }
