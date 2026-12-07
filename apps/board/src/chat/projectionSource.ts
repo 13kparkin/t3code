@@ -129,6 +129,7 @@ function toolStep(item: TurnItem): ToolStep | null {
         label: `Agent: ${firstLine(item.prompt)}`,
         family: "agent",
         input: clip(item.prompt),
+        output: item.result,
       };
     default:
       return null;

@@ -1,6 +1,8 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { useMemo } from "react";
 
 import { AssistantRow } from "./AssistantRow";
+import { MediaHostContext } from "./HostImage";
 import type { TimelineRow } from "./timeline";
 import { UserRow } from "./UserRow";
 import { WorkRow } from "./WorkRow";
@@ -9,25 +11,34 @@ export function TimelineRowView({
   row,
   brief,
   environmentId,
+  threadId,
 }: {
   row: TimelineRow;
   brief: boolean;
   environmentId: EnvironmentId;
+  threadId: ThreadId;
 }) {
+  const media = useMemo(() => ({ environmentId, threadId }), [environmentId, threadId]);
   switch (row.kind) {
     case "user":
       return <UserRow text={row.text} brief={brief} at={row.at} delivery={row.delivery} />;
     case "assistant":
       return (
-        <AssistantRow
-          text={row.text}
-          streaming={row.streaming}
-          at={row.at}
-          turnStartedAt={row.turnStartedAt}
-        />
+        <MediaHostContext value={media}>
+          <AssistantRow
+            text={row.text}
+            streaming={row.streaming}
+            at={row.at}
+            turnStartedAt={row.turnStartedAt}
+          />
+        </MediaHostContext>
       );
     case "work":
-      return <WorkRow steps={row.steps} environmentId={environmentId} />;
+      return (
+        <MediaHostContext value={media}>
+          <WorkRow steps={row.steps} environmentId={environmentId} />
+        </MediaHostContext>
+      );
     case "notice":
       return (
         <p

@@ -1,3 +1,13 @@
+import {
+  EnvironmentId,
+  NodeId,
+  type OrchestrationV2TurnItem,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -5,10 +15,105 @@ import { describe, expect, it, vi } from "vite-plus/test";
 // The markdown module graph reads the Electron bridge and local storage when it loads.
 vi.stubGlobal("window", {});
 vi.stubGlobal("localStorage", { getItem: () => null });
+vi.mock("../state/artifacts", () => ({
+  useMediaFileUrl: (_environmentId: string, threadId: string, path: string) => ({
+    _tag: "Success",
+    url: `http://127.0.0.1:1/${threadId}${path}`,
+  }),
+}));
+vi.mock("./MessageActions", () => ({ MessageActions: () => null }));
+vi.mock("./WorkStep", async () => {
+  const { StepBody: OpenStep } = await import("./StepBody");
+  return { WorkStep: OpenStep };
+});
 const { ChatMarkdown } = await import("./Markdown");
+const { timelineSource } = await import("./projectionSource");
+const { timelineRows } = await import("./timeline");
+const { TimelineRowView } = await import("./TimelineRowView");
 
 const html = (text: string, trust: "other" | "file") =>
   renderToStaticMarkup(createElement(ChatMarkdown, { text, trust }));
+
+describe("markdown from an agent", () => {
+  const reply = createElement(ChatMarkdown, { text: "![shot](/home/u/shot.png)" });
+
+  it("Given an image at a path on the engine's host, when a reply renders, then the page does not load that path", () => {
+    const out = renderToStaticMarkup(reply);
+    expect(out).not.toContain('src="/home/u/shot.png"');
+    expect(out).toContain("shot");
+  });
+
+  it("Given a thread's reply row, when it holds a host image, then the image loads by the engine's URL", () => {
+    const out = renderToStaticMarkup(
+      createElement(TimelineRowView, {
+        row: {
+          kind: "assistant",
+          id: "m1",
+          text: "![shot](/home/u/shot.png)",
+          streaming: false,
+          at: null,
+          turnStartedAt: null,
+        },
+        brief: false,
+        environmentId: EnvironmentId.make("env"),
+        threadId: ThreadId.make("t1"),
+      }),
+    );
+    expect(out).toContain('src="http://127.0.0.1:1/t1/home/u/shot.png"');
+  });
+
+  it("Given a delegated task that returned an image, when its step is open, then the image loads by the engine's URL", () => {
+    const item = {
+      id: TurnItemId.make("item"),
+      threadId: ThreadId.make("t1"),
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "completed",
+      title: null,
+      startedAt: null,
+      completedAt: null,
+      updatedAt: DateTime.makeUnsafe("2026-12-07T00:00:00Z"),
+      type: "subagent",
+      subagentId: NodeId.make("node"),
+      origin: "app_owned",
+      driver: ProviderDriverKind.make("claudeAgent"),
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      childThreadId: null,
+      prompt: "Smoke the change",
+      result: "**Passed.**\n\n![shot](/home/u/shot.png)",
+    } satisfies OrchestrationV2TurnItem;
+    const [row] = timelineRows(
+      timelineSource({
+        runs: [],
+        messages: [],
+        visibleTurnItems: [
+          {
+            position: 1,
+            visibility: "local",
+            sourceThreadId: item.threadId,
+            sourceItemId: item.id,
+            item,
+          },
+        ],
+      }),
+    );
+    const out = renderToStaticMarkup(
+      createElement(TimelineRowView, {
+        row: row!,
+        brief: false,
+        environmentId: EnvironmentId.make("env"),
+        threadId: item.threadId,
+      }),
+    );
+    expect(out).toContain('src="http://127.0.0.1:1/t1/home/u/shot.png"');
+    expect(out).toContain("<strong>Passed.</strong>");
+  });
+});
 
 describe("markdown from other people", () => {
   it("Given an image from a loopback address, when untrusted text renders, then no image is drawn and its alt text stays", () => {

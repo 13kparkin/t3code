@@ -163,6 +163,7 @@ export function Conversation({
                 chat.kind === "orchestrator" && isBrief(row, index, state.history.hasMoreHistory)
               }
               environmentId={environmentId}
+              threadId={threadId}
             />
           ))}
           {live && rows.at(-1)?.kind === "user" && pending.at(-1)?.state.kind !== "failed" && (

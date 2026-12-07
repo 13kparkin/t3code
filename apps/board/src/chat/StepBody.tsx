@@ -2,6 +2,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { CircleAlert } from "lucide-react";
 
 import { CodeBody } from "./CodeBody";
+import { ChatMarkdown } from "./Markdown";
 import { diffCounts, useStepDetail } from "./stepDetail";
 import { StepOutput } from "./StepOutput";
 import type { ToolStep } from "./timeline";
@@ -51,9 +52,16 @@ export function StepBody({
       {detail.diff !== null && detail.diff !== "" && (
         <CodeBody code={detail.diff} language="diff" streaming={false} />
       )}
-      {detail.output !== null && detail.output !== "" && step.family !== "edit" && (
-        <StepOutput text={detail.output} failed={step.failed} />
-      )}
+      {detail.output !== null &&
+        detail.output !== "" &&
+        step.family !== "edit" &&
+        (step.family === "agent" ? (
+          <div className="max-h-96 overflow-auto rounded-md border border-line bg-bg p-2 break-words text-fg">
+            <ChatMarkdown text={detail.output} />
+          </div>
+        ) : (
+          <StepOutput text={detail.output} failed={step.failed} />
+        ))}
       {step.family === "edit" && step.failed && detail.output !== null && (
         <StepOutput text={detail.output} failed />
       )}
