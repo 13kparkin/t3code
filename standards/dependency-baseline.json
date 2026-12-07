@@ -160,6 +160,280 @@
   },
   {
     "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/forge/forgeList.tsx",
+    "to": "apps/mobile-nitro/src/features/issues/IssuesScreen.tsx",
+    "unresolvedTo": "../issues/IssuesScreen.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/issues/IssuesScreen.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/forge/forgeList.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/forge/forgeList.tsx",
+    "to": "apps/mobile-nitro/src/features/pull-requests/PullRequestsScreen.tsx",
+    "unresolvedTo": "../pull-requests/PullRequestsScreen.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/pull-requests/PullRequestsScreen.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/forge/forgeList.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/forge/forgeList.tsx",
+    "to": "apps/mobile-nitro/src/features/workflows/WorkflowsScreen.tsx",
+    "unresolvedTo": "../workflows/WorkflowsScreen.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/workflows/WorkflowsScreen.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/forge/forgeList.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/issues/IssuesScreen.tsx",
+    "to": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+    "unresolvedTo": "../../navigation/rootNavigation.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/forge/forgeList.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/issues/IssuesScreen.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/prompt-links/newTaskPromptLink.ts",
+    "to": "apps/mobile-nitro/src/features/prompt-links/prompt-link-actions.ts",
+    "unresolvedTo": "./prompt-link-actions.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/prompt-links/prompt-link-actions.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/ComposerCommandMenu.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/prompt-links/newTaskPromptLink.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/prompt-links/newTaskPromptLink.ts",
+    "to": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+    "unresolvedTo": "../thread/Composer.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/ComposerCommandMenu.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/prompt-links/newTaskPromptLink.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/prompt-links/threadPromptLink.ts",
+    "to": "apps/mobile-nitro/src/features/prompt-links/prompt-link-actions.ts",
+    "unresolvedTo": "./prompt-link-actions.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/prompt-links/prompt-link-actions.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/ComposerCommandMenu.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/prompt-links/threadPromptLink.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/pull-requests/PullRequestsScreen.tsx",
+    "to": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+    "unresolvedTo": "../../navigation/rootNavigation.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/forge/forgeList.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/pull-requests/PullRequestsScreen.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/settings/EnvironmentRows.tsx",
+    "to": "apps/mobile-nitro/src/features/settings/T3ConnectProfilePage.tsx",
+    "unresolvedTo": "./T3ConnectProfilePage.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/settings/T3ConnectProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/connectOnboarding.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/prompt-links/newTaskPromptLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/ComposerCommandMenu.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/EnvironmentRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/workflows/WorkflowsScreen.tsx",
+    "to": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+    "unresolvedTo": "../../navigation/rootNavigation.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/forge/forgeList.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/workflows/WorkflowsScreen.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/mobile/src/connection/catalog.ts",
     "to": "apps/mobile/src/connection/runtime.ts",
     "unresolvedTo": "./runtime",
@@ -948,6 +1222,52 @@
   },
   {
     "type": "cycle",
+    "from": "apps/server/src/orchestration-v2/ShellChangeLog.ts",
+    "to": "apps/server/src/orchestration-v2/ShellStream.ts",
+    "unresolvedTo": "./ShellStream.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/server/src/orchestration-v2/ShellStream.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/server/src/orchestration-v2/ShellChangeLog.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/server/src/orchestration-v2/ShellStream.ts",
+    "to": "apps/server/src/persistence/OrchestrationEventStore.ts",
+    "unresolvedTo": "../persistence/OrchestrationEventStore.ts",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/server/src/persistence/OrchestrationEventStore.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/server/src/orchestration-v2/ShellChangeLog.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/server/src/orchestration-v2/ShellStream.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/server/src/pullRequest/PullRequestService.ts",
     "to": "apps/server/src/pullRequest/pullRequestViewedFiles.ts",
     "unresolvedTo": "./pullRequestViewedFiles.ts",
@@ -1128,6 +1448,418 @@
   },
   {
     "type": "cycle",
+    "from": "apps/web/src/components/BranchToolbar.tsx",
+    "to": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+    "unresolvedTo": "./BranchToolbarBranchSelector",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/BranchToolbar.tsx",
+    "to": "apps/web/src/components/BranchToolbarEnvironmentSelector.tsx",
+    "unresolvedTo": "./BranchToolbarEnvironmentSelector",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/BranchToolbarEnvironmentSelector.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/BranchToolbar.tsx",
+    "to": "apps/web/src/components/BranchToolbarEnvModeSelector.tsx",
+    "unresolvedTo": "./BranchToolbarEnvModeSelector",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/BranchToolbarEnvModeSelector.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/BranchToolbar.tsx",
+    "to": "apps/web/src/components/chat/composerEventScope.ts",
+    "unresolvedTo": "./chat/composerEventScope",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/BranchToolbar.tsx",
+    "to": "apps/web/src/components/WorktreeRepositoriesControl.tsx",
+    "unresolvedTo": "./WorktreeRepositoriesControl",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/WorktreeRepositoriesControl.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+    "to": "apps/web/src/components/chat/ThreadDetailsIssueRows.tsx",
+    "unresolvedTo": "./chat/ThreadDetailsIssueRows",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/ThreadDetailsIssueRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+    "to": "apps/web/src/components/chat/ThreadDetailsPrRows.tsx",
+    "unresolvedTo": "./chat/ThreadDetailsPrRows",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/ThreadDetailsPrRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadStatusIndicators.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+    "to": "apps/web/src/components/ThreadStatusIndicators.tsx",
+    "unresolvedTo": "./ThreadStatusIndicators",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/ThreadStatusIndicators.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/web/src/components/chat/AssistantCitationChip.tsx",
     "to": "apps/web/src/components/chat/composerEventScope.ts",
     "unresolvedTo": "./composerEventScope",
@@ -1151,6 +1883,34 @@
       },
       {
         "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -1181,6 +1941,34 @@
       {
         "name": "apps/web/src/components/composerContextPresentation.tsx",
         "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
       },
       {
         "name": "apps/web/src/components/ChatMarkdown.tsx",
@@ -1501,6 +2289,124 @@
   },
   {
     "type": "cycle",
+    "from": "apps/web/src/components/chat/CollapsedComposerPromptPreview.tsx",
+    "to": "apps/web/src/components/chat/SkillInlineText.tsx",
+    "unresolvedTo": "./SkillInlineText",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/SkillInlineText.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/CollapsedComposerPromptPreview.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/CollapsedComposerPromptPreview.tsx",
+    "to": "apps/web/src/components/contextChipParts.tsx",
+    "unresolvedTo": "../contextChipParts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/CollapsedComposerPromptPreview.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/web/src/components/chat/CompactComposerControlsMenu.tsx",
     "to": "apps/web/src/components/chat/composerEventScope.ts",
     "unresolvedTo": "./composerEventScope",
@@ -1615,6 +2521,43 @@
       },
       {
         "name": "apps/web/src/components/chat/ComposerAttachmentStrip.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/ComposerCodeBlockLanguagePicker.tsx",
+    "to": "apps/web/src/components/chat/composerEventScope.ts",
+    "unresolvedTo": "./composerEventScope",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ComposerPromptEditorTiptap.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerCodeBlockNodeView.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerCodeBlockLanguagePicker.tsx",
         "dependencyTypes": ["local", "import"]
       }
     ]
@@ -1886,6 +2829,51 @@
   {
     "type": "cycle",
     "from": "apps/web/src/components/chat/composerShortcuts.ts",
+    "to": "apps/web/src/components/BranchToolbar.tsx",
+    "unresolvedTo": "../BranchToolbar",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/composerShortcuts.ts",
     "to": "apps/web/src/components/chat/useChatShortcuts.ts",
     "unresolvedTo": "./useChatShortcuts",
     "dependencyTypes": ["local", "type-only", "import"],
@@ -1897,6 +2885,39 @@
       {
         "name": "apps/web/src/components/chat/useChatShortcuts.ts",
         "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/composerShortcuts.ts",
+    "to": "apps/web/src/composerHandleContext.ts",
+    "unresolvedTo": "../../composerHandleContext",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
       },
       {
         "name": "apps/web/src/components/chat/composerShortcuts.ts",
@@ -1932,11 +2953,190 @@
         "dependencyTypes": ["local", "import"]
       },
       {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
         "name": "apps/web/src/components/ChatMarkdown.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
         "name": "apps/web/src/components/chat/ExpandedImageDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/MarkdownThreadLink.tsx",
+    "to": "apps/web/src/components/contextChipParts.tsx",
+    "unresolvedTo": "../contextChipParts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/MarkdownThreadLink.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/MarkdownThreadLink.tsx",
+    "to": "apps/web/src/components/ThreadContextChip.tsx",
+    "unresolvedTo": "../ThreadContextChip",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/ThreadContextChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadChipHoverCard.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadStatusIndicators.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/MarkdownThreadLink.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/ModelMentionChip.tsx",
+    "to": "apps/web/src/components/contextChipParts.tsx",
+    "unresolvedTo": "../contextChipParts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ComposerPromptEditorTiptap.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ModelMentionChip.tsx",
         "dependencyTypes": ["local", "import"]
       }
     ]
@@ -2009,6 +3209,97 @@
   },
   {
     "type": "cycle",
+    "from": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+    "to": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+    "unresolvedTo": "../issue/IssueDetailPanel",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+    "to": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+    "unresolvedTo": "../pullRequest/PullRequestDetailPanel",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCodeTab.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+    "to": "apps/web/src/components/pullRequest/ThreadPullRequestsPanel.tsx",
+    "unresolvedTo": "../pullRequest/ThreadPullRequestsPanel",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/ThreadPullRequestsPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/web/src/components/chat/SideThreadPane.tsx",
     "to": "apps/web/src/components/ThreadRouteView.tsx",
     "unresolvedTo": "../ThreadRouteView",
@@ -2038,6 +3329,267 @@
   },
   {
     "type": "cycle",
+    "from": "apps/web/src/components/chat/SkillInlineText.tsx",
+    "to": "apps/web/src/components/chat/ModelMentionChip.tsx",
+    "unresolvedTo": "./ModelMentionChip",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/ModelMentionChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SkillInlineText.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/SkillInlineText.tsx",
+    "to": "apps/web/src/components/contextChipParts.tsx",
+    "unresolvedTo": "../contextChipParts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SkillInlineText.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/ThreadDetailsIssueRows.tsx",
+    "to": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+    "unresolvedTo": "./rightPanelSurfacePreload",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/ThreadPullRequestsPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ThreadDetailsIssueRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/ThreadDetailsPrRow.tsx",
+    "to": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+    "unresolvedTo": "./rightPanelSurfacePreload",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ThreadDetailsPrRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ThreadDetailsPrRow.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/ThreadDetailsPrRow.tsx",
+    "to": "apps/web/src/components/ThreadStatusIndicators.tsx",
+    "unresolvedTo": "../ThreadStatusIndicators",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/ThreadStatusIndicators.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbar.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/BranchToolbarBranchSelector.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ThreadDetailsPrRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ThreadDetailsPrRow.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/web/src/components/chat/timelineRowContext.ts",
     "to": "apps/web/src/components/chat/V2LifecycleRow.tsx",
     "unresolvedTo": "./V2LifecycleRow",
@@ -2058,6 +3610,68 @@
       {
         "name": "apps/web/src/components/chat/timelineRowContext.ts",
         "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/useChatShortcuts.ts",
+    "to": "apps/web/src/components/chat/composerEventScope.ts",
+    "unresolvedTo": "./composerEventScope",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/useChatShortcuts.ts",
+    "to": "apps/web/src/composerHandleContext.ts",
+    "unresolvedTo": "../../composerHandleContext",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useChatShortcuts.ts",
+        "dependencyTypes": ["local", "import"]
       }
     ]
   },
@@ -2114,6 +3728,34 @@
         "dependencyTypes": ["local", "import"]
       },
       {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
         "name": "apps/web/src/components/ChatMarkdown.tsx",
         "dependencyTypes": ["local", "import"]
       },
@@ -2135,6 +3777,35 @@
       },
       {
         "name": "apps/web/src/components/chat/useComposerContextImport.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/useComposerStash.ts",
+    "to": "apps/web/src/components/chat/composerEventScope.ts",
+    "unresolvedTo": "./composerEventScope",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerStash.ts",
         "dependencyTypes": ["local", "import"]
       }
     ]
@@ -2172,6 +3843,137 @@
       },
       {
         "name": "apps/web/src/components/chat/useComposerStash.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/ChatMarkdown.tsx",
+    "to": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+    "unresolvedTo": "./chat/AssistantCitationChip",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/ChatMarkdown.tsx",
+    "to": "apps/web/src/components/chat/ExpandedImageDialog.tsx",
+    "unresolvedTo": "./chat/ExpandedImageDialog",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/ExpandedImageDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/composerContextPresentation.tsx",
+    "to": "apps/web/src/components/contextChipParts.tsx",
+    "unresolvedTo": "./contextChipParts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
         "dependencyTypes": ["local", "import"]
       }
     ]
@@ -2223,6 +4025,132 @@
   },
   {
     "type": "cycle",
+    "from": "apps/web/src/components/composerContextPresentation.tsx",
+    "to": "apps/web/src/components/ThreadContextChip.tsx",
+    "unresolvedTo": "./ThreadContextChip",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/ThreadContextChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadChipHoverCard.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadStatusIndicators.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/ComposerPromptEditorTiptap.tsx",
+    "to": "apps/web/src/components/chat/SkillInlineText.tsx",
+    "unresolvedTo": "./chat/SkillInlineText",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/SkillInlineText.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ComposerPromptEditorTiptap.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/web/src/components/ComposerPromptEditorTiptap.tsx",
     "to": "apps/web/src/components/composerContextPresentation.tsx",
     "unresolvedTo": "./composerContextPresentation",
@@ -2234,6 +4162,34 @@
     "cycle": [
       {
         "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -2286,6 +4242,132 @@
   {
     "type": "cycle",
     "from": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+    "unresolvedTo": "../pullRequest/PullRequestMarkdown",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.tsx",
+    "unresolvedTo": "../pullRequest/PullRequestMarkdownEditor",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/issue/IssueDetailPanel.tsx",
     "to": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
     "unresolvedTo": "../pullRequest/PullRequestSummaryTab",
     "dependencyTypes": ["local", "import"],
@@ -2307,12 +4389,48 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
         "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "import"]
+        "dependencyTypes": ["local", "dynamic-import"]
       }
     ]
   },
@@ -2336,12 +4454,48 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
         "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "import"]
+        "dependencyTypes": ["local", "dynamic-import"]
       }
     ]
   },
@@ -2363,6 +4517,1272 @@
       {
         "name": "apps/web/src/components/issue/IssuesPage.tsx",
         "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+    "to": "apps/web/src/components/pullRequest/guide/GuideNotes.tsx",
+    "unresolvedTo": "./GuideNotes",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideNotes.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideProse.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+    "to": "apps/web/src/components/pullRequest/guide/GuideProse.tsx",
+    "unresolvedTo": "./GuideProse",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideProse.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+    "unresolvedTo": "../PullRequestReviewAnnotation",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideFileDiff.tsx",
+    "to": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+    "unresolvedTo": "./GuideExcerpt",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideTour.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideStop.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideFileDiff.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideFileDiff.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+    "unresolvedTo": "../PullRequestReviewAnnotation",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideTour.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideStop.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideFileDiff.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideProse.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+    "unresolvedTo": "../PullRequestMarkdown",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideProse.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideStop.tsx",
+    "to": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+    "unresolvedTo": "./GuideExcerpt",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideTour.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideStop.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideStop.tsx",
+    "to": "apps/web/src/components/pullRequest/guide/GuideNotes.tsx",
+    "unresolvedTo": "./GuideNotes",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideNotes.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideProse.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideTour.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideStop.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideStop.tsx",
+    "to": "apps/web/src/components/pullRequest/guide/GuideProse.tsx",
+    "unresolvedTo": "./GuideProse",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideProse.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideTour.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideStop.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/guide/GuideTour.tsx",
+    "to": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+    "unresolvedTo": "./GuideExcerpt",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideTour.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestCodeTab.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+    "unresolvedTo": "./PullRequestReviewAnnotation",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCodeTab.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestCodeTab.tsx",
+    "unresolvedTo": "./PullRequestCodeTab",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCodeTab.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+    "unresolvedTo": "./PullRequestGuideTab",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestGuideTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/guide/GuideExcerpt.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+    "unresolvedTo": "./PullRequestMarkdown",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
       }
     ]
   },
@@ -2390,12 +5810,113 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
         "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestTimelineTab.tsx",
+    "unresolvedTo": "./PullRequestTimelineTab",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestTimelineTab.tsx",
         "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
       }
     ]
   },
@@ -2417,6 +5938,476 @@
       {
         "name": "apps/web/src/components/pullRequest/PullRequestListFilters.tsx",
         "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.tsx",
+    "unresolvedTo": "./PullRequestMarkdownEditor",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCodeTab.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestReviewAnnotation.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+    "unresolvedTo": "./PullRequestCommentBody",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+    "unresolvedTo": "./PullRequestMarkdown",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.tsx",
+    "unresolvedTo": "./PullRequestMarkdownEditor",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestTimelineTab.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+    "unresolvedTo": "./PullRequestMarkdown",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestTimelineTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/pullRequest/PullRequestTimelineTab.tsx",
+    "to": "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.tsx",
+    "unresolvedTo": "./PullRequestMarkdownEditor",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdownEditor.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestTimelineTab.tsx",
+        "dependencyTypes": ["local", "import"]
       }
     ]
   },
@@ -2538,6 +6529,91 @@
       {
         "name": "apps/web/src/components/usage/UsageProviderChart.tsx",
         "dependencyTypes": ["local", "type-only", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+    "to": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+    "unresolvedTo": "./WorkflowReferences",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/workflows/WorkflowReferences.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/AssistantCitationChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/composerEventScope.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestSummaryTab.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunsAbout.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/workflows/WorkflowRunFeed.tsx",
+        "dependencyTypes": ["local", "import"]
       }
     ]
   },
@@ -2690,6 +6766,27 @@
   },
   {
     "type": "cycle",
+    "from": "packages/client-runtime/src/state/threadList.ts",
+    "to": "packages/client-runtime/src/state/threadListV2.ts",
+    "unresolvedTo": "./threadListV2.ts",
+    "dependencyTypes": ["local", "export"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/client-runtime/src/state/threadListV2.ts",
+        "dependencyTypes": ["local", "export"]
+      },
+      {
+        "name": "packages/client-runtime/src/state/threadList.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "packages/contracts/src/ipc.ts",
     "to": "packages/contracts/src/server.ts",
     "unresolvedTo": "./server.ts",
@@ -2706,6 +6803,27 @@
       {
         "name": "packages/contracts/src/ipc.ts",
         "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "packages/contracts/src/orchestrationV2.ts",
+    "to": "packages/contracts/src/orchestrationV2ShellWire.ts",
+    "unresolvedTo": "./orchestrationV2ShellWire.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "packages/contracts/src/orchestrationV2ShellWire.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "packages/contracts/src/orchestrationV2.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
       }
     ]
   },
@@ -2859,6 +6977,369 @@
     "from": "apps/desktop/src/ssh/DesktopSshEnvironment.ts",
     "to": "apps/server/package.json",
     "unresolvedTo": "../../../server/package.json",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/gt.config.json",
+    "unresolvedTo": "../../../mobile/gt.config.json",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/de.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/de.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/es.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/es.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/fr.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/fr.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/ja.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/ja.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/ko.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/ko.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/pl.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/pl.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/pt-BR.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/pt-BR.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/ru.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/ru.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/sv.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/sv.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/i18n/messages.ts",
+    "to": "apps/mobile/src/i18n/translations/zh.json",
+    "unresolvedTo": "../../../mobile/src/i18n/translations/zh.json",
+    "dependencyTypes": ["local", "dynamic-import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/bot.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/bot.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/circle-dashed.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/circle-dashed.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/film.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/film.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/git-merge.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/git-merge.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/git-pull-request-arrow.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/git-pull-request-arrow.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/git-pull-request-closed.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/git-pull-request-closed.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/git-pull-request-draft.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/git-pull-request-draft.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/image.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/image.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/message-circle.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/message-circle.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/messages-square.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/messages-square.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/mouse-pointer-click.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/mouse-pointer-click.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/provider-claudeAgent.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/provider-claudeAgent.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/provider-codex.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/provider-codex.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/provider-cursor.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/provider-cursor.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/provider-fx.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/provider-fx.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/provider-kiro.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/provider-kiro.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/provider-muse.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/provider-muse.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/provider-opencode.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/provider-opencode.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/provider-pi.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/provider-pi.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/server.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/server.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/skill.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/skill.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/terminal.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/terminal.png",
     "dependencyTypes": ["local", "import"],
     "rule": {
       "severity": "error",

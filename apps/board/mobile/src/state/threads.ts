@@ -60,6 +60,7 @@ const threadCommands = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
   environmentSnapshot,
   environmentShell.statusAtom,
+  environmentShell.commandHistoryAtom,
 );
 
 const quiet = { reportFailure: false } as const;
