@@ -12,8 +12,10 @@ vi.mock("../state/artifacts", () => ({
     url: `http://127.0.0.1:1/${threadId}${path}`,
   }),
 }));
+// The row's toolbar reads a clock store with no server snapshot.
+vi.mock("./MessageActions", () => ({ MessageActions: () => null }));
 const { ChatMarkdown } = await import("./Markdown");
-const { MediaHostContext } = await import("./HostImage");
+const { TimelineRowView } = await import("./TimelineRowView");
 
 const html = (text: string, trust: "other" | "file") =>
   renderToStaticMarkup(createElement(ChatMarkdown, { text, trust }));
@@ -27,9 +29,22 @@ describe("markdown from an agent", () => {
     expect(out).toContain("shot");
   });
 
-  it("Given a thread to serve it, when a reply renders a host image, then the image loads by the engine's URL", () => {
-    const host = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("t1") };
-    const out = renderToStaticMarkup(createElement(MediaHostContext, { value: host }, reply));
+  it("Given a thread's reply row, when it holds a host image, then the image loads by the engine's URL", () => {
+    const out = renderToStaticMarkup(
+      createElement(TimelineRowView, {
+        row: {
+          kind: "assistant",
+          id: "m1",
+          text: "![shot](/home/u/shot.png)",
+          streaming: false,
+          at: null,
+          turnStartedAt: null,
+        },
+        brief: false,
+        environmentId: EnvironmentId.make("env"),
+        threadId: ThreadId.make("t1"),
+      }),
+    );
     expect(out).toContain('src="http://127.0.0.1:1/t1/home/u/shot.png"');
   });
 });
