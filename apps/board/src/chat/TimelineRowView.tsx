@@ -34,7 +34,11 @@ export function TimelineRowView({
         </MediaHostContext>
       );
     case "work":
-      return <WorkRow steps={row.steps} environmentId={environmentId} />;
+      return (
+        <MediaHostContext value={media}>
+          <WorkRow steps={row.steps} environmentId={environmentId} />
+        </MediaHostContext>
+      );
     case "notice":
       return (
         <p
