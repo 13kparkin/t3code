@@ -1,4 +1,13 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  NodeId,
+  type OrchestrationV2TurnItem,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
@@ -13,7 +22,11 @@ vi.mock("../state/artifacts", () => ({
   }),
 }));
 vi.mock("./MessageActions", () => ({ MessageActions: () => null }));
+// A step draws its body only after a click, which a server render cannot make.
+vi.mock("./WorkStep", async () => ({ WorkStep: (await import("./StepBody")).StepBody }));
 const { ChatMarkdown } = await import("./Markdown");
+const { timelineSource } = await import("./projectionSource");
+const { timelineRows } = await import("./timeline");
 const { TimelineRowView } = await import("./TimelineRowView");
 
 const html = (text: string, trust: "other" | "file") =>
@@ -45,6 +58,58 @@ describe("markdown from an agent", () => {
       }),
     );
     expect(out).toContain('src="http://127.0.0.1:1/t1/home/u/shot.png"');
+  });
+
+  it("Given a delegated task that returned an image, when its step is open, then the image loads by the engine's URL", () => {
+    const item = {
+      id: TurnItemId.make("item"),
+      threadId: ThreadId.make("t1"),
+      runId: null,
+      nodeId: null,
+      providerThreadId: null,
+      providerTurnId: null,
+      nativeItemRef: null,
+      parentItemId: null,
+      ordinal: 1,
+      status: "completed",
+      title: null,
+      startedAt: null,
+      completedAt: null,
+      updatedAt: DateTime.makeUnsafe("2026-12-07T00:00:00Z"),
+      type: "subagent",
+      subagentId: NodeId.make("node"),
+      origin: "app_owned",
+      driver: ProviderDriverKind.make("claudeAgent"),
+      providerInstanceId: ProviderInstanceId.make("claudeAgent"),
+      childThreadId: null,
+      prompt: "Smoke the change",
+      result: "**Passed.**\n\n![shot](/home/u/shot.png)",
+    } satisfies OrchestrationV2TurnItem;
+    const [row] = timelineRows(
+      timelineSource({
+        runs: [],
+        messages: [],
+        visibleTurnItems: [
+          {
+            position: 1,
+            visibility: "local",
+            sourceThreadId: item.threadId,
+            sourceItemId: item.id,
+            item,
+          },
+        ],
+      }),
+    );
+    const out = renderToStaticMarkup(
+      createElement(TimelineRowView, {
+        row: row!,
+        brief: false,
+        environmentId: EnvironmentId.make("env"),
+        threadId: item.threadId,
+      }),
+    );
+    expect(out).toContain('src="http://127.0.0.1:1/t1/home/u/shot.png"');
+    expect(out).toContain("<strong>Passed.</strong>");
   });
 });
 
