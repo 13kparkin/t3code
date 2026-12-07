@@ -22,8 +22,10 @@ vi.mock("../state/artifacts", () => ({
   }),
 }));
 vi.mock("./MessageActions", () => ({ MessageActions: () => null }));
-// A step draws its body only after a click, which a server render cannot make.
-vi.mock("./WorkStep", async () => ({ WorkStep: (await import("./StepBody")).StepBody }));
+vi.mock("./WorkStep", async () => {
+  const { StepBody: OpenStep } = await import("./StepBody");
+  return { WorkStep: OpenStep };
+});
 const { ChatMarkdown } = await import("./Markdown");
 const { timelineSource } = await import("./projectionSource");
 const { timelineRows } = await import("./timeline");
