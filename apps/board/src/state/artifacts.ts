@@ -34,8 +34,8 @@ import {
   readNote,
 } from "../store/artifacts";
 import { failureText } from "../settings/failureText";
-import { boardEngine } from "./boards";
-import { engineConnectionAtom, engineEnvironmentIdAtom, environmentProjects } from "./projects";
+import { boardEngine, boardProjectAtom } from "./boards";
+import { engineConnectionAtom } from "./projects";
 import { environmentSession } from "./server";
 
 const readFile = createEnvironmentRpcCommand(connectionAtomRuntime, {
@@ -81,16 +81,9 @@ const sameList = (left: ReadonlyArray<Artifact>, right: ReadonlyArray<Artifact>)
 export const boardArtifactsAtom = Atom.family((key: string) =>
   Atom.make<ReadonlyArray<Artifact> | null>((get) => {
     const [projectId, folder] = decodeBoardKey(key);
-    const environmentId = get.once(engineEnvironmentIdAtom);
-    const project = get
-      .once(environmentProjects.projectsAtom)
-      .find((entry) => entry.id === projectId);
-    if (
-      get(engineConnectionAtom).state.phase === "connected" &&
-      environmentId !== null &&
-      project !== undefined
-    ) {
-      const { files } = boardEngine(get.registry, environmentId);
+    const project = get(boardProjectAtom(projectId));
+    if (get(engineConnectionAtom).state.phase === "connected" && project !== undefined) {
+      const { files } = boardEngine(get.registry, project.environmentId);
       let stopped = false;
       let timer: ReturnType<typeof setTimeout> | undefined;
       const refresh = async () => {

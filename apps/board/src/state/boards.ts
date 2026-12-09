@@ -40,12 +40,7 @@ import {
 } from "../domain/projectCalls";
 import { isThreadWorking } from "../domain/threadWork";
 import { failureText } from "../settings/failureText";
-import {
-  engineConnectionAtom,
-  engineEnvironmentIdAtom,
-  environmentProjects,
-  projectEnvironment,
-} from "./projects";
+import { engineConnectionAtom, environmentProjects, projectEnvironment } from "./projects";
 
 const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "board:project:list-entries",
@@ -203,19 +198,23 @@ const engineConnectedAtom = Atom.make(
   (get) => get(engineConnectionAtom).state.phase === "connected",
 ).pipe(Atom.withLabel("engine-connected"));
 
+/** A project by id, once the shell snapshot lists it. Readers recompute only when this project changes. */
+export const boardProjectAtom = Atom.family((projectId: string) =>
+  Atom.make((get) =>
+    get(environmentProjects.projectsAtom).find((entry) => entry.id === projectId),
+  ).pipe(Atom.withLabel(`board-project:${projectId}`)),
+);
+
 /**
  * The boards each project lists, by project id. A project's `.agentboard` folder is read when its
  * row opens and again on `registry.refresh`, and the last list stays up while it reads.
  */
 export const projectBoardsAtom = Atom.family((projectId: string) =>
   Atom.make<ProjectBoards>((get) => {
-    const environmentId = get.once(engineEnvironmentIdAtom);
-    const project = get
-      .once(environmentProjects.projectsAtom)
-      .find((entry) => entry.id === projectId);
-    if (get(engineConnectedAtom) && environmentId !== null && project !== undefined) {
+    const project = get(boardProjectAtom(projectId));
+    if (get(engineConnectedAtom) && project !== undefined) {
       // A dev build's seeded projects point at the developer's live checkout, so it lists read-only.
-      const { files } = boardEngine(get.registry, environmentId);
+      const { files } = boardEngine(get.registry, project.environmentId);
       Promise.all([
         listBoards(files, project.workspaceRoot, !import.meta.env.DEV),
         files.read(project.workspaceRoot, PROJECT_FILE).then(parseProjectStore),

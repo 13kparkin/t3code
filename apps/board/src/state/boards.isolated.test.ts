@@ -20,15 +20,11 @@ vi.mock("@t3tools/client-runtime/state/runtime", async (original) => ({
   ...(await original<object>()),
   runAtomCommand: async () => ({ _tag: "Success", value: { exists: false, entries: [] } }),
 }));
-vi.mock("../state/projects", async () => {
-  const { Atom } = await import("effect/reactivity");
-  return {
-    engineConnectionAtom: engine.connection,
-    engineEnvironmentIdAtom: Atom.make("e1"),
-    environmentProjects: { projectsAtom: engine.projects },
-    projectEnvironment: {},
-  };
-});
+vi.mock("../state/projects", () => ({
+  engineConnectionAtom: engine.connection,
+  environmentProjects: { projectsAtom: engine.projects },
+  projectEnvironment: {},
+}));
 
 import { projectBoardsAtom } from "./boards";
 import { boardArtifactsAtom, boardArtifactsKey } from "./artifacts";
