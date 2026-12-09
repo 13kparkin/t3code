@@ -12,6 +12,7 @@
     "./theme/*": "./src/theme/*.ts",
     "./board/layout": "./src/board/layout.ts",
     "./browser/tabs": "./src/browser/tabs.ts",
+    "./board/activeAgent": "./src/board/activeAgent.ts",
     "./board/ticketStatus": "./src/board/ticketStatus.ts",
     "./board/viewport": "./src/board/viewport.ts",
     "./state/boardModel": "./src/state/boardModel.ts",

@@ -12,7 +12,7 @@ import { laneKey, saveFrameOrder, toggleFolded } from "./boardUi";
 import { Tooltip } from "../ui/Tooltip";
 import { ago } from "../domain/ago";
 import { AdditionBlocks } from "./AdditionBlocks";
-import { activeAgentOf } from "./activeAgent";
+import { activeAgentOf, runningFirst } from "./activeAgent";
 import { CanvasNote } from "./CanvasNote";
 import { CardLine } from "./CardLine";
 import {
@@ -205,7 +205,10 @@ export function Lanes({
         onOpen={() => {
           const active = activeAgentOf(view.agents);
           if (active === undefined) {
-            onChoose({ threadId: view.agents[0]?.threadId ?? null, ticketKey: box.key });
+            onChoose({
+              threadId: runningFirst(view.agents)[0]?.threadId ?? null,
+              ticketKey: box.key,
+            });
           } else onOpenAgent(active.threadId, box.key);
         }}
       />
