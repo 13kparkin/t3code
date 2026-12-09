@@ -33,10 +33,10 @@ import { defaultSetupPatch } from "../settings/settingsModel";
 import type { ValidBoard } from "../store/boardFiles";
 import { readingsFor } from "../usage/usageNotice";
 import { localState } from "../store/localState";
-import { boardEngine, newId, projectBoardsAtom } from "./boards";
+import { boardEngine, boardProjectAtom, newId, projectBoardsAtom } from "./boards";
 import { runMergeCleanup } from "../worktrees/mergeCleanupAtoms";
 import { runRoleTargetRequests, writeBoardRegistry } from "./roleTargets";
-import { engineConnectionAtom, engineEnvironmentIdAtom, environmentProjects } from "./projects";
+import { engineConnectionAtom } from "./projects";
 import { engineProvidersAtom, engineSettingsAtom, serverEnvironment } from "./server";
 
 export const launchThread = createEnvironmentRpcCommand(connectionAtomRuntime, {
@@ -243,16 +243,9 @@ export const boardStoreAtom = Atom.family((key: string) =>
     const split = key.indexOf("/");
     const projectId = key.slice(0, split);
     const folder = key.slice(split + 1);
-    const environmentId = get.once(engineEnvironmentIdAtom);
-    const project = get
-      .once(environmentProjects.projectsAtom)
-      .find((entry) => entry.id === projectId);
-    if (
-      get(engineConnectionAtom).state.phase === "connected" &&
-      environmentId !== null &&
-      project !== undefined
-    ) {
-      const { files } = boardEngine(get.registry, environmentId);
+    const project = get(boardProjectAtom(projectId));
+    if (get(engineConnectionAtom).state.phase === "connected" && project !== undefined) {
+      const { files } = boardEngine(get.registry, project.environmentId);
       const read = (name: string) =>
         files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/${name}`);
       const refresh = () =>

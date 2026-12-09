@@ -7,7 +7,7 @@ import { parseTickets, type Ticket } from "../domain/ticket";
 import { applyOverlay, lockedFields, parseOverlay } from "../domain/ticketOverlay";
 import { ticketIssueRef } from "./issueLinks";
 import { readIssueDetail } from "./issueAtoms";
-import { environmentProjects } from "../state/projects";
+import { boardProjectAtom } from "../state/boards";
 import { boardStoreAtom } from "../state/orchestrator";
 import { savePulled } from "./ticketEdit";
 
@@ -105,9 +105,7 @@ export const issuePullAtom = Atom.family((boardKey: string) =>
     const split = boardKey.indexOf("/");
     const projectId = boardKey.slice(0, split);
     const folder = boardKey.slice(split + 1);
-    const project = get
-      .once(environmentProjects.projectsAtom)
-      .find((entry) => entry.id === projectId);
+    const project = get(boardProjectAtom(projectId));
     const timers = new Set<ReturnType<typeof setTimeout>>();
     const round = () => {
       timers.forEach(clearTimeout);
