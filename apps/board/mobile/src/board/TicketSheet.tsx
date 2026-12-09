@@ -1,5 +1,6 @@
 import { glanceLines } from "@agent-board/app/domain/glance";
 import { evaluateReadiness } from "@agent-board/app/domain/readiness";
+import { runningFirst } from "@agent-board/app/board/activeAgent";
 import { STAGE_LABEL, type Ticket } from "@agent-board/app/domain/ticket";
 import { type AgentView, RUN_STATE_LABEL } from "@agent-board/app/state/boardModel";
 import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
@@ -48,6 +49,7 @@ export function TicketSheet({
   onClose: () => void;
 }) {
   const [agent, setAgent] = useState<AgentView | null>(null);
+  const [agentsOpen, setAgentsOpen] = useState(true);
   useOnScreen("ticket", ticket.key);
   const pr = ticket.pr == null ? null : String(ticket.pr).trim();
   const body = (
@@ -96,27 +98,36 @@ export function TicketSheet({
         </View>
         {agents.length > 0 && (
           <View>
-            <AppText style={styles.bold}>Agents</AppText>
-            {agents.map((entry) => (
-              <Pressable
-                key={entry.threadId}
-                accessibilityRole="button"
-                onPress={() => setAgent(entry)}
-                style={styles.card}
-              >
-                <AppText style={styles.cardTitle} numberOfLines={1}>
-                  {entry.title}
-                </AppText>
-                <AppText
-                  style={[
-                    styles.small,
-                    entry.runState === "working" ? styles.working : styles.muted,
-                  ]}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: agentsOpen }}
+              onPress={() => setAgentsOpen(!agentsOpen)}
+            >
+              <AppText style={styles.bold}>
+                {agentsOpen ? "▾" : "▸"} Agents ({agents.length})
+              </AppText>
+            </Pressable>
+            {agentsOpen &&
+              runningFirst(agents).map((entry) => (
+                <Pressable
+                  key={entry.threadId}
+                  accessibilityRole="button"
+                  onPress={() => setAgent(entry)}
+                  style={styles.card}
                 >
-                  {entry.role} · {RUN_STATE_LABEL[entry.runState]}
-                </AppText>
-              </Pressable>
-            ))}
+                  <AppText style={styles.cardTitle} numberOfLines={1}>
+                    {entry.title}
+                  </AppText>
+                  <AppText
+                    style={[
+                      styles.small,
+                      entry.runState === "working" ? styles.working : styles.muted,
+                    ]}
+                  >
+                    {entry.role} · {RUN_STATE_LABEL[entry.runState]}
+                  </AppText>
+                </Pressable>
+              ))}
           </View>
         )}
         {pr !== null && (

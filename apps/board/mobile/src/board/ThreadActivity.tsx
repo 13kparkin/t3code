@@ -1,5 +1,5 @@
 import { timelineSource } from "@agent-board/app/chat/projectionSource";
-import { type TimelineRow, timelineRows } from "@agent-board/app/chat/timeline";
+import { isBrief, timelineRows } from "@agent-board/app/chat/timeline";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
@@ -11,27 +11,11 @@ import { Modal, Pressable, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { shouldRetryHistory } from "../chat/chat";
+import { ChatRow } from "../chat/ChatRow";
 import { useOnScreen } from "../notifications/routing";
 import { environmentThreads, loadEarlier } from "../state/threads";
 import { AppText } from "../AppText";
 import { styles } from "../styles";
-
-function rowLines(row: TimelineRow): ReadonlyArray<{ id: string; text: string; error: boolean }> {
-  switch (row.kind) {
-    case "user":
-      return [{ id: row.id, text: `You: ${row.text}`, error: false }];
-    case "assistant":
-      return [{ id: row.id, text: row.text, error: false }];
-    case "work":
-      return row.steps.map((step) => ({
-        id: step.id,
-        text: `${step.running ? "… " : ""}${step.label}`,
-        error: step.failed,
-      }));
-    case "notice":
-      return [{ id: row.id, text: row.text, error: row.error }];
-  }
-}
 
 export function ThreadActivity({
   environmentId,
@@ -92,14 +76,8 @@ export function ThreadActivity({
                 {projection === null ? (failure ?? "Reading the thread") : "Nothing yet"}
               </AppText>
             }
-            renderItem={({ item }) => (
-              <View>
-                {rowLines(item).map((line) => (
-                  <AppText key={line.id} style={line.error ? styles.error : undefined}>
-                    {line.text}
-                  </AppText>
-                ))}
-              </View>
+            renderItem={({ item, index }) => (
+              <ChatRow row={item} brief={isBrief(item, index, state.history.hasMoreHistory)} />
             )}
           />
         </SafeAreaView>
