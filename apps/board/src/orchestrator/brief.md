@@ -286,7 +286,7 @@ On that message, and at each hourly check, for each run it names or each live ru
 
 ### Check-ins
 
-A live run with no update for 25 minutes reads Unknown on its card. Find its session with `RemoteTrigger` `list_runs` for its trigger, read the condensed log with `get_run_log` for that session, and append `{ "at": "<now>", "note": "<what it was last doing>" }` to the record's `checkIns`, keeping the newest 50. Its card shows them. Post no item for a check-in.
+A live run with no update for 25 minutes reads Unknown on its card. The board app sends `Cloud runs unknown: <ticket>/<run id>, ...` once when a run has had no activity that long, and again only after the run has new activity and then stops again. Check in right away on each run the message names, and at each hourly check on each run that reads Unknown. To check in, find its session with `RemoteTrigger` `list_runs` for its trigger, read the condensed log with `get_run_log` for that session, and append `{ "at": "<now>", "note": "<what it was last doing>" }` to the record's `checkIns`, keeping the newest 50. Its card shows them. Post no item for a check-in.
 
 ### When the cloud cannot take a run
 

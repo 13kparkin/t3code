@@ -6,7 +6,7 @@ Checks the orchestrator's prompt without a model. The prompt is `renderRules()` 
 - the prompt names `roles/<name>.md` that is not in `roles/`;
 - the prompt names an evidence file the gate does not read. The gate's names come from `src/domain/readiness.ts`: `CI_LOCAL_FILE`, `SMOKE_FILE`, and `README_CHECK`. The merge-condition line for `ci_green`, `smoke_named`, and `readmes_pass` must name a file the gate reads. Any other backticked `.txt` name meant for that evidence must also be one the gate reads.
 
-- the prompt never names a message the app sends the orchestrator: `Builders:` (`BUILDERS_MESSAGE`) and `Cloud runs moved:` (`MOVED_MESSAGE`).
+- the prompt never names a message the app sends the orchestrator: `Builders:` (`BUILDERS_MESSAGE`), `Cloud runs moved:` (`MOVED_MESSAGE`), and `Cloud runs unknown:` (`UNKNOWN_MESSAGE`).
 
 Skills come from the pstack checkout at run time, so this check cannot see them. A start that cannot read the two standing skills fails with `pstack not loaded:`.
 
