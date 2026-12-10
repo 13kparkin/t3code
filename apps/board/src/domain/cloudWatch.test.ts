@@ -118,6 +118,23 @@ describe("telling the orchestrator a run went Unknown", () => {
       ],
     ],
     [
+      "a run that dates its last commit in the future is sent by what the app saw",
+      { ...running, activeAt: "2099-01-01T00:00:00Z" },
+      [
+        { now: 26, sends: true },
+        { now: 31, moved: 30, sends: false },
+        { now: 56, moved: 30, sends: true },
+      ],
+    ],
+    [
+      "a starting run whose first push lands late is not sent until it goes quiet again",
+      starting,
+      [
+        { now: 26, moved: 26, sends: false },
+        { now: 52, moved: 26, sends: true },
+      ],
+    ],
+    [
       "a run still starting is sent once",
       starting,
       [
@@ -128,11 +145,12 @@ describe("telling the orchestrator a run went Unknown", () => {
   ])("Given %s", (_case, run, looks) => {
     let reported: ReadonlyMap<string, number> = new Map();
     const sent = looks.map(({ now, checked = 0, moved }) => {
-      const seen = withMoves(
+      const look = newlyUnknown(
         [{ ...run, checkedAt: minute(checked) }],
         new Map(moved === undefined ? [] : [[LAB, minute(moved)]]),
+        reported,
+        Date.parse(minute(now)),
       );
-      const look = newlyUnknown(seen, reported, Date.parse(minute(now)));
       reported = look.reported;
       return look.unknown.length === 1;
     });
@@ -141,9 +159,10 @@ describe("telling the orchestrator a run went Unknown", () => {
 
   it("Given two boards whose runs share an id, then each is sent once", () => {
     const runs = [running, { ...running, lab: OTHER }];
-    const first = newlyUnknown(runs, new Map(), Date.parse(minute(26)));
+    const first = newlyUnknown(runs, new Map(), new Map(), Date.parse(minute(26)));
     expect(first.unknown).toEqual(runs);
-    expect(newlyUnknown(runs, first.reported, Date.parse(minute(27))).unknown).toEqual([]);
+    const second = newlyUnknown(runs, new Map(), first.reported, Date.parse(minute(27)));
+    expect(second.unknown).toEqual([]);
   });
 
   it("Given Unknown runs, when the orchestrator is told, then each is named by ticket and id", () => {

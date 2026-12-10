@@ -45,10 +45,12 @@ export const withMoves = (
 
 /**
  * The live runs with no activity for 25 minutes that have not been sent since that activity.
- * `reported` holds the activity time already sent for each lab branch, because run ids repeat across boards.
+ * `moves` is when the watcher saw each lab branch move. `reported` holds the activity time already
+ * sent for each lab branch, because run ids repeat across boards.
  */
 export function newlyUnknown(
   runs: ReadonlyArray<CloudRun>,
+  moves: ReadonlyMap<string, string>,
   reported: ReadonlyMap<string, number>,
   now: number,
 ) {
@@ -58,7 +60,13 @@ export function newlyUnknown(
       return false;
     }
     // `checkedAt` does not count, because the orchestrator moves it with nothing new from the run.
-    const active = Date.parse(run.state === "running" ? run.activeAt : run.startedAt);
+    const times = [
+      run.startedAt,
+      run.state === "running" ? run.activeAt : undefined,
+      moves.get(run.lab),
+    ].map((time) => Date.parse(time ?? ""));
+    // A run writes its own commit dates. Capping a future one at `now` would read as fresh forever.
+    const active = Math.max(0, ...times.filter((time) => time <= now));
     if (now - active <= UNKNOWN_AFTER_MS || active <= (next.get(run.lab) ?? 0)) return false;
     next.set(run.lab, active);
     return true;

@@ -8,7 +8,6 @@ import {
   newlyUnknown,
   parseHeads,
   unknownMessage,
-  withMoves,
 } from "../domain/cloudWatch";
 import { messageOrchestrator } from "../foryou/actions";
 import { boardStoreAtom } from "./orchestrator";
@@ -73,15 +72,17 @@ export const cloudWatchAtom = Atom.make((get) => {
         );
       const changed = runs.filter((run) => moved.has(run.lab));
       if (changed.length > 0) void send(movedMessage(changed));
-      const look = newlyUnknown(withMoves(runs, moves), reported, Date.now());
+      const look = newlyUnknown(runs, moves, reported, Date.now());
       if (look.unknown.length === 0) continue;
       reported = look.reported;
-      void send(unknownMessage(look.unknown)).then((failure) => {
-        if (failure === null) return;
-        // Forget a failed send, so the next look tries again.
-        const failed = new Set(look.unknown.map((run) => run.lab));
-        reported = new Map([...reported].filter(([lab]) => !failed.has(lab)));
-      });
+      void send(unknownMessage(look.unknown))
+        .catch(String)
+        .then((failure) => {
+          if (failure === null) return;
+          // Forget a failed or thrown send, so the next look tries again.
+          const failed = new Set(look.unknown.map((run) => run.lab));
+          reported = new Map([...reported].filter(([lab]) => !failed.has(lab)));
+        });
     }
   };
   void tick();
