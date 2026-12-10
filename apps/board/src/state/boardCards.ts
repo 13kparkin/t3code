@@ -21,8 +21,7 @@ import {
   putCall,
   markCallRecorded,
   removeCall,
-  type BuilderFields,
-  setBuilders,
+  updateBoard,
   type ValidBoard,
 } from "../store/boardFiles";
 import { messageOrchestrator } from "../foryou/actions";
@@ -114,10 +113,10 @@ export async function setBoardBuilders(
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
   listed: ValidBoard,
-  fields: BuilderFields,
+  fields: Partial<Pick<Board, "builderCap" | "preferCloud" | "cloudBuilderCap">>,
 ): Promise<string | null> {
   const failure = await changeBoardFile(registry, project, async (files) => {
-    const saved = await setBuilders(files, project.workspaceRoot, listed.folder, fields);
+    const saved = await updateBoard(files, project.workspaceRoot, listed.folder, fields);
     if (fields.preferCloud !== undefined)
       await writeBoardRegistry(registry, project, listed.folder);
     return saved;

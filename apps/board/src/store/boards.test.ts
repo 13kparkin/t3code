@@ -12,9 +12,8 @@ import {
   putCall,
   refreshRoles,
   removeCall,
-  setBuilders,
-  sha256,
   updateBoard,
+  sha256,
   writeRegistry,
 } from "./boardFiles";
 import { REGISTRY_FILE, REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
@@ -261,7 +260,7 @@ describe("saving the builder cap", () => {
     const { files, store, target } = await boardWith("orchestrator");
     const docs = [{ name: "spec.md", sentAt: "2026-11-20T06:00:00.000Z" }];
     store.set(".agentboard/claude-connector/board.json", JSON.stringify({ ...target.board, docs }));
-    await setBuilders(files, CWD, target.folder, { builderCap: 5 });
+    await updateBoard(files, CWD, target.folder, { builderCap: 5 });
     expect(savedBoard(store)).toMatchObject({
       builderCap: 5,
       orchestratorThreadId: "orchestrator",
@@ -271,7 +270,7 @@ describe("saving the builder cap", () => {
 
   it("Given a saved cap, when a review template and a ticket skill are set and then cleared, then the cap stays and the keys are removed", async () => {
     const { files, store, target } = await boardWith("orchestrator");
-    await setBuilders(files, CWD, target.folder, { builderCap: 5 });
+    await updateBoard(files, CWD, target.folder, { builderCap: 5 });
     const ticketSkill = { name: "acme-ticket", projectSkill: true };
     await updateBoard(files, CWD, target.folder, { reviewTemplate: "Strict", ticketSkill });
     expect(savedBoard(store)).toMatchObject({
@@ -296,7 +295,7 @@ describe("saving the builder cap", () => {
     const { threadsApi } = fakeThreads([
       { id: "orchestrator", working: false, isRoot: true, archived: false },
     ]);
-    await setBuilders(files, CWD, target.folder, { builderCap: 5 });
+    await updateBoard(files, CWD, target.folder, { builderCap: 5 });
     await archiveBoard(files, threadsApi, target, noSleep);
     expect(savedBoard(store)).toMatchObject({ archived: true, builderCap: 5 });
     await restoreBoard(files, threadsApi, target);

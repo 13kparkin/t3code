@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { type Board, parseBoard, serializeBoard } from "../domain/board";
 import { SYSTEM_TEMPLATE } from "../domain/reviewTemplate";
-import { type ProjectFiles, setBuilders } from "../store/boardFiles";
+import { type ProjectFiles, updateBoard } from "../store/boardFiles";
 import {
   type LaunchPorts,
   type LaunchProjection,
@@ -155,7 +155,7 @@ describe("launching an orchestrator", () => {
 
 describe("a cap saved while the orchestrator launches", () => {
   const saveCap = (files: ProjectFiles) =>
-    setBuilders(files, CWD, "claude-connector", { builderCap: 5 });
+    updateBoard(files, CWD, "claude-connector", { builderCap: 5 });
   const ready = { ...PENDING, messages: [{ role: "assistant", text: "Ready." }] };
 
   it("Given a cap saved from the card during the launch, when the launch succeeds, then the cap and the thread id are both saved", async () => {

@@ -32,6 +32,8 @@ export function Builders({
   const [error, setError] = useState<string | null>(null);
   const { board } = listed;
   const settings = cloudSettings(board);
+  const save = (fields: Parameters<typeof setBoardBuilders>[3]) =>
+    setBoardBuilders(registry, project, listed, fields);
   // RemoteTrigger is a Claude Code tool, so only a Claude orchestrator can start cloud runs.
   const notClaude = orchestratorDriver !== null && orchestratorDriver !== "claudeAgent";
   const row = "flex items-center justify-between gap-3";
@@ -47,9 +49,7 @@ export function Builders({
           label="Prefer cloud"
           checked={settings.preferCloud}
           disabled={notClaude && !settings.preferCloud}
-          onChange={(preferCloud) =>
-            void setBoardBuilders(registry, project, listed, { preferCloud }).then(setError)
-          }
+          onChange={(preferCloud) => void save({ preferCloud }).then(setError)}
         />
       </div>
       {notClaude && (
@@ -73,9 +73,7 @@ export function Builders({
           count={cloud.live}
           saved={settings.cloudBuilderCap}
           max={MAX_CLOUD_BUILDER_CAP}
-          onSave={(cloudBuilderCap) =>
-            setBoardBuilders(registry, project, listed, { cloudBuilderCap })
-          }
+          onSave={(cloudBuilderCap) => save({ cloudBuilderCap })}
         />
       </div>
       <div className={row}>
@@ -86,7 +84,7 @@ export function Builders({
           count={builders}
           saved={board.builderCap}
           max={MAX_BUILDER_CAP}
-          onSave={(builderCap) => setBoardBuilders(registry, project, listed, { builderCap })}
+          onSave={(builderCap) => save({ builderCap })}
         />
       </div>
       {host._tag === "Success" && (
