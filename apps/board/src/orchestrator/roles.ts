@@ -45,6 +45,8 @@ export interface RoleTarget {
 
 export interface ResolvedRole extends Role {
   readonly target: RoleTarget;
+  /** The driver of the instance the role runs on, or null before any instance is known. */
+  readonly driver: string | null;
   readonly source: "board" | "all-boards" | "built-in";
   /** Why a pick cannot run now, or why a built-in role uses the orchestrator's model; null when neither. */
   readonly note: string | null;
@@ -139,22 +141,25 @@ export function resolveRoles(
     if (pick !== undefined) {
       const source = own === undefined ? "all-boards" : "board";
       const id = pick.instanceId ?? context.boardInstanceId;
-      if (id === null) return { ...role, source, target: {}, note: NO_PROVIDER };
+      if (id === null) return { ...role, source, target: {}, driver: null, note: NO_PROVIDER };
       const instance = find(id);
       return {
         ...role,
         source,
         target: targetOn(context, id, pick.model, pick.effort),
+        driver: context.drivers[id] ?? null,
         note: runProblem(instance, id, pick.model, context.nowMs),
       };
     }
     const id = context.boardInstanceId;
     const instance = find(id);
+    const driver = id === null ? null : (context.drivers[id] ?? null);
     if (id !== null && instance?.offered.includes(role.model.slug) === true) {
       return {
         ...role,
         source: "built-in",
         target: targetOn(context, id, role.model.slug, role.model.effort),
+        driver,
         note: null,
       };
     }
@@ -162,6 +167,7 @@ export function resolveRoles(
       ...role,
       source: "built-in",
       target: id === null ? {} : { providerInstanceId: childInstanceId(context, id) },
+      driver,
       note: `${role.model.slug} is not offered by ${id ?? "any provider"}, so it uses the orchestrator's model`,
     };
   });
@@ -172,8 +178,13 @@ const DEFAULT_ROLES: ReadonlyArray<ResolvedRole> = ROLES.map((role) => ({
   ...role,
   source: "built-in",
   target: { model: role.model.slug, options: { effort: role.model.effort } },
+  driver: null,
   note: null,
 }));
+
+/** The cloud runs only Claude, and nothing falls back to local, so this is the whole rule. */
+export const runsIn = (preferCloud: boolean, driver: string | null): "cloud" | "local" =>
+  preferCloud && driver === "claudeAgent" ? "cloud" : "local";
 
 const useFor = (role: Role) =>
   (role.description.split(/(?<=\.)\s/)[0] ?? role.description).replaceAll("|", "\\|");
@@ -190,17 +201,17 @@ export function rolesTable(roles: ReadonlyArray<Role>): string {
   ].join("\n");
 }
 
-function targetsTable(roles: ReadonlyArray<ResolvedRole>): string {
+function targetsTable(roles: ReadonlyArray<ResolvedRole>, preferCloud: boolean): string {
   const rows = roles.map(
     (role) =>
-      `| \`${role.name}\` | ${useFor(role)} | \`${role.t3Role}\` | \`${role.isolation}\` | \`${JSON.stringify(role.target)}\` | ${role.readOnly ? "yes" : "no"} |`,
+      `| \`${role.name}\` | ${useFor(role)} | \`${role.t3Role}\` | \`${role.isolation}\` | \`${JSON.stringify(role.target)}\` | ${role.readOnly ? "yes" : "no"} | \`${runsIn(preferCloud, role.driver)}\` |`,
   );
   const notes = roles.flatMap((role) =>
     role.note === null ? [] : [`- \`${role.name}\`: ${role.note.replace(/\.?$/, ".")}`],
   );
   return [
-    "| Role | Use for | `role` | `isolation` | `target` | Read-only |",
-    "| --- | --- | --- | --- | --- | --- |",
+    "| Role | Use for | `role` | `isolation` | `target` | Read-only | Runs |",
+    "| --- | --- | --- | --- | --- | --- | --- |",
     ...rows,
     ...(notes.length > 0 ? ["", ...notes] : []),
   ].join("\n");
@@ -209,20 +220,24 @@ function targetsTable(roles: ReadonlyArray<ResolvedRole>): string {
 export const REGISTRY_FILE = "registry.md";
 
 /** The registry written into the board's `roles/` folder, the one place an agent reads a role's target. */
-export const registryText = (roles: ReadonlyArray<ResolvedRole>) => `# Role registry
+export const registryText = (
+  roles: ReadonlyArray<ResolvedRole>,
+  preferCloud: boolean,
+) => `# Role registry
 
 The app writes this file whenever the user changes a role, and replaces any edit. Start a child only as a role below, with \`delegate_task\`, and only when a skill step you run names one.
 - Read this file again right before each call. \`role\`, \`isolation\`, and \`target\`: copy the row as written. \`title\`: \`[<ticket key>] <role>\`. \`task\`: start with \`Read <this folder>/<role>.md and act as that role.\`
 - A target with no \`model\` runs the child on your model. A note below that says a role uses the orchestrator's model explains such a row.
 - Any other note below means the user's pick for that role cannot run now. Copy the row anyway. If \`delegate_task\` refuses it, or the child fails on usage or quota, never switch its provider or model. Put the blocker in your final reply.
 - A \`providerInstanceId\` that does not start with \`board-agents-\` loads no plugin. Name the pstack-t3 folder in that child's task. It is the entry of \`printenv CLAUDE_CODE_PLUGIN_DIRS\` that holds \`skills/pstack-t3/SKILL.md\`, or the folder your own task names.
+- \`Runs\` says where the role runs. The orchestrator starts a \`cloud\` row as a cloud run, never with \`delegate_task\`. Any other agent starts only \`local\` rows, and names a \`cloud\` child it needs in its final reply instead.
 - A skill step may name a pstack role, such as \`watcher\`, \`explorer\`, or \`researcher\`, or no role. Map it with the Role map in \`skills/pstack-t3/SKILL.md\` under the entry of \`printenv CLAUDE_CODE_PLUGIN_DIRS\` that holds it, or, when that variable is unset, the pstack-t3 folder your task names.
 
-${targetsTable(roles)}
+${targetsTable(roles, preferCloud)}
 `;
 
 /** The registry a new board starts with, until the app knows its provider. */
-export const REGISTRY_TEXT = registryText(DEFAULT_ROLES);
+export const REGISTRY_TEXT = registryText(DEFAULT_ROLES, false);
 
 /** Why `role` cannot run on this pick, or null when it can. A null pick, the role's inherited target, needs only a known role. */
 export function roleTargetProblem(

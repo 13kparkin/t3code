@@ -7,7 +7,14 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { pickableInstances } from "../providers/providers";
 import { PSTACK_FILES } from "./orchestratorInstance";
-import { type RoleContext, type RolePicks, resolveRoles, roleTargetProblem, ROLES } from "./roles";
+import {
+  registryText,
+  type RoleContext,
+  type RolePicks,
+  resolveRoles,
+  roleTargetProblem,
+  ROLES,
+} from "./roles";
 
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
 const decodeProvider = Schema.decodeUnknownSync(ServerProvider);
@@ -255,6 +262,69 @@ describe("resolving role targets", () => {
         target,
         note,
       ]);
+    },
+  );
+});
+
+describe("where a role runs", () => {
+  const context: RoleContext = {
+    instances: INSTANCES,
+    drivers: DRIVERS,
+    boardInstanceId: "claudeAgent",
+    nowMs: NOW,
+  };
+  const neon = { instanceId: "antigravity", model: "gemini-4-neon" };
+
+  it.each<[string, string, boolean, RolePicks, RoleContext, "cloud" | "local"]>([
+    ["Prefer cloud off keeps a Claude role local", "task", false, {}, context, "local"],
+    ["Prefer cloud on moves a Claude role to the cloud", "task", true, {}, context, "cloud"],
+    [
+      "a role picked on Neon stays local",
+      "designer",
+      true,
+      { board: { designer: neon } },
+      context,
+      "local",
+    ],
+    [
+      "a role picked on Codex for all boards stays local",
+      "reviewer",
+      true,
+      { allBoards: { reviewer: { instanceId: "codex", model: "gpt-5.5" } } },
+      context,
+      "local",
+    ],
+    [
+      "a role with no pick on a Codex board stays local",
+      "task",
+      true,
+      {},
+      { ...context, boardInstanceId: "codex" },
+      "local",
+    ],
+    [
+      "a Claude pick on an instance that is off is still a cloud row, and waits there",
+      "reviewer",
+      true,
+      { board: { reviewer: { instanceId: "claude-work", model: "claude-opus-5-5" } } },
+      context,
+      "cloud",
+    ],
+    [
+      "no provider known yet stays local",
+      "task",
+      true,
+      {},
+      { ...context, boardInstanceId: null },
+      "local",
+    ],
+  ])(
+    "Given %s, when the registry is written, then the row reads it",
+    (_case, name, preferCloud, picks, at, runs) => {
+      const row = registryText(resolveRoles(ROLES, picks, at), preferCloud)
+        .split("\n")
+        .find((line) => line.startsWith(`| \`${name}\` |`));
+      expect(row?.endsWith(` | \`${runs}\` |`)).toBe(true);
     },
   );
 });

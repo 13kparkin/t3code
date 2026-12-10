@@ -4,7 +4,7 @@ import type { EnvironmentId, OrchestrationV2ThreadShell, ServerProvider } from "
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { engineBridge } from "../connection/bridge";
-import type { RoleOverride } from "../domain/board";
+import { cloudSettings, type RoleOverride } from "../domain/board";
 import { agentsInstanceId, baseInstanceId } from "../domain/orchestratorInstanceId";
 import { planAgentsInstance } from "../orchestrator/orchestratorInstance";
 import {
@@ -132,7 +132,12 @@ export async function writeBoardRegistry(
     project.environmentId,
     context.instances.filter((instance) => used.has(agentsInstanceId(instance.instanceId))),
   );
-  await writeRegistry(files, project.workspaceRoot, folder, registryText(resolved));
+  await writeRegistry(
+    files,
+    project.workspaceRoot,
+    folder,
+    registryText(resolved, cloudSettings(board).preferCloud),
+  );
 }
 
 /** Checks, then saves one role's pick on one board and rewrites its registry. Resolves to the problem, or null once saved. */
