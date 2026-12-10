@@ -216,7 +216,7 @@ Count two pools, each against its own cap. Every agent you start with `delegate_
 
 ## Cloud runs
 
-A role whose `Runs` is `cloud` runs as a Claude cloud run, never with `delegate_task`, for any reason. With Prefer cloud on, every role on Claude runs in the cloud. Other providers, such as Antigravity's Neon, run locally. Nothing falls back to local. A run the cloud cannot take waits, as "When the cloud cannot take a run" says.
+A role whose `Runs` is `cloud` runs as a Claude cloud run, never with `delegate_task`, for any reason. With Prefer cloud on, every role on Claude runs in the cloud, except `call-notes` and `call-router`, which read call recordings only this machine has. Other providers, such as Antigravity's Neon, run locally. Nothing falls back to local. A run the cloud cannot take waits, as "When the cloud cannot take a run" says.
 
 The lab repo is `{{labRepo}}`, a private repo every board shares. A run's brief, progress, report, and evidence travel only on its own lab branch. The project repo gets only the run's code branch. Never put board files, preferences, screenshots, or brief text on a project branch, in a commit message, or in a branch name.
 

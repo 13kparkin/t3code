@@ -182,9 +182,15 @@ const DEFAULT_ROLES: ReadonlyArray<ResolvedRole> = ROLES.map((role) => ({
   note: null,
 }));
 
+/** Call roles read recordings only this machine has and serve no ticket, so they stay here (operator, 2026-12-10). */
+const LOCAL_ROLES = new Set(["call-notes", "call-router"]);
+
 /** The cloud runs only Claude, and nothing falls back to local, so this is the whole rule. */
-export const runsIn = (preferCloud: boolean, driver: string | null): "cloud" | "local" =>
-  preferCloud && driver === "claudeAgent" ? "cloud" : "local";
+export const runsIn = (
+  preferCloud: boolean,
+  role: Pick<ResolvedRole, "name" | "driver">,
+): "cloud" | "local" =>
+  preferCloud && role.driver === "claudeAgent" && !LOCAL_ROLES.has(role.name) ? "cloud" : "local";
 
 const useFor = (role: Role) =>
   (role.description.split(/(?<=\.)\s/)[0] ?? role.description).replaceAll("|", "\\|");
@@ -204,7 +210,7 @@ export function rolesTable(roles: ReadonlyArray<Role>): string {
 function targetsTable(roles: ReadonlyArray<ResolvedRole>, preferCloud: boolean): string {
   const rows = roles.map(
     (role) =>
-      `| \`${role.name}\` | ${useFor(role)} | \`${role.t3Role}\` | \`${role.isolation}\` | \`${JSON.stringify(role.target)}\` | ${role.readOnly ? "yes" : "no"} | \`${runsIn(preferCloud, role.driver)}\` |`,
+      `| \`${role.name}\` | ${useFor(role)} | \`${role.t3Role}\` | \`${role.isolation}\` | \`${JSON.stringify(role.target)}\` | ${role.readOnly ? "yes" : "no"} | \`${runsIn(preferCloud, role)}\` |`,
   );
   const notes = roles.flatMap((role) =>
     role.note === null ? [] : [`- \`${role.name}\`: ${role.note.replace(/\.?$/, ".")}`],

@@ -287,6 +287,14 @@ describe("where a role runs", () => {
       "local",
     ],
     [
+      "call-notes stays local on Claude, because it reads recordings on this machine",
+      "call-notes",
+      true,
+      {},
+      context,
+      "local",
+    ],
+    [
       "a role with no pick on a Codex board stays local",
       "task",
       true,
