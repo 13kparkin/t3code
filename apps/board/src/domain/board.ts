@@ -10,10 +10,8 @@ export const BOARD_FILE = "board.json";
 /** Orchestrators run at most this many local builders until a board says otherwise. */
 export const DEFAULT_BUILDER_CAP = 2;
 export const DEFAULT_CLOUD_BUILDER_CAP = 5;
-export const DEFAULT_LAB_REPO = "13kparkin/agent-lab";
-
-/** A GitHub `owner/repo`. */
-export const LabRepo = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/));
+/** The private repo every board's cloud runs exchange briefs and results through (operator, 2026-12-10). */
+export const LAB_REPO = "13kparkin/agent-lab";
 
 export const Text = Schema.String.check(Schema.isNonEmpty());
 
@@ -99,8 +97,6 @@ export const Board = Schema.Struct({
   cloudBuilderCap: Schema.optionalKey(
     Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(20)),
   ),
-  /** The private repo cloud runs exchange briefs and results through. Missing: `DEFAULT_LAB_REPO`. Only the app writes this. */
-  labRepo: Schema.optionalKey(LabRepo),
   /** The name of the board's review template. No value means the system template. */
   reviewTemplate: Schema.optionalKey(Text),
   /** The ticket skill from Settings, which the app copies here for the orchestrator. No value means `create-ticket`. Only the app writes this. */
@@ -185,7 +181,6 @@ export function withCardState<
 export const cloudSettings = (board: Board) => ({
   preferCloud: board.preferCloud ?? false,
   cloudBuilderCap: board.cloudBuilderCap ?? DEFAULT_CLOUD_BUILDER_CAP,
-  labRepo: board.labRepo ?? DEFAULT_LAB_REPO,
 });
 
 /** What the app tells the orchestrator after the user changes where agents run or a cap. */
@@ -193,7 +188,7 @@ export const BUILDERS_MESSAGE = "Builders:";
 
 export function buildersMessage(board: Board): string {
   const cloud = cloudSettings(board);
-  return `${BUILDERS_MESSAGE} prefer cloud ${cloud.preferCloud ? "on" : "off"}, cloud ${cloud.cloudBuilderCap}, local ${board.builderCap}, lab ${cloud.labRepo}.`;
+  return `${BUILDERS_MESSAGE} prefer cloud ${cloud.preferCloud ? "on" : "off"}, cloud ${cloud.cloudBuilderCap}, local ${board.builderCap}.`;
 }
 
 export function serializeBoard(board: Board): string {

@@ -533,5 +533,12 @@ export const resolveRoleRequest = (
         },
   );
 
-export const setBuilderCap = (files: ProjectFiles, cwd: string, folder: string, cap: number) =>
-  updateBoard(files, cwd, folder, { builderCap: cap });
+export type BuilderFields = Partial<Pick<Board, "builderCap" | "preferCloud" | "cloudBuilderCap">>;
+
+/** Where agents run and how many at once, which the orchestrator card edits. */
+export const setBuilders = (
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  fields: BuilderFields,
+) => updateBoard(files, cwd, folder, fields);

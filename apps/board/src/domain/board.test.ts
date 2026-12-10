@@ -45,31 +45,23 @@ describe("parseBoard", () => {
     }
   });
 
-  it("Given a board.json from before Prefer cloud, when decoded, then cloud is off with a cloud cap of 5 and the default lab, and builderCap stays the local cap", () => {
+  it("Given a board.json from before Prefer cloud, when decoded, then cloud is off with a cloud cap of 5, and builderCap stays the local cap", () => {
     const result = parseBoard(JSON.stringify(valid));
     if (!Result.isSuccess(result)) throw new Error("expected a board");
-    expect(cloudSettings(result.success)).toEqual({
-      preferCloud: false,
-      cloudBuilderCap: 5,
-      labRepo: "13kparkin/agent-lab",
-    });
-    expect(buildersMessage(result.success)).toBe(
-      "Builders: prefer cloud off, cloud 5, local 2, lab 13kparkin/agent-lab.",
-    );
+    expect(cloudSettings(result.success)).toEqual({ preferCloud: false, cloudBuilderCap: 5 });
+    expect(buildersMessage(result.success)).toBe("Builders: prefer cloud off, cloud 5, local 2.");
   });
 
-  it("Given the cloud fields, when decoded, then they are kept, and a cloud cap over 20 or a lab that is not owner/repo is a bad field", () => {
-    const cloud = { preferCloud: true, cloudBuilderCap: 20, labRepo: "acme/lab-2" };
+  it("Given the cloud fields, when decoded, then they are kept, and a cloud cap of 0 or over 20 is a bad field", () => {
+    const cloud = { preferCloud: true, cloudBuilderCap: 20 };
     const result = parseBoard(JSON.stringify({ ...valid, ...cloud }));
     if (!Result.isSuccess(result)) throw new Error("expected a board");
     expect(cloudSettings(result.success)).toEqual(cloud);
-    expect(buildersMessage(result.success)).toBe(
-      "Builders: prefer cloud on, cloud 20, local 2, lab acme/lab-2.",
-    );
-    const bad = parseBoard(
-      JSON.stringify({ ...valid, cloudBuilderCap: 21, labRepo: "https://github.com/acme/lab" }),
-    );
-    expect(Result.isFailure(bad) && bad.failure.fields).toEqual(["cloudBuilderCap", "labRepo"]);
+    expect(buildersMessage(result.success)).toBe("Builders: prefer cloud on, cloud 20, local 2.");
+    for (const cloudBuilderCap of [0, 21]) {
+      const bad = parseBoard(JSON.stringify({ ...valid, cloudBuilderCap }));
+      expect(Result.isFailure(bad) && bad.failure.fields).toEqual(["cloudBuilderCap"]);
+    }
   });
 
   it("Given a board.json with two bad fields, when decoded, then the error names both", () => {
