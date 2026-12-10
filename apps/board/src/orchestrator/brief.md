@@ -240,8 +240,8 @@ Read `roles/registry.md` and `board.json` again first.
 1. Pick the run id `<ticket>-<role>-<n>`, with `n` one more than that ticket's last run of that role in `cloud-runs.json`. Its lab branch is `run/<owner>-<repo>/<board folder name>/<ticket>/<run id>`, and its trigger name is `agentboard <board folder name> <run id>`.
 2. Adopt before you create. List the triggers with `RemoteTrigger`. When one already has that name, the run already started, so record it and create no second one.
 3. In a scratch folder outside the project, push the lab branch as an orphan branch of `{{labRepo}}` holding `brief.md`, `role.md`, which is a copy of `roles/<role>.md`, and `inputs/` with any board file the work needs, each under 2 MB. Never push the lab's `main`.
-4. Create a one-time trigger with `RemoteTrigger`: that name, the role's model from its registry `target`, no MCP connectors, and both repos in `job_config.ccr.session_context.sources`, each as `{ "git_repository": { "url": "https://github.com/<owner>/<repo>" } }`. Its prompt says to read `brief.md` on the lab branch in the lab clone and act on it. Copy `job_config.ccr.environment_id` from this project's earlier triggers, read with `RemoteTrigger` `list` or `get`; with none to copy from, the cloud cannot take the run.
-5. Append the record to `cloud-runs.json` with `state` set to `starting`, `lab` set to the lab branch, `branch` set to the code branch, and `startedAt` and `checkedAt` set to now. The board accepts exactly these field names:
+4. Create a one-time trigger with `RemoteTrigger`: that name, the role's model from its registry `target`, no MCP connectors, and both repos in `job_config.ccr.session_context.sources`, each as `{ "git_repository": { "url": "https://github.com/<owner>/<repo>" } }`. Its prompt says to read `brief.md` on the lab branch in the lab clone and act on it. Copy `job_config.ccr.environment_id` from the account's earlier triggers, read with `RemoteTrigger` `list`. A cloud environment belongs to the account, not the project.
+5. Append the record to `cloud-runs.json` with `state` set to `starting`, `lab` set to the lab branch, `branch` set to the code branch, and `startedAt` and `checkedAt` set to now. The board reads these field names:
 
    ```json
    {
@@ -286,7 +286,7 @@ On that message, and at each hourly check, for each run it names or each live ru
 
 ### Check-ins
 
-A live run with no update for 25 minutes reads Unknown on its card. Read its condensed log with `RemoteTrigger` `get_run` and `get_run_log`, and append `{ "at": "<now>", "note": "<what it was last doing>" }` to the record's `checkIns`, keeping the newest 50. Its card shows them. Post no item for a check-in.
+A live run with no update for 25 minutes reads Unknown on its card. Find its session with `RemoteTrigger` `list_runs` for its trigger, read the condensed log with `get_run_log` for that session, and append `{ "at": "<now>", "note": "<what it was last doing>" }` to the record's `checkIns`, keeping the newest 50. Its card shows them. Post no item for a check-in.
 
 ### When the cloud cannot take a run
 
