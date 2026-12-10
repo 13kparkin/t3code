@@ -11,6 +11,7 @@ import { AsyncResult, Atom } from "effect/reactivity";
 import { createContext, useContext, useMemo } from "react";
 
 import { useArtifacts } from "../artifacts/ArtifactsContext";
+import { evidenceFile } from "../domain/artifact";
 import {
   CI_LOCAL_FILE,
   type CiLocal,
@@ -239,10 +240,7 @@ export function useCiLocal(
 
 function useEvidenceKey(view: TicketView | null, name: string): string | null {
   const { groups, files } = useArtifacts();
-  const file =
-    view === null
-      ? undefined
-      : groups.byTicket.get(view.ticket.key)?.find((artifact) => artifact.name === name);
+  const file = view === null ? undefined : evidenceFile(groups.byTicket.get(view.ticket.key), name);
   const at = file === undefined ? null : locate(files.roots, file.absolutePath);
   return at === null ? null : artifactContentsKey(files.environmentId, at.root.cwd, at.path);
 }
@@ -273,7 +271,7 @@ const NO_NOTE = Atom.make<LoadedArtifact>({ status: "loading" }).pipe(
  */
 function useTicketNote(view: TicketView, name: string): string | null | undefined {
   const { groups, files, loaded } = useArtifacts();
-  const file = groups.byTicket.get(view.ticket.key)?.find((artifact) => artifact.name === name);
+  const file = evidenceFile(groups.byTicket.get(view.ticket.key), name);
   const at = file === undefined ? null : locate(files.roots, file.absolutePath);
   const read = useAtomValue(
     at === null
@@ -301,7 +299,7 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
   // Only a pull request whose host reports no checks reads the file, so no other card polls it.
   const ciFile =
     live?.checksState === null && live.checks.length === 0
-      ? evidence?.find((artifact) => artifact.name === CI_LOCAL_FILE)
+      ? evidenceFile(evidence, CI_LOCAL_FILE)
       : undefined;
   const ciLocal = useCiLocal(ciFile, live?.headSha ?? view?.ticket.headSha ?? null);
   const smoke = useTicketSmoke(view);

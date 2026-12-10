@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { classifyArtifact, folderView, groupArtifacts, parseReadme } from "./artifact";
+import {
+  classifyArtifact,
+  evidenceFile,
+  folderView,
+  groupArtifacts,
+  parseReadme,
+} from "./artifact";
 
 describe("classifyArtifact", () => {
   // Every path is from a real run's evidence layout, under the store folder.
@@ -63,6 +69,17 @@ describe("groupArtifacts", () => {
     expect(groups.byTicket.get("T-1")?.map((ref) => ref.name)).toEqual(["a.png", "b.txt"]);
     expect(groups.byTicket.has("T-2")).toBe(false);
     expect(groups.board.map((ref) => ref.path)).toEqual(["artifacts/HOTFIX-9/c.txt", "design.md"]);
+  });
+});
+
+describe("evidenceFile", () => {
+  it("Given a cloud run's copy that sorts before the ticket's own smoke.txt, when the gate looks it up, then the ticket's own file wins", () => {
+    const listed = [
+      "artifacts/T-1/cloud/T-1-verifier-1/files/smoke.txt",
+      "artifacts/T-1/smoke.txt",
+    ];
+    const artifacts = listed.flatMap((path) => classifyArtifact(path) ?? []);
+    expect(evidenceFile(artifacts, "smoke.txt")?.path).toBe("artifacts/T-1/smoke.txt");
   });
 });
 

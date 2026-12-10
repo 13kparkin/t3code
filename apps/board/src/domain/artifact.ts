@@ -114,6 +114,13 @@ export function classifyArtifact(path: string): ArtifactRef | null {
   return { path, name, kind, ticketKey };
 }
 
+/** A ticket's own evidence file by name. A cloud run's copy under `cloud/` never stands in for it. */
+export const evidenceFile = <A extends ArtifactRef>(
+  artifacts: ReadonlyArray<A> | undefined,
+  name: string,
+): A | undefined =>
+  artifacts?.find((artifact) => artifact.name === name && artifact.path.split("/")[2] !== "cloud");
+
 export interface ArtifactGroups<A extends ArtifactRef> {
   readonly byTicket: ReadonlyMap<string, ReadonlyArray<A>>;
   /** Board-level files, and files for a key no ticket carries, which would otherwise show nowhere. */

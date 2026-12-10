@@ -9,16 +9,15 @@ import * as NodeURL from "node:url";
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_RUN_BYTES = 10 * 1024 * 1024;
-const MAX_FILES = 1000;
-// A git path is at most 4096 bytes, so a listing of MAX_FILES + 1 entries fits this.
-const LISTING_BYTES = (MAX_FILES + 1) * (4096 + 128);
+export const MAX_FILES = 1000;
 const LAB_BRANCH =
   /^run\/[A-Za-z0-9._-]+\/[a-z0-9-]+\/([A-Za-z0-9-]+)\/([A-Za-z0-9][A-Za-z0-9-]{0,79})$/;
 const RUN_FILES = new Set(["brief.md", "role.md", "progress.md", "report.md"]);
 
+const GIT_ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
 const git = (args, options = {}) =>
   NodeChildProcess.execFileSync("git", args, {
-    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    env: GIT_ENV,
     maxBuffer: MAX_FILE_BYTES + 1024 * 1024,
     ...options,
   });
@@ -48,7 +47,33 @@ const parseListing = (text) =>
       return { mode, type, sha, size: Number(size), path };
     });
 
-export function copyRun(boardDir, labUrl, branch) {
+/** The entries under `files/`, read from one `git ls-tree` as a stream and cut off after MAX_FILES + 1. */
+async function listEvidence(bare) {
+  const child = NodeChildProcess.spawn(
+    "git",
+    ["-C", bare, "ls-tree", "-r", "-l", "-z", "FETCH_HEAD", "--", "files"],
+    { env: GIT_ENV, stdio: ["ignore", "pipe", "pipe"] },
+  );
+  const closed = new Promise((resolve) => child.on("close", resolve));
+  let stderr = "";
+  child.stderr.on("data", (data) => (stderr += data));
+  child.stdout.setEncoding("utf8");
+  const lines = [];
+  let rest = "";
+  for await (const chunk of child.stdout) {
+    const parts = (rest + chunk).split("\0");
+    rest = parts.pop() ?? "";
+    lines.push(...parts);
+    if (lines.length > MAX_FILES) break;
+  }
+  const cut = lines.length > MAX_FILES;
+  if (cut) child.kill();
+  const code = await closed;
+  if (!cut && code !== 0) throw new Error(`git ls-tree failed: ${stderr.trim()}`);
+  return parseListing(lines.slice(0, MAX_FILES + 1).join("\0"));
+}
+
+export async function copyRun(boardDir, labUrl, branch) {
   const match = LAB_BRANCH.exec(branch);
   if (match === null) throw new Error(`not a run branch: ${branch}`);
   const [, ticket, runId] = match;
@@ -64,20 +89,7 @@ export function copyRun(boardDir, labUrl, branch) {
         encoding: "utf8",
       }),
     );
-    // `head` stops the listing at the cap, so a run with a million files cannot overflow the buffer.
-    const evidence = parseListing(
-      NodeChildProcess.execFileSync(
-        "sh",
-        [
-          "-c",
-          'git -C "$1" ls-tree -r -l -z FETCH_HEAD -- files | head -z -n "$2"',
-          "sh",
-          bare,
-          String(MAX_FILES + 1),
-        ],
-        { encoding: "utf8", maxBuffer: LISTING_BYTES },
-      ),
-    );
+    const evidence = await listEvidence(bare);
     const copied = [];
     const skipped = [];
     let total = 0;
@@ -129,7 +141,7 @@ if (process.argv[1] === NodeURL.fileURLToPath(import.meta.url)) {
     process.exit(2);
   }
   try {
-    console.log(JSON.stringify(copyRun(boardDir, labUrl, branch), null, 2));
+    console.log(JSON.stringify(await copyRun(boardDir, labUrl, branch), null, 2));
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exit(1);

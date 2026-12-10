@@ -266,7 +266,7 @@ On that message, and at each hourly check, for each run it names or each live ru
 
 1. Run `node <board folder>/bin/cloud-copy.mjs <board folder> https://github.com/{{labRepo}}.git <lab branch>`. It copies `brief.md`, `progress.md`, `report.md`, and `files/` into `artifacts/<ticket>/cloud/<run id>/`, and writes nowhere else. It skips symlinks, stray files, files over 2 MB, anything past 10 MB, and evidence past 1000 files, and prints what it copied and skipped as JSON. List what it skipped in the ticket's `README.txt`.
 2. Set `checkedAt` to now. A run that pushed is `running`, with `session` from `RemoteTrigger list_runs`, `activeAt` from its lab branch's last commit, and `doing` from the last line of `progress.md`.
-3. When the copy printed `"report": true`, the run is `done`. Set `finishedAt`, then act on the report as you would on a local agent's. Copy an evidence file the merge gate reads, such as `tests.txt` or `smoke.txt`, from the run's `files/` up to `artifacts/<ticket>/` only once you accept the report.
+3. When the copy printed `"report": true`, the run is `done`. Set `finishedAt`, then act on the report as you would on a local agent's. Copy an evidence file the merge gate reads from the run's `files/` up to `artifacts/<ticket>/` only once you accept the report. Take `smoke.txt` only from a verifier run, and `tests.txt` only from a builder run.
 4. A run that ended with no report is `failed`, with the reason. Start it once more under the next run id. A second failure waits, as below.
 
 ### Check-ins
