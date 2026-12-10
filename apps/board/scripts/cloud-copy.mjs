@@ -10,6 +10,7 @@ import * as NodeURL from "node:url";
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_RUN_BYTES = 10 * 1024 * 1024;
 export const MAX_FILES = 1000;
+const MAX_LISTING_BYTES = (MAX_FILES + 1) * 8192;
 const LAB_BRANCH =
   /^run\/[A-Za-z0-9._-]+\/[a-z0-9-]+\/([A-Za-z0-9-]+)\/([A-Za-z0-9][A-Za-z0-9-]{0,79})$/;
 const RUN_FILES = new Set(["brief.md", "role.md", "progress.md", "report.md"]);
@@ -47,7 +48,7 @@ const parseListing = (text) =>
       return { mode, type, sha, size: Number(size), path };
     });
 
-/** The entries under `files/`, read from one `git ls-tree` as a stream and cut off after MAX_FILES + 1. */
+/** The entries under `files/`, read from one `git ls-tree` as a stream, and why the list was cut off, if it was. */
 async function listEvidence(bare) {
   const child = NodeChildProcess.spawn(
     "git",
@@ -60,17 +61,25 @@ async function listEvidence(bare) {
   child.stdout.setEncoding("utf8");
   const lines = [];
   let rest = "";
+  let bytes = 0;
+  let cut = null;
   for await (const chunk of child.stdout) {
+    bytes += chunk.length;
     const parts = (rest + chunk).split("\0");
     rest = parts.pop() ?? "";
     lines.push(...parts);
-    if (lines.length > MAX_FILES) break;
+    cut =
+      lines.length > MAX_FILES
+        ? `over ${MAX_FILES} files`
+        : bytes > MAX_LISTING_BYTES
+          ? "a file list over 8 MB"
+          : null;
+    if (cut !== null) break;
   }
-  const cut = lines.length > MAX_FILES;
-  if (cut) child.kill();
+  if (cut !== null) child.kill();
   const code = await closed;
-  if (!cut && code !== 0) throw new Error(`git ls-tree failed: ${stderr.trim()}`);
-  return parseListing(lines.slice(0, MAX_FILES + 1).join("\0"));
+  if (cut === null && code !== 0) throw new Error(`git ls-tree failed: ${stderr.trim()}`);
+  return { entries: parseListing(lines.slice(0, MAX_FILES).join("\0")), cut };
 }
 
 export async function copyRun(boardDir, labUrl, branch) {
@@ -95,7 +104,7 @@ export async function copyRun(boardDir, labUrl, branch) {
     let total = 0;
     NodeFS.mkdirSync(into, { recursive: true });
     const root = NodeFS.realpathSync(into);
-    for (const entry of [...own, ...evidence.slice(0, MAX_FILES)]) {
+    for (const entry of [...own, ...evidence.entries]) {
       const why =
         refusal(entry) ??
         (entry.size > MAX_FILE_BYTES
@@ -126,8 +135,7 @@ export async function copyRun(boardDir, labUrl, branch) {
       total += entry.size;
       copied.push(`cloud/${runId}/${entry.path}`);
     }
-    if (evidence.length > MAX_FILES)
-      skipped.push({ path: "files/", why: `over ${MAX_FILES} files` });
+    if (evidence.cut !== null) skipped.push({ path: "files/", why: evidence.cut });
     return { head, report: copied.includes(`cloud/${runId}/report.md`), copied, skipped };
   } finally {
     NodeFS.rmSync(bare, { recursive: true, force: true });

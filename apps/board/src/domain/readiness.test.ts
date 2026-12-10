@@ -182,6 +182,22 @@ describe("merge readiness", () => {
         ["smoke_named", false, true, null],
       ],
     ],
+    [
+      "only a cloud run's copy of readme-check.txt is listed",
+      {
+        evidence: ["artifacts/T-1/cloud/T-1-task-1/files/readme-check.txt"],
+        smoke: undefined,
+        ciLocal: undefined,
+      },
+      [
+        ["ci_green", false, true, null],
+        ["reviews_fixed", true, false, null],
+        ["delta_rereviewed", true, false, null],
+        ["readmes_pass", false, false, "No README check in the evidence"],
+        ["parent_ready", true, false, null],
+        ["smoke_named", false, true, null],
+      ],
+    ],
   ])(
     "Given %s, when readiness is computed, then what reads unread evidence is checking, not missing",
     (_name, fields, expected) => {
