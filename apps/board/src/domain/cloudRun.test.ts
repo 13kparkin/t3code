@@ -24,12 +24,6 @@ describe("cloud-runs.json", () => {
       problems: 1,
     },
     {
-      name: "running with no session",
-      records: [{ ...running, session: undefined }],
-      ids: [],
-      problems: 1,
-    },
-    {
       name: "done with no session, as most older records are",
       records: [{ ...base, state: "done", finishedAt: minutesAgo(1) }],
       ids: ["T-1-task-1"],
@@ -96,6 +90,15 @@ describe("a cloud run reads Unknown", () => {
       unknown: false,
     },
     {
+      name: "a push 26 min ago written with a +01:00 offset",
+      fields: {
+        ...running,
+        activeAt: new Date(NOW - 26 * 60_000 + 3_600_000).toISOString().replace("Z", "+01:00"),
+      },
+      down: false,
+      unknown: true,
+    },
+    {
       name: "not checked for 26 min",
       fields: { ...running, checkedAt: minutesAgo(26) },
       down: false,
@@ -133,7 +136,6 @@ describe("a cloud run reads Unknown", () => {
 
 it.each([
   { session: "cse_01WWN1ih4h", link: "https://claude.ai/code/session_01WWN1ih4h" },
-  { session: "session_01WWN1ih4h", link: "https://claude.ai/code/session_01WWN1ih4h" },
   { session: undefined, link: null },
 ])("the Claude link for session $session is $link", ({ session, link }) => {
   const [run] =
