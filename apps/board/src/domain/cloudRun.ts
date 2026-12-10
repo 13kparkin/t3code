@@ -111,7 +111,9 @@ export const UNKNOWN_AFTER_MS = 25 * 60_000;
 
 /** The older of a live run's two clocks: the orchestrator's last check, and for a running run its branch's last push. */
 const staleSince = (run: CloudRun & { readonly state: "starting" | "running" }) =>
-  run.state === "running" && run.activeAt < run.checkedAt ? run.activeAt : run.checkedAt;
+  run.state === "running" && Date.parse(run.activeAt) < Date.parse(run.checkedAt)
+    ? run.activeAt
+    : run.checkedAt;
 
 /**
  * Whether a live run reads Unknown. That is when its orchestrator is down, so nothing checks it, or
@@ -152,7 +154,7 @@ export function cloudStatus(run: CloudRun, now: number, orchestratorDown: boolea
       return {
         unknown: false,
         word: "Working",
-        line: `${run.doing ?? "Running"} · checked ${ago(run.checkedAt, now)}`,
+        line: `${run.doing ?? "Running"} · last push ${ago(run.activeAt, now)}`,
       };
     case "done":
       return { unknown: false, word: "Done", line: `Finished ${ago(run.finishedAt, now)}` };

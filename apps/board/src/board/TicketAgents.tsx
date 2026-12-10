@@ -14,8 +14,8 @@ export function TicketAgents({ view, agent }: SectionProps) {
   const registry = useContext(RegistryContext);
   // Keyed by ticket, because the panel keeps this component when the user picks another ticket.
   const [shownFor, setShownFor] = useState<string | null>(null);
-  const showRest = shownFor === view.ticket.key;
   const { builder, running, rest } = groupAgents(view.agents);
+  const showRest = shownFor === view.ticket.key || rest.some((entry) => entry.id === agent?.id);
   const card = (entry: AgentView) => {
     const props = {
       ticket: view.ticket,

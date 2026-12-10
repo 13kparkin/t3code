@@ -1,6 +1,7 @@
 import { glanceLines } from "@agent-board/app/domain/glance";
 import { evaluateReadiness } from "@agent-board/app/domain/readiness";
 import { groupAgents } from "@agent-board/app/board/activeAgent";
+import { ago } from "@agent-board/app/domain/ago";
 import { claudeUrl, cloudStatus } from "@agent-board/app/domain/cloudRun";
 import { STAGE_LABEL, type Ticket } from "@agent-board/app/domain/ticket";
 import {
@@ -59,8 +60,8 @@ export function TicketSheet({
   const [agentsOpen, setAgentsOpen] = useState(true);
   // Keyed by ticket, because the wide canvas keeps this panel when the user picks another ticket.
   const [shownFor, setShownFor] = useState<string | null>(null);
-  const showRest = shownFor === ticket.key;
   const { builder, running, rest } = groupAgents(agents);
+  const showRest = shownFor === ticket.key || rest.some((entry) => entry.id === agent?.id);
   const under = [...running, ...(showRest ? rest : [])];
   // The phone shows a cloud run read-only, with its status and a link to the live session.
   const card = (entry: AgentView) => {
@@ -86,6 +87,7 @@ export function TicketSheet({
     const { run } = entry;
     const status = cloudStatus(run, now, entry.orchestratorDown);
     const link = claudeUrl(run);
+    const checkIn = run.checkIns?.at(-1);
     return (
       <View key={entry.id} style={styles.card}>
         <AppText style={styles.cardTitle} numberOfLines={1}>
@@ -99,6 +101,11 @@ export function TicketSheet({
         >
           {status.word} · {status.line}
         </AppText>
+        {checkIn !== undefined && (
+          <AppText style={[styles.small, styles.muted]}>
+            Check-in {ago(checkIn.at, now)} · {checkIn.note}
+          </AppText>
+        )}
         {link !== null && (
           <Pressable
             accessibilityRole="link"
