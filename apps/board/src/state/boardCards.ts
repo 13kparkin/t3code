@@ -106,7 +106,7 @@ export const deleteCall = (
   );
 
 /**
- * Saves the switch, a cap, or the lab repo, rewrites the registry's `Runs` column when the switch
+ * Saves the switch or a cap, rewrites the registry's `Runs` column when the switch
  * changed, and tells the orchestrator. Resolves to the failure text, or null.
  */
 export async function setBoardBuilders(

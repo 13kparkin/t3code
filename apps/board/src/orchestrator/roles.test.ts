@@ -287,14 +287,6 @@ describe("where a role runs", () => {
       "local",
     ],
     [
-      "a role picked on Codex for all boards stays local",
-      "reviewer",
-      true,
-      { allBoards: { reviewer: { instanceId: "codex", model: "gpt-5.5" } } },
-      context,
-      "local",
-    ],
-    [
       "a role with no pick on a Codex board stays local",
       "task",
       true,

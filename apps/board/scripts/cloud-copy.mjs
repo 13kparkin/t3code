@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Copies one cloud run's lab branch into the board's evidence folder. Everything on the branch is
-// untrusted: only regular files under the run layout are copied, within the size limits.
+// Copies one cloud run's lab branch into its own folder, `artifacts/<ticket>/cloud/<run id>/`.
+// Everything on the branch is untrusted: only regular files under the run layout are copied, within the limits.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
@@ -9,6 +9,9 @@ import * as NodeURL from "node:url";
 
 export const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const MAX_RUN_BYTES = 10 * 1024 * 1024;
+const MAX_FILES = 1000;
+// A git path is at most 4096 bytes, so a listing of MAX_FILES + 1 entries fits this.
+const LISTING_BYTES = (MAX_FILES + 1) * (4096 + 128);
 const LAB_BRANCH =
   /^run\/[A-Za-z0-9._-]+\/[a-z0-9-]+\/([A-Za-z0-9-]+)\/([A-Za-z0-9][A-Za-z0-9-]{0,79})$/;
 const RUN_FILES = new Set(["brief.md", "role.md", "progress.md", "report.md"]);
@@ -27,72 +30,92 @@ const safePath = (path) =>
       (part) => part !== "" && part !== "." && part !== ".." && part.toLowerCase() !== ".git",
     ) && !/[\\\0-\x1f]/.test(path);
 
-/** Where an entry of the branch lands, relative to `artifacts/<ticket>/`, or why it is skipped. */
-function destination(entry, runId) {
+/** Why an entry of the branch is not copied, or null when it is copied to the same path in the run's folder. */
+function refusal(entry) {
   if (entry.type !== "blob" || !/^100(644|755)$/.test(entry.mode)) {
-    return { why: entry.mode === "120000" ? "a symlink" : "not a regular file" };
+    return entry.mode === "120000" ? "a symlink" : "not a regular file";
   }
-  if (!safePath(entry.path)) return { why: "an unsafe path" };
-  if (RUN_FILES.has(entry.path)) return { to: `cloud/${runId}/${entry.path}` };
-  if (entry.path.startsWith("files/")) return { to: entry.path.slice("files/".length) };
-  return { why: "outside brief.md, role.md, progress.md, report.md and files/" };
+  return safePath(entry.path) ? null : "an unsafe path";
 }
+
+const parseListing = (text) =>
+  text
+    .split("\0")
+    .filter(Boolean)
+    .map((line) => {
+      const [meta, path] = line.split("\t");
+      const [mode, type, sha, size] = meta.split(/\s+/);
+      return { mode, type, sha, size: Number(size), path };
+    });
 
 export function copyRun(boardDir, labUrl, branch) {
   const match = LAB_BRANCH.exec(branch);
   if (match === null) throw new Error(`not a run branch: ${branch}`);
   const [, ticket, runId] = match;
-  const into = NodePath.join(boardDir, "artifacts", ticket);
+  const into = NodePath.join(boardDir, "artifacts", ticket, "cloud", runId);
   const bare = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "cloud-copy-"));
   try {
     git(["init", "--bare", "-q", bare]);
     git(["-C", bare, "fetch", "--depth=1", "--no-tags", "-q", labUrl, `refs/heads/${branch}`]);
     const head = git(["-C", bare, "rev-parse", "FETCH_HEAD"], { encoding: "utf8" }).trim();
-    const entries = git(["-C", bare, "ls-tree", "-r", "-l", "-z", "--full-tree", "FETCH_HEAD"], {
-      encoding: "utf8",
-    })
-      .split("\0")
-      .filter(Boolean)
-      .map((line) => {
-        const [meta, path] = line.split("\t");
-        const [mode, type, sha, size] = meta.split(/\s+/);
-        return { mode, type, sha, size: Number(size), path };
-      })
-      // The run's own files first, so a full evidence folder never crowds out its report.
-      .toSorted((a, b) => Number(!RUN_FILES.has(a.path)) - Number(!RUN_FILES.has(b.path)));
+    // The run's own files are listed apart, so a full evidence folder never crowds out its report.
+    const own = parseListing(
+      git(["-C", bare, "ls-tree", "-l", "-z", "FETCH_HEAD", "--", ...RUN_FILES], {
+        encoding: "utf8",
+      }),
+    );
+    // `head` stops the listing at the cap, so a run with a million files cannot overflow the buffer.
+    const evidence = parseListing(
+      NodeChildProcess.execFileSync(
+        "sh",
+        [
+          "-c",
+          'git -C "$1" ls-tree -r -l -z FETCH_HEAD -- files | head -z -n "$2"',
+          "sh",
+          bare,
+          String(MAX_FILES + 1),
+        ],
+        { encoding: "utf8", maxBuffer: LISTING_BYTES },
+      ),
+    );
     const copied = [];
     const skipped = [];
     let total = 0;
     NodeFS.mkdirSync(into, { recursive: true });
     const root = NodeFS.realpathSync(into);
-    for (const entry of entries) {
-      const place = destination(entry, runId);
-      if (place.why !== undefined) {
-        skipped.push({ path: entry.path, why: place.why });
+    for (const entry of [...own, ...evidence.slice(0, MAX_FILES)]) {
+      const why =
+        refusal(entry) ??
+        (entry.size > MAX_FILE_BYTES
+          ? "over 2 MB"
+          : total + entry.size > MAX_RUN_BYTES
+            ? "the run is over 10 MB"
+            : null);
+      if (why !== null) {
+        skipped.push({ path: entry.path, why });
         continue;
       }
-      if (entry.size > MAX_FILE_BYTES) {
-        skipped.push({ path: entry.path, why: "over 2 MB" });
+      const target = NodePath.join(into, entry.path);
+      try {
+        NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
+        const parent = NodeFS.realpathSync(NodePath.dirname(target));
+        if (
+          !(parent === root || parent.startsWith(`${root}${NodePath.sep}`)) ||
+          NodeFS.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()
+        ) {
+          skipped.push({ path: entry.path, why: "it would write through a symlink" });
+          continue;
+        }
+        NodeFS.writeFileSync(target, git(["-C", bare, "cat-file", "blob", entry.sha]));
+      } catch (error) {
+        skipped.push({ path: entry.path, why: `not written: ${error.code ?? error.message}` });
         continue;
       }
-      if (total + entry.size > MAX_RUN_BYTES) {
-        skipped.push({ path: entry.path, why: "the run is over 10 MB" });
-        continue;
-      }
-      const target = NodePath.join(into, place.to);
-      NodeFS.mkdirSync(NodePath.dirname(target), { recursive: true });
-      const parent = NodeFS.realpathSync(NodePath.dirname(target));
-      if (
-        !(parent === root || parent.startsWith(`${root}${NodePath.sep}`)) ||
-        NodeFS.lstatSync(target, { throwIfNoEntry: false })?.isSymbolicLink()
-      ) {
-        skipped.push({ path: entry.path, why: "it would write through a symlink" });
-        continue;
-      }
-      NodeFS.writeFileSync(target, git(["-C", bare, "cat-file", "blob", entry.sha]));
       total += entry.size;
-      copied.push(place.to);
+      copied.push(`cloud/${runId}/${entry.path}`);
     }
+    if (evidence.length > MAX_FILES)
+      skipped.push({ path: "files/", why: `over ${MAX_FILES} files` });
     return { head, report: copied.includes(`cloud/${runId}/report.md`), copied, skipped };
   } finally {
     NodeFS.rmSync(bare, { recursive: true, force: true });

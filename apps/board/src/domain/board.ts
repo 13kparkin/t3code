@@ -2,6 +2,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
+import { MAX_CLOUD_BUILDER_CAP } from "./builderCap";
 import { TicketSkill } from "./ticketSkill";
 
 export const BOARDS_DIR = ".agentboard";
@@ -95,7 +96,10 @@ export const Board = Schema.Struct({
   preferCloud: Schema.optionalKey(Schema.Boolean),
   /** Missing: `DEFAULT_CLOUD_BUILDER_CAP`. Only the app writes this. */
   cloudBuilderCap: Schema.optionalKey(
-    Schema.Int.check(Schema.isGreaterThanOrEqualTo(1), Schema.isLessThanOrEqualTo(20)),
+    Schema.Int.check(
+      Schema.isGreaterThanOrEqualTo(1),
+      Schema.isLessThanOrEqualTo(MAX_CLOUD_BUILDER_CAP),
+    ),
   ),
   /** The name of the board's review template. No value means the system template. */
   reviewTemplate: Schema.optionalKey(Text),

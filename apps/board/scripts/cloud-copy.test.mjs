@@ -38,7 +38,7 @@ function lab(files, links = {}) {
 }
 
 NodeTest.test(
-  "Given a finished run, when copied, then its run files land under cloud/<run id> and its evidence beside the ticket's own",
+  "Given a finished run, when copied, then its run files and its evidence land under cloud/<run id>",
   () => {
     const { root, bare, board } = lab({
       "brief.md": "asked",
@@ -52,11 +52,9 @@ NodeTest.test(
       NodeAssert.equal(result.report, true);
       NodeAssert.deepEqual(result.skipped, []);
       const read = (path) =>
-        NodeFS.readFileSync(NodePath.join(board, "artifacts/T-1", path), "utf8");
+        NodeFS.readFileSync(NodePath.join(board, "artifacts/T-1/cloud/T-1-task-1", path), "utf8");
       NodeAssert.deepEqual(
-        ["cloud/T-1-task-1/brief.md", "cloud/T-1-task-1/report.md", "tests.txt", "shots/a.png"].map(
-          read,
-        ),
+        ["brief.md", "report.md", "files/tests.txt", "files/shots/a.png"].map(read),
         ["asked", "done", "ok", "png"],
       );
     } finally {
@@ -66,7 +64,7 @@ NodeTest.test(
 );
 
 NodeTest.test(
-  "Given a run that has not reported, a symlink, a stray file and a file over 2 MB, when copied, then only the safe files land and each other one says why",
+  "Given a run that has not reported, a symlink, a stray file and a file over 2 MB, when copied, then only the safe files land, the stray file is never read, and each other one says why",
   () => {
     const { root, bare, board } = lab(
       {
@@ -82,13 +80,12 @@ NodeTest.test(
       NodeAssert.deepEqual(result.copied, ["cloud/T-1-task-1/brief.md"]);
       NodeAssert.deepEqual(
         result.skipped.map((entry) => `${entry.path}: ${entry.why}`).toSorted(),
-        [
-          "files/big.bin: over 2 MB",
-          "files/passwd: a symlink",
-          "notes.txt: outside brief.md, role.md, progress.md, report.md and files/",
-        ],
+        ["files/big.bin: over 2 MB", "files/passwd: a symlink"],
       );
-      NodeAssert.equal(NodeFS.existsSync(NodePath.join(board, "artifacts/T-1/passwd")), false);
+      NodeAssert.equal(
+        NodeFS.existsSync(NodePath.join(board, "artifacts/T-1/cloud/T-1-task-1/files/passwd")),
+        false,
+      );
     } finally {
       NodeFS.rmSync(root, { recursive: true, force: true });
     }
@@ -139,7 +136,9 @@ NodeTest.test(
       const result = copyRun(board, bare, BRANCH);
       NodeAssert.equal(result.report, false);
       NodeAssert.deepEqual(
-        ["README.txt", "shots"].map((path) => NodeFS.readFileSync(NodePath.join(ticket, path), "utf8")),
+        ["README.txt", "shots"].map((path) =>
+          NodeFS.readFileSync(NodePath.join(ticket, path), "utf8"),
+        ),
         ["local readme", "local file"],
       );
     } finally {
