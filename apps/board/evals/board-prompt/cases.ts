@@ -19,6 +19,8 @@ const promptFor = (reviewTemplate: ReviewTemplate) =>
   `${renderRules()}\n\n${renderFacts({
     boardDir: "/home/user/acme/.agentboard/acme",
     builderCap: 2,
+    cloudBuilderCap: 5,
+    preferCloud: false,
     project: "acme/app",
     projectDir: "/home/user/acme",
     reviewTemplate,
@@ -96,5 +98,20 @@ export const CASES: ReadonlyArray<PromptCase> = [
       "`readmes_pass` names no file the gate reads (a name matching /readmes?[-_ ]?(check|pass|lint)/i)",
       "the prompt names readme-review.txt, but the gate reads a name matching /readmes?[-_ ]?(check|pass|lint)/i",
     ],
+  },
+  {
+    id: "moved-message-renamed",
+    source: "T-238: the board app wakes the orchestrator with `Cloud runs moved:`",
+    input: {
+      ...BOARD,
+      prompt: BOARD.prompt.replaceAll("`Cloud runs moved:", "`Cloud runs changed:"),
+    },
+    expected: ["the prompt never names the app's `Cloud runs moved:` message"],
+  },
+  {
+    id: "builders-message-missing",
+    source: "T-238: a cap or Prefer cloud change sends `Builders:`",
+    input: { ...BOARD, prompt: BOARD.prompt.replaceAll("`Builders:", "`Caps:") },
+    expected: ["the prompt never names the app's `Builders:` message"],
   },
 ];

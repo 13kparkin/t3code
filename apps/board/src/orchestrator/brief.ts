@@ -1,5 +1,6 @@
 import * as Result from "effect/Result";
 
+import { LAB_REPO } from "../domain/board";
 import { mergeForYou, openCards } from "../domain/forYou";
 import { type ReviewTemplate, templateFacts } from "../domain/reviewTemplate";
 import { parseTickets, type TicketStage } from "../domain/ticket";
@@ -11,7 +12,10 @@ import { ROLES, rolesTable } from "./roles";
 export interface BoardFacts {
   /** The board folder's absolute path. */
   readonly boardDir: string;
+  /** The local builder cap. */
   readonly builderCap: number;
+  readonly cloudBuilderCap: number;
+  readonly preferCloud: boolean;
   readonly project: string;
   /** The project's absolute path, which is the orchestrator's working folder. */
   readonly projectDir: string;
@@ -26,13 +30,15 @@ const FACTS = template.slice(FACTS_AT);
 
 /** The rules every board's orchestrator follows, with the roles filled in. They hold nothing about one board. */
 export function renderRules(): string {
-  return RULES.replaceAll("{{roles}}", rolesTable(ROLES));
+  return RULES.replaceAll("{{roles}}", rolesTable(ROLES)).replaceAll("{{labRepo}}", LAB_REPO);
 }
 
-/** The board's folder, builder cap, project, review template, and usage. */
+/** The board's folder, where agents run and both caps, project, review template, and usage. */
 export function renderFacts(input: BoardFacts): string {
   return FACTS.replaceAll("{{boardDir}}", input.boardDir)
     .replaceAll("{{builderCap}}", String(input.builderCap))
+    .replaceAll("{{cloudBuilderCap}}", String(input.cloudBuilderCap))
+    .replaceAll("{{preferCloud}}", input.preferCloud ? "on" : "off")
     .replaceAll("{{project}}", input.project)
     .replaceAll("{{projectDir}}", input.projectDir)
     .replaceAll("{{reviewTemplate}}", templateFacts(input.reviewTemplate))

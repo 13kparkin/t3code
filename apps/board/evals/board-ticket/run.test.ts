@@ -58,6 +58,8 @@ it("renders the prompt file for run.ts", () => {
     facts: renderFacts({
       boardDir: PLACEHOLDER.board,
       builderCap: 2,
+      cloudBuilderCap: 5,
+      preferCloud: false,
       project: "acme",
       projectDir: PLACEHOLDER.project,
       reviewTemplate: SYSTEM_TEMPLATE,
