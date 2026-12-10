@@ -2,7 +2,13 @@ import { Atom } from "effect/reactivity";
 
 import { engineBridge } from "../connection/bridge";
 import { type CloudRun, parseCloudRuns } from "../domain/cloudRun";
-import { movedBranches, movedMessage, parseHeads } from "../domain/cloudWatch";
+import {
+  movedBranches,
+  movedMessage,
+  newlyUnknown,
+  parseHeads,
+  unknownMessage,
+} from "../domain/cloudWatch";
 import { messageOrchestrator } from "../foryou/actions";
 import { boardStoreAtom } from "./orchestrator";
 import { activeBoardsAtom } from "./roleTargets";
@@ -34,11 +40,13 @@ export const cloudMovesAtom = Atom.make<ReadonlyMap<string, string>>(new Map()).
 
 /**
  * Looks at the live runs' lab branches about once a minute with `git ls-remote`, and wakes a
- * board's orchestrator only when one of its branches moved. No model runs and nothing listens inbound.
+ * board's orchestrator only when one of its branches moved or a run had no activity for 25 minutes.
+ * No model runs and nothing listens inbound.
  */
 export const cloudWatchAtom = Atom.make((get) => {
   get.mount(liveLabRunsAtom);
   let heads: ReadonlyMap<string, string> = new Map();
+  let reported: ReadonlyMap<string, number> = new Map();
   const tick = async () => {
     const boards = get.registry.get(liveLabRunsAtom);
     const branches = boards.flatMap((board) => board.runs.map((run) => run.lab));
@@ -48,18 +56,33 @@ export const cloudWatchAtom = Atom.make((get) => {
     const seen = parseHeads(stdout);
     const moved = new Set(movedBranches(heads, seen));
     heads = seen;
-    if (moved.size === 0) return;
-    const at = new Date().toISOString();
-    get.registry.update(
-      cloudMovesAtom,
-      (last) => new Map([...last, ...[...moved].map((branch) => [branch, at] as const)]),
-    );
-    for (const { project, orchestratorThreadId, runs } of boards) {
-      const changed = runs.filter((run) => moved.has(run.lab));
-      if (changed.length === 0 || orchestratorThreadId === null) continue;
-      void messageOrchestrator(get.registry, project.environmentId, orchestratorThreadId, () =>
-        Promise.resolve(movedMessage(changed)),
+    if (moved.size > 0) {
+      const at = new Date().toISOString();
+      get.registry.update(
+        cloudMovesAtom,
+        (last) => new Map([...last, ...[...moved].map((branch) => [branch, at] as const)]),
       );
+    }
+    const moves = get.registry.get(cloudMovesAtom);
+    for (const { project, orchestratorThreadId, runs } of boards) {
+      if (orchestratorThreadId === null) continue;
+      const send = (text: string) =>
+        messageOrchestrator(get.registry, project.environmentId, orchestratorThreadId, () =>
+          Promise.resolve(text),
+        );
+      const changed = runs.filter((run) => moved.has(run.lab));
+      if (changed.length > 0) void send(movedMessage(changed));
+      const look = newlyUnknown(runs, moves, reported, Date.now());
+      if (look.unknown.length === 0) continue;
+      reported = look.reported;
+      void send(unknownMessage(look.unknown))
+        .catch(String)
+        .then((failure) => {
+          if (failure === null) return;
+          // Forget a failed or thrown send, so the next look tries again.
+          const failed = new Set(look.unknown.map((run) => run.lab));
+          reported = new Map([...reported].filter(([lab]) => !failed.has(lab)));
+        });
     }
   };
   void tick();

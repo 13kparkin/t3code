@@ -109,6 +109,15 @@ export const CASES: ReadonlyArray<PromptCase> = [
     expected: ["the prompt never names the app's `Cloud runs moved:` message"],
   },
   {
+    id: "unknown-message-renamed",
+    source: "T-241: the board app tells the orchestrator once with `Cloud runs unknown:`",
+    input: {
+      ...BOARD,
+      prompt: BOARD.prompt.replaceAll("`Cloud runs unknown:", "`Cloud runs quiet:"),
+    },
+    expected: ["the prompt never names the app's `Cloud runs unknown:` message"],
+  },
+  {
     id: "builders-message-missing",
     source: "T-238: a cap or Prefer cloud change sends `Builders:`",
     input: { ...BOARD, prompt: BOARD.prompt.replaceAll("`Builders:", "`Caps:") },
