@@ -12,7 +12,9 @@ import type { SectionProps } from "./sectionProps";
 /** The main builder, then its live sub-agents, cloud and local mixed, then the rest folded. */
 export function TicketAgents({ view, agent }: SectionProps) {
   const registry = useContext(RegistryContext);
-  const [showRest, setShowRest] = useState(false);
+  // Keyed by ticket, because the panel keeps this component when the user picks another ticket.
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  const showRest = shownFor === view.ticket.key;
   const { builder, running, rest } = groupAgents(view.agents);
   const card = (entry: AgentView) => {
     const props = {
@@ -45,7 +47,7 @@ export function TicketAgents({ view, agent }: SectionProps) {
         <button
           type="button"
           aria-expanded={showRest}
-          onClick={() => setShowRest(!showRest)}
+          onClick={() => setShownFor(showRest ? null : view.ticket.key)}
           className="self-start text-[11px] text-muted hover:text-fg"
         >
           {showRest ? "Show fewer" : `Show ${rest.length} more`}

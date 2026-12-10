@@ -57,7 +57,9 @@ export function TicketSheet({
 }) {
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [agentsOpen, setAgentsOpen] = useState(true);
-  const [showRest, setShowRest] = useState(false);
+  // Keyed by ticket, because the wide canvas keeps this panel when the user picks another ticket.
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  const showRest = shownFor === ticket.key;
   const { builder, running, rest } = groupAgents(agents);
   const under = [...running, ...(showRest ? rest : [])];
   // The phone shows a cloud run read-only: its status and a link to the live session.
@@ -174,7 +176,10 @@ export function TicketSheet({
                   </View>
                 )}
                 {rest.length > 0 && (
-                  <Pressable accessibilityRole="button" onPress={() => setShowRest(!showRest)}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setShownFor(showRest ? null : ticket.key)}
+                  >
                     <AppText style={[styles.small, styles.link]}>
                       {showRest ? "Show fewer" : `Show ${rest.length} more`}
                     </AppText>

@@ -30,6 +30,12 @@ describe("cloud-runs.json", () => {
       problems: 1,
     },
     {
+      name: "done with no session, as most older records are",
+      records: [{ ...base, state: "done", finishedAt: minutesAgo(1) }],
+      ids: ["T-1-task-1"],
+      problems: 0,
+    },
+    {
       name: "blocked with no reason",
       records: [{ ...base, state: "blocked" }],
       ids: [],

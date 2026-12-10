@@ -41,7 +41,13 @@ const CloudRun = Schema.Union([
     activeAt: Instant,
     doing: optional(Text),
   }),
-  Schema.Struct({ ...base, state: Schema.Literal("done"), session: Session, finishedAt: Instant }),
+  // Older boards recorded many finished runs without their session, so only a live run needs one.
+  Schema.Struct({
+    ...base,
+    state: Schema.Literal("done"),
+    session: optional(Session),
+    finishedAt: Instant,
+  }),
   Schema.Struct({
     ...base,
     state: Schema.Literal("failed"),

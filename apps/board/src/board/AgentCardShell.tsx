@@ -41,6 +41,7 @@ export function AgentCardShell({
       <button
         type="button"
         data-testid="agent-card"
+        data-agent={agent.id}
         data-source={agent.source}
         data-role={agent.role}
         data-state={agent.runState}

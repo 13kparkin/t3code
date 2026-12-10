@@ -17,9 +17,10 @@ import { DocPage } from "../ui/DocPage";
 import { Tooltip } from "../ui/Tooltip";
 import { EmptyFiles } from "../files/EmptyFiles";
 import { NO_ARTIFACTS } from "../state/artifacts";
+import { cloudStatus } from "../domain/cloudRun";
 import { type BoardModel, RUN_STATE_LABEL } from "../state/boardModel";
 import { foldedAtom, sectionKey, toggleFolded } from "./boardUi";
-import { usePrContext } from "../state/prStatus";
+import { clockAtom, usePrContext } from "../state/prStatus";
 import { AgentLog } from "./AgentLog";
 import { SectionBar } from "./SectionBar";
 import { TicketTitle } from "./TicketTitle";
@@ -44,6 +45,7 @@ export function TicketPanel({
   const folded = useAtomValue(foldedAtom);
   const shown = useAtomValue(ticketTabShownAtom);
   const onPage = useAtomValue(filesViewAtom).surface === "ticket";
+  const now = useAtomValue(clockAtom);
   const { additions } = usePrContext();
   const allSections = useMemo(() => ticketSectionsFor(additions), [additions]);
   const toggle = (id: string) => void toggleFolded(registry, sectionKey(id));
@@ -151,7 +153,10 @@ export function TicketPanel({
         )}
         {agent !== null && (
           <p className="text-[11px] text-muted">
-            {agent.role} · {RUN_STATE_LABEL[agent.runState]}
+            {agent.role} ·{" "}
+            {agent.source === "cloud"
+              ? cloudStatus(agent.run, now, agent.orchestratorDown).word
+              : RUN_STATE_LABEL[agent.runState]}
           </p>
         )}
       </header>
