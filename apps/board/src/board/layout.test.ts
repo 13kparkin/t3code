@@ -224,12 +224,12 @@ describe("laying out the lanes", () => {
     blocks: [{ type: "text", text: "x" }],
   };
   it.each([
-    { name: "over a lane", at: { x: 367.5, y: 431.5 }, to: { x: 367.5, y: 590 }, notes: [] },
+    { name: "over a lane", at: { x: 367.5, y: 431.5 }, to: { x: 367.5, y: 640 }, notes: [] },
     { name: "clear of the lanes", at: { x: 1600, y: 40 }, to: { x: 1600, y: 40 }, notes: [] },
     {
       name: "over a lane, with a note far below",
       at: { x: 367.5, y: 431.5 },
-      to: { x: 367.5, y: 590 },
+      to: { x: 367.5, y: 640 },
       notes: [farNote],
     },
     {
@@ -314,12 +314,12 @@ describe("laying out additions", () => {
 
   it("Given two orchestrator lines, when laid out, then the lanes start 36px lower", () => {
     const moved = building(layoutBoard(model, {}, 0, new Set(), [line("a"), line("b")]));
-    expect([moved?.y, moved?.frames[0]?.y]).toEqual([426, 460]);
+    expect([moved?.y, moved?.frames[0]?.y]).toEqual([476, 510]);
   });
 
   it("Given one orchestrator line and two problem lines, when laid out, then the lanes start 54px lower", () => {
     const moved = building(layoutBoard(model, {}, 0, new Set(), [line("a")], 2));
-    expect([moved?.y, moved?.frames[0]?.y]).toEqual([444, 478]);
+    expect([moved?.y, moved?.frames[0]?.y]).toEqual([494, 528]);
   });
 
   it("Given a lane card for the building stage, when laid out, then it leads the Waiting lane, because no agent runs it", () => {
@@ -328,12 +328,12 @@ describe("laying out additions", () => {
       laid.lanes.find((entry) => entry.id === id)?.frames.map((frame) => [frame.key, frame.y]);
     expect([frames("running"), frames("waiting")]).toEqual([
       [
-        ["T-2", 424],
-        ["T-1", 484],
+        ["T-2", 474],
+        ["T-1", 534],
       ],
       [
-        ["__add:ci", 424],
-        ["T-4", 572],
+        ["__add:ci", 474],
+        ["T-4", 622],
       ],
     ]);
   });
@@ -354,11 +354,11 @@ describe("laying out additions", () => {
       both.content.width,
       besideLanes(clear, { width: 320, height: 380 }, both),
     ]).toEqual([
-      [{ key: "wait", x: 1560, y: 390, width: 288, height: 314 }],
+      [{ key: "wait", x: 1560, y: 440, width: 288, height: 314 }],
       1888,
       [
         { key: "framed", x: 2400, y: 40, width: 400, height: 500, maxHeight: 500 },
-        { key: "wait", x: 1560, y: 390, width: 288, height: 314 },
+        { key: "wait", x: 1560, y: 440, width: 288, height: 314 },
       ],
       2840,
       clear,
