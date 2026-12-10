@@ -44,7 +44,8 @@ const change = (registry: AtomRegistry.AtomRegistry, next: (state: PanelState) =
 
 /** The agent the Ticket tab reads, with the ticket whose frame it opened from. */
 export interface TicketChoice {
-  readonly threadId: string | null;
+  /** A thread id, or a cloud run's `cloud:<id>`. */
+  readonly agentId: string | null;
   readonly ticketKey: string | null;
 }
 

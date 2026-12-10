@@ -1,8 +1,14 @@
 import { glanceLines } from "@agent-board/app/domain/glance";
 import { evaluateReadiness } from "@agent-board/app/domain/readiness";
-import { runningFirst } from "@agent-board/app/board/activeAgent";
+import { groupAgents } from "@agent-board/app/board/activeAgent";
+import { ago } from "@agent-board/app/domain/ago";
+import { claudeUrl, cloudStatus } from "@agent-board/app/domain/cloudRun";
 import { STAGE_LABEL, type Ticket } from "@agent-board/app/domain/ticket";
-import { type AgentView, RUN_STATE_LABEL } from "@agent-board/app/state/boardModel";
+import {
+  type AgentView,
+  RUN_STATE_LABEL,
+  type ThreadAgentView,
+} from "@agent-board/app/state/boardModel";
 import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
@@ -36,6 +42,7 @@ export function TicketSheet({
   decisions,
   agents,
   environmentId,
+  now,
   presentation = "sheet",
   onClose,
 }: {
@@ -44,12 +51,72 @@ export function TicketSheet({
   decisions: string | null;
   agents: ReadonlyArray<AgentView>;
   environmentId: EnvironmentId;
+  now: number;
   /** A page sheet over the screen, or the right panel beside the wide canvas, like the desktop's Ticket tab. */
   presentation?: "sheet" | "panel";
   onClose: () => void;
 }) {
-  const [agent, setAgent] = useState<AgentView | null>(null);
+  const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [agentsOpen, setAgentsOpen] = useState(true);
+  // Keyed by ticket, because the wide canvas keeps this panel when the user picks another ticket.
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  const { builder, running, rest } = groupAgents(agents);
+  const showRest = shownFor === ticket.key || rest.some((entry) => entry.id === agent?.id);
+  const under = [...running, ...(showRest ? rest : [])];
+  // The phone shows a cloud run read-only, with its status and a link to the live session.
+  const card = (entry: AgentView) => {
+    if (entry.source === "thread") {
+      return (
+        <Pressable
+          key={entry.id}
+          accessibilityRole="button"
+          onPress={() => setAgent(entry)}
+          style={styles.card}
+        >
+          <AppText style={styles.cardTitle} numberOfLines={1}>
+            {entry.title}
+          </AppText>
+          <AppText
+            style={[styles.small, entry.runState === "working" ? styles.working : styles.muted]}
+          >
+            {entry.role} · {RUN_STATE_LABEL[entry.runState]}
+          </AppText>
+        </Pressable>
+      );
+    }
+    const { run } = entry;
+    const status = cloudStatus(run, now, entry.orchestratorDown);
+    const link = claudeUrl(run);
+    const checkIn = run.checkIns?.at(-1);
+    return (
+      <View key={entry.id} style={styles.card}>
+        <AppText style={styles.cardTitle} numberOfLines={1}>
+          {entry.title} · Cloud
+        </AppText>
+        <AppText
+          style={[
+            styles.small,
+            status.unknown ? styles.warn : run.state === "running" ? styles.working : styles.muted,
+          ]}
+        >
+          {status.word} · {status.line}
+        </AppText>
+        {checkIn !== undefined && (
+          <AppText style={[styles.small, styles.muted]}>
+            Check-in {ago(checkIn.at, now)} · {checkIn.note}
+          </AppText>
+        )}
+        {link !== null && (
+          <Pressable
+            accessibilityRole="link"
+            onPress={() => void Linking.openURL(link).catch(() => undefined)}
+          >
+            <AppText style={[styles.small, styles.link]}>Open in Claude</AppText>
+          </Pressable>
+        )}
+      </View>
+    );
+  };
   useOnScreen("ticket", ticket.key);
   const pr = ticket.pr == null ? null : String(ticket.pr).trim();
   const body = (
@@ -107,27 +174,26 @@ export function TicketSheet({
                 {agentsOpen ? "▾" : "▸"} Agents ({agents.length})
               </AppText>
             </Pressable>
-            {agentsOpen &&
-              runningFirst(agents).map((entry) => (
-                <Pressable
-                  key={entry.threadId}
-                  accessibilityRole="button"
-                  onPress={() => setAgent(entry)}
-                  style={styles.card}
-                >
-                  <AppText style={styles.cardTitle} numberOfLines={1}>
-                    {entry.title}
-                  </AppText>
-                  <AppText
-                    style={[
-                      styles.small,
-                      entry.runState === "working" ? styles.working : styles.muted,
-                    ]}
+            {agentsOpen && (
+              <>
+                {builder !== null && card(builder)}
+                {under.length > 0 && (
+                  <View style={builder === null ? undefined : styles.subAgents}>
+                    {under.map(card)}
+                  </View>
+                )}
+                {rest.length > 0 && (
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => setShownFor(showRest ? null : ticket.key)}
                   >
-                    {entry.role} · {RUN_STATE_LABEL[entry.runState]}
-                  </AppText>
-                </Pressable>
-              ))}
+                    <AppText style={[styles.small, styles.link]}>
+                      {showRest ? "Show fewer" : `Show ${rest.length} more`}
+                    </AppText>
+                  </Pressable>
+                )}
+              </>
+            )}
           </View>
         )}
         {pr !== null && (

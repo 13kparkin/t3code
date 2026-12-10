@@ -50,6 +50,7 @@ export function OrchestratorCard({
   listed,
   stats,
   builders,
+  cloud,
   hidden,
   docs,
   doneCount,
@@ -60,6 +61,8 @@ export function OrchestratorCard({
   listed: ValidBoard;
   stats: OrchestratorStats;
   builders: number;
+  /** Live cloud runs; the card shows them only while there are some. */
+  cloud: { readonly running: number; readonly unknown: number };
   /** The filter ids whose cards or lane the canvas hides. */
   hidden: ReadonlySet<string>;
   /** The orchestrator's `docs.json` entries. */
@@ -194,6 +197,12 @@ export function OrchestratorCard({
           Builders <BuilderCap project={project} listed={listed} builders={builders} />
         </span>
       </div>
+      {cloud.running + cloud.unknown > 0 && (
+        <p data-testid="cloud-count" className="mt-1 text-right text-[11px] text-muted">
+          Cloud runs <span className="text-fg tabular-nums">{cloud.running}</span> running
+          {cloud.unknown > 0 && <span className="text-amber-300"> · {cloud.unknown} unknown</span>}
+        </p>
+      )}
       <p
         data-testid="latest-decision"
         className="mt-2 line-clamp-3 text-[11px] break-words text-muted"

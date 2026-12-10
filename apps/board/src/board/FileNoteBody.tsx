@@ -7,7 +7,7 @@ import { artifactContentsKey, boardNoteAtom } from "../state/artifacts";
 const STATUS = "text-[11px] text-faint";
 
 /** A board file drawn as a document. It follows the file and says plainly when it cannot show it. */
-export function FileNoteBody({ path }: { path: string }) {
+export function FileNoteBody({ path, missing }: { path: string; missing?: string }) {
   const { files, boardDir } = useArtifacts();
   const note = useAtomValue(
     boardNoteAtom(artifactContentsKey(files.environmentId, boardDir, path)),
@@ -17,7 +17,9 @@ export function FileNoteBody({ path }: { path: string }) {
       case "loading":
         return <p className={STATUS}>Loading the file</p>;
       case "missing":
-        return (
+        return missing !== undefined ? (
+          <p className={STATUS}>{missing}</p>
+        ) : (
           <p className={STATUS}>
             This file is gone: <code>{path}</code>. It shows again if the file comes back.
           </p>

@@ -153,6 +153,7 @@ export const styles = StyleSheet.create({
   codeText: { fontFamily: "monospace", fontSize: 12, lineHeight: 18 },
   listRow: { flexDirection: "row", gap: 6 },
   quote: { borderLeftColor: COLORS.line, borderLeftWidth: 2, paddingLeft: 10 },
+  subAgents: { borderLeftColor: COLORS.line, borderLeftWidth: 1, marginLeft: 8, paddingLeft: 8 },
   table: { borderColor: COLORS.line, borderTopWidth: StyleSheet.hairlineWidth },
   tableRow: { flexDirection: "row" },
   tableCell: {

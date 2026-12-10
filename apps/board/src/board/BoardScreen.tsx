@@ -21,7 +21,7 @@ import { useThreadFamily } from "../state/family";
 import { clockAtom, PrProvider } from "../state/prStatus";
 import { focusedCardAtom, useBoardForYou } from "../foryou/forYouAtoms";
 import { addDocs } from "../chat/attachmentUploads";
-import { allAgents, countBuilders } from "../state/boardModel";
+import { countBuilders, countCloud } from "../state/boardModel";
 import { FreeAgents } from "./FreeAgents";
 import { useBoardView } from "../state/boardView";
 import { defaultOrchestratorAtom } from "../state/defaultOrchestrator";
@@ -155,7 +155,7 @@ export function BoardScreen({
     const file = () =>
       view === undefined
         ? agentFile(
-            allAgents(fullModel).find((agent) => agent.threadId === key) ?? { threadId: key },
+            fullModel.unassigned.find((agent) => agent.threadId === key) ?? { threadId: key },
           )
         : cardFile(view.ticket);
     setMenu({
@@ -216,6 +216,8 @@ export function BoardScreen({
   const flips = useAtomValue(filterFlipsAtom(board.id));
   const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
   const agentRows = useMemo(() => agentRowCounts(cards), [cards]);
+  const cloud = useMemo(() => countCloud(fullModel, now), [fullModel, now]);
+  const cardLines = stats.problems.length + (cloud.running + cloud.unknown > 0 ? 1 : 0);
   const layout = useMemo(() => {
     const laid = layoutBoard(
       model,
@@ -223,7 +225,7 @@ export function BoardScreen({
       forYouHeight(forYou.views),
       hidden,
       draggedNotes(additions, savedBoxes),
-      stats.problems.length,
+      cardLines,
       agentRows,
       now,
     );
@@ -235,7 +237,7 @@ export function BoardScreen({
     hidden,
     additions,
     savedBoxes,
-    stats.problems.length,
+    cardLines,
     agentRows,
     cards.free,
     now,
@@ -348,6 +350,7 @@ export function BoardScreen({
                     listed={listed}
                     stats={{ ...stats, forYouOpen: forYou.open }}
                     builders={builders}
+                    cloud={cloud}
                     hidden={hidden}
                     docs={docs}
                     doneCount={
@@ -394,9 +397,9 @@ export function BoardScreen({
                 }
                 choice={choice}
                 onChoose={(next) => chooseTicket(registry, next)}
-                onOpenAgent={(threadId, ticketKey) => {
-                  registry.set(ticketChoiceAtom, { threadId, ticketKey });
-                  openAgentPanel(registry, threadId);
+                onOpenAgent={(agentId, ticketKey) => {
+                  registry.set(ticketChoiceAtom, { agentId, ticketKey });
+                  openAgentPanel(registry, agentId);
                 }}
                 agents={cards.agents}
                 doneFree={cards.doneFree}

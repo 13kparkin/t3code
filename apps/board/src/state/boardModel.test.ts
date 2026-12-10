@@ -1,6 +1,7 @@
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
+import type { CloudRun } from "../domain/cloudRun";
 import type { Ticket } from "../domain/ticket";
 import { countBuilders, type FamilyRow, joinBoard } from "./boardModel";
 
@@ -49,6 +50,7 @@ describe("an agent waiting on its children", () => {
     const model = joinBoard({
       tickets: [],
       family: [row_],
+      cloudRuns: [],
       orchestratorThreadId: ORCHESTRATOR,
       driverOf,
     });
@@ -81,20 +83,38 @@ const family = [
   row("th-y", "[loop] scout", { parent: "th-x" }),
 ];
 
+const cloudRun = (id: string, ticket: string): CloudRun => ({
+  id,
+  ticket,
+  role: "task",
+  state: "running",
+  session: "cse_1",
+  startedAt: "2026-12-10T10:00:00Z",
+  checkedAt: "2026-12-10T10:00:00Z",
+  activeAt: "2026-12-10T10:00:00Z",
+});
+
 describe("joining tickets with the thread family", () => {
-  const model = joinBoard({ tickets, family, orchestratorThreadId: ORCHESTRATOR, driverOf });
+  const model = joinBoard({
+    tickets,
+    family,
+    cloudRuns: [cloudRun("T-1-task-2", "T-1"), cloudRun("T-9-task-1", "T-9")],
+    orchestratorThreadId: ORCHESTRATOR,
+    driverOf,
+  });
   const summary = (lane: "building" | "merged") =>
     model.lanes[lane].map(({ ticket, agents }) => [
       ticket.key,
-      agents.map((agent) => [agent.threadId, agent.role, agent.runState]),
+      agents.map((agent) => [agent.id, agent.role, agent.runState]),
     ]);
 
-  it("Given a ticket that lists a thread, when joined, then the thread is its first agent, and a title with the key or a claimed ancestor adds the others", () => {
+  it("Given a ticket that lists a thread, when joined, then the thread is its first agent, a title with the key or a claimed ancestor adds the others, and a cloud run joins the ticket its record names", () => {
     expect(summary("building")).toEqual([
       [
         "T-1",
         [
           ["th-a", "task", "working"],
+          ["cloud:T-1-task-2", "task", "working"],
           ["th-c", "reviewer", "idle"],
           ["th-f", "reviewer", "idle"],
           ["th-g", "scout", "idle"],
@@ -126,6 +146,7 @@ describe("joining tickets with the thread family", () => {
         row("th-new", "[board] scout", { createdAt: DateTime.makeUnsafe(3) }),
         row("th-mid", "[board] scout", { createdAt: DateTime.makeUnsafe(2) }),
       ],
+      cloudRuns: [],
       orchestratorThreadId: ORCHESTRATOR,
       driverOf,
     });
@@ -168,10 +189,30 @@ describe("counting builders", () => {
         row("th-i", "[T-1] task A", { status: "running" }),
         row("th-j", "[T-1] reviewer", { status: "running", parent: "th-archived" }),
       ],
+      cloudRuns: [cloudRun("T-1-task-1", "T-1")],
       orchestratorThreadId: ORCHESTRATOR,
       driverOf,
     });
     expect(countBuilders(model, ORCHESTRATOR)).toBe(8);
+  });
+});
+
+describe("a cloud run while its orchestrator is", () => {
+  it.each([
+    { status: "idle", down: false },
+    { status: "running", down: false },
+    { status: "interrupted", down: true },
+    { status: "failed", down: true },
+  ] as const)("$status: nothing checks it is $down", ({ status, down }) => {
+    const [agent] =
+      joinBoard({
+        tickets: [{ key: "T-1", title: "a", stage: "building" }],
+        family: [row(ORCHESTRATOR, "board", { status })],
+        cloudRuns: [cloudRun("T-1-task-1", "T-1")],
+        orchestratorThreadId: ORCHESTRATOR,
+        driverOf,
+      }).lanes.building[0]?.agents ?? [];
+    expect(agent).toMatchObject({ source: "cloud", orchestratorDown: down });
   });
 });
 
@@ -187,6 +228,7 @@ describe("an agent's role", () => {
         },
       ],
       family: [row("th-a", title)],
+      cloudRuns: [],
       orchestratorThreadId: ORCHESTRATOR,
       driverOf,
     }).lanes.building[0]?.agents[0];
@@ -208,6 +250,7 @@ describe("an agent outside the role registry", () => {
       family: [
         subagent ? child : { ...child, lineage: { ...child.lineage, relationshipToParent: null } },
       ],
+      cloudRuns: [],
       orchestratorThreadId: ORCHESTRATOR,
       driverOf,
     }).unassigned[0]?.outsideRegistry;

@@ -209,7 +209,7 @@ export function useTicketPr(view: TicketView | null): TicketPr {
   const { project, orchestratorThreadId, family } = usePrContext();
   const ref = useMemo(() => {
     if (view === null) return null;
-    const own = new Set(view.agents.map((agent) => agent.threadId));
+    const own = new Set(view.agents.map((agent) => agent.id));
     const links = family.filter((row) => own.has(row.id)).flatMap((row) => row.pullRequests ?? []);
     return ticketPrRef(view.ticket, links, project);
   }, [view, family, project]);

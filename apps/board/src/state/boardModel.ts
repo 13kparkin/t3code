@@ -4,6 +4,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
+import { type CloudRun, isUnknown } from "../domain/cloudRun";
 import type { Ticket, TicketStage } from "../domain/ticket";
 import { ROLE_SPECS } from "../orchestrator/roleSpecs";
 
@@ -37,8 +38,9 @@ export const RUN_STATE_LABEL = {
   stopped: "Stopped",
 } as const satisfies Record<RunState, string>;
 
-export interface AgentView {
-  readonly threadId: string;
+interface AgentBase {
+  /** The thread id, or `cloud:<run id>` for a cloud run. It is unique on the board, and lists and panels key on it. */
+  readonly id: string;
   readonly title: string;
   /** The role in a `[<ticket key>] <role>` title, or the whole title when it has no such prefix. */
   readonly role: string;
@@ -62,6 +64,22 @@ export interface AgentView {
   readonly updatedAt: string;
 }
 
+/** An agent with a T3 thread, which the board can subscribe to and stop. */
+export interface ThreadAgentView extends AgentBase {
+  readonly source: "thread";
+  readonly threadId: string;
+}
+
+/** A cloud run. It has no T3 thread, only its record and the files the orchestrator copies back. */
+export interface CloudAgentView extends AgentBase {
+  readonly source: "cloud";
+  readonly run: CloudRun;
+  /** Nothing checks the run while the board's orchestrator is stopped or failed. */
+  readonly orchestratorDown: boolean;
+}
+
+export type AgentView = ThreadAgentView | CloudAgentView;
+
 export interface TicketView {
   readonly ticket: Ticket;
   /** The ticket's place in `tickets.json`. The orchestrator appends, so a higher one is newer. */
@@ -71,8 +89,8 @@ export interface TicketView {
 
 export interface BoardModel {
   readonly lanes: Readonly<Record<TicketStage, ReadonlyArray<TicketView>>>;
-  /** Agents no ticket claims, newest first. */
-  readonly unassigned: ReadonlyArray<AgentView>;
+  /** Agents no ticket claims, newest first. Every cloud run names its ticket, so these are threads. */
+  readonly unassigned: ReadonlyArray<ThreadAgentView>;
 }
 
 const ROLE_NAMES: ReadonlySet<string> = new Set(ROLE_SPECS.map((role) => role.name));
@@ -103,7 +121,7 @@ export function agentOf(
   row: FamilyRow,
   driverOf: (instanceId: string) => string | null,
   entry: { readonly role: string; readonly round?: number | null } | null,
-): AgentView {
+): ThreadAgentView {
   const parts = TITLE.exec(row.title);
   const titled = parts?.[2]?.trim() ?? row.title;
   // A title can carry the delegate_task `role` argument, such as `implementation`, in place of the
@@ -111,6 +129,8 @@ export function agentOf(
   const role =
     !ROLE_NAMES.has(titled) && entry !== null && ROLE_NAMES.has(entry.role) ? entry.role : titled;
   return {
+    source: "thread",
+    id: row.id,
     threadId: row.id,
     title: row.title,
     role,
@@ -129,15 +149,47 @@ export function agentOf(
   };
 }
 
+const CLOUD_RUN_STATE = {
+  blocked: "waiting",
+  starting: "waiting",
+  running: "working",
+  done: "idle",
+  failed: "failed",
+} as const satisfies Record<CloudRun["state"], RunState>;
+
+function cloudAgentOf(run: CloudRun, orchestratorDown: boolean): CloudAgentView {
+  return {
+    source: "cloud",
+    id: `cloud:${run.id}`,
+    run,
+    orchestratorDown,
+    title: `[${run.ticket}] ${run.role}`,
+    role: run.role,
+    registered: ROLE_NAMES.has(run.role),
+    outsideRegistry: false,
+    ticketKey: run.ticket,
+    driver: "claudeAgent",
+    runState: CLOUD_RUN_STATE[run.state],
+    pendingRequest: false,
+    waitingOnChildren: false,
+    latestRunId: null,
+    branch: run.branch ?? null,
+    parentThreadId: null,
+    round: run.round ?? null,
+    updatedAt: run.state === "running" ? run.activeAt : run.checkedAt,
+  };
+}
+
 /**
- * Joins the orchestrator's tickets with its thread family. A ticket claims an agent through its
- * `threads`, or through the key in the agent's title, which is there as soon as the agent starts,
- * before the orchestrator has written it into the file. An agent neither claims belongs to the
- * ticket of its nearest claimed ancestor, so a builder's own reviewers sit under its ticket.
+ * Joins the orchestrator's tickets with its thread family and cloud runs. A ticket claims an agent
+ * through its `threads`, or the key in the agent's title, there before the orchestrator writes the
+ * file. An unclaimed agent joins its nearest claimed ancestor's ticket, so a builder's reviewers sit
+ * under it. A cloud run sits on the ticket its record names.
  */
 export function joinBoard(input: {
   readonly tickets: ReadonlyArray<Ticket>;
   readonly family: ReadonlyArray<FamilyRow>;
+  readonly cloudRuns: ReadonlyArray<CloudRun>;
   readonly orchestratorThreadId: string;
   readonly driverOf: (instanceId: string) => string | null;
 }): BoardModel {
@@ -158,6 +210,15 @@ export function joinBoard(input: {
     }
     byTicket.set(ticket.key, agents);
   }
+  const orchestrator = input.family.find((row) => row.id === input.orchestratorThreadId);
+  const orchestratorState = orchestrator === undefined ? null : runStateOf(orchestrator);
+  const orchestratorDown =
+    input.orchestratorThreadId === "" ||
+    orchestratorState === "stopped" ||
+    orchestratorState === "failed";
+  for (const run of input.cloudRuns) {
+    byTicket.get(run.ticket)?.push(cloudAgentOf(run, orchestratorDown));
+  }
   const loose = [...rows.values()]
     .filter((row) => !claimed.has(row.id))
     .map((row) => ({
@@ -170,7 +231,7 @@ export function joinBoard(input: {
     }
   }
   // Walks up the parents; the orchestrator is not in `rows`, so the walk ends there, and `seen` ends a cycle.
-  const inherited = (agent: AgentView) => {
+  const inherited = (agent: ThreadAgentView) => {
     const seen = new Set([agent.threadId]);
     let parent = agent.parentThreadId;
     while (parent !== null && !seen.has(parent)) {
@@ -181,7 +242,7 @@ export function joinBoard(input: {
     }
     return undefined;
   };
-  const unassigned: Array<{ readonly agent: AgentView; readonly createdAt: number }> = [];
+  const unassigned: Array<{ readonly agent: ThreadAgentView; readonly createdAt: number }> = [];
   for (const entry of loose) {
     const key = keyOf.get(entry.agent.threadId) ?? inherited(entry.agent);
     const owner = key === undefined ? undefined : byTicket.get(key);
@@ -223,4 +284,14 @@ export function countBuilders(model: BoardModel, orchestratorThreadId: string): 
       agent.parentThreadId === orchestratorThreadId &&
       (agent.runState === "working" || agent.runState === "waiting"),
   ).length;
+}
+
+/** The orchestrator card's cloud line, which counts live runs that run and live runs that read Unknown. */
+export function countCloud(model: BoardModel, now: number) {
+  const live = allAgents(model).filter(
+    (agent): agent is CloudAgentView =>
+      agent.source === "cloud" && (agent.run.state === "starting" || agent.run.state === "running"),
+  );
+  const unknown = live.filter((agent) => isUnknown(agent.run, now, agent.orchestratorDown)).length;
+  return { running: live.length - unknown, unknown };
 }

@@ -1,4 +1,4 @@
-import type { AgentView } from "@agent-board/app/state/boardModel";
+import type { ThreadAgentView } from "@agent-board/app/state/boardModel";
 import { findTicketView, type RunningItem, runningItems } from "@agent-board/app/state/cardStates";
 import { RegistryContext } from "@effect/atom-react";
 import { ThreadId } from "@t3tools/contracts";
@@ -21,7 +21,7 @@ const itemKey = (item: RunningItem) =>
 export function RunningList({ choice }: { choice: ShownBoard }) {
   const { files, failure, tickets, split, now } = useBoardModel(choice);
   const [open, setOpen] = useState<string | null>(null);
-  const [agent, setAgent] = useState<AgentView | null>(null);
+  const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const registry = useContext(RegistryContext);
   const routedTicket = useRoutedId(choice, "ticket");
   const routedAgent = useRoutedId(choice, "agent");
@@ -76,6 +76,7 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
           tickets={tickets}
           decisions={files.decisions ?? null}
           agents={openView.agents}
+          now={now}
           environmentId={choice.project.environmentId}
           onClose={() => {
             setOpen(null);

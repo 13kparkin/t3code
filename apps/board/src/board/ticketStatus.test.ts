@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { AgentView, RunState } from "../state/boardModel";
+import type { CloudRun } from "../domain/cloudRun";
+import type { AgentView, ThreadAgentView, RunState } from "../state/boardModel";
 import { newestAgent, orchestratorStatus, shouldAutoStop, ticketStatus } from "./ticketStatus";
 
 const agent = (
   threadId: string,
   runState: RunState,
-  extra: Partial<AgentView> = {},
-): AgentView => ({
+  extra: Partial<ThreadAgentView> = {},
+): ThreadAgentView => ({
+  source: "thread",
+  id: threadId,
   threadId,
   title: threadId,
   role: "builder",
@@ -28,6 +31,21 @@ const agent = (
 
 const LATER = "2026-11-21T10:00:00.000Z";
 
+const cloud = (run: CloudRun, orchestratorDown: boolean): AgentView => {
+  const { threadId: _thread, ...fields } = agent(
+    run.id,
+    run.state === "running" ? "working" : "waiting",
+  );
+  return { ...fields, source: "cloud", run, orchestratorDown };
+};
+const cloudBase = {
+  id: "T-1-task-1",
+  ticket: "T-1",
+  role: "task",
+  startedAt: LATER,
+  checkedAt: LATER,
+};
+
 describe("a card's status", () => {
   it.each([
     [[], null],
@@ -38,6 +56,8 @@ describe("a card's status", () => {
     [[agent("a", "failed"), agent("b", "idle", { updatedAt: LATER })], "Stopped"],
     [[agent("a", "idle"), agent("b", "failed", { updatedAt: LATER })], "Failed"],
     [[agent("a", "failed"), agent("b", "idle", { pendingRequest: true })], "Waiting on you"],
+    [[cloud({ ...cloudBase, state: "blocked", reason: "usage limit" }, false)], "Idle"],
+    [[cloud({ ...cloudBase, state: "running", session: "cse_1", activeAt: LATER }, true)], "Idle"],
   ])(
     "Given agents %#, when read, then a live state wins, else the newest agent's",
     (agents, word) => {

@@ -2,15 +2,15 @@ import { type DragEvent, useEffect, useEffectEvent, useRef } from "react";
 
 import { type CallNotes, callNotesMarkdown } from "../domain/callNotes";
 import { STAGE_LABEL, type Ticket } from "../domain/ticket";
-import type { AgentView } from "../state/boardModel";
+import type { ThreadAgentView } from "../state/boardModel";
 import { freeAgentLabel } from "../state/cardStates";
 import type { ChatSubject } from "./chatSubject";
 
 const DROP_ATTRIBUTE = "data-composer-drop";
 const ATTACH_EVENT = "board:attach-card";
 
-type AgentCard = Pick<AgentView, "threadId"> &
-  Partial<Pick<AgentView, "title" | "role" | "ticketKey">>;
+type AgentCard = Pick<ThreadAgentView, "threadId"> &
+  Partial<Pick<ThreadAgentView, "title" | "role" | "ticketKey">>;
 
 const FACTS: ReadonlyArray<readonly [string, (ticket: Ticket) => string | undefined]> = [
   ["Stage", (ticket) => STAGE_LABEL[ticket.stage]],

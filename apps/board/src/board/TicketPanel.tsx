@@ -17,9 +17,10 @@ import { DocPage } from "../ui/DocPage";
 import { Tooltip } from "../ui/Tooltip";
 import { EmptyFiles } from "../files/EmptyFiles";
 import { NO_ARTIFACTS } from "../state/artifacts";
+import { cloudStatus } from "../domain/cloudRun";
 import { type BoardModel, RUN_STATE_LABEL } from "../state/boardModel";
 import { foldedAtom, sectionKey, toggleFolded } from "./boardUi";
-import { usePrContext } from "../state/prStatus";
+import { clockAtom, usePrContext } from "../state/prStatus";
 import { AgentLog } from "./AgentLog";
 import { SectionBar } from "./SectionBar";
 import { TicketTitle } from "./TicketTitle";
@@ -44,6 +45,7 @@ export function TicketPanel({
   const folded = useAtomValue(foldedAtom);
   const shown = useAtomValue(ticketTabShownAtom);
   const onPage = useAtomValue(filesViewAtom).surface === "ticket";
+  const now = useAtomValue(clockAtom);
   const { additions } = usePrContext();
   const allSections = useMemo(() => ticketSectionsFor(additions), [additions]);
   const toggle = (id: string) => void toggleFolded(registry, sectionKey(id));
@@ -67,14 +69,13 @@ export function TicketPanel({
           .find(
             (entry) =>
               entry.ticket.key === choice.ticketKey ||
-              entry.agents.some((agent) => agent.threadId === choice.threadId),
+              entry.agents.some((agent) => agent.id === choice.agentId),
           );
   const agent =
     choice === null
       ? null
-      : ([...(view?.agents ?? []), ...model.unassigned].find(
-          (a) => a.threadId === choice.threadId,
-        ) ?? null);
+      : ([...(view?.agents ?? []), ...model.unassigned].find((a) => a.id === choice.agentId) ??
+        null);
   if (view === undefined && agent === null) {
     return (
       <div ref={markPainted} className="flex min-h-0 flex-1 flex-col">
@@ -101,7 +102,7 @@ export function TicketPanel({
             <TicketMeta
               view={view}
               onOpenThread={(threadId) =>
-                chooseTicket(registry, { threadId, ticketKey: view.ticket.key })
+                chooseTicket(registry, { agentId: threadId, ticketKey: view.ticket.key })
               }
             />
           }
@@ -146,20 +147,24 @@ export function TicketPanel({
           <TicketMeta
             view={view}
             onOpenThread={(threadId) =>
-              chooseTicket(registry, { threadId, ticketKey: view.ticket.key })
+              chooseTicket(registry, { agentId: threadId, ticketKey: view.ticket.key })
             }
           />
         )}
         {agent !== null && (
           <p className="text-[11px] text-muted">
-            {agent.role} · {RUN_STATE_LABEL[agent.runState]}
+            {agent.role} ·{" "}
+            {agent.source === "cloud"
+              ? cloudStatus(agent.run, now, agent.orchestratorDown).word
+              : RUN_STATE_LABEL[agent.runState]}
           </p>
         )}
       </header>
       {props === null ? (
-        agent !== null && (
+        // Without a ticket view the agent is unassigned, and every cloud run names its ticket.
+        agent?.source === "thread" && (
           <AgentLog
-            key={agent.threadId}
+            key={agent.id}
             environmentId={environmentId}
             threadId={agent.threadId}
             role={agent.role}

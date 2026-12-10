@@ -19,7 +19,7 @@ import {
 } from "@agent-board/app/domain/forYou";
 import { SYSTEM_TEMPLATE } from "@agent-board/app/domain/reviewTemplate";
 import { TICKET_STAGES } from "@agent-board/app/domain/ticket";
-import { type AgentView, RUN_STATE_LABEL } from "@agent-board/app/state/boardModel";
+import { RUN_STATE_LABEL, type ThreadAgentView } from "@agent-board/app/state/boardModel";
 import { agentRowCounts } from "@agent-board/app/state/cardStates";
 import { toneStyle } from "@agent-board/app/theme/tokens";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -58,7 +58,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   const flips = useAtomValue(canvasFlipsAtom(choice.key));
   const entries = useAtomValue(boardEntriesAtom(choice.key));
   const [ticketKey, setTicketKey] = useState<string | null>(null);
-  const [agent, setAgent] = useState<AgentView | null>(null);
+  const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [card, setCard] = useState<ForYouCard | null>(null);
   const routedTicket = useRoutedId(choice, "ticket");
   const routedAgent = useRoutedId(choice, "agent");
@@ -305,6 +305,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
           tickets={tickets}
           decisions={files.decisions ?? null}
           agents={openTicket.agents}
+          now={now}
           environmentId={choice.project.environmentId}
           onClose={() => {
             setTicketKey(null);
