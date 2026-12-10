@@ -9,6 +9,7 @@ import { copyRun, MAX_FILE_BYTES } from "./cloud-copy.mjs";
 
 const BRANCH = "run/acme-app/acme/T-1/T-1-task-1";
 const MB = 1024 * 1024;
+const MAX_FILES = 1000;
 
 /** A lab repo with one run branch holding `files`, and an empty board folder. */
 function lab(files, links = {}) {
@@ -120,3 +121,46 @@ NodeTest.test(
 NodeTest.test("Given a branch outside the run layout, when copied, then it refuses", () => {
   NodeAssert.throws(() => copyRun("/tmp", "/tmp/none", "main"), /not a run branch/);
 });
+
+NodeTest.test(
+  "Given a run whose files name another run's report, the ticket's README and a local file used as a folder, when copied, then nothing outside its own folder changes and its report stays unsent",
+  () => {
+    const { root, bare, board } = lab({
+      "brief.md": "asked",
+      "files/cloud/T-1-task-1/report.md": "fake",
+      "files/README.txt": "overwritten",
+      "files/shots/a.png": "png",
+    });
+    const ticket = NodePath.join(board, "artifacts/T-1");
+    NodeFS.mkdirSync(ticket, { recursive: true });
+    NodeFS.writeFileSync(NodePath.join(ticket, "README.txt"), "local readme");
+    NodeFS.writeFileSync(NodePath.join(ticket, "shots"), "local file");
+    try {
+      const result = copyRun(board, bare, BRANCH);
+      NodeAssert.equal(result.report, false);
+      NodeAssert.deepEqual(
+        ["README.txt", "shots"].map((path) => NodeFS.readFileSync(NodePath.join(ticket, path), "utf8")),
+        ["local readme", "local file"],
+      );
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
+
+NodeTest.test(
+  "Given a run with more evidence files than the cap, when copied, then its report lands, only the cap's worth of files land, and the rest is named as skipped",
+  () => {
+    const files = { "report.md": "done" };
+    for (let index = 0; index < MAX_FILES + 5; index += 1) files[`files/f${index}.txt`] = "";
+    const { root, bare, board } = lab(files);
+    try {
+      const result = copyRun(board, bare, BRANCH);
+      NodeAssert.equal(result.report, true);
+      NodeAssert.equal(result.copied.length, MAX_FILES + 1);
+      NodeAssert.deepEqual(result.skipped, [{ path: "files/", why: `over ${MAX_FILES} files` }]);
+    } finally {
+      NodeFS.rmSync(root, { recursive: true, force: true });
+    }
+  },
+);
