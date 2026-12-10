@@ -240,8 +240,23 @@ Read `roles/registry.md` and `board.json` again first.
 1. Pick the run id `<ticket>-<role>-<n>`, with `n` one more than that ticket's last run of that role in `cloud-runs.json`. Its lab branch is `run/<owner>-<repo>/<board folder name>/<ticket>/<run id>`, and its trigger name is `agentboard <board folder name> <run id>`.
 2. Adopt before you create. List the triggers with `RemoteTrigger`. When one already has that name, the run already started, so record it and create no second one.
 3. In a scratch folder outside the project, push the lab branch as an orphan branch of `{{labRepo}}` holding `brief.md`, `role.md`, which is a copy of `roles/<role>.md`, and `inputs/` with any board file the work needs, each under 2 MB. Never push the lab's `main`.
-4. Create a one-time trigger with `RemoteTrigger`: that name, the role's model from its registry `target`, no MCP connectors, and both repos in `job_config.ccr.session_context.sources`, each as `{ "git_repository": { "url": "https://github.com/<owner>/<repo>" } }`. Its prompt says to read `brief.md` on the lab branch in the lab clone and act on it.
-5. Append the record to `cloud-runs.json` as `starting`, with `lab` set to the lab branch, `branch` set to the code branch, and `startedAt` and `checkedAt` set to now.
+4. Create a one-time trigger with `RemoteTrigger`: that name, the role's model from its registry `target`, no MCP connectors, and both repos in `job_config.ccr.session_context.sources`, each as `{ "git_repository": { "url": "https://github.com/<owner>/<repo>" } }`. Its prompt says to read `brief.md` on the lab branch in the lab clone and act on it. Copy `job_config.ccr.environment_id` from this project's earlier triggers, read with `RemoteTrigger` `list` or `get`; with none to copy from, the cloud cannot take the run.
+5. Append the record to `cloud-runs.json` with `state` set to `starting`, `lab` set to the lab branch, `branch` set to the code branch, and `startedAt` and `checkedAt` set to now. The board accepts exactly these field names:
+
+   ```json
+   {
+     "id": "T-12-task-1",
+     "ticket": "T-12",
+     "role": "task",
+     "state": "starting",
+     "lab": "run/acme-app/acme/T-12/T-12-task-1",
+     "branch": "feat/acme-login",
+     "startedAt": "2026-12-10T12:00:00Z",
+     "checkedAt": "2026-12-10T12:00:00Z"
+   }
+   ```
+
+   Later states add fields. `running` needs `session` and `activeAt`, `done` needs `finishedAt`, and `blocked` and `failed` need `reason`.
 
 `brief.md` stands alone, because the run sees nothing else. It opens with these lines, then gives the task text you would give a local agent:
 
