@@ -9,7 +9,7 @@ import { AgentCardShell, RUN_STATE_STYLE } from "./AgentCardShell";
 
 const DOUBT_CHIP = "bg-amber-500/15 text-amber-300";
 
-/** A cloud run's card. No spinner: its status is only as fresh as the orchestrator's last check. */
+/** A cloud run's card. It has no spinner, because its status is only as fresh as the orchestrator's last check. */
 export function CloudAgentCard({
   agent,
   ticket,
@@ -31,7 +31,6 @@ export function CloudAgentCard({
       onOpen={onOpen}
       label={status.word}
       chip={status.unknown ? DOUBT_CHIP : RUN_STATE_STYLE[agent.runState].chip}
-      after={null}
     >
       <span
         data-testid="cloud-line"

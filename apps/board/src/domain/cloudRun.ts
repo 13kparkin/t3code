@@ -37,7 +37,7 @@ const CloudRun = Schema.Union([
     ...base,
     state: Schema.Literal("running"),
     session: Session,
-    /** When the run's branch last moved: its last progress push. */
+    /** When the run last pushed progress to its branch. */
     activeAt: Instant,
     doing: optional(Text),
   }),
@@ -101,8 +101,10 @@ export function parseCloudRuns(text: string): ParsedCloudRuns {
 }
 
 /** Built from the validated session id, never from a link in the file, so the file cannot send the operator elsewhere. */
-export const claudeUrl = (session: string) =>
-  `https://claude.ai/code/session_${session.replace(/^(cse|session)_/, "")}`;
+export const claudeUrl = (run: CloudRun): string | null =>
+  "session" in run && run.session !== undefined
+    ? `https://claude.ai/code/session_${run.session.replace(/^(cse|session)_/, "")}`
+    : null;
 
 /** Two missed 10-minute checks, or a run that stopped pushing progress after its steps. */
 export const UNKNOWN_AFTER_MS = 25 * 60_000;
@@ -112,8 +114,8 @@ const staleSince = (run: CloudRun & { readonly state: "starting" | "running" }) 
   run.state === "running" && run.activeAt < run.checkedAt ? run.activeAt : run.checkedAt;
 
 /**
- * Whether the board cannot vouch for a live run: its orchestrator is down, so nothing checks it, or
- * it has had no update for 25 minutes. The orchestrator's check-in card keys on the same state.
+ * Whether a live run reads Unknown. That is when its orchestrator is down, so nothing checks it, or
+ * when it has had no update for 25 minutes. The orchestrator's check-in starts at the same state.
  */
 export function isUnknown(run: CloudRun, now: number, orchestratorDown: boolean): boolean {
   if (run.state !== "starting" && run.state !== "running") return false;

@@ -33,7 +33,7 @@ export function AgentCardShell({
   onOpen: () => void;
   label: string;
   chip: string;
-  after: ReactNode;
+  after?: ReactNode;
   children: ReactNode;
 }) {
   return (

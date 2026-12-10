@@ -23,7 +23,7 @@ export function CloudRunBody({ agent }: { agent: CloudAgentView }) {
     (artifact) =>
       artifact.path.startsWith(`${dir}/`) && !NOTES.includes(artifact.path.slice(dir.length + 1)),
   );
-  const session = run.state === "blocked" || run.state === "starting" ? undefined : run.session;
+  const link = claudeUrl(run);
   const finishedAt = run.state === "done" || run.state === "failed" ? run.finishedAt : undefined;
   const sections = [
     { title: "Asked", file: "brief.md", age: `sent ${ago(run.startedAt, now)}` },
@@ -53,11 +53,11 @@ export function CloudRunBody({ agent }: { agent: CloudAgentView }) {
       {run.branch !== undefined && (
         <p className="truncate font-mono text-[10px] text-faint">{run.branch}</p>
       )}
-      {session !== undefined && (
+      {link !== null && (
         <button
           type="button"
           data-testid="open-in-claude"
-          onClick={() => openInBrowser(claudeUrl(session))}
+          onClick={() => openInBrowser(link)}
           className="mt-2 inline-flex items-center gap-1 rounded border border-line px-2 text-[11px] leading-5 text-fg hover:bg-hover"
         >
           <ExternalLink className="size-3" aria-hidden />

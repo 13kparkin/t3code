@@ -24,7 +24,7 @@ const BUILDER_ROLES: ReadonlySet<string> = new Set(
 );
 
 export interface AgentGroups {
-  /** The ticket's main builder, cloud or local: its live one, else its newest. Null when none ran. */
+  /** The ticket's main builder, cloud or local. A live builder wins, else the newest. Null when none ran. */
   readonly builder: AgentView | null;
   /** The other agents that run now, listed under the builder. */
   readonly running: ReadonlyArray<AgentView>;

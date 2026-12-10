@@ -62,7 +62,7 @@ export function TicketSheet({
   const showRest = shownFor === ticket.key;
   const { builder, running, rest } = groupAgents(agents);
   const under = [...running, ...(showRest ? rest : [])];
-  // The phone shows a cloud run read-only: its status and a link to the live session.
+  // The phone shows a cloud run read-only, with its status and a link to the live session.
   const card = (entry: AgentView) => {
     if (entry.source === "thread") {
       return (
@@ -85,7 +85,7 @@ export function TicketSheet({
     }
     const { run } = entry;
     const status = cloudStatus(run, now, entry.orchestratorDown);
-    const session = run.state === "blocked" || run.state === "starting" ? undefined : run.session;
+    const link = claudeUrl(run);
     return (
       <View key={entry.id} style={styles.card}>
         <AppText style={styles.cardTitle} numberOfLines={1}>
@@ -99,10 +99,10 @@ export function TicketSheet({
         >
           {status.word} · {status.line}
         </AppText>
-        {session !== undefined && (
+        {link !== null && (
           <Pressable
             accessibilityRole="link"
-            onPress={() => void Linking.openURL(claudeUrl(session)).catch(() => undefined)}
+            onPress={() => void Linking.openURL(link).catch(() => undefined)}
           >
             <AppText style={[styles.small, styles.link]}>Open in Claude</AppText>
           </Pressable>

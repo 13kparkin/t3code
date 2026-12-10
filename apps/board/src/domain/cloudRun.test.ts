@@ -131,7 +131,14 @@ describe("a cloud run reads Unknown", () => {
   });
 });
 
-it("the Claude link is built from the session id", () => {
-  expect(claudeUrl("cse_01WWN1ih4h")).toBe("https://claude.ai/code/session_01WWN1ih4h");
-  expect(claudeUrl("session_01WWN1ih4h")).toBe("https://claude.ai/code/session_01WWN1ih4h");
+it.each([
+  { session: "cse_01WWN1ih4h", link: "https://claude.ai/code/session_01WWN1ih4h" },
+  { session: "session_01WWN1ih4h", link: "https://claude.ai/code/session_01WWN1ih4h" },
+  { session: undefined, link: null },
+])("the Claude link for session $session is $link", ({ session, link }) => {
+  const [run] =
+    parseCloudRuns(
+      JSON.stringify([{ ...base, state: "done", session, finishedAt: base.checkedAt }]),
+    ).runs ?? [];
+  expect(run === undefined ? "no run" : claudeUrl(run)).toBe(link);
 });

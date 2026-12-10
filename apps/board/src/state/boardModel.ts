@@ -39,7 +39,7 @@ export const RUN_STATE_LABEL = {
 } as const satisfies Record<RunState, string>;
 
 interface AgentBase {
-  /** Unique on the board: the thread id, or `cloud:<run id>`. Lists and panels key on it. */
+  /** The thread id, or `cloud:<run id>` for a cloud run. It is unique on the board, and lists and panels key on it. */
   readonly id: string;
   readonly title: string;
   /** The role in a `[<ticket key>] <role>` title, or the whole title when it has no such prefix. */
@@ -70,7 +70,7 @@ export interface ThreadAgentView extends AgentBase {
   readonly threadId: string;
 }
 
-/** A cloud run, which has no T3 thread: only its record and the files the orchestrator copies back. */
+/** A cloud run. It has no T3 thread, only its record and the files the orchestrator copies back. */
 export interface CloudAgentView extends AgentBase {
   readonly source: "cloud";
   readonly run: CloudRun;
@@ -286,7 +286,7 @@ export function countBuilders(model: BoardModel, orchestratorThreadId: string): 
   ).length;
 }
 
-/** The orchestrator card's cloud line: live runs it can vouch for, and live runs it cannot. */
+/** The orchestrator card's cloud line, which counts live runs that run and live runs that read Unknown. */
 export function countCloud(model: BoardModel, now: number) {
   const live = allAgents(model).filter(
     (agent): agent is CloudAgentView =>

@@ -5,7 +5,7 @@ export const agentPanelAtom = Atom.make<string | null>(null).pipe(
   Atom.withLabel("agent-panel"),
 );
 
-/** Opens an agent by its board id: a thread id, or a cloud run's `cloud:<id>`. */
+/** Opens an agent by its board id, which is a thread id or a cloud run's `cloud:<id>`. */
 export const openAgentPanel = (registry: AtomRegistry.AtomRegistry, agentId: string) =>
   registry.set(agentPanelAtom, agentId);
 
