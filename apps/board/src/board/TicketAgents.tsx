@@ -15,7 +15,9 @@ export function TicketAgents({ view, agent }: SectionProps) {
   // Keyed by ticket, because the panel keeps this component when the user picks another ticket.
   const [shownFor, setShownFor] = useState<string | null>(null);
   const { builder, running, rest } = groupAgents(view.agents);
-  const showRest = shownFor === view.ticket.key || rest.some((entry) => entry.id === agent?.id);
+  const showRest = shownFor === view.ticket.key;
+  // The picked agent stays in view while the rest is folded.
+  const folded = showRest ? [] : rest.filter((entry) => entry.id !== agent?.id);
   const card = (entry: AgentView) => {
     const props = {
       ticket: view.ticket,
@@ -31,7 +33,7 @@ export function TicketAgents({ view, agent }: SectionProps) {
       <CloudAgentCard key={entry.id} agent={entry} {...props} />
     );
   };
-  const under = [...running, ...(showRest ? rest : [])];
+  const under = [...running, ...rest.filter((entry) => !folded.includes(entry))];
   return (
     <div className="flex flex-col gap-1.5">
       {builder !== null && card(builder)}
@@ -43,14 +45,14 @@ export function TicketAgents({ view, agent }: SectionProps) {
           {under.map(card)}
         </div>
       )}
-      {rest.length > 0 && (
+      {(showRest || folded.length > 0) && (
         <button
           type="button"
           aria-expanded={showRest}
           onClick={() => setShownFor(showRest ? null : view.ticket.key)}
           className="self-start text-[11px] text-muted hover:text-fg"
         >
-          {showRest ? "Show fewer" : `Show ${rest.length} more`}
+          {showRest ? "Show fewer" : `Show ${folded.length} more`}
         </button>
       )}
     </div>
