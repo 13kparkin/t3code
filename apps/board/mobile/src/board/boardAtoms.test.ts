@@ -38,16 +38,17 @@ function setup() {
 }
 
 describe("createBoardStore", () => {
-  it("reads the tickets, decisions and For you files each tick while the app is active", async () => {
+  it("reads the tickets, decisions, For you and cloud run files each tick while the app is active", async () => {
     using board = setup();
     await vi.advanceTimersByTimeAsync(0);
     expect(board.reads).toEqual([
       ".agentboard/board/tickets.json",
       ".agentboard/board/decisions.tsv",
       ".agentboard/board/foryou.jsonl",
+      ".agentboard/board/cloud-runs.json",
     ]);
     await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
-    expect(board.reads).toHaveLength(6);
+    expect(board.reads).toHaveLength(8);
   });
 
   it("reads nothing while the app is in the background", async () => {
@@ -62,11 +63,11 @@ describe("createBoardStore", () => {
   it("keeps the last files when a read fails and after polling stops", async () => {
     using board = setup();
     await vi.advanceTimersByTimeAsync(0);
-    const loaded = { tickets: "[]", decisions: null, forYou: null };
+    const loaded = { tickets: "[]", decisions: null, forYou: null, cloudRuns: null };
     expect(board.registry.get(board.store)).toEqual(loaded);
     board.failReads();
     await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
-    expect(board.reads).toHaveLength(6);
+    expect(board.reads).toHaveLength(8);
     expect(board.registry.get(board.store)).toEqual(loaded);
     board.unmount();
     expect(board.registry.get(board.store)).toEqual(loaded);

@@ -1,3 +1,4 @@
+import { isUnknown } from "../domain/cloudRun";
 import type { AgentView } from "../state/boardModel";
 
 export interface CardStatus {
@@ -13,6 +14,13 @@ type AgentActivity = "asking" | "working" | "idle" | "failed" | "stopped";
 
 /** What one agent is doing at `now`. */
 export function agentActivity(agent: AgentView, now: number): AgentActivity {
+  // A blocked run waits on the operator's card, and an unknown one may have ended long ago.
+  if (
+    agent.source === "cloud" &&
+    (agent.run.state === "blocked" || isUnknown(agent.run, now, agent.orchestratorDown))
+  ) {
+    return "idle";
+  }
   if (agent.pendingRequest) return "asking";
   if (agent.waitingOnChildren) {
     return now - Date.parse(agent.updatedAt) > IDLE_AFTER_MS ? "idle" : "working";
@@ -37,7 +45,7 @@ export function shouldAutoStop(
   now: number,
 ): boolean {
   return (
-    agent.threadId !== orchestratorThreadId &&
+    agent.id !== orchestratorThreadId &&
     hasFinished(agent, now) &&
     now - Date.parse(agent.updatedAt) <= ENGINE_IDLE_RELEASE_MS
   );

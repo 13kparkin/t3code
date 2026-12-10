@@ -4,6 +4,7 @@ import {
   type ListedBoard,
   parseBoard,
 } from "@agent-board/app/domain/board";
+import { CLOUD_RUNS_FILE } from "@agent-board/app/domain/cloudRun";
 import * as Result from "effect/Result";
 import { Atom } from "effect/reactivity";
 
@@ -23,6 +24,7 @@ export interface StoreFiles {
   readonly tickets: string | null;
   readonly decisions: string | null;
   readonly forYou: string | null;
+  readonly cloudRuns: string | null;
 }
 
 export const boardKey = (cwd: string, folder: string) => `${cwd}/${BOARDS_DIR}/${folder}`;
@@ -52,7 +54,8 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
   left !== null &&
   left.tickets === right.tickets &&
   left.decisions === right.decisions &&
-  left.forYou === right.forYou;
+  left.forYou === right.forYou &&
+  left.cloudRuns === right.cloudRuns;
 
 /**
  * `poll(key)` reads the board's files every few seconds while mounted and the app is active.
@@ -80,10 +83,15 @@ export function createBoardStore(
       let timer: ReturnType<typeof setTimeout> | undefined;
       // The next round waits for this one, so a slow link never stacks reads.
       const refresh = () =>
-        Promise.all([read("tickets.json"), read("decisions.tsv"), read("foryou.jsonl")])
+        Promise.all([
+          read("tickets.json"),
+          read("decisions.tsv"),
+          read("foryou.jsonl"),
+          read(CLOUD_RUNS_FILE),
+        ])
           .then(
-            ([tickets, decisions, forYou]) => {
-              const next = { tickets, decisions, forYou };
+            ([tickets, decisions, forYou, cloudRuns]) => {
+              const next = { tickets, decisions, forYou, cloudRuns };
               if (current && !sameFiles(get.registry.get(files(key)), next)) {
                 get.registry.set(files(key), next);
               }

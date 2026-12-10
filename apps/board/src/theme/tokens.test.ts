@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { ticketStatus } from "../board/ticketStatus";
 import { CARD_STATE } from "../domain/forYou";
 import { STAGE_TAGS } from "../domain/ticket";
-import type { AgentView } from "../state/boardModel";
+import type { ThreadAgentView } from "../state/boardModel";
 import { COLORS, PALETTE, toneStyle } from "./tokens";
 
 const themeCss = NodeFS.readFileSync(new URL("../theme.css", import.meta.url), "utf8");
@@ -37,7 +37,9 @@ function oklchHex(lightness: number, chroma: number, hue: number): string {
     .join("")}`;
 }
 
-const agent = (overrides: Partial<AgentView>): AgentView => ({
+const agent = (overrides: Partial<ThreadAgentView>): ThreadAgentView => ({
+  source: "thread",
+  id: "t",
   threadId: "t",
   title: "[T-1] builder",
   role: "builder",

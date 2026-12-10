@@ -1,4 +1,5 @@
 import { newestAgent, ticketStatus } from "@agent-board/app/board/ticketStatus";
+import { type CloudRun, parseCloudRuns } from "@agent-board/app/domain/cloudRun";
 import { parseTickets, type Ticket } from "@agent-board/app/domain/ticket";
 import { joinBoard } from "@agent-board/app/state/boardModel";
 import { splitCards } from "@agent-board/app/state/cardStates";
@@ -18,6 +19,7 @@ const clockAtom = Atom.make((get): number => {
 }).pipe(Atom.withLabel("phone-board-clock"));
 
 const NO_TICKETS: ReadonlyArray<Ticket> = [];
+const NO_RUNS: ReadonlyArray<CloudRun> = [];
 
 /** The board the desktop draws, from the files and the orchestrator's thread family, with the last valid tickets kept. */
 export function useBoardModel(choice: BoardChoice) {
@@ -30,6 +32,14 @@ export function useBoardModel(choice: BoardChoice) {
   const [lastValid, setLastValid] = useState(NO_TICKETS);
   if (Result.isSuccess(parsed) && parsed.success !== lastValid) setLastValid(parsed.success);
   const tickets = Result.isSuccess(parsed) ? parsed.success : lastValid;
+  const runsText = files?.cloudRuns ?? null;
+  const parsedRuns = useMemo(
+    () => (runsText === null ? NO_RUNS : parseCloudRuns(runsText).runs),
+    [runsText],
+  );
+  const [lastRuns, setLastRuns] = useState(NO_RUNS);
+  if (parsedRuns !== null && parsedRuns !== lastRuns) setLastRuns(parsedRuns);
+  const cloudRuns = parsedRuns ?? lastRuns;
   const board = choice.listed.ok ? choice.listed.board : null;
   const rootId = board?.orchestratorThreadId ?? null;
   useFamilyMount(rootId);
@@ -40,11 +50,12 @@ export function useBoardModel(choice: BoardChoice) {
     const model = joinBoard({
       tickets,
       family: rootId === null ? [] : (threads ?? []).filter((thread) => inFamily(thread, rootId)),
+      cloudRuns,
       orchestratorThreadId: rootId ?? "",
       driverOf: () => null,
     });
     return splitCards(model, board?.freeAgents ?? [], board?.cardStates ?? {}, now);
-  }, [tickets, threads, rootId, board, now]);
+  }, [tickets, threads, cloudRuns, rootId, board, now]);
   return {
     files,
     failure: Result.isFailure(parsed) ? parsed.failure : null,

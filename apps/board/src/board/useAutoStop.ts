@@ -21,7 +21,13 @@ export function useAutoStop(
   const stopped = useRef(new Set<string>());
   useEffect(() => {
     for (const agent of agents) {
-      if (agent.latestRunId === null || !shouldAutoStop(agent, orchestratorThreadId, now)) continue;
+      if (
+        agent.source !== "thread" ||
+        agent.latestRunId === null ||
+        !shouldAutoStop(agent, orchestratorThreadId, now)
+      ) {
+        continue;
+      }
       const key = `${agent.threadId}:${agent.latestRunId}`;
       if (stopped.current.has(key)) continue;
       stopped.current.add(key);

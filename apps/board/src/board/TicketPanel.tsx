@@ -67,14 +67,13 @@ export function TicketPanel({
           .find(
             (entry) =>
               entry.ticket.key === choice.ticketKey ||
-              entry.agents.some((agent) => agent.threadId === choice.threadId),
+              entry.agents.some((agent) => agent.id === choice.agentId),
           );
   const agent =
     choice === null
       ? null
-      : ([...(view?.agents ?? []), ...model.unassigned].find(
-          (a) => a.threadId === choice.threadId,
-        ) ?? null);
+      : ([...(view?.agents ?? []), ...model.unassigned].find((a) => a.id === choice.agentId) ??
+        null);
   if (view === undefined && agent === null) {
     return (
       <div ref={markPainted} className="flex min-h-0 flex-1 flex-col">
@@ -101,7 +100,7 @@ export function TicketPanel({
             <TicketMeta
               view={view}
               onOpenThread={(threadId) =>
-                chooseTicket(registry, { threadId, ticketKey: view.ticket.key })
+                chooseTicket(registry, { agentId: threadId, ticketKey: view.ticket.key })
               }
             />
           }
@@ -146,7 +145,7 @@ export function TicketPanel({
           <TicketMeta
             view={view}
             onOpenThread={(threadId) =>
-              chooseTicket(registry, { threadId, ticketKey: view.ticket.key })
+              chooseTicket(registry, { agentId: threadId, ticketKey: view.ticket.key })
             }
           />
         )}
@@ -157,9 +156,10 @@ export function TicketPanel({
         )}
       </header>
       {props === null ? (
-        agent !== null && (
+        // Without a ticket view the agent is unassigned, and every cloud run names its ticket.
+        agent?.source === "thread" && (
           <AgentLog
-            key={agent.threadId}
+            key={agent.id}
             environmentId={environmentId}
             threadId={agent.threadId}
             role={agent.role}

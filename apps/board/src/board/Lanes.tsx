@@ -4,7 +4,7 @@ import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "r
 
 import { agentFile, dropOnComposer } from "../chat/cardAttachment";
 import type { FreeAgent } from "../domain/board";
-import type { AgentView, BoardModel } from "../state/boardModel";
+import type { BoardModel, ThreadAgentView } from "../state/boardModel";
 import { freeAgentLabel } from "../state/cardStates";
 import { usePrContext } from "../state/prStatus";
 import type { TicketChoice } from "../browser/panel";
@@ -64,8 +64,8 @@ export function Lanes({
   forYouLane: ReactNode;
   choice: TicketChoice | null;
   onChoose: (choice: TicketChoice) => void;
-  onOpenAgent: (threadId: string, ticketKey: string | null) => void;
-  agents: Readonly<Record<StageLane, ReadonlyArray<AgentView>>>;
+  onOpenAgent: (agentId: string, ticketKey: string | null) => void;
+  agents: Readonly<Record<StageLane, ReadonlyArray<ThreadAgentView>>>;
   doneFree: ReadonlyArray<FreeAgent>;
   agentRows: Readonly<Record<StageLane, number>>;
   onCardMenu: (event: MouseEvent, key: string, label: string, ticket: boolean) => void;
@@ -149,7 +149,7 @@ export function Lanes({
               <button
                 key={row.threadId}
                 type="button"
-                aria-pressed={row.threadId === choice?.threadId}
+                aria-pressed={row.threadId === choice?.agentId}
                 // A press on a row never pans the canvas.
                 onPointerDown={(event) => {
                   event.stopPropagation();
@@ -179,7 +179,7 @@ export function Lanes({
                 }}
                 onContextMenu={(event) => onCardMenu(event, row.threadId, row.title, false)}
                 style={{ height: CARD_HEIGHT }}
-                className={`flex shrink-0 flex-col justify-center gap-1 rounded-md border bg-bg px-2.5 text-left hover:bg-hover ${row.threadId === choice?.threadId ? "border-focus" : "border-line"}`}
+                className={`flex shrink-0 flex-col justify-center gap-1 rounded-md border bg-bg px-2.5 text-left hover:bg-hover ${row.threadId === choice?.agentId ? "border-focus" : "border-line"}`}
               >
                 <CardLine tag={null} title={row.title} status={row.status} detail={row.detail} />
               </button>
@@ -206,10 +206,10 @@ export function Lanes({
           const active = activeAgentOf(view.agents);
           if (active === undefined) {
             onChoose({
-              threadId: runningFirst(view.agents)[0]?.threadId ?? null,
+              agentId: runningFirst(view.agents)[0]?.id ?? null,
               ticketKey: box.key,
             });
-          } else onOpenAgent(active.threadId, box.key);
+          } else onOpenAgent(active.id, box.key);
         }}
       />
     );

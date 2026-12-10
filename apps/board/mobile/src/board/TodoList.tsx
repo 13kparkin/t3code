@@ -44,6 +44,7 @@ export function TodoList({ choice }: { choice: ShownBoard }) {
           tickets={tickets}
           decisions={files.decisions}
           agents={openView.agents}
+          now={now}
           environmentId={choice.project.environmentId}
           onClose={() => setOpen(null)}
         />

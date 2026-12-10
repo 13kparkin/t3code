@@ -1,28 +1,56 @@
 import { RegistryContext } from "@effect/atom-react";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 
 import { chooseTicket } from "../browser/panel";
-import { runningFirst } from "./activeAgent";
+import type { AgentView } from "../state/boardModel";
+import { groupAgents } from "./activeAgent";
 import { openAgentPanel } from "./agentPanel";
 import { AgentCard } from "./AgentCard";
+import { CloudAgentCard } from "./CloudAgentCard";
 import type { SectionProps } from "./sectionProps";
 
+/** The main builder, then its live sub-agents, cloud and local mixed, then the rest folded. */
 export function TicketAgents({ view, agent }: SectionProps) {
   const registry = useContext(RegistryContext);
+  const [showRest, setShowRest] = useState(false);
+  const { builder, running, rest } = groupAgents(view.agents);
+  const card = (entry: AgentView) => {
+    const props = {
+      ticket: view.ticket,
+      selected: entry.id === agent?.id,
+      onOpen: () => {
+        chooseTicket(registry, { agentId: entry.id, ticketKey: view.ticket.key });
+        openAgentPanel(registry, entry.id);
+      },
+    };
+    return entry.source === "thread" ? (
+      <AgentCard key={entry.id} agent={entry} {...props} />
+    ) : (
+      <CloudAgentCard key={entry.id} agent={entry} {...props} />
+    );
+  };
+  const under = [...running, ...(showRest ? rest : [])];
   return (
     <div className="flex flex-col gap-1.5">
-      {runningFirst(view.agents).map((entry) => (
-        <AgentCard
-          key={entry.threadId}
-          agent={entry}
-          ticket={view.ticket}
-          selected={entry.threadId === agent?.threadId}
-          onOpen={() => {
-            chooseTicket(registry, { threadId: entry.threadId, ticketKey: view.ticket.key });
-            openAgentPanel(registry, entry.threadId);
-          }}
-        />
-      ))}
+      {builder !== null && card(builder)}
+      {under.length > 0 && (
+        <div
+          data-testid="sub-agents"
+          className={`flex flex-col gap-1.5 ${builder === null ? "" : "ml-2 border-l border-line pl-2"}`}
+        >
+          {under.map(card)}
+        </div>
+      )}
+      {rest.length > 0 && (
+        <button
+          type="button"
+          aria-expanded={showRest}
+          onClick={() => setShowRest(!showRest)}
+          className="self-start text-[11px] text-muted hover:text-fg"
+        >
+          {showRest ? "Show fewer" : `Show ${rest.length} more`}
+        </button>
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { laneTickets, type StageLane } from "../board/layout";
 import { hasFinished, isWorking } from "../board/ticketStatus";
 import type { CallEvent, CardState, FreeAgent } from "../domain/board";
 import { TICKET_STAGES } from "../domain/ticket";
-import type { AgentView, BoardModel, TicketView } from "./boardModel";
+import type { BoardModel, ThreadAgentView, TicketView } from "./boardModel";
 
 export interface ArchivedCard {
   readonly key: string;
@@ -15,7 +15,7 @@ export interface CardSplit {
   /** The model without archived tickets. */
   readonly model: BoardModel;
   /** Ticketless agents by the lane `agentLane` gives them. */
-  readonly agents: Readonly<Record<StageLane, ReadonlyArray<AgentView>>>;
+  readonly agents: Readonly<Record<StageLane, ReadonlyArray<ThreadAgentView>>>;
   /** Free agents still on the canvas. */
   readonly free: ReadonlyArray<FreeAgent>;
   /** Free agents the user moved to Done. */
@@ -27,7 +27,7 @@ export const freeAgentLabel = (threadId: string) => `Agent ${threadId.slice(-8)}
 
 /** A ticketless agent's lane, by a ticket card's rule. Done or archived by the user wins, and a finished run goes to Done unless the user moved it out. */
 export function agentLane(
-  agent: AgentView,
+  agent: ThreadAgentView,
   state: CardState | undefined,
   now: number,
 ): StageLane | "archived" {
@@ -44,7 +44,7 @@ export function splitCards(
   states: Readonly<{ [key: string]: CardState }>,
   now: number,
 ): CardSplit {
-  const inLane = (lane: StageLane | "archived") => (agent: AgentView) =>
+  const inLane = (lane: StageLane | "archived") => (agent: ThreadAgentView) =>
     agentLane(agent, states[agent.threadId], now) === lane;
   const tickets = Object.values(model.lanes).flat();
   const archived: ArchivedCard[] = [
@@ -106,7 +106,7 @@ export const folderArchived = (states: { readonly [key: string]: CardState }, pa
     .some((_, at, parts) => states[`dir:${parts.slice(0, at + 1).join("/")}`] === "archived");
 
 export type RunningItem =
-  | { readonly kind: "agent"; readonly agent: AgentView }
+  | { readonly kind: "agent"; readonly agent: ThreadAgentView }
   | { readonly kind: "ticket"; readonly view: TicketView };
 
 /** What the desktop's Running lane holds, in its order: the ticketless agents running now, then tickets with a live agent. */

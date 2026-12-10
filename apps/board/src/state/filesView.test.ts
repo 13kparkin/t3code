@@ -89,11 +89,11 @@ describe("the main view's shown tab", () => {
 describe("the ticket's details", () => {
   it("Given the ticket page shows, when an agent on it is chosen, then the details render once", () => {
     const registry = AtomRegistry.make();
-    chooseTicket(registry, { threadId: null, ticketKey: "T-1" });
+    chooseTicket(registry, { agentId: null, ticketKey: "T-1" });
     openTicketPage(registry);
     setPanelTab(registry, "chat");
 
-    chooseTicket(registry, { threadId: "th-1", ticketKey: "T-1" });
+    chooseTicket(registry, { agentId: "th-1", ticketKey: "T-1" });
 
     const copies =
       Number(registry.get(filesViewAtom).surface === "ticket") +

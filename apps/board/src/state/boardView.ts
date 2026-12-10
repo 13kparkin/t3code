@@ -6,6 +6,12 @@ import { useMemo, useState } from "react";
 import { applyOverlay, type Overlay, parseOverlay } from "../domain/ticketOverlay";
 import { type Addition, type ParsedAdditions, parseAdditions } from "../domain/additions";
 import { type Doc, parseDocs } from "../domain/board";
+import {
+  CLOUD_RUNS_FILE,
+  type CloudRun,
+  type ParsedCloudRuns,
+  parseCloudRuns,
+} from "../domain/cloudRun";
 import { parseTickets, type Ticket, type TicketsIssue } from "../domain/ticket";
 import { type OrchestratorStats, orchestratorStats } from "../orchestrator/brief";
 import type { ValidBoard } from "../store/boardFiles";
@@ -20,12 +26,15 @@ const NO_FILES = {
   additions: null,
   details: null,
   docs: null,
+  cloudRuns: null,
 };
 const NO_OVERLAY: Overlay = {};
 const NO_TICKETS: ReadonlyArray<Ticket> = [];
 const NO_ITEMS: ReadonlyArray<Addition> = [];
 const NO_ADDITIONS: ParsedAdditions = { items: NO_ITEMS, problems: [] };
 const NO_DOCS: ReadonlyArray<Doc> = [];
+const NO_RUNS: ReadonlyArray<CloudRun> = [];
+const NO_CLOUD: ParsedCloudRuns = { runs: NO_RUNS, problems: [] };
 
 export interface BoardView {
   readonly model: BoardModel;
@@ -93,6 +102,18 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
     board.builderCap,
   );
 
+  const parsedCloud = useMemo(
+    () => (files.cloudRuns === null ? NO_CLOUD : parseCloudRuns(files.cloudRuns)),
+    [files.cloudRuns],
+  );
+  const [lastRuns, setLastRuns] = useState(NO_RUNS);
+  if (parsedCloud.runs !== null && parsedCloud.runs !== lastRuns) setLastRuns(parsedCloud.runs);
+  const cloudRuns = parsedCloud.runs ?? lastRuns;
+  const ticketKeys = new Set(tickets.map((ticket) => ticket.key));
+  const strayRuns = cloudRuns
+    .filter((run) => !ticketKeys.has(run.ticket))
+    .map((run) => `${CLOUD_RUNS_FILE} "${run.id}" names no ticket on the board: ${run.ticket}`);
+
   const family = useThreadFamily(project.environmentId, board.orchestratorThreadId);
   const driverOf = useDriverOf();
   const model = useMemo(
@@ -100,10 +121,11 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
       joinBoard({
         tickets,
         family,
+        cloudRuns,
         orchestratorThreadId: board.orchestratorThreadId ?? "",
         driverOf,
       }),
-    [tickets, family, board.orchestratorThreadId, driverOf],
+    [tickets, family, cloudRuns, board.orchestratorThreadId, driverOf],
   );
   return {
     model,
@@ -113,6 +135,8 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
       problems: [
         ...stats.problems,
         ...parsedAdditions.problems,
+        ...parsedCloud.problems,
+        ...strayRuns.slice(0, 5),
         ...(Result.isFailure(parsedOverlay) ? [parsedOverlay.failure.message] : []),
         ...(Result.isFailure(parsedDocs) ? [parsedDocs.failure.message] : []),
       ],

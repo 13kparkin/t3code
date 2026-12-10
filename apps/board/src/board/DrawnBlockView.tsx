@@ -40,7 +40,7 @@ export function DrawnBlockView({ block }: { block: DrawnBlock }) {
                 ) : (
                   <button
                     type="button"
-                    onClick={() => chooseTicket(registry, { threadId: null, ticketKey: ticket })}
+                    onClick={() => chooseTicket(registry, { agentId: null, ticketKey: ticket })}
                     className="min-w-0 text-left break-words text-fg underline decoration-dotted hover:text-accent"
                   >
                     {row.text}

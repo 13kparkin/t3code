@@ -51,7 +51,7 @@ export function openTicketChanges(
   if (ticket.worktreePath == null) return;
   const choice = registry.get(ticketChoiceAtom);
   chooseTicket(registry, {
-    threadId: choice?.ticketKey === ticket.key ? choice.threadId : null,
+    agentId: choice?.ticketKey === ticket.key ? choice.agentId : null,
     ticketKey: ticket.key,
   });
   openFile(registry, {

@@ -60,6 +60,7 @@ const STORE_FILES = {
   "foryou.jsonl": "",
   "decisions.tsv": "",
   "additions.json": "[]",
+  "cloud-runs.json": "[]",
   "ticket-details.json": "{}",
   "preferences.md": "",
   "gates.md": "",

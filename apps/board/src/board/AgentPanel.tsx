@@ -11,6 +11,7 @@ import { agentPanelAtom, closeAgentPanel } from "./agentPanel";
 import { allAgents, type BoardModel } from "../state/boardModel";
 import { Conversation } from "../chat/Conversation";
 import { AgentLog } from "./AgentLog";
+import { CloudRunBody } from "./CloudRunBody";
 
 export function AgentPanel({
   project,
@@ -23,10 +24,10 @@ export function AgentPanel({
   freeAgents: ReadonlyArray<FreeAgent>;
 }) {
   const registry = useContext(RegistryContext);
-  const threadId = useAtomValue(agentPanelAtom);
-  const agent = allAgents(model).find((entry) => entry.threadId === threadId);
-  if (threadId === null) return null;
-  const free = agent === undefined && freeAgents.some((entry) => entry.threadId === threadId);
+  const agentId = useAtomValue(agentPanelAtom);
+  const agent = allAgents(model).find((entry) => entry.id === agentId);
+  if (agentId === null) return null;
+  const free = agent === undefined && freeAgents.some((entry) => entry.threadId === agentId);
   return (
     <aside
       aria-label="Agent activity"
@@ -41,7 +42,7 @@ export function AgentPanel({
           <button
             type="button"
             onClick={() =>
-              chooseTicket(registry, { threadId: agent.threadId, ticketKey: agent.ticketKey })
+              chooseTicket(registry, { agentId: agent.id, ticketKey: agent.ticketKey })
             }
             className="shrink-0 text-[11px] text-muted hover:text-fg"
           >
@@ -59,20 +60,22 @@ export function AgentPanel({
       </header>
       {free ? (
         <Conversation
-          key={threadId}
+          key={agentId}
           project={project}
           chat={{ kind: "agent" }}
-          threadId={ThreadId.make(threadId)}
+          threadId={ThreadId.make(agentId)}
         />
       ) : agent === undefined ? (
         <p className="px-3 py-3 text-faint">This agent is no longer on the board</p>
-      ) : (
+      ) : agent.source === "thread" ? (
         <AgentLog
-          key={agent.threadId}
+          key={agent.id}
           environmentId={project.environmentId}
           threadId={agent.threadId}
           role={agent.role}
         />
+      ) : (
+        <CloudRunBody key={agent.id} agent={agent} />
       )}
     </aside>
   );

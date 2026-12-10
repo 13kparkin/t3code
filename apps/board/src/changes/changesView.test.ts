@@ -12,7 +12,7 @@ describe("openTicketChanges", () => {
     openTicketChanges(registry, { key: "T-1", worktreePath: "/work/trees/t-1/", base: "main" });
 
     expect(registry.get(panelAtom)).toMatchObject({ open: true, tab: "ticket" });
-    expect(registry.get(ticketChoiceAtom)).toEqual({ threadId: null, ticketKey: "T-1" });
+    expect(registry.get(ticketChoiceAtom)).toEqual({ agentId: null, ticketKey: "T-1" });
     expect(registry.get(filesViewAtom)).toMatchObject({
       active: { cwd: "/work/trees/t-1", path: "", diff: { kind: "branch-range", baseRef: "main" } },
     });
@@ -20,13 +20,13 @@ describe("openTicketChanges", () => {
 
   it("Given an agent chosen on a ticket, when that ticket's changes open, then the agent stays chosen, and another ticket's clears it", () => {
     const registry = AtomRegistry.make();
-    chooseTicket(registry, { threadId: "th-1", ticketKey: "T-1" });
+    chooseTicket(registry, { agentId: "th-1", ticketKey: "T-1" });
 
     openTicketChanges(registry, { key: "T-1", worktreePath: "/w/t-1", base: "main" });
-    expect(registry.get(ticketChoiceAtom)).toEqual({ threadId: "th-1", ticketKey: "T-1" });
+    expect(registry.get(ticketChoiceAtom)).toEqual({ agentId: "th-1", ticketKey: "T-1" });
 
     openTicketChanges(registry, { key: "T-2", worktreePath: "/w/t-2", base: "main" });
-    expect(registry.get(ticketChoiceAtom)).toEqual({ threadId: null, ticketKey: "T-2" });
+    expect(registry.get(ticketChoiceAtom)).toEqual({ agentId: null, ticketKey: "T-2" });
   });
 
   it("Given a ticket with no worktree, when its changes open, then nothing changes", () => {

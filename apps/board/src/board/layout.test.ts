@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { Addition } from "../domain/additions";
 import type { Ticket } from "../domain/ticket";
-import type { AgentView, BoardModel, TicketView } from "../state/boardModel";
+import type { ThreadAgentView, BoardModel, TicketView } from "../state/boardModel";
 import {
   agentsKey,
   clampDrag,
@@ -35,7 +35,12 @@ import {
 } from "./layout";
 import { isWorking, ticketStatus } from "./ticketStatus";
 
-const agent = (threadId: string, runState: AgentView["runState"] = "idle"): AgentView => ({
+const agent = (
+  threadId: string,
+  runState: ThreadAgentView["runState"] = "idle",
+): ThreadAgentView => ({
+  source: "thread",
+  id: threadId,
   threadId,
   title: threadId,
   role: "task",
@@ -56,7 +61,7 @@ const agent = (threadId: string, runState: AgentView["runState"] = "idle"): Agen
 const view = (
   ticket: Ticket,
   agents = 0,
-  runState: AgentView["runState"] = "idle",
+  runState: ThreadAgentView["runState"] = "idle",
 ): TicketView => ({
   ticket,
   // The fixtures' keys follow tickets.json order, as the orchestrator appends.

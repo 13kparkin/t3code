@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { AgentView, RunState } from "../state/boardModel";
+import type { ThreadAgentView, RunState } from "../state/boardModel";
 import { newestAgent, orchestratorStatus, shouldAutoStop, ticketStatus } from "./ticketStatus";
 
 const agent = (
   threadId: string,
   runState: RunState,
-  extra: Partial<AgentView> = {},
-): AgentView => ({
+  extra: Partial<ThreadAgentView> = {},
+): ThreadAgentView => ({
+  source: "thread",
+  id: threadId,
   threadId,
   title: threadId,
   role: "builder",

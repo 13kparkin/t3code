@@ -14,6 +14,7 @@ import * as Result from "effect/Result";
 import { engineBridge } from "../connection/bridge";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { BOARDS_DIR } from "../domain/board";
+import { CLOUD_RUNS_FILE } from "../domain/cloudRun";
 import { pickTemplate } from "../domain/reviewTemplate";
 import { parseTickets } from "../domain/ticket";
 import { renderRules, type StoreFiles } from "../orchestrator/brief";
@@ -232,7 +233,8 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
   left.decisions === right.decisions &&
   left.additions === right.additions &&
   left.details === right.details &&
-  left.docs === right.docs;
+  left.docs === right.docs &&
+  left.cloudRuns === right.cloudRuns;
 
 /**
  * The orchestrator's store files for one board, by `<projectId>/<folder>`. The orchestrator writes
@@ -256,9 +258,10 @@ export const boardStoreAtom = Atom.family((key: string) =>
           read("additions.json"),
           read("ticket-details.json"),
           read("docs.json"),
+          read(CLOUD_RUNS_FILE),
         ]).then(
-          ([tickets, forYou, decisions, additions, details, docs]) => {
-            const next = { tickets, forYou, decisions, additions, details, docs };
+          ([tickets, forYou, decisions, additions, details, docs, cloudRuns]) => {
+            const next = { tickets, forYou, decisions, additions, details, docs, cloudRuns };
             const last = Option.getOrNull(get.self<StoreFiles | null>()) ?? null;
             // Every read, not only on a change, so an item that waited on the provider list resolves once it loads.
             if (forYou?.includes('"role_target"')) {

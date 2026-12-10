@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Ticket } from "../domain/ticket";
-import type { AgentView, BoardModel } from "./boardModel";
+import type { ThreadAgentView, BoardModel } from "./boardModel";
 import {
   agentLane,
   agentRowCounts,
@@ -12,7 +12,9 @@ import {
   splitCards,
 } from "./cardStates";
 
-const agent = (threadId: string, extra: Partial<AgentView> = {}): AgentView => ({
+const agent = (threadId: string, extra: Partial<ThreadAgentView> = {}): ThreadAgentView => ({
+  source: "thread",
+  id: threadId,
   threadId,
   title: `title ${threadId}`,
   role: "task",
