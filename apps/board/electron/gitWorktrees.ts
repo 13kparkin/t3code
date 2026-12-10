@@ -1,3 +1,4 @@
+import { LAB_REPO } from "../src/domain/board";
 import { type LinuxHost, shellQuote } from "./wslEngine";
 
 /** `git worktree list --porcelain -z` for a project root in WSL, or null when git cannot list it. */
@@ -26,4 +27,18 @@ export async function headOnOrigin(
     { timeoutMs: 10_000 },
   );
   return result.exitCode === 0 ? result.stdout.trim() !== "" : null;
+}
+
+/** `git ls-remote --heads` of the lab repo for these run branches, with the user's own git login, or null when git fails. */
+export async function labHeads(
+  host: Pick<LinuxHost, "shell">,
+  branches: ReadonlyArray<string>,
+): Promise<string | null> {
+  if (branches.length === 0) return "";
+  const refs = branches.map((branch) => shellQuote(`refs/heads/${branch}`)).join(" ");
+  const result = await host.shell(
+    `GIT_TERMINAL_PROMPT=0 git ls-remote --heads ${shellQuote(`https://github.com/${LAB_REPO}.git`)} ${refs}\n`,
+    { loginPath: true, timeoutMs: 30_000 },
+  );
+  return result.exitCode === 0 ? result.stdout : null;
 }

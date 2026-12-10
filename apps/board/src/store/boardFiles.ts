@@ -30,6 +30,7 @@ import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE, REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
+import CLOUD_COPY_SCRIPT from "../../scripts/cloud-copy.mjs?raw";
 
 /**
  * The engine's project file calls. Every path is relative to the project, because
@@ -122,10 +123,11 @@ const APP_FILES = [
   })),
   { key: "bin/quality.mjs", path: "bin/quality.mjs", text: QUALITY_SCRIPT },
   { key: "bin/quality-blind.mjs", path: "bin/quality-blind.mjs", text: BLIND_SCRIPT },
+  { key: "bin/cloud-copy.mjs", path: "bin/cloud-copy.mjs", text: CLOUD_COPY_SCRIPT },
 ];
 
 /**
- * Writes the app's role files and the quality runners in `bin/`, replacing a copy only when it matches the hash the app recorded or is
+ * Writes the app's role files and the scripts in `bin/`, replacing a copy only when it matches the hash the app recorded or is
  * empty, so a user's edit is kept. It writes the registry only when that file is missing or empty.
  * A second call for the same board joins the running one, because the engine fails a read that races
  * a write creating the same file.

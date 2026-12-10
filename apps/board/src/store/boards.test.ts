@@ -21,6 +21,7 @@ import { REGISTRY_FILE, REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
 import { ROLE_SPECS } from "../orchestrator/roleSpecs";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
+import CLOUD_COPY_SCRIPT from "../../scripts/cloud-copy.mjs?raw";
 
 const CWD = "/work/project";
 const PROJECT_ID = "586df7d0-cfc5-44b8-957a-ae03fb872e67";
@@ -73,6 +74,7 @@ describe("boards in a project", () => {
     expect(store.get(`${roles}/reviewer.md`)).toBe(reviewer);
     expect(store.get(`.agentboard/${created.folder}/bin/quality.mjs`)).toBe(QUALITY_SCRIPT);
     expect(store.get(`.agentboard/${created.folder}/bin/quality-blind.mjs`)).toBe(BLIND_SCRIPT);
+    expect(store.get(`.agentboard/${created.folder}/bin/cloud-copy.mjs`)).toBe(CLOUD_COPY_SCRIPT);
     expect(store.get(`.agentboard/${created.folder}/quality.md`)).toBe("");
 
     const manifest = JSON.parse(store.get(`${roles}/.app-written.json`) ?? "{}");
@@ -136,6 +138,7 @@ describe("boards in a project", () => {
     for (const [name, text] of roleFiles) store.set(`${roles}/${name}`, text);
     store.set(`.agentboard/${created.folder}/bin/quality.mjs`, QUALITY_SCRIPT);
     store.set(`.agentboard/${created.folder}/bin/quality-blind.mjs`, BLIND_SCRIPT);
+    store.set(`.agentboard/${created.folder}/bin/cloud-copy.mjs`, CLOUD_COPY_SCRIPT);
     store.set(`${roles}/${REGISTRY_FILE}`, REGISTRY_TEXT);
     store.set(`${roles}/task.md`, "older task role");
     const writes: string[] = [];

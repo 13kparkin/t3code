@@ -14,7 +14,8 @@ import { checkPhoneFirewall } from "./phoneFirewall";
 import { createPhonePush } from "./phonePush";
 import { pickFolder, resolveFolder } from "./pickFolder";
 import { listAgentSkills } from "./agentSkills";
-import { headOnOrigin, listGitWorktrees } from "./gitWorktrees";
+import { LabBranch } from "../src/domain/cloudRun";
+import { headOnOrigin, labHeads, listGitWorktrees } from "./gitWorktrees";
 import { migrateLegacyEvidence } from "./legacyEvidence";
 import { decodeMoveFiles, moveCallFiles } from "./moveCall";
 import { ensurePstack } from "./pstack";
@@ -37,6 +38,9 @@ const sinceStart = (epochMs: number) => Math.round(epochMs - performance.timeOri
 const Settings = Schema.Struct({ wslDistro: Schema.optional(Schema.String) });
 const TokenFile = Schema.Record(Schema.String, Schema.String);
 const decodeText = Schema.decodeUnknownOption(Schema.String);
+const decodeLabBranches = Schema.decodeUnknownOption(
+  Schema.Array(LabBranch).check(Schema.isMaxLength(200)),
+);
 const decodeTexts = Schema.decodeUnknownOption(Schema.Array(Schema.String));
 const decodeEditorOpen = Schema.decodeUnknownOption(
   Schema.Tuple([Schema.String, Schema.String, Schema.String]),
@@ -255,6 +259,12 @@ export function registerEngineIpc(options: {
       host,
       Option.getOrElse(decodeText(text), () => ""),
     ).catch(() => null),
+  );
+  ipcMain.handle("board:lab-heads", (_event, branches) =>
+    Option.match(decodeLabBranches(branches), {
+      onNone: () => null,
+      onSome: (valid) => labHeads(host, valid).catch(() => null),
+    }),
   );
   ipcMain.handle("board:migrate-legacy-evidence", (_event, artifactsDir, worktrees) =>
     migrateLegacyEvidence(

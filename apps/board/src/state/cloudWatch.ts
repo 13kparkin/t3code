@@ -1,0 +1,68 @@
+import { Atom } from "effect/reactivity";
+
+import { engineBridge } from "../connection/bridge";
+import { type CloudRun, parseCloudRuns } from "../domain/cloudRun";
+import { movedBranches, movedMessage, parseHeads } from "../domain/cloudWatch";
+import { messageOrchestrator } from "../foryou/actions";
+import { boardStoreAtom } from "./orchestrator";
+import { activeBoardsAtom } from "./roleTargets";
+
+const WATCH_MS = 60_000;
+
+type LabRun = CloudRun & { readonly lab: string };
+
+/** Every board's starting or running cloud runs that name a lab branch. */
+const liveLabRunsAtom = Atom.make((get) =>
+  get(activeBoardsAtom).flatMap(({ project, listed }) => {
+    const text = get(boardStoreAtom(`${project.id}/${listed.folder}`))?.cloudRuns ?? null;
+    const runs = (text === null ? null : parseCloudRuns(text).runs) ?? [];
+    const live = runs.filter(
+      (run): run is LabRun =>
+        (run.state === "starting" || run.state === "running") && run.lab !== undefined,
+    );
+    return live.length === 0
+      ? []
+      : [{ project, orchestratorThreadId: listed.board.orchestratorThreadId, runs: live }];
+  }),
+).pipe(Atom.withLabel("cloud-live-lab-runs"));
+
+/** When the watcher last saw each lab branch move, which the cloud cards read as last activity. */
+export const cloudMovesAtom = Atom.make<ReadonlyMap<string, string>>(new Map()).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("cloud-moves"),
+);
+
+/**
+ * Looks at the live runs' lab branches about once a minute with `git ls-remote`, and wakes a
+ * board's orchestrator only when one of its branches moved. No model runs and nothing listens inbound.
+ */
+export const cloudWatchAtom = Atom.make((get) => {
+  get.mount(liveLabRunsAtom);
+  let heads: ReadonlyMap<string, string> = new Map();
+  const tick = async () => {
+    const boards = get.registry.get(liveLabRunsAtom);
+    const branches = boards.flatMap((board) => board.runs.map((run) => run.lab));
+    if (branches.length === 0) return;
+    const stdout = await engineBridge.labHeads(branches);
+    if (stdout === null) return;
+    const seen = parseHeads(stdout);
+    const moved = new Set(movedBranches(heads, seen));
+    heads = seen;
+    if (moved.size === 0) return;
+    const at = new Date().toISOString();
+    get.registry.update(
+      cloudMovesAtom,
+      (last) => new Map([...last, ...[...moved].map((branch) => [branch, at] as const)]),
+    );
+    for (const { project, orchestratorThreadId, runs } of boards) {
+      const changed = runs.filter((run) => moved.has(run.lab));
+      if (changed.length === 0 || orchestratorThreadId === null) continue;
+      void messageOrchestrator(get.registry, project.environmentId, orchestratorThreadId, () =>
+        Promise.resolve(movedMessage(changed)),
+      );
+    }
+  };
+  void tick();
+  const timer = setInterval(() => void tick(), WATCH_MS);
+  get.addFinalizer(() => clearInterval(timer));
+}).pipe(Atom.withLabel("cloud-watch"));

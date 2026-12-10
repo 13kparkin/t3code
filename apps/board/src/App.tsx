@@ -19,6 +19,7 @@ import { Sidebar } from "./sidebar/Sidebar";
 import { SidebarRail } from "./sidebar/SidebarRail";
 import { SidebarToggle } from "./sidebar/SidebarToggle";
 import { UpdateToasts } from "./sidebar/UpdateToasts";
+import { cloudWatchAtom } from "./state/cloudWatch";
 import { connectionWatchAtom } from "./state/engine";
 import { phonePushAtom } from "./state/phonePush";
 import { agentPanelAtom } from "./board/agentPanel";
@@ -47,6 +48,7 @@ export function App() {
   useAtomMount(routeCallsAtom);
   useAtomMount(resumeMovesAtom);
   useAtomMount(phonePushAtom);
+  useAtomMount(cloudWatchAtom);
   return (
     <div className="grid h-full grid-rows-[var(--topbar-height)_minmax(0,1fr)_auto]">
       <header className="drag-region flex items-center justify-between border-b border-line bg-bg px-2">

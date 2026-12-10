@@ -12,11 +12,13 @@ import {
   type ParsedCloudRuns,
   parseCloudRuns,
 } from "../domain/cloudRun";
+import { withMoves } from "../domain/cloudWatch";
 import { parseTickets, type Ticket, type TicketsIssue } from "../domain/ticket";
 import { type OrchestratorStats, orchestratorStats } from "../orchestrator/brief";
 import type { ValidBoard } from "../store/boardFiles";
 import { type BoardModel, joinBoard } from "./boardModel";
 import { useDriverOf, useThreadFamily } from "./family";
+import { cloudMovesAtom } from "./cloudWatch";
 import { boardStoreAtom } from "./orchestrator";
 
 const NO_FILES = {
@@ -108,7 +110,11 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
   );
   const [lastRuns, setLastRuns] = useState(NO_RUNS);
   if (parsedCloud.runs !== null && parsedCloud.runs !== lastRuns) setLastRuns(parsedCloud.runs);
-  const cloudRuns = parsedCloud.runs ?? lastRuns;
+  const moves = useAtomValue(cloudMovesAtom);
+  const cloudRuns = useMemo(
+    () => withMoves(parsedCloud.runs ?? lastRuns, moves),
+    [parsedCloud.runs, lastRuns, moves],
+  );
   const ticketKeys = new Set(tickets.map((ticket) => ticket.key));
   const strayRuns = cloudRuns
     .filter((run) => !ticketKeys.has(run.ticket))

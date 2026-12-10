@@ -14,6 +14,7 @@ type EngineBridge = Pick<
   | "listAgentSkills"
   | "listGitWorktrees"
   | "headOnOrigin"
+  | "labHeads"
   | "localEditors"
   | "openLocalEditor"
   | "migrateLegacyEvidence"
@@ -67,6 +68,7 @@ function webBridge(): EngineBridge {
     listAgentSkills: () => Promise.resolve(""),
     listGitWorktrees: () => Promise.resolve(null),
     headOnOrigin: () => Promise.resolve(null),
+    labHeads: () => Promise.resolve(null),
     localEditors: () => Promise.resolve([]),
     openLocalEditor: () => Promise.resolve("Opening a local editor needs the desktop app."),
     migrateLegacyEvidence: () => Promise.resolve(""),
