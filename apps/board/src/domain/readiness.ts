@@ -1,3 +1,4 @@
+import { isCloudCopy } from "./artifact";
 import { MERGE_CONDITIONS } from "./forYou";
 import {
   type Blind,
@@ -251,7 +252,11 @@ function deltaState(ticket: Ticket, reviewRoles: ReadonlySet<string>): string | 
 }
 
 const evidenceState = (evidence: ReadonlyArray<string> | null, pattern: RegExp, none: string) =>
-  evidence === null ? undefined : evidence.some((path) => pattern.test(path)) ? null : none;
+  evidence === null
+    ? undefined
+    : evidence.some((path) => !isCloudCopy(path) && pattern.test(path))
+      ? null
+      : none;
 
 function parentState(input: ReadinessInput): string | null {
   const { ticket, tickets, mergeOrderNote } = input;

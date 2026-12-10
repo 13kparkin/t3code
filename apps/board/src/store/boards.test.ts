@@ -12,15 +12,15 @@ import {
   putCall,
   refreshRoles,
   removeCall,
-  setBuilderCap,
-  sha256,
   updateBoard,
+  sha256,
   writeRegistry,
 } from "./boardFiles";
 import { REGISTRY_FILE, REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
 import { ROLE_SPECS } from "../orchestrator/roleSpecs";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
+import CLOUD_COPY_SCRIPT from "../../scripts/cloud-copy.mjs?raw";
 
 const CWD = "/work/project";
 const PROJECT_ID = "586df7d0-cfc5-44b8-957a-ae03fb872e67";
@@ -73,6 +73,7 @@ describe("boards in a project", () => {
     expect(store.get(`${roles}/reviewer.md`)).toBe(reviewer);
     expect(store.get(`.agentboard/${created.folder}/bin/quality.mjs`)).toBe(QUALITY_SCRIPT);
     expect(store.get(`.agentboard/${created.folder}/bin/quality-blind.mjs`)).toBe(BLIND_SCRIPT);
+    expect(store.get(`.agentboard/${created.folder}/bin/cloud-copy.mjs`)).toBe(CLOUD_COPY_SCRIPT);
     expect(store.get(`.agentboard/${created.folder}/quality.md`)).toBe("");
 
     const manifest = JSON.parse(store.get(`${roles}/.app-written.json`) ?? "{}");
@@ -136,6 +137,7 @@ describe("boards in a project", () => {
     for (const [name, text] of roleFiles) store.set(`${roles}/${name}`, text);
     store.set(`.agentboard/${created.folder}/bin/quality.mjs`, QUALITY_SCRIPT);
     store.set(`.agentboard/${created.folder}/bin/quality-blind.mjs`, BLIND_SCRIPT);
+    store.set(`.agentboard/${created.folder}/bin/cloud-copy.mjs`, CLOUD_COPY_SCRIPT);
     store.set(`${roles}/${REGISTRY_FILE}`, REGISTRY_TEXT);
     store.set(`${roles}/task.md`, "older task role");
     const writes: string[] = [];
@@ -258,7 +260,7 @@ describe("saving the builder cap", () => {
     const { files, store, target } = await boardWith("orchestrator");
     const docs = [{ name: "spec.md", sentAt: "2026-11-20T06:00:00.000Z" }];
     store.set(".agentboard/claude-connector/board.json", JSON.stringify({ ...target.board, docs }));
-    await setBuilderCap(files, CWD, target.folder, 5);
+    await updateBoard(files, CWD, target.folder, { builderCap: 5 });
     expect(savedBoard(store)).toMatchObject({
       builderCap: 5,
       orchestratorThreadId: "orchestrator",
@@ -268,7 +270,7 @@ describe("saving the builder cap", () => {
 
   it("Given a saved cap, when a review template and a ticket skill are set and then cleared, then the cap stays and the keys are removed", async () => {
     const { files, store, target } = await boardWith("orchestrator");
-    await setBuilderCap(files, CWD, target.folder, 5);
+    await updateBoard(files, CWD, target.folder, { builderCap: 5 });
     const ticketSkill = { name: "acme-ticket", projectSkill: true };
     await updateBoard(files, CWD, target.folder, { reviewTemplate: "Strict", ticketSkill });
     expect(savedBoard(store)).toMatchObject({
@@ -293,7 +295,7 @@ describe("saving the builder cap", () => {
     const { threadsApi } = fakeThreads([
       { id: "orchestrator", working: false, isRoot: true, archived: false },
     ]);
-    await setBuilderCap(files, CWD, target.folder, 5);
+    await updateBoard(files, CWD, target.folder, { builderCap: 5 });
     await archiveBoard(files, threadsApi, target, noSleep);
     expect(savedBoard(store)).toMatchObject({ archived: true, builderCap: 5 });
     await restoreBoard(files, threadsApi, target);

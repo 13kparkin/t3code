@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { CloudRun } from "../domain/cloudRun";
 import type { Ticket } from "../domain/ticket";
-import { countBuilders, type FamilyRow, joinBoard } from "./boardModel";
+import { countBuilders, countCloud, type FamilyRow, joinBoard } from "./boardModel";
 
 const ORCHESTRATOR = "th-orch";
 
@@ -194,6 +194,46 @@ describe("counting builders", () => {
       driverOf,
     });
     expect(countBuilders(model, ORCHESTRATOR)).toBe(8);
+  });
+
+  it("Given cloud runs in every state beside a running local builder, when counted, then each pool counts only its own, and an Unknown cloud run still holds a cloud slot", () => {
+    const base = { ticket: "T-1", role: "task", startedAt: "2026-12-10T10:00:00Z" };
+    const model = joinBoard({
+      tickets: [{ key: "T-1", title: "a", stage: "building" }],
+      family: [row("th-a", "[T-1] reviewer", { status: "running" })],
+      cloudRuns: [
+        cloudRun("T-1-task-1", "T-1"),
+        { ...base, id: "T-1-task-2", state: "starting", checkedAt: "2026-12-10T10:00:00Z" },
+        { ...cloudRun("T-1-task-3", "T-1"), checkedAt: "2026-12-10T09:00:00Z" },
+        {
+          ...base,
+          id: "T-1-task-4",
+          state: "blocked",
+          reason: "x",
+          checkedAt: "2026-12-10T10:00:00Z",
+        },
+        {
+          ...base,
+          id: "T-1-task-5",
+          state: "done",
+          checkedAt: "2026-12-10T10:00:00Z",
+          finishedAt: "2026-12-10T10:05:00Z",
+        },
+        {
+          ...base,
+          id: "T-1-task-6",
+          state: "failed",
+          reason: "x",
+          checkedAt: "2026-12-10T10:00:00Z",
+        },
+      ],
+      orchestratorThreadId: ORCHESTRATOR,
+      driverOf,
+    });
+    expect([
+      countBuilders(model, ORCHESTRATOR),
+      countCloud(model, Date.parse("2026-12-10T10:10:00Z")),
+    ]).toEqual([1, { live: 3, unknown: 1 }]);
   });
 });
 

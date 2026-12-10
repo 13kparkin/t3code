@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { type Board, parseBoard, serializeBoard } from "../domain/board";
 import { SYSTEM_TEMPLATE } from "../domain/reviewTemplate";
-import { type ProjectFiles, setBuilderCap } from "../store/boardFiles";
+import { type ProjectFiles, updateBoard } from "../store/boardFiles";
 import {
   type LaunchPorts,
   type LaunchProjection,
@@ -102,7 +102,9 @@ describe("launching an orchestrator", () => {
       title: "Orchestrator: Claude connector",
     });
     expect(launched[0]?.firstMessage).toContain("/work/project/.agentboard/claude-connector");
-    expect(launched[0]?.firstMessage).toContain("at most 2 builders at once");
+    expect(launched[0]?.firstMessage).toContain(
+      "at most 2 local builders and 5 cloud builders at once",
+    );
     expect(launched[0]?.firstMessage).toContain("`Connector`, at `/work/project`");
     expect(launched[0]?.firstMessage).not.toContain("delegate_task");
   });
@@ -152,7 +154,8 @@ describe("launching an orchestrator", () => {
 });
 
 describe("a cap saved while the orchestrator launches", () => {
-  const saveCap = (files: ProjectFiles) => setBuilderCap(files, CWD, "claude-connector", 5);
+  const saveCap = (files: ProjectFiles) =>
+    updateBoard(files, CWD, "claude-connector", { builderCap: 5 });
   const ready = { ...PENDING, messages: [{ role: "assistant", text: "Ready." }] };
 
   it("Given a cap saved from the card during the launch, when the launch succeeds, then the cap and the thread id are both saved", async () => {

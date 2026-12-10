@@ -92,6 +92,8 @@ it("Given the brief, when the eval renders it, then the facts mark each project 
     facts: renderFacts({
       boardDir: PLACEHOLDER.board,
       builderCap: 2,
+      cloudBuilderCap: 5,
+      preferCloud: false,
       project: "acme",
       projectDir: PLACEHOLDER.project,
       reviewTemplate: TEMPLATE,

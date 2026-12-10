@@ -1,6 +1,6 @@
 import type { ProviderOptionSelection, RuntimeMode } from "@t3tools/contracts";
 
-import { BOARDS_DIR, type Board } from "../domain/board";
+import { BOARDS_DIR, type Board, cloudSettings } from "../domain/board";
 import type { ReviewTemplate } from "../domain/reviewTemplate";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { type ProjectFiles, refreshRoles, updateBoard } from "../store/boardFiles";
@@ -113,6 +113,7 @@ export async function launchOrchestrator(
   const facts = renderFacts({
     boardDir: `${cwd}/${boardPath}`,
     builderCap: board.builderCap,
+    ...cloudSettings(board),
     project,
     projectDir: cwd,
     reviewTemplate,

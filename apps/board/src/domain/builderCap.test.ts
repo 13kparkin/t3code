@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseBuilderCap, suggestedBuilders } from "./builderCap";
+import {
+  MAX_BUILDER_CAP,
+  MAX_CLOUD_BUILDER_CAP,
+  parseBuilderCap,
+  suggestedBuilders,
+} from "./builderCap";
 
 const GIB = 1024 ** 3;
 
 describe("parseBuilderCap", () => {
   it.each([
-    ["1", 1],
-    [" 16 ", 16],
-    ["0", null],
-    ["17", null],
-    ["2.5", null],
-    ["-1", null],
-    ["", null],
-    ["abc", null],
-  ])("%j gives %j", (text, cap) => {
-    expect(parseBuilderCap(text)).toBe(cap);
+    ["1", MAX_BUILDER_CAP, 1],
+    [" 16 ", MAX_BUILDER_CAP, 16],
+    ["0", MAX_BUILDER_CAP, null],
+    ["17", MAX_BUILDER_CAP, null],
+    ["17", MAX_CLOUD_BUILDER_CAP, 17],
+    ["20", MAX_CLOUD_BUILDER_CAP, 20],
+    ["21", MAX_CLOUD_BUILDER_CAP, null],
+    ["2.5", MAX_BUILDER_CAP, null],
+    ["-1", MAX_BUILDER_CAP, null],
+    ["", MAX_BUILDER_CAP, null],
+    ["abc", MAX_BUILDER_CAP, null],
+  ])("%j with max %j gives %j", (text, max, cap) => {
+    expect(parseBuilderCap(text, max)).toBe(cap);
   });
 });
 

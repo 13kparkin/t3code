@@ -2,13 +2,17 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
+import { MAX_CLOUD_BUILDER_CAP } from "./builderCap";
 import { TicketSkill } from "./ticketSkill";
 
 export const BOARDS_DIR = ".agentboard";
 export const BOARD_FILE = "board.json";
 
-/** Orchestrators run at most this many builders until a board says otherwise. */
+/** Orchestrators run at most this many local builders until a board says otherwise. */
 export const DEFAULT_BUILDER_CAP = 2;
+export const DEFAULT_CLOUD_BUILDER_CAP = 5;
+/** The private repo every board's cloud runs exchange briefs and results through (operator, 2026-12-10). */
+export const LAB_REPO = "13kparkin/agent-lab";
 
 export const Text = Schema.String.check(Schema.isNonEmpty());
 
@@ -86,7 +90,17 @@ export const Board = Schema.Struct({
   orchestratorThreadId: Schema.NullOr(Text),
   createdAt: Text,
   archived: Schema.Boolean,
+  /** The local builder cap. Not renamed, so an older app still reads the board. */
   builderCap: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  /** Claude roles run as cloud runs. Missing: off. Only the app writes this. */
+  preferCloud: Schema.optionalKey(Schema.Boolean),
+  /** Missing: `DEFAULT_CLOUD_BUILDER_CAP`. Only the app writes this. */
+  cloudBuilderCap: Schema.optionalKey(
+    Schema.Int.check(
+      Schema.isGreaterThanOrEqualTo(1),
+      Schema.isLessThanOrEqualTo(MAX_CLOUD_BUILDER_CAP),
+    ),
+  ),
   /** The name of the board's review template. No value means the system template. */
   reviewTemplate: Schema.optionalKey(Text),
   /** The ticket skill from Settings, which the app copies here for the orchestrator. No value means `create-ticket`. Only the app writes this. */
@@ -166,6 +180,19 @@ export function withCardState<
 >(store: S, key: string, state: CardState | null): S {
   const { [key]: _replaced, ...others } = store.cardStates ?? {};
   return { ...store, cardStates: state === null ? others : { ...others, [key]: state } };
+}
+
+export const cloudSettings = (board: Board) => ({
+  preferCloud: board.preferCloud ?? false,
+  cloudBuilderCap: board.cloudBuilderCap ?? DEFAULT_CLOUD_BUILDER_CAP,
+});
+
+/** What the app tells the orchestrator after the user changes where agents run or a cap. */
+export const BUILDERS_MESSAGE = "Builders:";
+
+export function buildersMessage(board: Board): string {
+  const cloud = cloudSettings(board);
+  return `${BUILDERS_MESSAGE} prefer cloud ${cloud.preferCloud ? "on" : "off"}, cloud ${cloud.cloudBuilderCap}, local ${board.builderCap}.`;
 }
 
 export function serializeBoard(board: Board): string {

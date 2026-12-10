@@ -14,6 +14,13 @@ const Instant = Schema.String.check(
 const Session = Schema.String.check(Schema.isPattern(/^(cse|session)_[A-Za-z0-9]+$/));
 const optional = Schema.optionalKey;
 
+/** The run's branch in the lab repo: `run/<owner>-<repo>/<board>/<ticket>/<run id>`. */
+export const LabBranch = Schema.String.check(
+  Schema.isPattern(
+    /^run\/[A-Za-z0-9._-]+\/[a-z0-9-]+\/[A-Za-z0-9-]+\/[A-Za-z0-9][A-Za-z0-9-]{0,79}$/,
+  ),
+);
+
 const base = {
   /** `<ticket>-<role>-<n>`, also the run's folder name under `artifacts/<ticket>/cloud/`. */
   id: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9-]{0,79}$/)),
@@ -21,6 +28,8 @@ const base = {
   role: Text,
   round: optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   branch: optional(Text),
+  /** The board app watches this branch and wakes the orchestrator when it moves. */
+  lab: optional(LabBranch),
   startedAt: Instant,
   /** When the orchestrator last asked the cloud about this run. */
   checkedAt: Instant,

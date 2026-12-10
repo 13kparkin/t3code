@@ -217,7 +217,7 @@ export function BoardScreen({
   const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
   const agentRows = useMemo(() => agentRowCounts(cards), [cards]);
   const cloud = useMemo(() => countCloud(fullModel, now), [fullModel, now]);
-  const cardLines = stats.problems.length + (cloud.running + cloud.unknown > 0 ? 1 : 0);
+  const cardLines = stats.problems.length;
   const layout = useMemo(() => {
     const laid = layoutBoard(
       model,

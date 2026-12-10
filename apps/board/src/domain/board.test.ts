@@ -2,6 +2,8 @@ import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  buildersMessage,
+  cloudSettings,
   isArchivedBoard,
   parseBoard,
   parseDocs,
@@ -40,6 +42,25 @@ describe("parseBoard", () => {
     if (Result.isFailure(result)) {
       expect(result.failure.fields).toEqual(["name"]);
       expect(result.failure.message).toContain("name");
+    }
+  });
+
+  it("Given a board.json from before Prefer cloud, when decoded, then cloud is off with a cloud cap of 5, and builderCap stays the local cap", () => {
+    const result = parseBoard(JSON.stringify(valid));
+    if (!Result.isSuccess(result)) throw new Error("expected a board");
+    expect(cloudSettings(result.success)).toEqual({ preferCloud: false, cloudBuilderCap: 5 });
+    expect(buildersMessage(result.success)).toBe("Builders: prefer cloud off, cloud 5, local 2.");
+  });
+
+  it("Given the cloud fields, when decoded, then they are kept, and a cloud cap of 0 or over 20 is a bad field", () => {
+    const cloud = { preferCloud: true, cloudBuilderCap: 20 };
+    const result = parseBoard(JSON.stringify({ ...valid, ...cloud }));
+    if (!Result.isSuccess(result)) throw new Error("expected a board");
+    expect(cloudSettings(result.success)).toEqual(cloud);
+    expect(buildersMessage(result.success)).toBe("Builders: prefer cloud on, cloud 20, local 2.");
+    for (const cloudBuilderCap of [0, 21]) {
+      const bad = parseBoard(JSON.stringify({ ...valid, cloudBuilderCap }));
+      expect(Result.isFailure(bad) && bad.failure.fields).toEqual(["cloudBuilderCap"]);
     }
   });
 

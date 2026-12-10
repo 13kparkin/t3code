@@ -13,10 +13,11 @@ import type { OrchestratorStats } from "../orchestrator/brief";
 import { baseInstanceId } from "../domain/orchestratorInstanceId";
 import { laneKey, toggleFolded } from "./boardUi";
 import { usageNoticeAtom } from "../state/reviews";
+import { useDriverOf } from "../state/family";
 import { usePrContext } from "../state/prStatus";
 import { useEnvironmentThread } from "../state/threads";
 import type { ValidBoard } from "../store/boardFiles";
-import { BuilderCap } from "./BuilderCap";
+import { Builders } from "./Builders";
 import { useOrchestratorStatus } from "./useOrchestratorStatus";
 import { lastDelegateFailure } from "../chat/projectionSource";
 import type { ArchivedCard } from "../state/cardStates";
@@ -61,8 +62,8 @@ export function OrchestratorCard({
   listed: ValidBoard;
   stats: OrchestratorStats;
   builders: number;
-  /** Live cloud runs; the card shows them only while there are some. */
-  cloud: { readonly running: number; readonly unknown: number };
+  /** Cloud runs starting or running, which the cloud cap limits, and how many of them read Unknown. */
+  cloud: { readonly live: number; readonly unknown: number };
   /** The filter ids whose cards or lane the canvas hides. */
   hidden: ReadonlySet<string>;
   /** The orchestrator's `docs.json` entries. */
@@ -103,6 +104,7 @@ export function OrchestratorCard({
   } as const satisfies Record<BoardSectionId, number | null>;
   const status = useOrchestratorStatus(board.orchestratorThreadId);
   const delegateFailure = projection === null ? null : lastDelegateFailure(projection);
+  const driverOf = useDriverOf();
 
   return (
     <section
@@ -192,17 +194,17 @@ export function OrchestratorCard({
           </ul>
         </div>
       )}
-      <div className="mt-3 flex items-start justify-end gap-3 border-t border-line pt-2">
-        <span className="text-muted">
-          Builders <BuilderCap project={project} listed={listed} builders={builders} />
-        </span>
-      </div>
-      {cloud.running + cloud.unknown > 0 && (
-        <p data-testid="cloud-count" className="mt-1 text-right text-[11px] text-muted">
-          Cloud runs <span className="text-fg tabular-nums">{cloud.running}</span> running
-          {cloud.unknown > 0 && <span className="text-amber-300"> · {cloud.unknown} unknown</span>}
-        </p>
-      )}
+      <Builders
+        project={project}
+        listed={listed}
+        builders={builders}
+        cloud={cloud}
+        orchestratorDriver={
+          projection === null
+            ? null
+            : driverOf(baseInstanceId(projection.thread.modelSelection.instanceId))
+        }
+      />
       <p
         data-testid="latest-decision"
         className="mt-2 line-clamp-3 text-[11px] break-words text-muted"

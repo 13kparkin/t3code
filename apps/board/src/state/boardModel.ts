@@ -286,12 +286,12 @@ export function countBuilders(model: BoardModel, orchestratorThreadId: string): 
   ).length;
 }
 
-/** The orchestrator card's cloud line, which counts live runs that run and live runs that read Unknown. */
+/** Cloud runs starting or running, which the cloud cap limits, Unknown ones too, since they may still run. */
 export function countCloud(model: BoardModel, now: number) {
   const live = allAgents(model).filter(
     (agent): agent is CloudAgentView =>
       agent.source === "cloud" && (agent.run.state === "starting" || agent.run.state === "running"),
   );
   const unknown = live.filter((agent) => isUnknown(agent.run, now, agent.orchestratorDown)).length;
-  return { running: live.length - unknown, unknown };
+  return { live: live.length, unknown };
 }

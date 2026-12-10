@@ -1,4 +1,9 @@
+import { BUILDERS_MESSAGE } from "../../src/domain/board";
+import { MOVED_MESSAGE } from "../../src/domain/cloudWatch";
 import { CI_LOCAL_FILE, README_CHECK, SMOKE_FILE } from "../../src/domain/readiness";
+
+/** Messages the app sends the orchestrator, which the rules must name so it knows what to do. */
+const APP_MESSAGES = [BUILDERS_MESSAGE, MOVED_MESSAGE];
 
 export interface PromptInput {
   readonly roleNames: ReadonlyArray<string>;
@@ -39,6 +44,11 @@ export function checkPrompt({ roleNames, roleFiles, prompt }: PromptInput): stri
       if (name.endsWith(".txt") && looksLike.test(name) && !reads(name)) {
         problems.add(`the prompt names ${name}, but the gate reads ${label}`);
       }
+    }
+  }
+  for (const message of APP_MESSAGES) {
+    if (!prompt.includes(`\`${message}`)) {
+      problems.add(`the prompt never names the app's \`${message}\` message`);
     }
   }
   return [...problems];

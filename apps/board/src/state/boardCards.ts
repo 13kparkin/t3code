@@ -3,7 +3,13 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { CommandId } from "@t3tools/contracts";
 import type { AtomRegistry } from "effect/reactivity";
 
-import type { Board, CallEvent, CardState, FreeAgent } from "../domain/board";
+import {
+  buildersMessage,
+  type Board,
+  type CallEvent,
+  type CardState,
+  type FreeAgent,
+} from "../domain/board";
 import type { ProjectStore } from "../domain/projectCalls";
 import type { PickerValue } from "../domain/picker";
 import { modelSelectionOf, orchestratorPreset, pickableInstances } from "../providers/providers";
@@ -15,11 +21,13 @@ import {
   putCall,
   markCallRecorded,
   removeCall,
-  setBuilderCap,
+  updateBoard,
   type ValidBoard,
 } from "../store/boardFiles";
+import { messageOrchestrator } from "../foryou/actions";
 import { boardEngine, newId, projectBoardsAtom } from "./boards";
 import { launchThread } from "./orchestrator";
+import { writeBoardRegistry } from "./roleTargets";
 import { engineProvidersAtom } from "./server";
 
 type BoardProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
@@ -97,15 +105,29 @@ export const deleteCall = (
     removeCall(files, project.workspaceRoot, folder, id, judged),
   );
 
-export const setBoardBuilderCap = (
+/**
+ * Saves the switch or a cap, rewrites the registry's `Runs` column when the switch
+ * changed, and tells the orchestrator. Resolves to the failure text, or null.
+ */
+export async function setBoardBuilders(
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
   listed: ValidBoard,
-  builderCap: number,
-) =>
-  changeBoardFile(registry, project, (files) =>
-    setBuilderCap(files, project.workspaceRoot, listed.folder, builderCap),
+  fields: Partial<Pick<Board, "builderCap" | "preferCloud" | "cloudBuilderCap">>,
+): Promise<string | null> {
+  const failure = await changeBoardFile(registry, project, async (files) => {
+    const saved = await updateBoard(files, project.workspaceRoot, listed.folder, fields);
+    if (fields.preferCloud !== undefined)
+      await writeBoardRegistry(registry, project, listed.folder);
+    return saved;
+  });
+  const threadId = listed.board.orchestratorThreadId;
+  if (failure !== null || threadId === null) return failure;
+  const told = await messageOrchestrator(registry, project.environmentId, threadId, async () =>
+    buildersMessage({ ...listed.board, ...fields }),
   );
+  return told === null ? null : `Saved, but the orchestrator was not told: ${told}`;
+}
 
 export const markRecorded = (
   registry: AtomRegistry.AtomRegistry,

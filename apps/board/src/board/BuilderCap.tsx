@@ -1,49 +1,47 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { useContext, useState } from "react";
+import { useState } from "react";
 
-import { MAX_BUILDER_CAP, parseBuilderCap, suggestedBuilders } from "../domain/builderCap";
-import { setBoardBuilderCap } from "../state/boardCards";
-import { serverEnvironment } from "../state/server";
-import type { ValidBoard } from "../store/boardFiles";
+import { parseBuilderCap } from "../domain/builderCap";
 
+/** One builder cap: how many run, and the editable most at once. */
 export function BuilderCap({
-  project,
-  listed,
-  builders,
+  label,
+  testId,
+  count,
+  saved,
+  max,
+  onSave,
 }: {
-  project: EnvironmentProject;
-  listed: ValidBoard;
-  builders: number;
+  label: string;
+  testId: string;
+  count: number;
+  saved: number;
+  max: number;
+  /** Resolves to the failure text, or null once saved. */
+  onSave: (cap: number) => Promise<string | null>;
 }) {
-  const registry = useContext(RegistryContext);
-  const saved = listed.board.builderCap;
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const host = useAtomValue(
-    serverEnvironment.hostResources({ environmentId: project.environmentId, input: {} }),
-  );
   const text = draft ?? String(saved);
   const commit = () => {
     if (draft === null) return;
-    const cap = parseBuilderCap(text);
+    const cap = parseBuilderCap(text, max);
     setDraft(null);
     if (cap === null) {
-      setError(`The cap is a whole number from 1 to ${MAX_BUILDER_CAP}.`);
+      setError(`The cap is a whole number from 1 to ${max}.`);
       return;
     }
     setError(null);
-    if (cap !== saved) void setBoardBuilderCap(registry, project, listed, cap).then(setError);
+    if (cap !== saved) void onSave(cap).then(setError);
   };
   return (
-    <span className="inline-flex flex-col items-end text-muted">
+    <span className="inline-flex flex-col items-end">
       <span>
-        <span data-testid="builders" className="text-fg">
-          {builders} of{" "}
+        <span data-testid={testId} className="text-fg">
+          {count} of{" "}
         </span>
         <input
-          data-testid="builder-cap"
-          aria-label="Builder cap"
+          data-testid={`${testId}-cap`}
+          aria-label={label}
           inputMode="numeric"
           value={text}
           onChange={(event) => setDraft(event.target.value)}
@@ -53,11 +51,6 @@ export function BuilderCap({
           className="w-8 rounded border border-line bg-transparent px-1 text-center text-fg"
         />
       </span>
-      {host._tag === "Success" && (
-        <span data-testid="suggested-max" className="text-[11px] text-faint">
-          suggested max {suggestedBuilders(host.value)}
-        </span>
-      )}
       {error !== null && (
         <span role="alert" className="text-[11px] break-words text-red-400">
           {error}
