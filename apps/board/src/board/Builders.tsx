@@ -36,7 +36,7 @@ export function Builders({
     setBoardBuilders(registry, project, listed, fields);
   // RemoteTrigger is a Claude Code tool, so only a Claude orchestrator can start cloud runs.
   const notClaude = orchestratorDriver !== null && orchestratorDriver !== "claudeAgent";
-  const row = "flex items-center justify-between gap-3";
+  const row = "flex items-start justify-between gap-3";
   return (
     <div
       data-testid="builders-section"
@@ -44,7 +44,7 @@ export function Builders({
       onPointerDown={(event) => event.stopPropagation()}
     >
       <div className={row}>
-        <span>Prefer cloud</span>
+        <span className="shrink-0">Prefer cloud</span>
         <Switch
           label="Prefer cloud"
           checked={settings.preferCloud}
@@ -58,7 +58,7 @@ export function Builders({
         </p>
       )}
       <div className={row}>
-        <span>
+        <span className="shrink-0">
           Cloud builders
           {cloud.unknown > 0 && (
             <span data-testid="cloud-unknown" className="text-amber-300">
@@ -77,7 +77,7 @@ export function Builders({
         />
       </div>
       <div className={row}>
-        <span>Local builders</span>
+        <span className="shrink-0">Local builders</span>
         <BuilderCap
           label="Local builder cap"
           testId="builders"
