@@ -7,6 +7,7 @@ const ALLOWED = [
   "standards/",
   ".vite-hooks/pre-push",
   "vite.config.ts",
+  "oxlint-plugin-t3code/legacy-mock-soup-allowlist.json",
   ".claude/settings.json",
   ".github/workflows/agent-board.yml",
   ".github/README.md",

@@ -1,4 +1,13 @@
 [
+  "apps/board/mobile/src/board/files.isolated.test.ts",
+  "apps/board/mobile/src/connection/engine.isolated.test.ts",
+  "apps/board/mobile/src/foryou/actions.isolated.test.ts",
+  "apps/board/mobile/src/notifications/register.isolated.test.ts",
+  "apps/board/src/calls/callAtoms.isolated.test.ts",
+  "apps/board/src/chat/untrustedMarkdown.isolated.test.ts",
+  "apps/board/src/foryou/actions.isolated.test.ts",
+  "apps/board/src/state/boards.isolated.test.ts",
+  "apps/board/src/state/reviews.isolated.test.ts",
   "apps/desktop/gnome-extension/captureFeedback.test.js",
   "apps/desktop/src/app/DesktopApp.test.ts",
   "apps/desktop/src/app/DesktopClerk.test.ts",
