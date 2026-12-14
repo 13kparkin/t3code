@@ -176,6 +176,7 @@ export function Composer({
             commands: resolveProviderSlashCommandsForCwd(provider, cwd),
             skills: mergeSkills(resolveProviderSkillsForCwd(provider, cwd), agentSkills),
             canClear: canFresh,
+            driver: provider.driver,
             files: found.files,
             pullRequests: found.pullRequests,
           })
@@ -433,11 +434,9 @@ export function Composer({
       // Only the text box opens the input, as T3 web skips its resting controls; a button that moved it would miss its click.
       onFocus={(event) => event.target instanceof HTMLTextAreaElement && setFocused(true)}
       onBlur={(event) => {
-        if (
-          !(
-            event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
-          )
-        )
+        if (!(
+          event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+        ))
           setFocused(false);
       }}
       data-placement={placement}

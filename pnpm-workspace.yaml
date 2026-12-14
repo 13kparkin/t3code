@@ -158,6 +158,9 @@ overrides:
   # Move this with @react-navigation/native: an older core than it requires crashes
   # every native stack at launch.
   "@react-navigation/core": 7.24.0
+  # elements 2.9.47 peers on @react-navigation/native ^7.5.3, but the workspace pins 7.5.1, so
+  # lockfile-free installs fail the strict peer check.
+  "@react-navigation/elements": 2.9.45
   # @cloudflare/unenv-preset peers on this exact version, but alchemy's runtime
   # takes a caret range, so lockfile-free installs drift to a newer prerelease.
   unenv: 2.0.0-rc.24

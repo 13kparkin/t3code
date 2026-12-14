@@ -28,11 +28,9 @@ export function ContextMenu({
         if (at.y + height > window.innerHeight) menu.style.top = `${Math.max(0, at.y - height)}px`;
       }}
       onBlur={(event) => {
-        if (
-          !(
-            event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
-          )
-        )
+        if (!(
+          event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+        ))
           onClose();
       }}
       onKeyDown={(event) => {
