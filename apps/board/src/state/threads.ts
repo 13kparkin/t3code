@@ -28,34 +28,46 @@ type StartTurn = ReturnType<typeof startThreadTurn>;
 
 class ModeRestoreError extends Schema.TaggedError<ModeRestoreError>()("ModeRestoreError", {
   runtimeMode: RuntimeMode,
+  cause: Schema.Defect(),
 }) {
   override get message(): string {
     return `The turn did not start, and the thread was left in ${this.runtimeMode} mode.`;
   }
 }
 
-export const runStartTurn: (
+interface TurnOperations {
+  readonly setThreadRuntimeMode: typeof setThreadRuntimeMode;
+  readonly startThreadTurn: typeof startThreadTurn;
+}
+
+export const makeStartTurn = ({
+  setThreadRuntimeMode,
+  startThreadTurn,
+}: TurnOperations): ((
   input: StartTurnInput,
 ) => Effect.Effect<
   Effect.Success<StartTurn>,
   Effect.Error<StartTurn> | ModeRestoreError,
   Effect.Services<StartTurn>
-> = Effect.fn("board.startTurn")(function* (input: StartTurnInput) {
-  const { threadId, runtimeMode, previousRuntimeMode } = input;
-  if (previousRuntimeMode === undefined || previousRuntimeMode === null) {
-    return yield* startThreadTurn(input);
-  }
-  // The board only switches to full access, so the old mode is stricter. It goes back even though
-  // the failed call may have changed the mode or started the turn.
-  return yield* setThreadRuntimeMode({ threadId, runtimeMode }).pipe(
-    Effect.andThen(startThreadTurn(input)),
-    Effect.tapError(() =>
-      setThreadRuntimeMode({ threadId, runtimeMode: previousRuntimeMode }).pipe(
-        Effect.mapError(() => new ModeRestoreError({ runtimeMode })),
+>) =>
+  Effect.fn("board.startTurn")(function* (input: StartTurnInput) {
+    const { threadId, runtimeMode, previousRuntimeMode } = input;
+    if (previousRuntimeMode === undefined || previousRuntimeMode === null) {
+      return yield* startThreadTurn(input);
+    }
+    // The board only switches to full access, so the old mode is stricter. It goes back even though
+    // the failed call may have changed the mode or started the turn.
+    return yield* setThreadRuntimeMode({ threadId, runtimeMode }).pipe(
+      Effect.andThen(startThreadTurn(input)),
+      Effect.tapError(() =>
+        setThreadRuntimeMode({ threadId, runtimeMode: previousRuntimeMode }).pipe(
+          Effect.mapError((cause) => new ModeRestoreError({ runtimeMode, cause })),
+        ),
       ),
-    ),
-  );
-});
+    );
+  });
+
+export const runStartTurn = makeStartTurn({ setThreadRuntimeMode, startThreadTurn });
 
 export const startTurn = createEnvironmentCommand(connectionAtomRuntime, {
   label: "board:thread:start-turn",

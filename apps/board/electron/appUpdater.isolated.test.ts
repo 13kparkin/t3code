@@ -5,14 +5,14 @@ import type { AppUpdateState } from "../src/connection/engineState";
 import { registerAppUpdater } from "./appUpdater";
 
 type Handler = () => AppUpdateState | Promise<void> | void;
-const ipc = vi.hoisted(() => ({
+const ipc = {
   handlers: new Map<string, Handler>(),
   settled: new Array<(state: AppUpdateState) => void>(),
   published: new Array<AppUpdateState>(),
   release: { fed: "" },
-}));
+};
 
-vi.mock("electron", () => ({
+const host = {
   app: { isPackaged: true, getVersion: () => "0.2.1" },
   BrowserWindow: {
     getAllWindows: () => [
@@ -30,8 +30,6 @@ vi.mock("electron", () => ({
     handle: (channel: string, handler: Handler) => void ipc.handlers.set(channel, handler),
     on: (channel: string, handler: Handler) => void ipc.handlers.set(channel, handler),
   },
-}));
-vi.mock("electron-updater", () => ({
   autoUpdater: {
     setFeedURL: ({ url }: { url: string }) =>
       void (ipc.release.fed = url.split("board-v")[1] ?? ""),
@@ -42,7 +40,7 @@ vi.mock("electron-updater", () => ({
       }),
     on: () => undefined,
   },
-}));
+};
 
 function launch() {
   ipc.handlers.clear();
@@ -56,7 +54,8 @@ function launch() {
     fetches += 1;
     return Promise.resolve({ ok: true, json: () => Promise.resolve([...published]) });
   });
-  registerAppUpdater();
+  // SAFETY: the stand-in has the members registerAppUpdater calls.
+  registerAppUpdater(host as never);
   return {
     publish: (tag_name: string) =>
       void published.push({ tag_name, draft: false, prerelease: false }),

@@ -44,12 +44,23 @@ const setStatus = (
   );
 };
 
+interface PullDeps {
+  readonly readIssueDetail: typeof readIssueDetail;
+  readonly savePulled: typeof savePulled;
+}
+
+/** What a pull reads and writes through, which tests seed with stand-ins. */
+export const pullDepsAtom = Atom.make<PullDeps>({ readIssueDetail, savePulled }).pipe(
+  Atom.keepAlive,
+);
+
 export async function pullTicket(
   registry: AtomRegistry.AtomRegistry,
   project: PullProject,
   folder: string,
   ticket: Ticket,
 ): Promise<void> {
+  const deps = registry.get(pullDepsAtom);
   const { issue } = ticket;
   const key = pullStatusKey(project.id, folder, ticket.key);
   if (issue == null) return;
@@ -65,8 +76,8 @@ export async function pullTicket(
     return;
   }
   try {
-    const detail = await readIssueDetail(registry, project.environmentId, ref);
-    const failure = await savePulled(registry, project, folder, ticket.key, {
+    const detail = await deps.readIssueDetail(registry, project.environmentId, ref);
+    const failure = await deps.savePulled(registry, project, folder, ticket.key, {
       issue,
       title: detail.title,
       description: detail.body,

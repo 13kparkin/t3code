@@ -64,9 +64,7 @@ const archivedSnapshot = createEnvironmentRpcCommand(connectionAtomRuntime, {
 });
 
 // Ids are minted in event handlers, outside any Effect.
-export const newId = () =>
-  // @effect-diagnostics-next-line cryptoRandomUUID:off
-  crypto.randomUUID();
+export const newId = () => crypto.randomUUID();
 
 const isProjectListEntriesError = Schema.is(ProjectListEntriesError);
 

@@ -1,4 +1,8 @@
-import { ServerProviderSkill, ServerProviderSlashCommand } from "@t3tools/contracts";
+import {
+  ProviderDriverKind,
+  ServerProviderSkill,
+  ServerProviderSlashCommand,
+} from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
@@ -11,6 +15,8 @@ import {
   slashMessage,
 } from "./slash";
 
+const claude = ProviderDriverKind.make("claude");
+const antigravity = ProviderDriverKind.make("antigravity");
 const command = Schema.decodeUnknownSync(ServerProviderSlashCommand);
 const skill = Schema.decodeUnknownSync(ServerProviderSkill);
 
@@ -41,6 +47,7 @@ const items = buildSlashItems({
   skills,
   actions: ["model", "clear"],
   messageIsOnlyTheCommand: true,
+  driver: claude,
 });
 
 const labels = (query: string) => rankSlashItems(items, query).map((item) => item.label);
@@ -61,12 +68,26 @@ describe("the slash menu's items", () => {
     ]);
   });
 
+  it("Given a provider whose commands run natively, when a skill shares a command's name, then the command stays and the skill goes", () => {
+    const built = buildSlashItems({
+      commands,
+      skills,
+      actions: [],
+      messageIsOnlyTheCommand: true,
+      driver: antigravity,
+    });
+    const ids = built.map((item) => item.id);
+    expect(ids).toContain("command:security-audit");
+    expect(ids).not.toContain("skill:security-audit");
+  });
+
   it("Given text after the command, when the items are built, then /compact is not offered", () => {
     const rest = buildSlashItems({
       commands,
       skills: [],
       actions: [],
       messageIsOnlyTheCommand: false,
+      driver: claude,
     });
     expect(rest.map((item) => item.label)).not.toContain("/compact");
   });
@@ -77,6 +98,7 @@ describe("the slash menu's items", () => {
       skills: [],
       actions: ["model", "clear"],
       messageIsOnlyTheCommand: true,
+      driver: claude,
     });
     expect(built.map((item) => [item.group, item.label])).toEqual([
       ["command", "/init"],
@@ -130,6 +152,7 @@ describe("ranking the slash menu", () => {
         skills: [],
         actions: ["model"],
         messageIsOnlyTheCommand: true,
+        driver: claude,
       }),
       "mod",
     );
@@ -232,6 +255,7 @@ describe("the items a trigger lists", () => {
       commands,
       skills,
       canClear: true,
+      driver: claude,
       files: [entry("src/chat/slash.ts")],
       pullRequests: [
         pullRequest(12, "2026-01-01T00:00:00Z"),
@@ -267,6 +291,7 @@ describe("the items a trigger lists", () => {
         commands: [],
         skills: [],
         canClear: false,
+        driver: claude,
         files: [entry("src/chat/slash.ts")],
         pullRequests: [pullRequest(7, "2026-02-01T00:00:00Z")],
       });

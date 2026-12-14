@@ -1,19 +1,17 @@
 import { EnvironmentId, MessageId, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
 import { AtomRegistry } from "effect/reactivity";
 import * as Schema from "effect/Schema";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 
 import type { OrchestratorSelection } from "../orchestrator/launch";
 import { pickableInstances } from "../providers/providers";
 import { prepareSend } from "./prepareSend";
 
-vi.mock("../state/orchestrator", () => ({
-  ensureOrchestratorInstance: async (
-    _registry: AtomRegistry.AtomRegistry,
-    _environmentId: EnvironmentId,
-    picked: OrchestratorSelection,
-  ) => ({ instanceId: picked.instanceId, standing: "STANDING RULES" }),
-}));
+const ensureInstance = async (
+  _registry: AtomRegistry.AtomRegistry,
+  _environmentId: EnvironmentId,
+  picked: OrchestratorSelection,
+) => ({ instanceId: picked.instanceId, standing: "STANDING RULES" });
 
 const decodeProvider = Schema.decodeSync(ServerProvider);
 
@@ -76,6 +74,7 @@ describe("prepareSend for a free agent", () => {
       thread,
       true,
       "agent",
+      ensureInstance,
     );
     expect(prepared).toEqual(expected);
   });
@@ -125,6 +124,7 @@ describe("prepareSend moving an orchestrator to another provider", () => {
       { ...thread, runtimeMode },
       busy,
       "orchestrator",
+      ensureInstance,
     );
     expect(prepared).toEqual(expected);
   });

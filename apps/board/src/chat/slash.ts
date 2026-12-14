@@ -4,13 +4,14 @@ import {
 } from "@t3tools/client-runtime/providerSkills";
 import {
   detectComposerPullRequestTrigger,
-  isCurrencyAmountQuery,
+  detectComposerSkillTrigger,
   isPathWord,
   serializeComposerFileLink,
 } from "@t3tools/shared/composerTrigger";
 import type {
   ProjectEntry,
   PullRequestListEntry,
+  ServerProvider,
   ServerProviderSkill,
   ServerProviderSlashCommand,
 } from "@t3tools/contracts";
@@ -67,12 +68,22 @@ export function buildSlashItems(input: {
   readonly skills: ReadonlyArray<ServerProviderSkill>;
   readonly actions: ReadonlyArray<SlashAction>;
   readonly messageIsOnlyTheCommand: boolean;
+  readonly driver: ServerProvider["driver"];
 }): ReadonlyArray<SlashItem> {
-  const skills = getProviderSkillsForSlashMenu(input.skills, true);
-  const commands = getProviderSlashCommandsForSlashMenu(input.commands, skills).filter(
+  const visibleSkills = getProviderSkillsForSlashMenu(input.skills, true);
+  const commands = getProviderSlashCommandsForSlashMenu(
+    input.commands,
+    visibleSkills,
+    input.driver,
+  ).filter(
     (command) =>
       (command.name !== "compact" || input.messageIsOnlyTheCommand) &&
       !input.actions.some((action) => action === command.name),
+  );
+  // A provider whose commands run natively keeps them, so the same-named skill goes, as in T3.
+  const commandNames = new Set(commands.map((command) => command.name.trim().toLowerCase()));
+  const skills = visibleSkills.filter(
+    (skill) => !commandNames.has(skill.name.trim().toLowerCase()),
   );
   return [
     ...commands.map((command): SlashItem => ({
@@ -163,11 +174,8 @@ export function detectSlashTrigger(text: string, cursor: number): SlashTrigger |
   }
   const pullRequest = detectComposerPullRequestTrigger(token, rangeEnd);
   if (pullRequest) return pullRequest;
-  const symbol = /^\p{Sc}/u.exec(token)?.[0];
-  if (symbol !== undefined) {
-    const query = token.slice(symbol.length);
-    return isCurrencyAmountQuery(query) ? null : { kind: "skill", query, rangeStart, rangeEnd };
-  }
+  const skill = detectComposerSkillTrigger(token, rangeStart, rangeEnd);
+  if (skill !== undefined) return skill;
   return token.startsWith("@")
     ? { kind: "file", query: token.slice(1), rangeStart, rangeEnd }
     : null;
@@ -226,6 +234,7 @@ export function itemsForTrigger(input: {
   readonly commands: ReadonlyArray<ServerProviderSlashCommand>;
   readonly skills: ReadonlyArray<ServerProviderSkill>;
   readonly canClear: boolean;
+  readonly driver: ServerProvider["driver"];
   readonly files: ReadonlyArray<ProjectEntry>;
   readonly pullRequests: ReadonlyArray<PullRequestLine>;
 }) {
@@ -243,6 +252,7 @@ export function itemsForTrigger(input: {
           skills: input.skills,
           actions: [],
           messageIsOnlyTheCommand: false,
+          driver: input.driver,
         }),
         trigger.query,
       );
@@ -253,6 +263,7 @@ export function itemsForTrigger(input: {
           skills: input.skills,
           actions: ["model", ...(input.canClear && atStart ? (["clear"] as const) : [])],
           messageIsOnlyTheCommand: atStart && input.restIsBlank,
+          driver: input.driver,
         }),
         trigger.query,
       );

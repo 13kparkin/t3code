@@ -118,6 +118,7 @@ export function Composer({
           commands: resolveProviderSlashCommandsForCwd(provider, cwd),
           skills: resolveProviderSkillsForCwd(provider, cwd),
           canClear: canFresh,
+          driver: provider.driver,
           files: found.files,
           pullRequests: found.pullRequests,
         }).filter((item) => item.action !== "model");

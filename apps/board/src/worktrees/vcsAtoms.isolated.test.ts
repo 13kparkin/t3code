@@ -1,31 +1,34 @@
 import { EnvironmentId } from "@t3tools/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import { EMPTY_SHELL_STATE } from "@t3tools/client-runtime/state/shell";
+import * as Option from "effect/Option";
+import { AsyncResult, AtomRegistry } from "effect/reactivity";
 import { expect, it, vi } from "vite-plus/test";
 
-const engine = vi.hoisted(() => {
-  const threads: Array<{ worktreePath: string; branch: string }> = [];
-  return { stdout: "", threads };
-});
-
-vi.mock("../connection/bridge", () => ({
-  engineBridge: { listGitWorktrees: () => Promise.resolve(engine.stdout) },
-}));
-vi.mock("../connection/runtime", () => ({ connectionAtomRuntime: {} }));
-vi.mock("@t3tools/client-runtime/state/vcs", () => ({ createVcsEnvironmentAtoms: () => ({}) }));
-vi.mock("../state/projects", async () => {
-  const { Atom } = await import("effect/reactivity");
-  const snapshot = Atom.make(() => ({ threads: [...engine.threads] }));
-  return { engineEnvironmentIdAtom: Atom.make("e"), environmentSnapshotAtom: () => snapshot };
-});
-const { environmentSnapshotAtom } = await import("../state/projects");
-const { worktreesOnDiskAtom } = await import("./vcsAtoms");
+import { engineBridge } from "../connection/bridge";
+import {
+  engineEnvironmentIdAtom,
+  environmentShell,
+  environmentSnapshotAtom,
+} from "../state/projects";
+import { worktreesOnDiskAtom } from "./vcsAtoms";
 
 const record = (path: string, branch: string) =>
   `worktree ${path}\0HEAD 1\0branch refs/heads/${branch}\0\0`;
 
 it("Given git's list is on screen, when a thread takes a new worktree, then git is listed again", async () => {
+  let stdout = "";
+  using _git = vi
+    .spyOn(engineBridge, "listGitWorktrees")
+    .mockImplementation(() => Promise.resolve(stdout));
   const environmentId = EnvironmentId.make("e");
-  const registry = AtomRegistry.make();
+  // SAFETY: the board reads only `threads` from the snapshot.
+  const shell = { ...EMPTY_SHELL_STATE, snapshot: Option.some({ threads: [] } as never) };
+  const registry = AtomRegistry.make({
+    initialValues: [
+      [engineEnvironmentIdAtom, environmentId],
+      [environmentShell.stateAtom(environmentId), AsyncResult.success(shell)],
+    ],
+  });
   const atom = worktreesOnDiskAtom(JSON.stringify([environmentId, "/repo"]));
   const listing = (size: number) =>
     new Promise<ReadonlyArray<string>>((resolve) => {
@@ -37,12 +40,15 @@ it("Given git's list is on screen, when a thread takes a new worktree, then git 
         { immediate: true },
       );
     });
-  engine.stdout = record("/repo", "main");
+  stdout = record("/repo", "main");
   expect(await listing(0)).toEqual([]);
 
-  engine.stdout += record("/w/a", "feat/a");
+  stdout += record("/w/a", "feat/a");
   const relisted = listing(1);
-  engine.threads.push({ worktreePath: "/w/a", branch: "feat/a" });
+  // SAFETY: the board reads only `threads` from the snapshot.
+  shell.snapshot = Option.some({
+    threads: [{ worktreePath: "/w/a", branch: "feat/a" }],
+  } as never);
   registry.refresh(environmentSnapshotAtom(environmentId));
   expect(await relisted).toEqual(["/w/a"]);
 });

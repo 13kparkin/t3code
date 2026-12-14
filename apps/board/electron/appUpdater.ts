@@ -178,7 +178,17 @@ export function createAppUpdater(deps: {
   };
 }
 
-export function registerAppUpdater() {
+interface UpdaterHost {
+  readonly app: Pick<typeof app, "isPackaged" | "getVersion">;
+  readonly BrowserWindow: Pick<typeof BrowserWindow, "getAllWindows">;
+  readonly ipcMain: Pick<typeof ipcMain, "handle" | "on">;
+  readonly autoUpdater: typeof autoUpdater;
+}
+
+export function registerAppUpdater(
+  host: UpdaterHost = { app, BrowserWindow, ipcMain, autoUpdater },
+) {
+  const { app, BrowserWindow, ipcMain, autoUpdater } = host;
   // Reading `autoUpdater` builds the updater, which throws on a dev build's version; electron-updater skips unpackaged apps too.
   if (!app.isPackaged) {
     ipcMain.handle("board:app-update-state", () => ({

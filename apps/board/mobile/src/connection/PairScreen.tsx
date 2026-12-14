@@ -1,5 +1,5 @@
 import { RegistryContext, useAtom, useAtomMount, useAtomValue } from "@effect/atom-react";
-import { CameraView, useCameraPermissions } from "expo-camera";
+import { CameraView, PermissionStatus, useCameraPermissions } from "expo-camera";
 import { useContext, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -47,7 +47,7 @@ export function PairScreen() {
       <Pressable style={styles.button} disabled={busy} onPress={() => void scan()}>
         <AppText style={styles.buttonText}>Scan QR code</AppText>
       </Pressable>
-      {permission?.status === "denied" && (
+      {permission?.status === PermissionStatus.DENIED && (
         <AppText style={styles.error}>Allow the camera to scan the pairing code.</AppText>
       )}
       <AppText style={[styles.muted, styles.pairOr]}>Or paste the pairing link</AppText>

@@ -2,17 +2,19 @@ import { MessageId, type RuntimeMode, ThreadId } from "@t3tools/contracts";
 import { EnvironmentSupervisor } from "@t3tools/client-runtime/connection";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
-import { expect, it, vi } from "vite-plus/test";
+import { expect, it } from "vite-plus/test";
 
-const engine = vi.hoisted(() => ({
+import { makeStartTurn } from "./threads";
+
+const engine = {
   modes: new Array<RuntimeMode>(),
   refuseRestore: false,
   loseSetReply: false,
-}));
+};
 
-vi.mock("@t3tools/client-runtime/operations", async (original) => ({
-  ...(await original<object>()),
-  setThreadRuntimeMode: (input: { runtimeMode: RuntimeMode }) =>
+// SAFETY: the stand-ins give the effects the turn awaits and need no environment services.
+const runStartTurn = makeStartTurn({
+  setThreadRuntimeMode: ((input: { runtimeMode: RuntimeMode }) =>
     engine.refuseRestore && engine.modes.length > 0
       ? Effect.fail("restore refused")
       : Effect.suspend(() => {
@@ -21,19 +23,11 @@ vi.mock("@t3tools/client-runtime/operations", async (original) => ({
           return engine.loseSetReply && engine.modes.length === 1
             ? Effect.fail("reply lost")
             : Effect.void;
-        }),
-  startThreadTurn: () => Effect.fail("dispatch refused"),
-}));
-
-vi.mock("../connection/runtime", async () => {
-  const { Atom } = await import("effect/reactivity");
-  const Layer = await import("effect/Layer");
-  return { connectionAtomRuntime: Atom.runtime(Layer.empty) };
+        })) as never,
+  startThreadTurn: (() => Effect.fail("dispatch refused")) as never,
 });
 
-import { runStartTurn } from "./threads";
-
-// SAFETY: the mocked operations never read the environment services the real ones need.
+// SAFETY: the stand-in operations never read the environment services the real ones need.
 const unused = {} as never;
 
 it.each([
