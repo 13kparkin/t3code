@@ -23,6 +23,7 @@ export async function prepareSend(
   thread: { readonly modelSelection: ModelSelection; readonly runtimeMode: RuntimeMode },
   busy: boolean,
   kind: ChatSubject["kind"],
+  ensureInstance: typeof ensureOrchestratorInstance = ensureOrchestratorInstance,
 ): Promise<
   | {
       selection: ModelSelection | null;
@@ -44,7 +45,7 @@ export async function prepareSend(
     if (pending.overridden) selection = base;
   } else if (picked !== null && base !== null) {
     try {
-      const target = await ensureOrchestratorInstance(registry, environmentId, picked);
+      const target = await ensureInstance(registry, environmentId, picked);
       if (pending.overridden || target.instanceId !== thread.modelSelection.instanceId) {
         selection = { ...base, instanceId: ProviderInstanceId.make(target.instanceId) };
       }
