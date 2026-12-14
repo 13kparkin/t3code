@@ -35,7 +35,6 @@ export function AddProject({ onDone }: { onDone: () => void }) {
       );
     }
     // The id is minted in an event handler, outside any Effect.
-    // @effect-diagnostics-next-line cryptoRandomUUID:off
     const projectId = ProjectId.make(crypto.randomUUID());
     const result = await runAtomCommand(
       registry,
