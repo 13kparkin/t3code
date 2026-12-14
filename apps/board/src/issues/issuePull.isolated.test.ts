@@ -16,7 +16,11 @@ it("Given two rounds inside one stagger window, when the timers run, then each l
     })),
   );
   const deps = {
-    readIssueDetail: async (_registry: unknown, _env: unknown, ref: { key: string }) => {
+    readIssueDetail: async (
+      _registry: AtomRegistry.AtomRegistry,
+      _env: string,
+      ref: { key: string },
+    ) => {
       reads.push(ref.key);
       return { title: "t", body: "b", url: "u" };
     },

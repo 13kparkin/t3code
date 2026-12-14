@@ -12,6 +12,7 @@ const engine = {
   loseSetReply: false,
 };
 
+// SAFETY: the stand-ins give the effects the turn awaits and need no environment services.
 const runStartTurn = makeStartTurn({
   setThreadRuntimeMode: ((input: { runtimeMode: RuntimeMode }) =>
     engine.refuseRestore && engine.modes.length > 0
@@ -26,7 +27,7 @@ const runStartTurn = makeStartTurn({
   startThreadTurn: (() => Effect.fail("dispatch refused")) as never,
 });
 
-// SAFETY: the mocked operations never read the environment services the real ones need.
+// SAFETY: the stand-in operations never read the environment services the real ones need.
 const unused = {} as never;
 
 it.each([

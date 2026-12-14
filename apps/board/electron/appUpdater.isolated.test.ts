@@ -54,6 +54,7 @@ function launch() {
     fetches += 1;
     return Promise.resolve({ ok: true, json: () => Promise.resolve([...published]) });
   });
+  // SAFETY: the stand-in has the members registerAppUpdater calls.
   registerAppUpdater(host as never);
   return {
     publish: (tag_name: string) =>

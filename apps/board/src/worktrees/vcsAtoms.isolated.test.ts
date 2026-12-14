@@ -21,6 +21,7 @@ it("Given git's list is on screen, when a thread takes a new worktree, then git 
     .spyOn(engineBridge, "listGitWorktrees")
     .mockImplementation(() => Promise.resolve(stdout));
   const environmentId = EnvironmentId.make("e");
+  // SAFETY: the board reads only `threads` from the snapshot.
   const shell = { ...EMPTY_SHELL_STATE, snapshot: Option.some({ threads: [] } as never) };
   const registry = AtomRegistry.make({
     initialValues: [
@@ -44,6 +45,7 @@ it("Given git's list is on screen, when a thread takes a new worktree, then git 
 
   stdout += record("/w/a", "feat/a");
   const relisted = listing(1);
+  // SAFETY: the board reads only `threads` from the snapshot.
   shell.snapshot = Option.some({
     threads: [{ worktreePath: "/w/a", branch: "feat/a" }],
   } as never);

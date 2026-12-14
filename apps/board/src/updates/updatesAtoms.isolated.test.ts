@@ -35,6 +35,7 @@ const checks = () => [counts.appChecks, counts.lookups.get("engine latest")];
 
 describe("checking for updates when Settings > Updates opens", () => {
   it("Given the board, when Updates opens, closes and opens again, then each opening checks the app and the engine once", async () => {
+    // SAFETY: the stand-in answers only the lookups this test counts.
     using _release = vi
       .spyOn(serverEnvironment, "npmRelease")
       .mockImplementation(npmRelease as never);

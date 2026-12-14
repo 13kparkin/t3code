@@ -16,6 +16,7 @@ it("Given a ticket whose worktree is found, when the board's roots are built, th
   const model = { lanes: { building: [{ ticket }] } };
   const initialValues = [
     [boardArtifactsAtom(boardArtifactsKey(project.id, listed.folder)), null],
+    // SAFETY: the atom family only keys on the id string.
     [threadFamilies.snapshotAtom(project.environmentId as never), { threads: [] }],
     [
       worktreesOnDiskAtom(JSON.stringify([project.environmentId, project.workspaceRoot])),
