@@ -425,7 +425,7 @@ export function restorePlanted({ save = false } = {}) {
     const checkout = spawn("git", ["checkout", "HEAD", "--", ...paths], { cwd: root });
     if (checkout.code !== 0) return failed("git checkout", checkout.output);
   }
-  // Stryker's in-place restore drops +x, and a mode-only change loses no content.
+  // A mutation tool that rewrites files in place can drop +x, and a mode-only change loses no content.
   const modes = spawn("git", ["diff", "HEAD", "--numstat"], { cwd: root })
     .stdout.split("\n")
     .filter((line) => line.startsWith("0\t0\t"))
