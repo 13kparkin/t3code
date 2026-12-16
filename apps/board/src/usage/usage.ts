@@ -85,6 +85,12 @@ function segmentsFor(
           : "The last attempt to read usage limits failed."),
     );
   }
+  if (limits.needsUsageAccess) {
+    return unavailable(
+      "needs-usage-access",
+      "Usage access is off. Turn it on in Settings -> Integrations to read usage limits.",
+    );
+  }
   if (limits.windows.length === 0) {
     return unavailable("no-windows", "This account reports no usage windows.");
   }
