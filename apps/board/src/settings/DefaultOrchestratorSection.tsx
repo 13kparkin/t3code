@@ -2,7 +2,6 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext, useState } from "react";
 
 import { ModelPicker } from "../chat/ModelPicker";
-import { fullAccessWarning } from "../orchestrator/launch";
 import {
   DEFAULT_ORCHESTRATOR,
   orchestratorPreset,
@@ -20,19 +19,15 @@ export function DefaultOrchestratorSection() {
   const saved = useAtomValue(defaultOrchestratorAtom);
   const [open, setOpen] = useState(false);
   const preset = orchestratorPreset(instances, saved);
-  const picked = instances.find((instance) => instance.instanceId === preset.value.instanceId);
 
   return (
     <SettingsSection title="Default orchestrator model" clip={false}>
       <SettingsRow
         title="New orchestrators"
-        description={[
+        description={
           preset.reason ??
-            `A new board, Start orchestrator, or Start agent on the canvas preselects this. You can change it there before the first turn. Built-in default: Claude Code on ${DEFAULT_ORCHESTRATOR.model}.`,
-          picked === undefined ? null : fullAccessWarning(picked.driver),
-        ]
-          .filter((line) => line !== null)
-          .join(" ")}
+          `A new board, Start orchestrator, or Start agent on the canvas preselects this. You can change it there before the first turn. Built-in default: Claude Code on ${DEFAULT_ORCHESTRATOR.model}.`
+        }
         origin={{
           inherited: saved === null,
           onReset: () => void saveDefaultOrchestrator(registry, null),

@@ -23,11 +23,6 @@ export interface OrchestratorTarget {
 
 export const ORCHESTRATOR_MODE: RuntimeMode = "full-access";
 
-export const fullAccessWarning = (driver: string) =>
-  driver === "claudeAgent"
-    ? null
-    : "This orchestrator runs every action without asking, and so do the agents it starts. Only Claude Code asks before tracker and Linear writes.";
-
 export interface LaunchRequest {
   readonly title: string;
   /** The first message: the board facts, after the standing rules when the instance cannot carry them. */
