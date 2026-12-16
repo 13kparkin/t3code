@@ -33,6 +33,27 @@ const savedInstance = (
     ? settings.providerInstances[provider.instanceId]
     : undefined) ?? { driver: provider.driver };
 
+/** The drivers T3 can read usage for, the contract's `UsageProviderKind`s by their driver names. */
+const USAGE_DRIVERS: ReadonlySet<string> = new Set([
+  "codex",
+  "claudeAgent",
+  "grok",
+  "cursor",
+  "opencode",
+  "antigravity",
+  "pi",
+  "muse",
+]);
+
+/** Whether a card offers the Usage access switch: a driver T3 reads usage for, or one the engine says needs it. */
+export const readsUsage = (provider: Pick<ServerProvider, "driver" | "usageLimits">): boolean =>
+  USAGE_DRIVERS.has(provider.driver) || provider.usageLimits?.needsUsageAccess === true;
+
+export const usageAccessAllowed = (
+  settings: Pick<ServerSettings, "providerInstances">,
+  provider: Pick<ServerProvider, "instanceId" | "driver">,
+): boolean => savedInstance(settings, provider).usageAccess === "allowed";
+
 /** One instance's saved config, empty for a default instance with no saved entry, or null when it is not a JSON object the board can edit. */
 export const savedConfig = (
   settings: Pick<ServerSettings, "providerInstances">,

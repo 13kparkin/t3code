@@ -6,7 +6,13 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { agentStatus, instanceMutation, usageLine } from "./agentProviders";
+import {
+  agentStatus,
+  instanceMutation,
+  readsUsage,
+  usageAccessAllowed,
+  usageLine,
+} from "./agentProviders";
 
 // SAFETY: only the fields these helpers read are filled in.
 const provider = (overrides: Partial<ServerProvider>): ServerProvider =>
@@ -73,5 +79,92 @@ describe("turning a provider on or off", () => {
 describe("a provider card's usage line", () => {
   it("Given a provider that reports no usage limits, then the line says so by name", () => {
     expect(usageLine(provider({ displayName: "Kiro" }), 0)).toBe("Kiro reports no usage limits.");
+  });
+});
+
+describe("a provider card's Usage access", () => {
+  it.each(["antigravity", "claudeAgent", "codex", "cursor", "opencode", "grok", "pi", "muse"])(
+    "Given a %s provider, then the card offers Usage access",
+    (driver) => {
+      expect(readsUsage(provider({ driver: ProviderDriverKind.make(driver) }))).toBe(true);
+    },
+  );
+
+  it("Given a driver that reads no usage, then the card offers none", () => {
+    expect(readsUsage(provider({}))).toBe(false);
+  });
+
+  it("Given a driver that reads no usage but whose limits need Usage access, then the card offers it", () => {
+    expect(
+      readsUsage(
+        provider({
+          usageLimits: {
+            checkedAt: "2026-11-19T10:00:00.000Z",
+            windows: [],
+            needsUsageAccess: true,
+          },
+        }),
+      ),
+    ).toBe(true);
+  });
+
+  it("Given saved settings, then the switch is on only for allowed", () => {
+    const saved = (
+      usageAccess?: "allowed" | "denied",
+    ): Pick<ServerSettings, "providerInstances"> => ({
+      providerInstances: {
+        [ProviderInstanceId.make("kiro")]: {
+          driver: ProviderDriverKind.make("kiro"),
+          ...(usageAccess === undefined ? {} : { usageAccess }),
+        },
+      },
+    });
+
+    expect(usageAccessAllowed(saved("allowed"), provider({}))).toBe(true);
+    expect(usageAccessAllowed(saved("denied"), provider({}))).toBe(false);
+    expect(usageAccessAllowed(saved(), provider({}))).toBe(false);
+    expect(usageAccessAllowed({ providerInstances: {} }, provider({}))).toBe(false);
+  });
+
+  it("Given a saved instance, when Usage access is turned on, then only usageAccess changes", () => {
+    const settings: Pick<ServerSettings, "providerInstances"> = {
+      providerInstances: {
+        [ProviderInstanceId.make("codex")]: {
+          driver: ProviderDriverKind.make("codex"),
+          displayName: "Work",
+          enabled: true,
+        },
+      },
+    };
+
+    expect(
+      instanceMutation(
+        settings,
+        provider({
+          instanceId: ProviderInstanceId.make("codex"),
+          driver: ProviderDriverKind.make("codex"),
+        }),
+        { usageAccess: "allowed" },
+      ),
+    ).toEqual({
+      operation: "upsert",
+      instanceId: "codex",
+      instance: { driver: "codex", displayName: "Work", enabled: true, usageAccess: "allowed" },
+    });
+  });
+
+  it("Given a provider whose limits need Usage access, then its card line says so", () => {
+    expect(
+      usageLine(
+        provider({
+          usageLimits: {
+            checkedAt: "2026-11-19T10:00:00.000Z",
+            windows: [],
+            needsUsageAccess: true,
+          },
+        }),
+        0,
+      ),
+    ).toBe("Usage access is off. Turn it on in Settings -> Integrations to read usage limits.");
   });
 });

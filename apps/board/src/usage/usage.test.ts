@@ -125,6 +125,21 @@ describe("describeUsage", () => {
     ]);
   });
 
+  it("Given limits that need Usage access, when described, then the dash says it is off and where to turn it on", () => {
+    const [antigravity] = describeUsage(
+      [provider({ usageLimits: { checkedAt: at(0), windows: [], needsUsageAccess: true } })],
+      NOW,
+    );
+
+    expect(antigravity?.segments).toEqual([
+      {
+        key: "needs-usage-access",
+        text: UNAVAILABLE_DASH,
+        title: "Usage access is off. Turn it on in Settings -> Integrations to read usage limits.",
+      },
+    ]);
+  });
+
   it("Given a signed-out provider with no limits, when described, then it shows a dash with the reason", () => {
     const [signedOut] = describeUsage(
       [provider({ auth: { status: "unauthenticated" }, message: "Run claude auth login." })],

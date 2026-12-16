@@ -1,3 +1,4 @@
+import { usageAccessReadsLabel } from "@t3tools/client-runtime/state/usage-access";
 import type { EnvironmentId, ServerProvider, ServerSettings } from "@t3tools/contracts";
 
 import { toPickable } from "../../providers/providers";
@@ -5,8 +6,14 @@ import { SignIn } from "../../providers/SignIn";
 import { ProviderGlyph } from "../../usage/ProviderGlyph";
 import { Switch } from "../controls/Switch";
 import type { SettingsInput } from "../settingsModel";
-import { agentStatus, instanceMutation, usageLine } from "./agentProviders";
-import { IntegrationCard } from "./IntegrationCard";
+import {
+  agentStatus,
+  instanceMutation,
+  readsUsage,
+  usageAccessAllowed,
+  usageLine,
+} from "./agentProviders";
+import { IntegrationCard, subordinateRow } from "./IntegrationCard";
 import { IntegrationDetails } from "./IntegrationDetails";
 import { RuntimeOptions } from "./RuntimeOptions";
 
@@ -61,6 +68,26 @@ export function AgentProviderCard({
           )}
           {instance.signIn === "signed-out" && (
             <SignIn environmentId={environmentId} instance={instance} />
+          )}
+          {readsUsage(provider) && (
+            <div className={subordinateRow}>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs text-fg">Usage access</p>
+                <p className="text-[11px] text-muted">{usageAccessReadsLabel(provider.driver)}</p>
+              </div>
+              <Switch
+                label={`Usage access for ${instance.name}`}
+                checked={usageAccessAllowed(settings, provider)}
+                onChange={(allowed) =>
+                  onSave({
+                    patch: {},
+                    providerInstanceMutation: instanceMutation(settings, provider, {
+                      usageAccess: allowed ? "allowed" : "denied",
+                    }),
+                  })
+                }
+              />
+            </div>
           )}
           <RuntimeOptions provider={provider} settings={settings} onSave={onSave} />
           {instance.models.length > 0 && (
