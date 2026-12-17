@@ -11,9 +11,14 @@ import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { styles } from "../styles";
+import type { ShownBoard } from "./BoardFrame";
+import { BuilderControls } from "./BuilderControls";
 
-/** The desktop's orchestrator card: the board, its section toggles, and the tags that show or hide lanes and stages. */
+/** The desktop's orchestrator card: the board, its section toggles, the tags that show or hide lanes and stages, and the builder controls. */
 export function CanvasOrchestratorCard({
+  choice,
+  builders,
+  cloud,
   name,
   started,
   stages,
@@ -23,6 +28,9 @@ export function CanvasOrchestratorCard({
   hidden,
   onToggle,
 }: {
+  choice: ShownBoard;
+  builders: number;
+  cloud: { readonly live: number; readonly unknown: number };
   name: string;
   started: boolean;
   stages: Readonly<Record<TicketStage, number>>;
@@ -90,6 +98,7 @@ export function CanvasOrchestratorCard({
           );
         })}
       </View>
+      <BuilderControls choice={choice} builders={builders} cloud={cloud} />
     </View>
   );
 }

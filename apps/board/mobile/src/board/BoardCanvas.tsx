@@ -53,7 +53,7 @@ const SECTION_LEFT = ORCHESTRATOR_BOX.x + ORCHESTRATOR_BOX.width + LANE_GAP;
 export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   const registry = useContext(RegistryContext);
   const { board } = choice.listed;
-  const { files, tickets, split, now } = useBoardModel(choice);
+  const { files, tickets, split, builders, cloud, now } = useBoardModel(choice);
   const { views, target } = useForYouViews(choice);
   const flips = useAtomValue(canvasFlipsAtom(choice.key));
   const entries = useAtomValue(boardEntriesAtom(choice.key));
@@ -126,6 +126,9 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
     <View style={styles.canvasRow}>
       <PanZoom viewKey={choice.key} content={content}>
         <CanvasOrchestratorCard
+          choice={choice}
+          builders={builders}
+          cloud={cloud}
           name={board.name}
           started={board.orchestratorThreadId !== null}
           stages={stages}

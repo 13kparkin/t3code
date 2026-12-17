@@ -1,7 +1,7 @@
 import { newestAgent, ticketStatus } from "@agent-board/app/board/ticketStatus";
 import { type CloudRun, parseCloudRuns } from "@agent-board/app/domain/cloudRun";
 import { parseTickets, type Ticket } from "@agent-board/app/domain/ticket";
-import { joinBoard } from "@agent-board/app/state/boardModel";
+import { countBuilders, countCloud, joinBoard } from "@agent-board/app/state/boardModel";
 import { splitCards } from "@agent-board/app/state/cardStates";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
@@ -20,6 +20,7 @@ const clockAtom = Atom.make((get): number => {
 
 const NO_TICKETS: ReadonlyArray<Ticket> = [];
 const NO_RUNS: ReadonlyArray<CloudRun> = [];
+const NO_CLOUD = { live: 0, unknown: 0 };
 
 /** The board the desktop draws, from the files and the orchestrator's thread family, with the last valid tickets kept. */
 export function useBoardModel(choice: BoardChoice) {
@@ -45,22 +46,40 @@ export function useBoardModel(choice: BoardChoice) {
   useFamilyMount(rootId);
   const threads = useAtomValue(familyThreadsAtom(choice.project.environmentId));
   const now = useAtomValue(clockAtom);
-  const split = useMemo(() => {
-    if (rootId !== null && threads === undefined) return null;
-    const model = joinBoard({
-      tickets,
-      family: rootId === null ? [] : (threads ?? []).filter((thread) => inFamily(thread, rootId)),
-      cloudRuns,
-      orchestratorThreadId: rootId ?? "",
-      driverOf: () => null,
-    });
-    return splitCards(model, board?.freeAgents ?? [], board?.cardStates ?? {}, now);
-  }, [tickets, threads, cloudRuns, rootId, board, now]);
+  // The unsplit model: the builder cap counts live agents on archived cards too, as the desktop's does.
+  const model = useMemo(
+    () =>
+      rootId !== null && threads === undefined
+        ? null
+        : joinBoard({
+            tickets,
+            family:
+              rootId === null ? [] : (threads ?? []).filter((thread) => inFamily(thread, rootId)),
+            cloudRuns,
+            orchestratorThreadId: rootId ?? "",
+            driverOf: () => null,
+          }),
+    [tickets, threads, cloudRuns, rootId],
+  );
+  const split = useMemo(
+    () =>
+      model === null
+        ? null
+        : splitCards(model, board?.freeAgents ?? [], board?.cardStates ?? {}, now),
+    [model, board, now],
+  );
+  const builders = useMemo(
+    () => (model === null ? 0 : countBuilders(model, rootId ?? "")),
+    [model, rootId],
+  );
+  const cloud = useMemo(() => (model === null ? NO_CLOUD : countCloud(model, now)), [model, now]);
   return {
     files,
     failure: Result.isFailure(parsed) ? parsed.failure : null,
     tickets,
     split,
+    builders,
+    cloud,
     now,
   };
 }
