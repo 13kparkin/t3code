@@ -97,9 +97,44 @@ describe("an unclaimed agent's lane", () => {
   it.each([
     { name: "never ran", extra: {}, state: undefined, lane: "todo" },
     { name: "running", extra: { ...ran, runState: "working" }, state: undefined, lane: "running" },
-    { name: "finished", extra: ran, state: undefined, lane: "done" },
-    { name: "cancelled", extra: { ...ran, runState: "stopped" }, state: undefined, lane: "done" },
-    { name: "failed", extra: { ...ran, runState: "failed" }, state: undefined, lane: "done" },
+    { name: "finished", extra: ran, state: undefined, lane: "archived" },
+    {
+      name: "cancelled",
+      extra: { ...ran, runState: "stopped" },
+      state: undefined,
+      lane: "archived",
+    },
+    { name: "failed", extra: { ...ran, runState: "failed" }, state: undefined, lane: "archived" },
+    {
+      name: "a native subagent that ended, which never has a run",
+      extra: { outsideRegistry: true },
+      state: undefined,
+      lane: "archived",
+    },
+    {
+      name: "a native subagent still working",
+      extra: { outsideRegistry: true, runState: "working" },
+      state: undefined,
+      lane: "running",
+    },
+    {
+      name: "a native subagent asking",
+      extra: { outsideRegistry: true, pendingRequest: true },
+      state: undefined,
+      lane: "waiting",
+    },
+    {
+      name: "a native subagent that ended, moved to Done",
+      extra: { outsideRegistry: true },
+      state: "done",
+      lane: "done",
+    },
+    {
+      name: "a native subagent that ended, moved out of Done",
+      extra: { outsideRegistry: true },
+      state: "todo",
+      lane: "todo",
+    },
     { name: "asking", extra: { ...ran, pendingRequest: true }, state: undefined, lane: "waiting" },
     {
       name: "waiting on children",
@@ -125,7 +160,7 @@ describe("an unclaimed agent's lane", () => {
     expect(agentLane(agent("a", extra), state, 0)).toBe(lane);
   });
 
-  it("Given a running, an asking and a finished agent with no saved state, when split, then each sits in its lane and Done also counts the free agents there", () => {
+  it("Given a running, an asking and a finished agent with no saved state, when split, then the finished one is archived and Done counts only the free agents there", () => {
     const split = splitCards(
       {
         ...model,
@@ -142,8 +177,38 @@ describe("an unclaimed agent's lane", () => {
     expect([
       Object.values(split.agents).map((rows) => rows.map((entry) => entry.threadId)),
       agentRowCounts(split),
-    ]).toEqual([[[], ["run"], ["ask"], ["end"]], { todo: 0, running: 1, waiting: 1, done: 2 }]);
+    ]).toEqual([[[], ["run"], ["ask"], []], { todo: 0, running: 1, waiting: 1, done: 1 }]);
+    expect(split.archived.map((card) => card.key)).toEqual(["end"]);
   });
+
+  it.each([
+    { name: "ended, with no saved state", extra: ran, states: {}, restoreTo: "done" },
+    {
+      name: "ended, archived by the user",
+      extra: ran,
+      states: { a: "archived" },
+      restoreTo: "done",
+    },
+    {
+      name: "a native subagent that ended",
+      extra: { outsideRegistry: true },
+      states: {},
+      restoreTo: "done",
+    },
+    {
+      name: "working, archived by the user",
+      extra: { ...ran, runState: "working" },
+      states: { a: "archived" },
+      restoreTo: undefined,
+    },
+  ] as const)(
+    "Given an agent $name, when split, then its Archived card restores to $restoreTo, which leaves Archived",
+    ({ extra, states, restoreTo }) => {
+      const split = splitCards({ ...model, unassigned: [agent("a", extra)] }, [], states, 0);
+      expect(split.archived[0]?.restoreTo).toBe(restoreTo);
+      expect(agentLane(agent("a", extra), restoreTo, 0)).not.toBe("archived");
+    },
+  );
 });
 
 describe("cards archived beside the lanes", () => {

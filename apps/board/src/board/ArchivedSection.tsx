@@ -15,7 +15,7 @@ export function ArchivedSection({
 }: {
   boardId: string;
   archived: ReadonlyArray<ArchivedCard>;
-  onUnarchive: (key: string) => void;
+  onUnarchive: (card: ArchivedCard) => void;
 }) {
   return (
     <FileBox
@@ -35,7 +35,7 @@ export function ArchivedSection({
               icon={ArchiveRestore}
               title={card.label}
               hint="Unarchive"
-              onClick={() => onUnarchive(card.key)}
+              onClick={() => onUnarchive(card)}
             />
           </li>
         ))

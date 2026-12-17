@@ -378,7 +378,7 @@ export function BoardScreen({
                   hidden={hidden}
                   calls={callSplit.finished}
                   archived={archived}
-                  onUnarchive={(key) => saveCard(key, null)}
+                  onUnarchive={(card) => saveCard(card.key, card.restoreTo ?? null)}
                 />
               </div>
               <Lanes

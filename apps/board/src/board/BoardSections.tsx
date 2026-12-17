@@ -22,7 +22,7 @@ export function BoardSections({
   hidden: ReadonlySet<string>;
   calls: ReadonlyArray<ProjectCall>;
   archived: ReadonlyArray<ArchivedCard>;
-  onUnarchive: (key: string) => void;
+  onUnarchive: (card: ArchivedCard) => void;
 }) {
   return (
     <>

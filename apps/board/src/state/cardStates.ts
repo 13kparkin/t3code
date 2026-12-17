@@ -1,7 +1,7 @@
 import * as Record from "effect/Record";
 
 import { laneTickets, type StageLane } from "../board/layout";
-import { hasFinished, isWorking } from "../board/ticketStatus";
+import { agentActivity, isWorking } from "../board/ticketStatus";
 import type { CallEvent, CardState, FreeAgent } from "../domain/board";
 import { TICKET_STAGES } from "../domain/ticket";
 import type { BoardModel, ThreadAgentView, TicketView } from "./boardModel";
@@ -9,6 +9,8 @@ import type { BoardModel, ThreadAgentView, TicketView } from "./boardModel";
 export interface ArchivedCard {
   readonly key: string;
   readonly label: string;
+  /** What Unarchive saves, where deleting the saved state would send the card back to Archived. */
+  readonly restoreTo?: CardState;
 }
 
 export interface CardSplit {
@@ -25,7 +27,16 @@ export interface CardSplit {
 
 export const freeAgentLabel = (threadId: string) => `Agent ${threadId.slice(-8)}`;
 
-/** A ticketless agent's lane, by a ticket card's rule. Done or archived by the user wins, and a finished run goes to Done unless the user moved it out. */
+/** Whether a ticketless agent has ended, by success, failure or cancel, and waits on no question or child. A provider-native subagent never has a run, so it counts once it is no longer working. */
+const isFinishedStray = (agent: ThreadAgentView, now: number) => {
+  const activity = agentActivity(agent, now);
+  return (
+    (activity === "stopped" || activity === "failed") &&
+    (agent.latestRunId !== null || agent.outsideRegistry)
+  );
+};
+
+/** A ticketless agent's lane. Done or archived by the user wins, and an agent that has ended goes to Archived unless the user moved it out. */
 export function agentLane(
   agent: ThreadAgentView,
   state: CardState | undefined,
@@ -33,8 +44,8 @@ export function agentLane(
 ): StageLane | "archived" {
   if (state === "done" || state === "archived") return state;
   if (isWorking([agent], now)) return "running";
-  if (state === undefined && hasFinished(agent, now)) return "done";
-  return agent.latestRunId === null ? "todo" : "waiting";
+  if (state === undefined && isFinishedStray(agent, now)) return "archived";
+  return agent.latestRunId === null && !agent.pendingRequest ? "todo" : "waiting";
 }
 
 /** Sorts the board's cards by the state the user gave them in `board.json`, and ticketless agents by `agentLane`. */
@@ -51,9 +62,11 @@ export function splitCards(
     ...tickets
       .filter((view) => states[view.ticket.key] === "archived")
       .map((view) => ({ key: view.ticket.key, label: `${view.ticket.key} ${view.ticket.title}` })),
-    ...model.unassigned
-      .filter(inLane("archived"))
-      .map((agent) => ({ key: agent.threadId, label: agent.title })),
+    ...model.unassigned.filter(inLane("archived")).map((agent) => ({
+      key: agent.threadId,
+      label: agent.title,
+      ...(isFinishedStray(agent, now) && { restoreTo: "done" as const }),
+    })),
     ...freeAgents
       .filter((agent) => states[agent.threadId] === "archived")
       .map((agent) => ({ key: agent.threadId, label: freeAgentLabel(agent.threadId) })),
