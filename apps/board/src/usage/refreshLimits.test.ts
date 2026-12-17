@@ -31,13 +31,6 @@ describe("refreshLimits", () => {
     expect(state).toEqual({ phase: "failed", message: "probe timed out" });
   });
 
-  it("carries the message when the command rejects", async () => {
-    const state = await refreshLimits(EnvironmentId.make("env-reject"), async () => {
-      throw new Error("socket closed");
-    });
-    expect(state).toEqual({ phase: "failed", message: "socket closed" });
-  });
-
   it("runs one command for concurrent manual refreshes", async () => {
     const environmentId = EnvironmentId.make("env-coalesce");
     let calls = 0;

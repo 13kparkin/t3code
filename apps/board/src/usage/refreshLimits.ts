@@ -31,12 +31,8 @@ export async function refreshLimits(
   run: (environmentId: EnvironmentId) => Promise<AtomCommandResult<unknown, unknown>>,
 ): Promise<RefreshState> {
   if (environmentId === null) return IDLE;
-  try {
-    const result = await refreshUsageLimits(environmentId, () => run(environmentId));
-    return result === undefined || result._tag === "Success"
-      ? IDLE
-      : { phase: "failed", message: failureText(result) };
-  } catch (error) {
-    return { phase: "failed", message: error instanceof Error ? error.message : String(error) };
-  }
+  const result = await refreshUsageLimits(environmentId, () => run(environmentId));
+  return result === undefined || result._tag === "Success"
+    ? IDLE
+    : { phase: "failed", message: failureText(result) };
 }

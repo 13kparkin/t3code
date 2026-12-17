@@ -24,6 +24,7 @@ export function UsageBar() {
       ? `Could not refresh usage limits: ${refresh.message}`
       : "Refresh usage limits";
   const refreshNow = async () => {
+    if (refreshing || environmentId === null) return;
     setRefresh(REFRESHING);
     setRefresh(await refreshLimits(environmentId, limitsCommand(registry)));
   };
@@ -61,9 +62,10 @@ export function UsageBar() {
           type="button"
           aria-label="Refresh usage limits"
           aria-busy={refreshing}
-          disabled={environmentId === null || refreshing}
+          aria-disabled={refreshing}
+          disabled={environmentId === null}
           onClick={() => void refreshNow()}
-          className="grid size-5 shrink-0 place-items-center rounded-full text-muted hover:bg-hover hover:text-fg disabled:opacity-50"
+          className="grid size-5 shrink-0 place-items-center rounded-full text-muted hover:bg-hover hover:text-fg disabled:opacity-50 aria-disabled:cursor-default aria-disabled:opacity-50"
         >
           <RefreshCw className={`size-3 ${refreshing ? "animate-spin" : ""}`} aria-hidden />
         </button>
