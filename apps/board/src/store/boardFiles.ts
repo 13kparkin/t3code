@@ -27,7 +27,8 @@ import {
 } from "../domain/projectCalls";
 import { callNotesPath } from "../domain/callNotes";
 import type { TicketSkill } from "../domain/ticketSkill";
-import { REGISTRY_FILE, REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
+import { REGISTRY_FILE } from "../domain/roleRegistry";
+import { REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
 import CLOUD_COPY_SCRIPT from "../../scripts/cloud-copy.mjs?raw";

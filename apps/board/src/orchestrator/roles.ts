@@ -1,5 +1,6 @@
 import type { RoleOverride } from "../domain/board";
 import { agentsInstanceId } from "../domain/orchestratorInstanceId";
+import { runsIn } from "../domain/roleRegistry";
 import { formatReset } from "../usage/usage";
 import { ROLE_SPECS, type RoleSpec } from "./roleSpecs";
 
@@ -182,16 +183,6 @@ const DEFAULT_ROLES: ReadonlyArray<ResolvedRole> = ROLES.map((role) => ({
   note: null,
 }));
 
-/** Call roles read recordings only this machine has and serve no ticket, so they stay here (operator, 2026-12-10). */
-const LOCAL_ROLES = new Set(["call-notes", "call-router"]);
-
-/** The cloud runs only Claude, and nothing falls back to local, so this is the whole rule. */
-export const runsIn = (
-  preferCloud: boolean,
-  role: Pick<ResolvedRole, "name" | "driver">,
-): "cloud" | "local" =>
-  preferCloud && role.driver === "claudeAgent" && !LOCAL_ROLES.has(role.name) ? "cloud" : "local";
-
 const useFor = (role: Role) =>
   (role.description.split(/(?<=\.)\s/)[0] ?? role.description).replaceAll("|", "\\|");
 
@@ -222,8 +213,6 @@ function targetsTable(roles: ReadonlyArray<ResolvedRole>, preferCloud: boolean):
     ...(notes.length > 0 ? ["", ...notes] : []),
   ].join("\n");
 }
-
-export const REGISTRY_FILE = "registry.md";
 
 /** The registry written into the board's `roles/` folder, the one place an agent reads a role's target. */
 export const registryText = (

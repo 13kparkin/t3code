@@ -16,7 +16,8 @@ import {
   sha256,
   writeRegistry,
 } from "./boardFiles";
-import { REGISTRY_FILE, REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
+import { REGISTRY_FILE } from "../domain/roleRegistry";
+import { REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
 import { ROLE_SPECS } from "../orchestrator/roleSpecs";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";

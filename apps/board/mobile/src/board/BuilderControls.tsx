@@ -1,4 +1,5 @@
 import { BOARD_FILE, BOARDS_DIR, cloudSettings } from "@agent-board/app/domain/board";
+import { REGISTRY_FILE } from "@agent-board/app/domain/roleRegistry";
 import {
   MAX_BUILDER_CAP,
   MAX_CLOUD_BUILDER_CAP,
@@ -11,6 +12,7 @@ import { Switch, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { engineFiles, serverEnvironment, writeEngineFile } from "../connection/engine";
+import { forYouEngine } from "../state/threads";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { type BuilderFields, NEEDS_CLAUDE, notClaude, updateBuilders } from "./builders";
@@ -34,10 +36,12 @@ export function BuilderControls({
   const settings = cloudSettings(board);
   const driver = useOrchestratorDriver(choice);
   const host = useAtomValue(serverEnvironment.hostResources({ environmentId, input: {} }));
+  const providers = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.providers;
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const save = async (change: (current: typeof board) => BuilderFields) => {
     const relativePath = `${BOARDS_DIR}/${folder}/${BOARD_FILE}`;
+    const registryPath = `${BOARDS_DIR}/${folder}/roles/${REGISTRY_FILE}`;
     setSaving(true);
     const files = engineFiles(registry, environmentId);
     const failure = await updateBuilders(
@@ -45,6 +49,15 @@ export function BuilderControls({
         read: () => files.read(cwd, relativePath),
         write: (contents) =>
           writeEngineFile(registry, environmentId, { cwd, relativePath, contents }),
+        readRegistry: () => files.read(cwd, registryPath),
+        writeRegistry: (contents) =>
+          writeEngineFile(registry, environmentId, { cwd, relativePath: registryPath, contents }),
+        drivers:
+          providers === undefined
+            ? null
+            : Object.fromEntries(providers.map((entry) => [entry.instanceId, entry.driver])),
+        tell: (threadId, text) =>
+          forYouEngine(registry, environmentId, threadId).message(async () => text),
       },
       change,
     );

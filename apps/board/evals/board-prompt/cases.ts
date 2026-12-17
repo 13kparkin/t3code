@@ -2,7 +2,7 @@ import * as NodeFS from "node:fs";
 
 import { type ReviewTemplate, SYSTEM_TEMPLATE } from "../../src/domain/reviewTemplate";
 import { renderFacts, renderRules } from "../../src/orchestrator/brief";
-import { REGISTRY_FILE } from "../../src/orchestrator/roles";
+import { REGISTRY_FILE } from "../../src/domain/roleRegistry";
 import { ROLE_SPECS } from "../../src/orchestrator/roleSpecs";
 import type { PromptInput } from "./check";
 

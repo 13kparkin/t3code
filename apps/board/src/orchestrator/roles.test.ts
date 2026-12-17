@@ -5,6 +5,7 @@ import { ServerProvider } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
+import { withRuns } from "../domain/roleRegistry";
 import { pickableInstances } from "../providers/providers";
 import { PSTACK_FILES } from "./orchestratorInstance";
 import {
@@ -325,6 +326,35 @@ describe("where a role runs", () => {
         .split("\n")
         .find((line) => line.startsWith(`| \`${name}\` |`));
       expect(row?.endsWith(` | \`${runs}\` |`)).toBe(true);
+    },
+  );
+});
+
+describe("flipping Prefer cloud on a written registry", () => {
+  const at: RoleContext = {
+    instances: INSTANCES,
+    drivers: DRIVERS,
+    boardInstanceId: "claudeAgent",
+    nowMs: NOW,
+  };
+
+  it.each([
+    ["no picks", {}],
+    [
+      "a Codex and an off Claude pick",
+      {
+        board: {
+          reviewer: { instanceId: "codex", model: "gpt-5.5" },
+          task: { instanceId: "claude-work", model: "claude-opus-5-5" },
+        },
+      },
+    ],
+  ])(
+    "Given %s, when the switch flips, then it reads as the registry written with the switch",
+    (_case, picks) => {
+      const roles = resolveRoles(ROLES, picks, at);
+      expect(withRuns(registryText(roles, false), true, DRIVERS)).toBe(registryText(roles, true));
+      expect(withRuns(registryText(roles, true), false, DRIVERS)).toBe(registryText(roles, false));
     },
   );
 });
