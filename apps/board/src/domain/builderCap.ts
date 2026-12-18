@@ -1,4 +1,4 @@
-const MIN_BUILDER_CAP = 1;
+export const MIN_BUILDER_CAP = 1;
 export const MAX_BUILDER_CAP = 16;
 export const MAX_CLOUD_BUILDER_CAP = 20;
 

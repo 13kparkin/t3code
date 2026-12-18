@@ -9,6 +9,7 @@ import { AppText } from "../AppText";
 import { clearRoute, useRoutedId } from "../notifications/routing";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
+import { OrchestratorStrip } from "./OrchestratorStrip";
 import { RunningTicket } from "./RunningTicket";
 import { ThreadActivity } from "./ThreadActivity";
 import { TicketSheet } from "./TicketSheet";
@@ -19,15 +20,21 @@ const itemKey = (item: RunningItem) =>
   item.kind === "agent" ? item.agent.threadId : item.view.ticket.key;
 
 export function RunningList({ choice }: { choice: ShownBoard }) {
-  const { files, failure, tickets, split, now } = useBoardModel(choice);
+  const { files, failure, tickets, split, builders, cloud, now } = useBoardModel(choice);
   const [open, setOpen] = useState<string | null>(null);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const registry = useContext(RegistryContext);
   const routedTicket = useRoutedId(choice, "ticket");
   const routedAgent = useRoutedId(choice, "agent");
   if (files === null) return <AppText style={styles.body}>Reading the board</AppText>;
+  const strip = <OrchestratorStrip choice={choice} builders={builders} cloud={cloud} />;
   if (choice.listed.board.orchestratorThreadId === null) {
-    return <AppText style={styles.body}>This board's orchestrator has not started.</AppText>;
+    return (
+      <>
+        {strip}
+        <AppText style={styles.body}>This board's orchestrator has not started.</AppText>
+      </>
+    );
   }
   const items = split === null ? [] : runningItems(split, now);
   const shownAgent = routedAgent === null ? agent : { threadId: routedAgent, title: undefined };
@@ -37,6 +44,7 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
       : (findTicketView(split.model, routedTicket) ?? findTicketView(split.model, open));
   return (
     <>
+      {strip}
       <TicketsBanner failure={failure} />
       <ScrollView style={styles.readable} contentContainerStyle={styles.body}>
         {items.length === 0 && (

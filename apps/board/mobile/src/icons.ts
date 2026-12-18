@@ -2,6 +2,8 @@
 export type { LucideIcon as Icon } from "lucide-react-native";
 export {
   Activity as IconRunning,
+  ChevronDown as IconExpand,
+  ChevronUp as IconCollapse,
   FolderClosed as IconProjects,
   Inbox as IconForYou,
   LayoutDashboard as IconBoard,

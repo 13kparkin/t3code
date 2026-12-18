@@ -16,3 +16,7 @@ export const isBoardInstance = (instanceId: string) =>
 /** The instance an orchestrator instance copies, which is the one the user picks. */
 export const baseInstanceId = (instanceId: string) =>
   isOrchestratorInstance(instanceId) ? instanceId.slice(PREFIX.length) : instanceId;
+
+/** The instance an agents copy was made from, the one the engine reports a driver for. */
+export const agentsBaseId = (instanceId: string) =>
+  instanceId.startsWith(AGENTS_PREFIX) ? instanceId.slice(AGENTS_PREFIX.length) : instanceId;
