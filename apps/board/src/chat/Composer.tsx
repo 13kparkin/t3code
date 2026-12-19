@@ -35,7 +35,7 @@ import { failureText } from "../settings/failureText";
 import { newId } from "../state/boards";
 import { engineConnectionAtom } from "../state/projects";
 import { engineProvidersAtom, serverEnvironment } from "../state/server";
-import { cancelQueued, editQueued, interruptTurn, startTurn, steerQueued } from "../state/threads";
+import { cancelQueued, interruptTurn, startTurn, steerQueued } from "../state/threads";
 import type { ChatSubject } from "./chatSubject";
 import { attachmentInputs, pastedFiles } from "./attachments";
 import { useComposerDrop } from "./cardAttachment";
@@ -67,8 +67,10 @@ import {
   slashMessage,
 } from "./slash";
 import { MARK_SLASH, SlashMenu, slashOptionId } from "./SlashMenu";
-import { cancelTarget, editTarget, queuedEditSubmitText, type QueueRow } from "./queue";
+import { cancelTarget, queuedEditSubmitText, type QueueRow } from "./queue";
+import { QueuedEditBanner } from "./QueuedEditBanner";
 import { QueueStrip } from "./QueueStrip";
+import { useQueuedEdit } from "./useQueuedEdit";
 import type { PendingSend } from "./timeline";
 import { useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
 import { emptyText } from "./triggerLookup.logic";
@@ -128,10 +130,6 @@ export function Composer({
   const [override, setOverride] = useState<PickerValue | null>(null);
   const [fresh, setFresh] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [editing, setEditing] = useState<{
-    readonly runId: RunId;
-    readonly stashedDraft: string;
-  } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [secretChips, setSecretChips] = useState<ReadonlyArray<SecretChip>>([]);
   const [focused, setFocused] = useState(false);
@@ -144,6 +142,24 @@ export function Composer({
   const outbox = useRef<Promise<void>>(Promise.resolve());
 
   const connected = useAtomValue(engineConnectionAtom).state.phase === "connected";
+  const {
+    editing,
+    beginEdit,
+    cancelEdit,
+    saveEdit: saveQueuedEdit,
+    clearIfEditing,
+  } = useQueuedEdit({
+    registry,
+    environmentId,
+    threadId,
+    connected,
+    draft,
+    setDraft,
+    setCursor,
+    setClosedFor,
+    setError,
+    textareaRef: input,
+  });
   const placement = composerPlacement({
     threadShown,
     focused,
@@ -392,60 +408,11 @@ export function Composer({
     if (pending.fresh) setFresh(true);
   };
 
-  const beginEdit = (row: QueueRow) => {
-    const target = editTarget(row);
-    if (target === null) return;
-    setError(null);
-    const stashedDraft = editing === null ? draft : editing.stashedDraft;
-    setEditing({ runId: target.runId, stashedDraft });
-    setDraft(target.text);
-    setCursor(target.text.length);
-    setClosedFor(null);
-    input.current?.focus();
-  };
-
-  const cancelEdit = () => {
-    if (editing === null) return;
-    setDraft(editing.stashedDraft);
-    setCursor(editing.stashedDraft.length);
-    setEditing(null);
-    setError(null);
-    input.current?.focus();
-  };
-
-  const saveQueuedEdit = async () => {
-    if (editing === null) return;
-    const text = queuedEditSubmitText(draft);
-    if (text === null) return;
-    if (!connected) {
-      setError("Not connected to the engine. Your edit is kept.");
-      return;
-    }
-    setError(null);
-    const result = await runAtomCommand(
-      registry,
-      editQueued,
-      { environmentId, input: { threadId, runId: editing.runId, text } },
-      { reportFailure: false },
-    );
-    if (result._tag !== "Success") {
-      setError(failureText(result));
-      return;
-    }
-    setDraft(editing.stashedDraft);
-    setCursor(editing.stashedDraft.length);
-    setEditing(null);
-  };
-
   const remove = async (row: QueueRow) => {
     const target = cancelTarget(row);
     if (target === null) return;
     setError(null);
-    if (target.kind === "run" && editing?.runId === target.runId) {
-      setDraft(editing.stashedDraft);
-      setCursor(editing.stashedDraft.length);
-      setEditing(null);
-    }
+    if (target.kind === "run") clearIfEditing(target.runId);
     deleted.current.add(row.messageId);
     setSends((all) => all.filter((send) => send.messageId !== row.messageId));
     if (target.kind === "local") return;
@@ -567,27 +534,11 @@ export function Composer({
           onSteer={steerNow}
         />
         {editing !== null && (
-          <div
-            data-testid="editing-queued-banner"
-            className="flex items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1 text-[11px] text-muted"
-          >
-            <span className="min-w-0 flex-1">Editing queued message</span>
-            <button
-              type="button"
-              onClick={() => void saveQueuedEdit()}
-              disabled={queuedEditSubmitText(draft) === null}
-              className="rounded px-1.5 py-0.5 text-fg hover:bg-hover disabled:opacity-50"
-            >
-              Save
-            </button>
-            <button
-              type="button"
-              onClick={cancelEdit}
-              className="rounded px-1.5 py-0.5 hover:bg-hover hover:text-fg"
-            >
-              Cancel
-            </button>
-          </div>
+          <QueuedEditBanner
+            canSave={queuedEditSubmitText(draft) !== null}
+            onSave={() => void saveQueuedEdit()}
+            onCancel={cancelEdit}
+          />
         )}
         <FailedSends failed={failed} onRetry={retry} onEdit={editFailed} />
         {error !== null && (

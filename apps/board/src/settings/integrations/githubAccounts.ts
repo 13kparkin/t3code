@@ -73,7 +73,7 @@ function patchGithubHosts(
     readonly account?: string | undefined;
     readonly repositories?: Readonly<Record<string, string>> | undefined;
   },
-): { readonly sourceControlHosts: ServerSettings["sourceControlHosts"] } {
+) {
   const current: HostCredentialSettings = readHostCredentialSettings(settings, GITHUB_HOST_KEY);
   const previous = current.hosts[host];
   const enabled = previous?.enabled ?? true;
@@ -122,7 +122,7 @@ export function setGithubRepoAccount(
   host: string,
   repository: string,
   account: string | null,
-): { readonly sourceControlHosts: ServerSettings["sourceControlHosts"] } | null {
+) {
   const key = normalizeRepoKey(repository);
   if (key === null) return null;
   const current = readHostCredentialSettings(settings, GITHUB_HOST_KEY);
