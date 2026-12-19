@@ -1,4 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
+import { initializeGT } from "gt-i18n";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -6,6 +7,8 @@ import { App } from "./App";
 import { engineStatusAtom } from "./state/engine";
 import { appAtomRegistry } from "./state/registry";
 import "./theme.css";
+
+void initializeGT({ defaultLocale: "en" });
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");

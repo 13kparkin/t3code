@@ -5,7 +5,7 @@ export interface MediaHost {
   readonly threadId: string;
 }
 
-export type MarkdownTrust = "other" | "file";
+export type MarkdownTrust = "trusted" | "other" | "file";
 
 export type ResolvedChatImage =
   | { readonly kind: "direct"; readonly uri: string }
@@ -21,7 +21,7 @@ export function resolveChatImageSource(
   trust: MarkdownTrust | undefined,
   host: MediaHost | null,
 ): ResolvedChatImage {
-  if (trust !== undefined) return { kind: "fallback" };
+  if (trust !== "trusted") return { kind: "fallback" };
   const source = classifyMarkdownImageSource(url);
   if (source._tag === "Direct") return { kind: "direct", uri: source.uri };
   if (source._tag === "WorkspaceFile" && host !== null) {

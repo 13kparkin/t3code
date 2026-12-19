@@ -3,6 +3,7 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 import { newId } from "../state/boards";
 import { filesViewAtom, showBoard, showSurface } from "../state/filesView";
 import { appAtomRegistry } from "../state/registry";
+import { pruneTabZoom } from "./browserControls";
 import { browserHost } from "./host";
 import {
   EMPTY_TABS,
@@ -58,6 +59,7 @@ export function openTab(registry: AtomRegistry.AtomRegistry, url: string): void 
 
 export function closeTab(registry: AtomRegistry.AtomRegistry, id: string): void {
   browserHost?.close(id);
+  pruneTabZoom(registry, id);
   const { activeId } = dispatchTabs(registry, { type: "close", id });
   // The last page closing leaves nothing for the main view to show but the board.
   if (activeId === null && registry.get(filesViewAtom).surface === "page") showBoard(registry);

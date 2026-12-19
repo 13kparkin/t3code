@@ -70,7 +70,7 @@ export function CardSheet({
     body = (
       <>
         {item.kind !== "role_target" && item.body.trim() !== "" && (
-          <ChatMarkdown text={item.body} />
+          <ChatMarkdown text={item.body} trust="other" />
         )}
         {item.kind === "merge_approval" &&
           MERGE_CONDITIONS.map(({ key, label }) => {

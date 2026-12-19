@@ -26,6 +26,7 @@ export function GithubAccountsSection({
 }) {
   const groups = readGithubHostGroups(settings, github);
   const [repoInput, setRepoInput] = useState("");
+  const [accountByHost, setAccountByHost] = useState<Readonly<Record<string, string>>>({});
   const [error, setError] = useState<string | null>(null);
 
   if (groups.length === 0) return null;
@@ -102,11 +103,25 @@ export function GithubAccountsSection({
                   autoCorrect={false}
                   style={localStyles.input}
                 />
+                <SelectSheet
+                  label={`Account for repository (${group.host})`}
+                  value={
+                    accountByHost[group.host] ?? group.defaultAccount ?? group.selectable[0] ?? ""
+                  }
+                  options={group.selectable.map((account) => ({ value: account, title: account }))}
+                  onChange={(value) =>
+                    setAccountByHost((current) => ({ ...current, [group.host]: value }))
+                  }
+                />
                 <Pressable
                   accessibilityRole="button"
                   style={[styles.quietButton, localStyles.compact]}
                   onPress={() => {
-                    const chosen = group.defaultAccount ?? group.selectable[0] ?? "";
+                    const chosen =
+                      accountByHost[group.host] ??
+                      group.defaultAccount ??
+                      group.selectable[0] ??
+                      "";
                     const patch = setGithubRepoAccount(settings, group.host, repoInput, chosen);
                     if (patch === null) {
                       setError("Enter a repository as owner/repo.");

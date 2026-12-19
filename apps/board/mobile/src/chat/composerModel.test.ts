@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { userTurn } from "./chat";
 import {
+  MISSING_ORCHESTRATOR_INSTANCE,
   overrideModelSelection,
   resolveComposerModelChange,
   shownComposerPick,
@@ -82,41 +83,72 @@ describe("mobile composer model selection", () => {
     expect(shownComposerPick(instances, null, override)).toEqual(override);
   });
 
-  it("blocks provider switches when the thread does not allow handoff", () => {
+  it("blocks provider switches without handoff or a prepared orchestrator instance", () => {
     expect(
       resolveComposerModelChange({
         next: { instanceId: "codex", model: "gpt-5", effort: "" },
         stayOnInstanceId: "claudeAgent",
+        threadInstanceId: "board-orchestrator-claudeAgent",
+        configuredInstanceIds: new Set(["board-orchestrator-codex"]),
       }),
     ).toEqual({ ok: false, error: SWITCH_PROVIDER_BLOCKED });
+
     expect(
       resolveComposerModelChange({
-        next: { instanceId: "claudeAgent", model: "claude-sonnet-4-5", effort: "" },
-        stayOnInstanceId: "claudeAgent",
+        next: { instanceId: "codex", model: "gpt-5", effort: "" },
+        stayOnInstanceId: null,
+        threadInstanceId: "board-orchestrator-claudeAgent",
+        configuredInstanceIds: new Set(),
+      }),
+    ).toEqual({ ok: false, error: MISSING_ORCHESTRATOR_INSTANCE });
+
+    expect(
+      resolveComposerModelChange({
+        next: { instanceId: "codex", model: "gpt-5", effort: "" },
+        stayOnInstanceId: null,
+        threadInstanceId: "board-orchestrator-claudeAgent",
+        configuredInstanceIds: new Set(["board-orchestrator-codex"]),
       }),
     ).toEqual({
       ok: true,
-      value: { instanceId: "claudeAgent", model: "claude-sonnet-4-5", effort: "" },
+      value: { instanceId: "codex", model: "gpt-5", effort: "" },
     });
   });
 
-  it("includes an overridden modelSelection in userTurn", () => {
-    const selection = overrideModelSelection(instances, {
-      instanceId: "claudeAgent",
-      model: "claude-opus-5-5",
-      effort: "high",
-    });
-    expect(selection).toEqual({
-      instanceId: ProviderInstanceId.make("claudeAgent"),
+  it("preserves board-orchestrator-* instance IDs on same-provider and prepared cross-provider picks", () => {
+    const sameProvider = overrideModelSelection(
+      instances,
+      { instanceId: "claudeAgent", model: "claude-opus-5-5", effort: "high" },
+      "board-orchestrator-claudeAgent",
+    );
+    expect(sameProvider).toEqual({
+      instanceId: ProviderInstanceId.make("board-orchestrator-claudeAgent"),
       model: "claude-opus-5-5",
       options: [{ id: "effort", value: "high" }],
     });
+
+    const unprepared = overrideModelSelection(
+      instances,
+      { instanceId: "codex", model: "gpt-5", effort: "" },
+      "board-orchestrator-claudeAgent",
+      new Set(),
+    );
+    expect(unprepared).toBeNull();
+
+    const prepared = overrideModelSelection(
+      instances,
+      { instanceId: "codex", model: "gpt-5", effort: "" },
+      "board-orchestrator-claudeAgent",
+      new Set(["board-orchestrator-codex"]),
+    );
+    expect(prepared?.instanceId).toBe("board-orchestrator-codex");
+
     const turn = userTurn(
       { id: ThreadId.make("t-1"), runtimeMode: "full-access", interactionMode: "default" },
       MessageId.make("m-1"),
       "hello",
-      { modelSelection: selection },
+      { modelSelection: sameProvider },
     );
-    expect(turn.modelSelection).toEqual(selection);
+    expect(turn.modelSelection).toEqual(sameProvider);
   });
 });

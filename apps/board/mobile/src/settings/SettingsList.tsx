@@ -24,11 +24,15 @@ export function SettingsList({
     <ScrollView
       style={[
         listStyles.panel,
-        width !== undefined && {
-          width,
-          borderRightColor: COLORS.line,
-          borderRightWidth: StyleSheet.hairlineWidth,
-        },
+        width !== undefined
+          ? {
+              flexGrow: 0,
+              flexShrink: 0,
+              width,
+              borderRightColor: COLORS.line,
+              borderRightWidth: StyleSheet.hairlineWidth,
+            }
+          : styles.fill,
       ]}
       contentContainerStyle={listStyles.content}
     >
@@ -58,7 +62,7 @@ export function SettingsList({
 }
 
 const listStyles = StyleSheet.create({
-  panel: { backgroundColor: COLORS.bg, flexGrow: 0, flexShrink: 0 },
+  panel: { backgroundColor: COLORS.bg },
   content: { gap: 2, paddingHorizontal: 10, paddingVertical: 12 },
   heading: {
     color: COLORS.muted,

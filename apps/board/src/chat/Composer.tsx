@@ -41,8 +41,8 @@ import { FailedSends } from "./FailedSends";
 import { FreshNotice } from "./FreshNotice";
 import { type ComposerPlacement, composerPlacement } from "./composerPlacement";
 import { ModelPicker } from "./ModelPicker";
+import { composerEscapeAction } from "./composerEscape";
 import {
-  composerEscapeAction,
   detectSecretChips,
   removeSecretChip,
   type SecretChip,
@@ -239,7 +239,7 @@ export function Composer({
       return;
     }
     const text = draft.trim();
-    if (text === "") return;
+    if (text === "" && files.length === 0) return;
     // A turn sent over a dropped socket waits for it with no sign, so the draft stays for a later send.
     if (!connected || projection === null) {
       setError(
@@ -480,8 +480,8 @@ export function Composer({
             <ComposerActions
               picker={picker}
               threadShown={threadShown}
-              stopping={live && draft.trim() === ""}
-              canSend={draft.trim() !== ""}
+              stopping={live && draft.trim() === "" && files.length === 0}
+              canSend={draft.trim() !== "" || files.length > 0}
               onAttach={addFiles}
               onVoiceError={setError}
               onToggleThread={onToggleThread}

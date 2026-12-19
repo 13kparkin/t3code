@@ -1,3 +1,4 @@
+import { isWebLink } from "@agent-board/app/browser/tabs";
 import { failureText } from "@agent-board/app/settings/failureText";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
@@ -218,9 +219,11 @@ export function LinearSection({
               </AppText>
               <Pressable
                 accessibilityRole="button"
-                onPress={() =>
-                  void Linking.openURL(linear?.credential.helpUrl ?? PERSONAL_KEYS_URL)
-                }
+                onPress={() => {
+                  const raw = linear?.credential.helpUrl;
+                  const target = raw != null && isWebLink(raw) ? raw : PERSONAL_KEYS_URL;
+                  void Linking.openURL(target).catch(() => undefined);
+                }}
               >
                 <AppText style={styles.link}>Get a key in Linear</AppText>
               </Pressable>

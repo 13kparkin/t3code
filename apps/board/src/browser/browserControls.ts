@@ -75,7 +75,35 @@ export const shouldOpenFind = (event: {
   readonly metaKey: boolean;
 }): boolean => (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f";
 
-export const browserZoomAtom = Atom.make(100).pipe(Atom.keepAlive, Atom.withLabel("browser-zoom"));
+export const browserZoomByTabAtom = Atom.make<Readonly<Record<string, number>>>({}).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("browser-zoom-by-tab"),
+);
+
+export const zoomForTab = (map: Readonly<Record<string, number>>, tabId: string | null): number =>
+  tabId === null ? 100 : (map[tabId] ?? 100);
+
+export const setTabZoom = (
+  registry: AtomRegistry.AtomRegistry,
+  tabId: string,
+  percent: number,
+): void => {
+  const next = clampZoom(percent);
+  const current = registry.get(browserZoomByTabAtom);
+  if (next === 100) {
+    const { [tabId]: _removed, ...rest } = current;
+    registry.set(browserZoomByTabAtom, rest);
+  } else {
+    registry.set(browserZoomByTabAtom, { ...current, [tabId]: next });
+  }
+};
+
+export const pruneTabZoom = (registry: AtomRegistry.AtomRegistry, tabId: string): void => {
+  const current = registry.get(browserZoomByTabAtom);
+  if (!(tabId in current)) return;
+  const { [tabId]: _removed, ...rest } = current;
+  registry.set(browserZoomByTabAtom, rest);
+};
 
 export const browserFindOpenAtom = Atom.make(false).pipe(
   Atom.keepAlive,

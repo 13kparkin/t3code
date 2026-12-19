@@ -38,16 +38,3 @@ export const maskSecretValue = (value: string): string => {
   if (value.length <= 8) return "••••••••";
   return `${value.slice(0, 4)}••••${value.slice(-4)}`;
 };
-
-export type ComposerEscapeAction = "close-menu" | "cancel-edit" | "stop-turn" | "none";
-
-export function composerEscapeAction(input: {
-  readonly open: boolean;
-  readonly editing: boolean;
-  readonly live: boolean;
-}): ComposerEscapeAction {
-  if (input.open) return "close-menu";
-  if (input.editing) return "cancel-edit";
-  if (input.live) return "stop-turn";
-  return "none";
-}

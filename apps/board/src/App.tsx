@@ -11,8 +11,10 @@ import { CallPrompt } from "./calls/CallPrompt";
 import { RecordingBar } from "./calls/RecordingBar";
 import { ForYouPanel } from "./foryou/ForYouPanel";
 import {
+  type BoardRef,
   cycleDirectionForShortcut,
   cycleRecentBoard,
+  pushRecentBoard,
   recentBoardsAtom,
 } from "./navigation/recentBoards";
 import { ArchivedPanel } from "./sidebar/ArchivedPanel";
@@ -62,20 +64,29 @@ export function App() {
       if (node === null) return;
       const win = node.ownerDocument.defaultView;
       if (win === null) return;
+      let pendingRecent: BoardRef | null = null;
       const onKeyDown = (event: KeyboardEvent) => {
         const direction = cycleDirectionForShortcut(event);
         if (direction === null) return;
-        const next = cycleRecentBoard(
-          registry.get(recentBoardsAtom),
-          registry.get(lastOpenedBoardAtom),
-          direction,
-        );
+        const current = pendingRecent ?? registry.get(lastOpenedBoardAtom);
+        const next = cycleRecentBoard(registry.get(recentBoardsAtom), current, direction);
         if (next === null) return;
         event.preventDefault();
-        void openBoard(registry, next);
+        pendingRecent = next;
+        void openBoard(registry, next, { recordRecent: false });
+      };
+      const onKeyUp = (event: KeyboardEvent) => {
+        if (event.key !== "Control" || pendingRecent === null) return;
+        const chosen = pendingRecent;
+        pendingRecent = null;
+        pushRecentBoard(registry, chosen);
       };
       win.addEventListener("keydown", onKeyDown);
-      return () => win.removeEventListener("keydown", onKeyDown);
+      win.addEventListener("keyup", onKeyUp);
+      return () => {
+        win.removeEventListener("keydown", onKeyDown);
+        win.removeEventListener("keyup", onKeyUp);
+      };
     },
     [registry],
   );

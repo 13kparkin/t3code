@@ -29,8 +29,6 @@ import { VoicePage } from "./pages/VoicePage";
 import { WorktreesPage } from "./pages/WorktreesPage";
 import { PHONE_SETTINGS_PAGE_IDS, type PhoneSettingsPage } from "./settingsNav";
 
-export type { EnginePageProps };
-
 export type PageEntry = {
   readonly id: PhoneSettingsPage;
   readonly title: string;

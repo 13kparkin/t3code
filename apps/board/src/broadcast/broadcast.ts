@@ -18,19 +18,10 @@ export const containsSensitiveText = (text: string): boolean => {
   return SENSITIVE_PATTERN.test(text);
 };
 
-export const maskSensitiveText = (text: string): string => {
-  SENSITIVE_PATTERN.lastIndex = 0;
-  return text.replace(SENSITIVE_PATTERN, (match) => "•".repeat(Math.min(match.length, 12)));
-};
-
 export const broadcastModeAtom = Atom.make(false).pipe(
   Atom.keepAlive,
   Atom.withLabel("broadcast-mode"),
 );
-
-export const setBroadcastMode = (registry: AtomRegistry.AtomRegistry, enabled: boolean): void => {
-  registry.set(broadcastModeAtom, enabled);
-};
 
 export const toggleBroadcastMode = (registry: AtomRegistry.AtomRegistry): boolean => {
   const next = !registry.get(broadcastModeAtom);
@@ -38,7 +29,16 @@ export const toggleBroadcastMode = (registry: AtomRegistry.AtomRegistry): boolea
   return next;
 };
 
-const MASK_TARGETS = "p, li, td, th, code, pre, span, a, dd, div";
+const MASK_TARGETS =
+  "p, li, td, th, code, pre, span, a, dd, div, strong, em, b, h1, h2, h3, h4, h5, h6, button, label";
+
+const directTextOf = (element: Element): string => {
+  let text = "";
+  for (const child of element.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) text += child.nodeValue ?? "";
+  }
+  return text;
+};
 
 /** Marks elements holding sensitive text with `data-broadcast-mask` while Broadcast mode is active. */
 export function observeBroadcastMask(doc: Document): () => void {
@@ -51,10 +51,16 @@ export function observeBroadcastMask(doc: Document): () => void {
       element.toggleAttribute("data-broadcast-mask", containsSensitiveText(element.value));
       return;
     }
-    if (element.children.length > 0) return;
-    const text = element.textContent ?? "";
-    if (text.length > 0 && element.matches(MASK_TARGETS)) {
+    if (!element.matches(MASK_TARGETS)) return;
+    const isCodeBlock = element.localName === "pre" || element.localName === "code";
+    const text =
+      isCodeBlock || element.children.length === 0
+        ? (element.textContent ?? "")
+        : directTextOf(element);
+    if (text.length > 0) {
       element.toggleAttribute("data-broadcast-mask", containsSensitiveText(text));
+    } else {
+      element.removeAttribute("data-broadcast-mask");
     }
   };
 

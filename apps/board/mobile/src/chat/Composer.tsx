@@ -124,6 +124,10 @@ export function Composer({
     [config?.providers, cwd],
   );
   const instances = useMemo(() => pickableInstances(providersForCwd), [providersForCwd]);
+  const configuredInstanceIds = useMemo(
+    () => new Set(Object.keys(config?.settings.providerInstances ?? {})),
+    [config?.settings.providerInstances],
+  );
   const shownPick = shownComposerPick(instances, thread?.modelSelection ?? null, override);
   const stayOnInstanceId =
     projection !== null &&
@@ -204,7 +208,12 @@ export function Composer({
       );
       return;
     }
-    const modelSelection = overrideModelSelection(instances, override);
+    const modelSelection = overrideModelSelection(
+      instances,
+      override,
+      thread?.modelSelection.instanceId ?? null,
+      configuredInstanceIds,
+    );
     onSend();
     void run(
       () =>
@@ -249,7 +258,12 @@ export function Composer({
   };
 
   const pickModel = (next: PickerValue) => {
-    const checked = resolveComposerModelChange({ next, stayOnInstanceId });
+    const checked = resolveComposerModelChange({
+      next,
+      stayOnInstanceId,
+      threadInstanceId: thread?.modelSelection.instanceId ?? null,
+      configuredInstanceIds,
+    });
     if (!checked.ok) {
       setError(checked.error);
       return;

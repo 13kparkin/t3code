@@ -9,7 +9,7 @@ import { MarkdownBlock } from "./MarkdownBlock";
 export function ChatMarkdown({
   text,
   streaming,
-  trust,
+  trust = "other",
 }: {
   text: string;
   streaming?: boolean;

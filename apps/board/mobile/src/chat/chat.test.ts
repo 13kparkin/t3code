@@ -151,20 +151,26 @@ describe("parseMarkdown", () => {
 describe("resolveChatImageSource", () => {
   const host = { environmentId: "env-1", threadId: "t-1" };
 
-  it("allows direct https and data URIs for trusted chat markdown", () => {
-    expect(resolveChatImageSource("https://example.com/a.png", undefined, null)).toEqual({
+  it("allows direct https and data URIs only for explicitly trusted chat markdown", () => {
+    expect(resolveChatImageSource("https://example.com/a.png", "trusted", null)).toEqual({
       kind: "direct",
       uri: "https://example.com/a.png",
     });
+    expect(resolveChatImageSource("https://example.com/a.png", undefined, null)).toEqual({
+      kind: "fallback",
+    });
   });
 
-  it("resolves host paths via media-file only when a media host is present", () => {
-    expect(resolveChatImageSource("/home/u/shot.png", undefined, host)).toEqual({
+  it("resolves host paths via media-file only when trusted and a media host is present", () => {
+    expect(resolveChatImageSource("/home/u/shot.png", "trusted", host)).toEqual({
       kind: "host",
       host,
       path: "/home/u/shot.png",
     });
-    expect(resolveChatImageSource("/home/u/shot.png", undefined, null)).toEqual({
+    expect(resolveChatImageSource("/home/u/shot.png", "trusted", null)).toEqual({
+      kind: "fallback",
+    });
+    expect(resolveChatImageSource("/home/u/shot.png", undefined, host)).toEqual({
       kind: "fallback",
     });
   });

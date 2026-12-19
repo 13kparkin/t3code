@@ -19,6 +19,7 @@ export function VoiceNoteButton({
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
+  const mountedRef = useRef(true);
 
   const cleanup = useCallback(() => {
     if (timerRef.current !== null) {
@@ -33,7 +34,9 @@ export function VoiceNoteButton({
   const bindLifecycle = useCallback(
     (node: HTMLButtonElement | null) => {
       if (node === null) return;
+      mountedRef.current = true;
       return () => {
+        mountedRef.current = false;
         const recorder = recorderRef.current;
         if (recorder !== null && recorder.state !== "inactive") {
           recorder.onstop = null;
@@ -62,6 +65,10 @@ export function VoiceNoteButton({
     }
     try {
       const stream = await mediaDevices.getUserMedia({ audio: true });
+      if (!mountedRef.current) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const mimeType = pickAudioMimeType((candidate) => Recorder.isTypeSupported(candidate));
       const recorder =
         mimeType === null ? new Recorder(stream) : new Recorder(stream, { mimeType });

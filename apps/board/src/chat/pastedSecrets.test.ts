@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { composerEscapeAction } from "./composerEscape";
 import {
-  composerEscapeAction,
   detectSecretChips,
   maskSecretValue,
   removeSecretChip,

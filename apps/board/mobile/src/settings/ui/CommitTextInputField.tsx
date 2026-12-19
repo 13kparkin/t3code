@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { type KeyboardTypeOptions, StyleSheet, View, type ViewInstance } from "react-native";
 
 import { AppTextInput } from "../../AppTextInput";
@@ -27,26 +27,27 @@ export function CommitTextInputField({
   const [draft, setDraft] = useState(value);
   const draftRef = useRef(value);
   const committedRef = useRef(value);
+  const onCommitRef = useRef(onCommit);
+  useLayoutEffect(() => {
+    onCommitRef.current = onCommit;
+  }, [onCommit]);
 
   const commit = useCallback(() => {
     if (draftRef.current !== committedRef.current) {
       committedRef.current = draftRef.current;
-      onCommit(draftRef.current);
+      onCommitRef.current(draftRef.current);
     }
-  }, [onCommit]);
+  }, []);
 
-  const flushOnUnmount = useCallback(
-    (node: ViewInstance | null) => {
-      if (node === null) return;
-      return () => {
-        if (draftRef.current !== committedRef.current) {
-          committedRef.current = draftRef.current;
-          onCommit(draftRef.current);
-        }
-      };
-    },
-    [onCommit],
-  );
+  const flushOnUnmount = useCallback((node: ViewInstance | null) => {
+    if (node === null) return;
+    return () => {
+      if (draftRef.current !== committedRef.current) {
+        committedRef.current = draftRef.current;
+        onCommitRef.current(draftRef.current);
+      }
+    };
+  }, []);
 
   const handleChangeText = (next: string) => {
     draftRef.current = next;

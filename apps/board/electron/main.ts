@@ -3,11 +3,14 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 import { app, BrowserWindow, Menu, nativeTheme, net, protocol, shell } from "electron";
+import { initializeGT } from "gt-i18n";
 
 import { registerAppUpdater } from "./appUpdater";
 import { registerBrowserViews } from "./browserView";
 import { registerEngineIpc } from "./ipc";
 import { registerRecorder } from "./recorderIpc";
+
+void initializeGT({ defaultLocale: "en" });
 
 const SCHEME = "agentboard";
 // oxlint-disable-next-line t3code/no-global-process-runtime -- The board has no Effect runtime.

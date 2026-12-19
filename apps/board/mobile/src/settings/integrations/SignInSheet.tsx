@@ -101,7 +101,7 @@ export function SignInSheet({
               environmentId,
               input: { instanceId, flowId, interactionId: interaction.id, response },
             },
-            { reportFailure: false },
+            { reportFailure: false, reportDefect: false },
           ),
         );
 
@@ -173,7 +173,7 @@ export function SignInSheet({
                               registry,
                               serverEnvironment.completeProviderAuth,
                               { environmentId, input: { instanceId, flowId, callbackUrl } },
-                              { reportFailure: false },
+                              { reportFailure: false, reportDefect: false },
                             ),
                           )
                         }

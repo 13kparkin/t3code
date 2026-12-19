@@ -27,13 +27,13 @@ export function ChatRow({
         <ChatBrief text={row.text} />
       ) : (
         <View style={styles.bubble}>
-          <ChatMarkdown text={row.text} />
+          <ChatMarkdown text={row.text} trust="trusted" />
         </View>
       );
     case "assistant":
       return (
         <MediaHostContext value={media}>
-          <ChatMarkdown text={row.text} streaming={row.streaming} />
+          <ChatMarkdown text={row.text} streaming={row.streaming} trust="trusted" />
         </MediaHostContext>
       );
     case "work": {

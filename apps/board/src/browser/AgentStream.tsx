@@ -8,7 +8,7 @@ import {
   type PreviewStreamViewport,
 } from "@t3tools/client-runtime/preview/server-browser-stream";
 import type { EnvironmentId, PreviewStreamHostSetup } from "@t3tools/contracts";
-import { useCallback, useContext, useState } from "react";
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from "react";
 
 import { Notice } from "../artifacts/Notice";
 import type { AgentTabRef } from "./browserTabs";
@@ -42,12 +42,16 @@ export function AgentStream({
   const [viewport, setViewport] = useState<PreviewStreamViewport | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [setup, setSetup] = useState<PreviewStreamHostSetup | null>(null);
+  const onCanvasReadyRef = useRef(onCanvasReady);
+  useLayoutEffect(() => {
+    onCanvasReadyRef.current = onCanvasReady;
+  }, [onCanvasReady]);
   const { threadId, tabId } = target;
 
   // A new ticket gives a new `access`, which starts a new stream.
   const connect = useCallback(
     (canvas: HTMLCanvasElement | null) => {
-      onCanvasReady?.(canvas);
+      onCanvasReadyRef.current?.(canvas);
       const box = canvas?.parentElement;
       if (canvas === null || !box || access === null) return;
       const initialRect = box.getBoundingClientRect();
@@ -107,12 +111,12 @@ export function AgentStream({
       return () => {
         if (pendingTimer !== undefined) window.clearTimeout(pendingTimer);
         observer.disconnect();
-        onCanvasReady?.(null);
+        onCanvasReadyRef.current?.(null);
         client.stop();
         painter.stop();
       };
     },
-    [access, threadId, tabId, environmentId, registry, onCanvasReady],
+    [access, threadId, tabId, environmentId, registry],
   );
 
   return (

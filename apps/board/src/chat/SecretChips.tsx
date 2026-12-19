@@ -31,7 +31,7 @@ export function SecretChips({
           >
             <KeyRound className="size-3 shrink-0 text-amber-300" aria-hidden />
             <span className="shrink-0 font-medium">{chip.name}</span>
-            <code className="min-w-0 flex-1 truncate font-mono text-muted">
+            <code data-broadcast-private className="min-w-0 flex-1 truncate font-mono text-muted">
               {chip.revealed ? chip.value : maskSecretValue(chip.value)}
             </code>
             <button

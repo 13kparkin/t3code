@@ -1,14 +1,19 @@
+import { AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  browserZoomByTabAtom,
   clampZoom,
   formatAnnotationMessage,
   MAX_BROWSER_ZOOM,
   MIN_BROWSER_ZOOM,
   normalizeDragRect,
+  pruneTabZoom,
+  setTabZoom,
   shouldOpenFind,
   stepZoom,
   zoomFactor,
+  zoomForTab,
 } from "./browserControls";
 
 describe("browserControls", () => {
@@ -50,5 +55,17 @@ describe("browserControls", () => {
     expect(shouldOpenFind({ key: "F", ctrlKey: false, metaKey: true })).toBe(true);
     expect(shouldOpenFind({ key: "f", ctrlKey: false, metaKey: false })).toBe(false);
     expect(shouldOpenFind({ key: "k", ctrlKey: true, metaKey: false })).toBe(false);
+  });
+
+  it("tracks and prunes zoom per tab independently", () => {
+    const registry = AtomRegistry.make();
+    setTabZoom(registry, "tab-a", 120);
+    expect(zoomForTab(registry.get(browserZoomByTabAtom), "tab-a")).toBe(120);
+    expect(zoomForTab(registry.get(browserZoomByTabAtom), "tab-b")).toBe(100);
+    setTabZoom(registry, "tab-a", 100);
+    expect("tab-a" in registry.get(browserZoomByTabAtom)).toBe(false);
+    setTabZoom(registry, "tab-b", 90);
+    pruneTabZoom(registry, "tab-b");
+    expect("tab-b" in registry.get(browserZoomByTabAtom)).toBe(false);
   });
 });

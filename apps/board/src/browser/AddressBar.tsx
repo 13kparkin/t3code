@@ -3,7 +3,13 @@ import { ArrowLeft, ArrowRight, RotateCw } from "lucide-react";
 import { type FormEvent, useContext, useState } from "react";
 
 import { Tooltip } from "../ui/Tooltip";
-import { browserFindOpenAtom, browserZoomAtom, zoomFactor } from "./browserControls";
+import {
+  browserFindOpenAtom,
+  browserZoomByTabAtom,
+  setTabZoom,
+  zoomFactor,
+  zoomForTab,
+} from "./browserControls";
 import { BrowserMoreMenu } from "./BrowserMoreMenu";
 import { browserHost } from "./host";
 import { dispatchTabs, openTab, showAgents } from "./browserTabs";
@@ -13,13 +19,15 @@ import { normalizeUrl, type Tab } from "./tabs";
 /** Back, forward, reload, address, zoom indicator, and overflow menu. */
 export function AddressBar({ tab }: { tab: Tab | null }) {
   const registry = useContext(RegistryContext);
-  const zoom = useAtomValue(browserZoomAtom);
+  const zoomByTab = useAtomValue(browserZoomByTabAtom);
+  const zoom = zoomForTab(zoomByTab, tab?.id ?? null);
   const [draft, setDraft] = useState<string | null>(null);
   const [invalid, setInvalid] = useState(false);
 
   const setZoom = (next: number) => {
-    registry.set(browserZoomAtom, next);
-    if (tab !== null) browserHost?.setZoom?.(tab.id, zoomFactor(next));
+    if (tab === null) return;
+    setTabZoom(registry, tab.id, next);
+    browserHost?.setZoom?.(tab.id, zoomFactor(next));
   };
   const submit = (event: FormEvent) => {
     event.preventDefault();
