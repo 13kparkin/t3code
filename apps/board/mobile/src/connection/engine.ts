@@ -6,6 +6,7 @@ import {
   credentialConnectionId,
   CredentialStore,
 } from "@t3tools/client-runtime/connection";
+import { createAssetEnvironmentAtoms } from "@t3tools/client-runtime/state/assets";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { createEnvironmentProjectAtoms } from "@t3tools/client-runtime/state/projects";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
@@ -67,9 +68,10 @@ export const environmentProjects = createEnvironmentProjectAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: environmentSnapshot,
 });
+export const environmentSession = createEnvironmentSessionAtoms(connectionAtomRuntime);
+export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntime);
 export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
-  initialConfigValueAtom:
-    createEnvironmentSessionAtoms(connectionAtomRuntime).initialConfigValueAtom,
+  initialConfigValueAtom: environmentSession.initialConfigValueAtom,
 });
 const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "phone:board:list-entries",

@@ -11,6 +11,7 @@ import {
   threadLive,
   userTurn,
 } from "./chat";
+import { resolveChatImageSource } from "./imageSource";
 
 describe("userTurn", () => {
   it("sends the literal text in the thread's own modes", () => {
@@ -131,5 +132,48 @@ describe("parseMarkdown", () => {
     const text = `| a | b | c |\n| - | - | - |\n| 1 | a longer cell | ${"x".repeat(80)} |\n| 2 | 3 | 4 | a fourth |`;
     const [table] = parseMarkdown(text)?.children ?? [];
     expect(table?.type === "table" && tableColumnWidths(table)).toEqual([64, 146, 220, 96]);
+  });
+
+  it("parses markdown images as image nodes inside paragraphs", () => {
+    expect(parseMarkdown("Look ![shot](/home/u/shot.png) here")?.children).toMatchObject([
+      {
+        type: "paragraph",
+        children: [
+          { type: "text", value: "Look " },
+          { type: "image", url: "/home/u/shot.png", alt: "shot" },
+          { type: "text", value: " here" },
+        ],
+      },
+    ]);
+  });
+});
+
+describe("resolveChatImageSource", () => {
+  const host = { environmentId: "env-1", threadId: "t-1" };
+
+  it("allows direct https and data URIs for trusted chat markdown", () => {
+    expect(resolveChatImageSource("https://example.com/a.png", undefined, null)).toEqual({
+      kind: "direct",
+      uri: "https://example.com/a.png",
+    });
+  });
+
+  it("resolves host paths via media-file only when a media host is present", () => {
+    expect(resolveChatImageSource("/home/u/shot.png", undefined, host)).toEqual({
+      kind: "host",
+      host,
+      path: "/home/u/shot.png",
+    });
+    expect(resolveChatImageSource("/home/u/shot.png", undefined, null)).toEqual({
+      kind: "fallback",
+    });
+  });
+
+  it("blocks all images from untrusted or board-file markdown", () => {
+    expect(resolveChatImageSource("/home/u/shot.png", "other", host)).toEqual({ kind: "fallback" });
+    expect(resolveChatImageSource("https://example.com/a.png", "other", host)).toEqual({
+      kind: "fallback",
+    });
+    expect(resolveChatImageSource("/home/u/shot.png", "file", host)).toEqual({ kind: "fallback" });
   });
 });

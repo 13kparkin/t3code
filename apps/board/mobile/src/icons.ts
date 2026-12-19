@@ -13,4 +13,5 @@ export {
   PanelLeftOpen as IconUnfold,
   Send as IconSend,
   Settings as IconSettings,
+  X as IconClose,
 } from "lucide-react-native";

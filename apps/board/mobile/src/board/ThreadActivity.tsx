@@ -77,7 +77,12 @@ export function ThreadActivity({
               </AppText>
             }
             renderItem={({ item, index }) => (
-              <ChatRow row={item} brief={isBrief(item, index, state.history.hasMoreHistory)} />
+              <ChatRow
+                row={item}
+                brief={isBrief(item, index, state.history.hasMoreHistory)}
+                environmentId={environmentId}
+                threadId={threadId}
+              />
             )}
           />
         </SafeAreaView>
