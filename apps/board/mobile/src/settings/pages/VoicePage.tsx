@@ -4,7 +4,7 @@ import { Pressable, StyleSheet } from "react-native";
 
 import { AppText } from "../../AppText";
 import { styles } from "../../styles";
-import type { EnginePageProps } from "../pages";
+import type { EnginePageProps } from "../pageProps";
 import { Row } from "../ui/Row";
 import { Section } from "../ui/Section";
 import { speech } from "../voice";

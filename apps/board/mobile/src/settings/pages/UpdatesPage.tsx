@@ -13,7 +13,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { AppText } from "../../AppText";
 import { engineProvidersAtom, serverEnvironment } from "../../connection/engine";
 import { styles } from "../../styles";
-import type { EnginePageProps } from "../pages";
+import type { EnginePageProps } from "../pageProps";
 import { DesktopOnlyNotice } from "../ui/DesktopOnlyNotice";
 import { Row } from "../ui/Row";
 import { Section } from "../ui/Section";

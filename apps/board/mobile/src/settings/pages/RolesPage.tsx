@@ -12,7 +12,7 @@ import { AppText } from "../../AppText";
 import { boardListAtom } from "../../board/files";
 import { engineProvidersAtom, environmentSnapshot } from "../../connection/engine";
 import { styles } from "../../styles";
-import type { EnginePageProps } from "../pages";
+import type { EnginePageProps } from "../pageProps";
 import { missingRoleDefaultsWarning, saveBoardRole } from "../roles/writeRoles";
 import { DesktopOnlyNotice } from "../ui/DesktopOnlyNotice";
 import { ModelPickerSheet } from "../ui/ModelPickerSheet";

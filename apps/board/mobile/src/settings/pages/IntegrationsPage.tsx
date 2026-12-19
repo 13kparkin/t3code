@@ -16,7 +16,7 @@ import { styles } from "../../styles";
 import { AgentProviderRow } from "../integrations/AgentProviderRow";
 import { DevicesSection } from "../integrations/DevicesSection";
 import { LinearSection } from "../integrations/LinearSection";
-import type { EnginePageProps } from "../pages";
+import type { EnginePageProps } from "../pageProps";
 import { Row } from "../ui/Row";
 import { Section } from "../ui/Section";
 

@@ -1,6 +1,4 @@
 import { pageTitle } from "@agent-board/app/domain/settingsPages";
-import type { SettingsInput } from "@agent-board/app/settings/settingsModel";
-import type { EnvironmentId, ServerSettings } from "@t3tools/contracts";
 import type { ComponentType } from "react";
 
 import {
@@ -17,6 +15,7 @@ import {
   IconVoice,
   IconWorktrees,
 } from "../icons";
+import type { EnginePageProps } from "./pageProps";
 import { AutomationsPage } from "./pages/AutomationsPage";
 import { CleanupPage } from "./pages/CleanupPage";
 import { IntegrationsPage } from "./pages/IntegrationsPage";
@@ -30,12 +29,7 @@ import { VoicePage } from "./pages/VoicePage";
 import { WorktreesPage } from "./pages/WorktreesPage";
 import { PHONE_SETTINGS_PAGE_IDS, type PhoneSettingsPage } from "./settingsNav";
 
-/** What a page that edits engine settings receives; the shell renders it only once they exist. */
-export interface EnginePageProps {
-  readonly environmentId: EnvironmentId;
-  readonly settings: ServerSettings;
-  readonly save: (input: SettingsInput) => void;
-}
+export type { EnginePageProps };
 
 export type PageEntry = {
   readonly id: PhoneSettingsPage;
