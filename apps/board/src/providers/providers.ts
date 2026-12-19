@@ -13,6 +13,7 @@ import {
   type ServerProvider,
 } from "@t3tools/contracts";
 
+import { isBoardInstance } from "../domain/orchestratorInstanceId";
 import type { PickerValue } from "../domain/picker";
 
 export interface OrchestratorSelection {
@@ -140,12 +141,12 @@ export function signInPageUrl(
 const byInstanceId = (left: PickableInstance, right: PickableInstance) =>
   left.instanceId.localeCompare(right.instanceId);
 
-/** Every enabled provider instance the engine runs, with each one's sign-in state and models. */
+/** Every enabled non-board provider instance the engine runs, with each one's sign-in state and models. */
 export function pickableInstances(
   providers: ReadonlyArray<ServerProvider>,
 ): ReadonlyArray<PickableInstance> {
   return providers
-    .filter((provider) => provider.enabled)
+    .filter((provider) => provider.enabled && !isBoardInstance(provider.instanceId))
     .map(toPickable)
     .toSorted(byInstanceId);
 }
@@ -154,7 +155,12 @@ export function textInstances(
   providers: ReadonlyArray<ServerProvider>,
 ): ReadonlyArray<PickableInstance> {
   return providers
-    .filter((provider) => provider.enabled && provider.supportsTextGeneration !== false)
+    .filter(
+      (provider) =>
+        provider.enabled &&
+        !isBoardInstance(provider.instanceId) &&
+        provider.supportsTextGeneration !== false,
+    )
     .map(toPickable)
     .toSorted(byInstanceId);
 }

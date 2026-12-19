@@ -26,6 +26,7 @@ export function BroadcastToggle() {
           : "Broadcast mode: hide emails, tokens, pairing details, and project names"
       }
       side="bottom"
+      align="end"
     >
       <button
         ref={bindMask}

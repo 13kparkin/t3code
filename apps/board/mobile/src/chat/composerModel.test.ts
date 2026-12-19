@@ -1,5 +1,11 @@
-import type { PickableInstance } from "@agent-board/app/providers/providers";
-import { MessageId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { pickableInstances, type PickableInstance } from "@agent-board/app/providers/providers";
+import {
+  MessageId,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+  ThreadId,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { userTurn } from "./chat";
@@ -150,5 +156,44 @@ describe("mobile composer model selection", () => {
       { modelSelection: sameProvider },
     );
     expect(turn.modelSelection).toEqual(sameProvider);
+  });
+
+  it("excludes internal board-agents-* and board-orchestrator-* instances from pickableInstances", () => {
+    const base = {
+      driver: ProviderDriverKind.make("claudeAgent"),
+      enabled: true,
+      installed: true,
+      availability: "available" as const,
+      status: "ready" as const,
+      auth: { status: "authenticated" as const },
+      checkedAt: "2026-12-19T00:00:00.000Z",
+      version: null,
+      models: [
+        {
+          slug: "claude-sonnet-5-5",
+          name: "Claude Sonnet 5.5",
+          isCustom: false,
+          capabilities: null,
+        },
+      ],
+      slashCommands: [],
+      skills: [],
+    };
+    const providers: ReadonlyArray<ServerProvider> = [
+      { ...base, instanceId: ProviderInstanceId.make("claudeAgent"), displayName: "Claude Code" },
+      {
+        ...base,
+        instanceId: ProviderInstanceId.make("board-orchestrator-claudeAgent"),
+        displayName: "claudeAgent (board orchestrator)",
+      },
+      {
+        ...base,
+        instanceId: ProviderInstanceId.make("board-agents-claudeAgent"),
+        displayName: "claudeAgent (board agents)",
+      },
+    ];
+    expect(pickableInstances(providers).map((instance) => instance.instanceId)).toEqual([
+      "claudeAgent",
+    ]);
   });
 });
