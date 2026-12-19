@@ -96,6 +96,7 @@ const layerPersistence = Layer.effectContext(
       listDisabled: Effect.map(read, (document) => document.disabledEnvironmentIds),
       listRemoved: Effect.map(read, (document) => document.removedEnvironmentIds ?? []),
       listPinned: Effect.map(read, (document) => document.pinnedEnvironmentIds),
+      listLastConnectedRoutes: Effect.succeed(new Map()),
     });
     const registrationStore = Persistence.ConnectionRegistrationStore.of({
       register: (registration, routes) =>
@@ -109,6 +110,7 @@ const layerPersistence = Layer.effectContext(
       forgetRemoved: update(forgetRemovedConnectionsInCatalog),
       setPinned: (environmentId, pinned) =>
         update((document) => setConnectionPinnedInCatalog(document, environmentId, pinned)),
+      setLastConnectedRoute: () => Effect.void,
     });
     const profileStore = ProfileStore.make({
       get: (connectionId) =>
@@ -186,6 +188,7 @@ const layerPersistence = Layer.effectContext(
       saveShell: () => Effect.void,
       loadThread: () => Effect.succeedNone,
       saveThread: () => Effect.void,
+      saveThreadIfNewer: () => Effect.succeed(false),
       removeThread: () => Effect.void,
       loadServerConfig: () => Effect.succeedNone,
       saveServerConfig: () => Effect.void,

@@ -1,3 +1,4 @@
+import * as ClientState from "@t3tools/client-runtime/state/client-state";
 import { Connection, ConnectionOnboarding } from "@t3tools/client-runtime/connection";
 import { ManagedRelay } from "@t3tools/client-runtime/relay";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
@@ -49,13 +50,17 @@ const layerSecureRandom = Layer.succeed(
   SecureRandom.make(ExpoCrypto.getRandomBytes),
 );
 
-const layerConnection = layerSnapshotLoader.pipe(
+const layerClientState = ClientState.layer();
+
+const layerConnection = layerClientState.pipe(
+  Layer.provideMerge(layerSnapshotLoader),
   Layer.provideMerge(Connection.layer),
   Layer.provideMerge(Layer.mergeAll(layerRuntime, ConnectionPlatform.layer)),
   Layer.provideMerge(layerSecureRandom),
 );
 
 type ConnectionLayerSource =
+  | typeof layerClientState
   | typeof Connection.layer
   | typeof layerSnapshotLoader
   | typeof layerRuntime

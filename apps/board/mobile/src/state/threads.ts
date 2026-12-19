@@ -59,7 +59,6 @@ const issues = createIssueEnvironmentAtoms(connectionAtomRuntime);
 const threadCommands = createThreadEnvironmentAtoms(
   connectionAtomRuntime,
   environmentSnapshot,
-  environmentShell.statusAtom,
   environmentShell.commandHistoryAtom,
 );
 

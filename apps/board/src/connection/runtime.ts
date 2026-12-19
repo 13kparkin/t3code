@@ -1,3 +1,4 @@
+import * as ClientState from "@t3tools/client-runtime/state/client-state";
 import { Connection } from "@t3tools/client-runtime/connection";
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 import { ShellSnapshotLoader } from "@t3tools/client-runtime/state/shell";
@@ -54,8 +55,11 @@ const layerSnapshotLoader = Layer.mergeAll(
   PullRequestDiffLoader.layer,
 );
 
+const layerClientState: ReturnType<typeof ClientState.layer> = ClientState.layer();
+
 // Project commands mint their ids from it.
 const layerConnection = ActivityReporter.layer.pipe(
+  Layer.provideMerge(layerClientState),
   Layer.provideMerge(layerSnapshotLoader),
   Layer.provideMerge(Connection.layer),
   Layer.provideMerge(Layer.mergeAll(layerRuntime, ConnectionPlatform.layer)),
@@ -63,6 +67,7 @@ const layerConnection = ActivityReporter.layer.pipe(
 );
 
 type ConnectionLayerSource =
+  | typeof layerClientState
   | typeof Connection.layer
   | typeof layerSnapshotLoader
   | typeof layerRuntime

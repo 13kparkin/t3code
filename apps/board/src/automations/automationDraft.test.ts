@@ -28,6 +28,7 @@ const weeklySync: ScheduledTask = {
   modelSelection: { instanceId: ProviderInstanceId.make("claudeAgent"), model: "claude-opus-5-5" },
   runtimeMode: "full-access",
   interactionMode: "default",
+  sendMode: "queue",
   createdBy: "agent",
   creationSource: "mcp",
   createdAt: "2026-11-01T00:00:00.000Z",
