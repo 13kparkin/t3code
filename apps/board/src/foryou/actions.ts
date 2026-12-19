@@ -227,7 +227,8 @@ export async function answerItem(
     setSent(target, card, "", true);
     return failure;
   }
-  return `${failure} The change was already made: ${result}`;
+  const what = item.kind === "setting_change" ? "setting change" : "tracker change";
+  return `${failure} The ${what} was already made: ${result}`;
 }
 
 /** Answers an engine approval directly. The card leaves once the engine drops the request. */

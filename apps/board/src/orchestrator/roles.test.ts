@@ -84,7 +84,7 @@ const PROVIDERS = [
     enabled: false,
   }),
 ];
-const INSTANCES = pickableInstances(PROVIDERS);
+const INSTANCES = pickableInstances(PROVIDERS, NOW);
 const DRIVERS = Object.fromEntries(PROVIDERS.map((entry) => [entry.instanceId, entry.driver]));
 
 const rolesDir = NodePath.resolve(import.meta.dirname, "../../roles");
@@ -397,5 +397,63 @@ describe("checking a role target", () => {
         { ...context, boardInstanceId: null },
       ),
     ).toBe("No provider is running to check the model against.");
+  });
+
+  it("Given an offered model whose usage window is at 100% with a future reset, when checked for saving, then roleTargetProblem returns null while resolveRoles keeps the warning note", () => {
+    const resetsAt = new Date(NOW + 2 * 60 * 60 * 1000).toISOString();
+    const exhaustedContext: RoleContext = {
+      ...context,
+      instances: [
+        {
+          instanceId: "antigravity",
+          name: "Antigravity",
+          signIn: "signed-in",
+          unavailable: null,
+          offered: ["gemini-4-neon"],
+          models: [
+            {
+              slug: "gemini-4-neon",
+              effort: { id: "thought_level", choices: [{ id: "high" }] },
+              usageOut: { resetsAt },
+            },
+          ],
+        },
+      ],
+      drivers: { antigravity: "antigravity" },
+      boardInstanceId: "antigravity",
+    };
+    const pick = { instanceId: "antigravity", model: "gemini-4-neon", effort: "high" };
+    expect(roleTargetProblem("reviewer", pick, exhaustedContext)).toBeNull();
+    const resolved = resolveRoles(ROLES, { board: { reviewer: pick } }, exhaustedContext);
+    const reviewer = resolved.find((entry) => entry.name === "reviewer");
+    expect(reviewer?.note).toContain("Antigravity usage has run out");
+  });
+
+  it("Given a usageOut entry whose resetsAt has already passed, when resolveRoles runs, then no exhausted warning note is attached", () => {
+    const expiredContext: RoleContext = {
+      ...context,
+      instances: [
+        {
+          instanceId: "antigravity",
+          name: "Antigravity",
+          signIn: "signed-in",
+          unavailable: null,
+          offered: ["gemini-4-neon"],
+          models: [
+            {
+              slug: "gemini-4-neon",
+              effort: { id: "thought_level", choices: [{ id: "high" }] },
+              usageOut: { resetsAt: new Date(NOW - 60_000).toISOString() },
+            },
+          ],
+        },
+      ],
+      drivers: { antigravity: "antigravity" },
+      boardInstanceId: "antigravity",
+    };
+    const pick = { instanceId: "antigravity", model: "gemini-4-neon", effort: "high" };
+    const resolved = resolveRoles(ROLES, { board: { reviewer: pick } }, expiredContext);
+    const reviewer = resolved.find((entry) => entry.name === "reviewer");
+    expect(reviewer?.note).toBeNull();
   });
 });

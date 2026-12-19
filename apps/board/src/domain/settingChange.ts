@@ -1,3 +1,4 @@
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
@@ -150,42 +151,36 @@ export function settingTrustTier(write: AnySettingChangeWrite): SettingTrustTier
 }
 
 export const decodeAllowedSettingWrite = Schema.decodeUnknownResult(SettingChangeWrite);
+const decodeRejectedEnvelope = Schema.decodeUnknownOption(RejectedSettingChangeWrite);
+const RawSettingEnvelope = Schema.Struct({
+  scope: Schema.optionalKey(Schema.String),
+  key: Schema.optionalKey(Schema.String),
+  setting: Schema.optionalKey(Schema.String),
+  reason: Schema.optionalKey(Schema.String),
+});
+const decodeRawEnvelope = Schema.decodeUnknownOption(RawSettingEnvelope);
 
-export function parseRawSettingWrite(raw: unknown): AnySettingChangeWrite {
+// Accepts an Effect Schema `Schema.Unknown` payload from `foryou.jsonl` and converts unknown or
+// invalid keys into a structured rejected envelope instead of failing the JSONL parser.
+export function parseRawSettingWrite(
+  raw: Schema.Schema.Type<typeof Schema.Unknown>,
+): AnySettingChangeWrite {
   const allowed = decodeAllowedSettingWrite(raw);
   if (Result.isSuccess(allowed)) return allowed.success;
-  if (
-    raw !== null &&
-    typeof raw === "object" &&
-    "rejected" in raw &&
-    (raw as { rejected: unknown }).rejected === true
-  ) {
-    const r = raw as Record<string, unknown>;
-    if (typeof r["rejectionReason"] === "string") {
-      return {
-        ...(typeof r["scope"] === "string" ? { scope: r["scope"] } : {}),
-        ...(typeof r["key"] === "string" ? { key: r["key"] } : {}),
-        ...(typeof r["setting"] === "string" ? { setting: r["setting"] } : {}),
-        rejected: true,
-        rejectionReason: r["rejectionReason"],
-      };
-    }
-  }
-  const obj = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
-  const scope = typeof obj["scope"] === "string" ? obj["scope"] : undefined;
-  const key = typeof obj["key"] === "string" ? obj["key"] : undefined;
+  const rejected = decodeRejectedEnvelope(raw);
+  if (Option.isSome(rejected)) return rejected.value;
+  const env: typeof RawSettingEnvelope.Type = Option.getOrElse(decodeRawEnvelope(raw), () => ({}));
   const setting =
-    typeof obj["setting"] === "string"
-      ? obj["setting"]
-      : scope !== undefined && key !== undefined
-        ? `${scope}.${key}`
-        : (key ?? "unknown");
-  const isKnownKey = setting in SETTING_TRUST_TIER;
+    env.setting ??
+    (env.scope !== undefined && env.key !== undefined
+      ? `${env.scope}.${env.key}`
+      : (env.key ?? "unknown"));
+  const isKnownKey = Object.hasOwn(SETTING_TRUST_TIER, setting);
   return {
-    ...(scope === undefined ? {} : { scope }),
-    ...(key === undefined ? {} : { key }),
+    ...(env.scope === undefined ? {} : { scope: env.scope }),
+    ...(env.key === undefined ? {} : { key: env.key }),
     setting,
-    ...(typeof obj["reason"] === "string" ? { reason: obj["reason"] } : {}),
+    ...(env.reason === undefined ? {} : { reason: env.reason }),
     rejected: true,
     rejectionReason: isKnownKey
       ? `invalid value for ${setting}`

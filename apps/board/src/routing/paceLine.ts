@@ -16,6 +16,12 @@ const UNKNOWN_PACE: PaceReading = {
   summary: "usage unknown",
 };
 
+function isExpiredWindow(resetsAt: string | null | undefined, nowMs: number): boolean {
+  if (!resetsAt) return false;
+  const resetMs = Date.parse(resetsAt);
+  return !Number.isNaN(resetMs) && resetMs <= nowMs;
+}
+
 function summarizeWindows(
   windows: ReadonlyArray<{
     readonly usedPercent: number;
@@ -24,14 +30,15 @@ function summarizeWindows(
   }>,
   nowMs: number,
 ): PaceReading {
-  if (windows.length === 0) return UNKNOWN_PACE;
+  const active = windows.filter((window) => !isExpiredWindow(window.resetsAt, nowMs));
+  if (active.length === 0) return UNKNOWN_PACE;
   let worstUsed: number | null = null;
   let worstDelta: number | null = null;
   let worstSummary = "usage unknown";
   let earliestReset: string | null = null;
   let nearLimit = false;
 
-  for (const window of windows) {
+  for (const window of active) {
     const used = Math.round(window.usedPercent);
     if (used >= HARD_LIMIT_PERCENT) nearLimit = true;
     if (window.resetsAt !== undefined) {
@@ -88,16 +95,17 @@ export function buildCandidateInstances(
         (window) => window.modelIds === undefined || window.modelIds.includes(slug),
       );
       const pace = summarizeWindows(covering, nowMs);
-      paceByModel[slug] =
-        modelMeta?.usageOut != null
-          ? {
-              ...pace,
-              worstUsedPercent: Math.max(pace.worstUsedPercent ?? 0, 100),
-              nearLimit: true,
-              resetsAt: modelMeta.usageOut.resetsAt ?? pace.resetsAt,
-              summary: "usage out (100%)",
-            }
-          : pace;
+      const hasActiveUsageOut =
+        modelMeta?.usageOut != null && !isExpiredWindow(modelMeta.usageOut.resetsAt, nowMs);
+      paceByModel[slug] = hasActiveUsageOut
+        ? {
+            ...pace,
+            worstUsedPercent: Math.max(pace.worstUsedPercent ?? 0, 100),
+            nearLimit: true,
+            resetsAt: modelMeta.usageOut?.resetsAt ?? pace.resetsAt,
+            summary: "usage out (100%)",
+          }
+        : pace;
     }
 
     return {

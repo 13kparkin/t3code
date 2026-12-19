@@ -6,12 +6,12 @@ export type TicketComplexity = (typeof TICKET_COMPLEXITIES)[number];
 export const CAPABILITY_TIERS = ["fast", "balanced", "strong", "frontier"] as const;
 export type CapabilityTier = (typeof CAPABILITY_TIERS)[number];
 
-export const TIER_RANK: Readonly<Record<CapabilityTier, number>> = {
+export const TIER_RANK = {
   fast: 0,
   balanced: 1,
   strong: 2,
   frontier: 3,
-};
+} as const satisfies Record<CapabilityTier, number>;
 
 export const CATALOG_MAX_AGE_DAYS = 60;
 export const LIVE_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
@@ -201,7 +201,7 @@ export const CURATED_MODEL_CATALOG: ReadonlyArray<CatalogEntry> = [
 ];
 
 // Single table of role tier bounds and Claude-only locks (q-T-243-design).
-export const ROLE_ROUTING_POLICIES: Readonly<Record<string, RoleRoutingPolicy>> = {
+export const ROLE_ROUTING_POLICIES = {
   task: { name: "task", minTier: "balanced", maxTier: "frontier", needsPlugin: true },
   "poteto-agent": {
     name: "poteto-agent",
@@ -278,11 +278,15 @@ export const ROLE_ROUTING_POLICIES: Readonly<Record<string, RoleRoutingPolicy>> 
     maxTier: "strong",
     needsPlugin: false,
   },
-};
+} as const satisfies Record<string, RoleRoutingPolicy>;
+
+const ROLE_ROUTING_POLICY_MAP: ReadonlyMap<string, RoleRoutingPolicy> = new Map(
+  Object.entries(ROLE_ROUTING_POLICIES),
+);
 
 export function roleRoutingPolicy(role: string): RoleRoutingPolicy {
   return (
-    ROLE_ROUTING_POLICIES[role] ?? {
+    ROLE_ROUTING_POLICY_MAP.get(role) ?? {
       name: role,
       minTier: "balanced",
       maxTier: "strong",

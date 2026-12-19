@@ -6,7 +6,6 @@ import {
   type CatalogEntry,
   type LivePricingSnapshot,
   resolveCatalogFreshness,
-  TICKET_COMPLEXITIES,
   type TicketComplexity,
 } from "../domain/routingCatalog";
 import type { Ticket } from "../domain/ticket";
@@ -88,8 +87,7 @@ export class RoutingService {
 
     const usedInstanceIds = new Set<string>();
     const roleDecisions: RoleTierDecisions[] = input.roles.map((role) => {
-      const byComplexity = {} as Record<TicketComplexity, RoutingDecision>;
-      for (const complexity of TICKET_COMPLEXITIES) {
+      const resolveComplexity = (complexity: TicketComplexity): RoutingDecision => {
         const decision = pickRoleTarget({
           role,
           complexity,
@@ -106,12 +104,19 @@ export class RoutingService {
           livePricing: input.livePricing,
           nowMs: input.context.nowMs,
         });
-        byComplexity[complexity] = decision;
         if (decision.target.providerInstanceId !== undefined) {
           usedInstanceIds.add(decision.target.providerInstanceId);
         }
-      }
-      return { role, byComplexity };
+        return decision;
+      };
+      return {
+        role,
+        byComplexity: {
+          simple: resolveComplexity("simple"),
+          standard: resolveComplexity("standard"),
+          hard: resolveComplexity("hard"),
+        },
+      };
     });
 
     const activeTickets = input.tickets.filter(

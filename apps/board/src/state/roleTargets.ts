@@ -116,17 +116,14 @@ export async function writeBoardRegistry(
   const savedLocal = await localState.read();
   const local = savedLocal.roleDefaults;
   // A board with no copy yet takes this client's picks, so one client's picks reach every client.
-  const patch: Partial<{ roleDefaults: LocalState["roleDefaults"]; autoRoutingDefault: boolean }> =
-    {};
-  if (read.roleDefaults === undefined && Object.keys(local).length > 0) {
-    patch.roleDefaults = local;
-  }
-  if (read.autoRoutingDefault === undefined && savedLocal.autoRouting) {
-    patch.autoRoutingDefault = savedLocal.autoRouting;
-  }
+  const needsDefaults = read.roleDefaults === undefined && Object.keys(local).length > 0;
+  const needsAutoDefault = read.autoRoutingDefault === undefined && savedLocal.autoRouting;
   const board =
-    Object.keys(patch).length > 0
-      ? await updateBoard(files, project.workspaceRoot, folder, patch)
+    needsDefaults || needsAutoDefault
+      ? await updateBoard(files, project.workspaceRoot, folder, {
+          ...(needsDefaults ? { roleDefaults: local } : {}),
+          ...(needsAutoDefault ? { autoRoutingDefault: savedLocal.autoRouting } : {}),
+        })
       : read;
   const providers = registry.get(engineProvidersAtom);
   const baseContext = contextFor(registry, project.environmentId, board.orchestratorThreadId);

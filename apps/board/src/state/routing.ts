@@ -4,6 +4,7 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
+import { engineBridge } from "../connection/bridge";
 import { buildersMessage, effectiveAutoRouting } from "../domain/board";
 import { pickTemplate, SHIPPED_TEMPLATES, templateFacts } from "../domain/reviewTemplate";
 import type { LivePricingSnapshot } from "../domain/routingCatalog";
@@ -289,6 +290,23 @@ export async function applyApprovedSettingChange(params: {
 }
 
 /**
+ * Cached OpenRouter pricing snapshot. Remains null and makes zero network requests
+ * while automatic routing is off on every active board.
+ */
+export const liveCatalogAtom = Atom.make<LivePricingSnapshot | null>((get) => {
+  const boards = get(activeBoardsAtom);
+  const anyAutoOn = boards.some(({ listed }) => effectiveAutoRouting(listed.board));
+  if (!anyAutoOn) return null;
+  void engineBridge.openRouterCache.refresh(false).then(
+    (snapshot) => {
+      if (snapshot !== null) get.setSelf(snapshot);
+    },
+    () => undefined,
+  );
+  return Option.getOrElse(get.self<LivePricingSnapshot | null>(), () => null);
+}).pipe(Atom.keepAlive, Atom.withLabel("live-routing-catalog"));
+
+/**
  * Board-level watcher across all enabled providers (Claude, Antigravity, Codex).
  * Rewrites `roles/registry.md` only for active boards with automatic routing ON
  * when a provider's pace bucket, availability, sign-in, or >=95% limit status flips.
@@ -297,13 +315,14 @@ export const routingPaceWatcherAtom = Atom.make((get) => {
   const providers = get(engineProvidersAtom);
   const environmentId = get(engineEnvironmentIdAtom);
   const boards = get(activeBoardsAtom);
-  const fingerprint = providerPaceFingerprint(providers, Date.now());
+  const livePricing = get(liveCatalogAtom);
+  const fingerprint = `${providerPaceFingerprint(providers, Date.now())}#${livePricing?.fetchedAt ?? ""}`;
   const previous = Option.getOrNull(get.self<string>());
   if (previous !== null && previous !== fingerprint && environmentId !== null) {
     for (const { project, listed } of boards) {
       if (!effectiveAutoRouting(listed.board)) continue;
       runOnePerKey(`routing-pace:${project.id}/${listed.folder}`, () =>
-        writeBoardRegistry(get.registry, project, listed.folder),
+        writeBoardRegistry(get.registry, project, listed.folder, undefined, livePricing),
       );
     }
   }

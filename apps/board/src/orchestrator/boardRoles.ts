@@ -72,14 +72,36 @@ export function roleContext(
   threads: ReadonlyArray<OrchestrationV2ThreadShell> | undefined,
   orchestratorThreadId: string | null,
 ) {
-  const instances = pickableInstances(providers);
+  const nowMs = Date.now();
+  const instances = pickableInstances(providers, nowMs);
   const thread = threads?.find((shell) => shell.id === orchestratorThreadId);
   const id =
     thread === undefined
       ? defaultPick(instances).value.instanceId
       : baseInstanceId(thread.modelSelection.instanceId);
   const drivers = Object.fromEntries(providers.map((entry) => [entry.instanceId, entry.driver]));
-  return { instances, drivers, boardInstanceId: id || null, nowMs: Date.now() };
+  return { instances, drivers, boardInstanceId: id || null, nowMs };
+}
+
+function isActiveUsageOut(
+  out: { readonly resetsAt: string | null } | null | undefined,
+  nowMs: number,
+): out is { readonly resetsAt: string | null } {
+  if (out == null) return false;
+  if (out.resetsAt === null) return true;
+  const resetMs = Date.parse(out.resetsAt);
+  return Number.isNaN(resetMs) || resetMs > nowMs;
+}
+
+function structuralProblem(
+  instance: RoleInstance | undefined,
+  instanceId: string,
+  model: string,
+): string | null {
+  if (instance === undefined) return `${instanceId} is not on.`;
+  if (instance.unavailable !== null) return `${instance.name}: ${instance.unavailable}`;
+  if (instance.signIn === "signed-out") return `${instance.name} is signed out.`;
+  return instance.offered.includes(model) ? null : `${instanceId} does not offer ${model}.`;
 }
 
 function runProblem(
@@ -88,15 +110,14 @@ function runProblem(
   model: string,
   nowMs: number,
 ): string | null {
-  if (instance === undefined) return `${instanceId} is not on.`;
-  if (instance.unavailable !== null) return `${instance.name}: ${instance.unavailable}`;
-  if (instance.signIn === "signed-out") return `${instance.name} is signed out.`;
-  const out = instance.models.find((entry) => entry.slug === model)?.usageOut;
-  if (out != null) {
+  const structural = structuralProblem(instance, instanceId, model);
+  if (structural !== null) return structural;
+  const out = instance?.models.find((entry) => entry.slug === model)?.usageOut;
+  if (isActiveUsageOut(out, nowMs)) {
     const reset = out.resetsAt === null ? "" : `, resets in ${formatReset(out.resetsAt, nowMs)}`;
-    return `${instance.name} usage has run out${reset}.`;
+    return `${instance?.name ?? instanceId} usage has run out${reset}.`;
   }
-  return instance.offered.includes(model) ? null : `${instanceId} does not offer ${model}.`;
+  return null;
 }
 
 // A Claude row names its agents copy even while the instance is off, so it never loses the ask rule.
@@ -219,7 +240,7 @@ export function roleTargetProblem(
   if (instance === undefined) {
     return `${id} is not on. Instances on: ${context.instances.map((entry) => entry.instanceId).join(", ") || "none"}.`;
   }
-  const problem = runProblem(instance, id, pick.model, context.nowMs);
+  const problem = structuralProblem(instance, id, pick.model);
   if (problem !== null) return problem;
   if (pick.effort === undefined) return null;
   const choices =

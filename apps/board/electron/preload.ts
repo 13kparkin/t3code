@@ -27,6 +27,10 @@ const bridge: BoardBridge = {
   resolveFolder: (text) => ipcRenderer.invoke("board:resolve-folder", text),
   readLocalState: () => ipcRenderer.invoke("board:local-state-read"),
   writeLocalState: (text) => ipcRenderer.invoke("board:local-state-write", text),
+  openRouterCache: {
+    read: () => ipcRenderer.invoke("board:openrouter-cache-read"),
+    refresh: (force) => ipcRenderer.invoke("board:openrouter-cache-refresh", force === true),
+  },
   ensurePstack: () => ipcRenderer.invoke("board:ensure-pstack"),
   listAgentSkills: (projectRoot) => ipcRenderer.invoke("board:list-agent-skills", projectRoot),
   listGitWorktrees: (projectRoot) => ipcRenderer.invoke("board:list-git-worktrees", projectRoot),

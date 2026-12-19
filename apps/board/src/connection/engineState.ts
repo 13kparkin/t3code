@@ -2,6 +2,7 @@ import type { EditorId } from "@t3tools/contracts";
 
 import type { MoveAnswer, MoveFilesInput } from "../domain/board";
 import type { PhoneKeyState, PhoneSendResult } from "../domain/phones";
+import type { LivePricingSnapshot } from "../domain/routingCatalog";
 import type {
   Recording,
   RecordingFile,
@@ -65,6 +66,11 @@ export interface BoardBridge {
   /** The text of the file in the app's user data folder, empty when there is none. */
   readonly readLocalState: () => Promise<string>;
   readonly writeLocalState: (text: string) => Promise<void>;
+  /** Daily cached OpenRouter pricing snapshot stored in user data; fetched only when automatic routing is on. */
+  readonly openRouterCache: {
+    readonly read: () => Promise<LivePricingSnapshot | null>;
+    readonly refresh: (force?: boolean) => Promise<LivePricingSnapshot | null>;
+  };
   /** Clones or refreshes the pstack-t3 checkout the board's Claude instances load, and returns its folder. */
   readonly ensurePstack: () => Promise<PstackResult>;
   /** The raw `.agents/skills` SKILL.md listing for a project and the WSL home. */

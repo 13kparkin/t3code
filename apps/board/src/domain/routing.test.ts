@@ -12,7 +12,6 @@ import {
 import {
   CURATED_MODEL_CATALOG,
   type LivePricingSnapshot,
-  ROLE_ROUTING_POLICIES,
   roleRoutingPolicy,
 } from "./routingCatalog";
 
@@ -152,7 +151,7 @@ describe("curated model catalog", () => {
       "security-reviewer",
     ];
     for (const role of claudeOnly) {
-      expect(ROLE_ROUTING_POLICIES[role]?.needsPlugin).toBe(true);
+      expect(roleRoutingPolicy(role).needsPlugin).toBe(true);
     }
     expect(roleRoutingPolicy("reviewer").needsPlugin).toBe(false);
     expect(roleRoutingPolicy("sonic").maxTier).toBe("fast");
@@ -418,6 +417,18 @@ describe("automatic routing rules (AC1-AC5)", () => {
     );
     expect(spillNearLimit.status).toBe("ok");
     expect(spillNearLimit.target.providerInstanceId).toBe("antigravity");
+  });
+
+  it("ignores expired usageOut windows during automatic routing (AC9)", () => {
+    const expiredClaude = claudeInstance({
+      models: claudeInstance().models.map((model) => ({
+        ...model,
+        usageOut: { resetsAt: new Date(NOW_MS - 60_000).toISOString() },
+      })),
+    });
+    const decision = pickRoleTarget(baseInput({ instances: [expiredClaude] }));
+    expect(decision.status).toBe("ok");
+    expect(decision.target.providerInstanceId).toBe("board-agents-claudeAgent");
   });
 
   it("marks stale live price cache (>7d) and stale curated catalog (>60d) and formats 5-col decisions.tsv", () => {
