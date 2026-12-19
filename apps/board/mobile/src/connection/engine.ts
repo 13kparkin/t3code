@@ -24,6 +24,7 @@ import {
   createEnvironmentShellAtoms,
   createEnvironmentSnapshotAtom,
 } from "@t3tools/client-runtime/state/shell";
+import { createVcsEnvironmentAtoms } from "@t3tools/client-runtime/state/vcs";
 import { type EnvironmentId, ProjectListEntriesError, WS_METHODS } from "@t3tools/contracts";
 import { parseUrl } from "@t3tools/shared/url";
 import * as Effect from "effect/Effect";
@@ -74,6 +75,7 @@ export const environmentProjects = createEnvironmentProjectAtoms({
 export const environmentSession = createEnvironmentSessionAtoms(connectionAtomRuntime);
 export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntime);
 export const authEnvironment = createAuthEnvironmentAtoms(connectionAtomRuntime);
+export const vcsEnvironment = createVcsEnvironmentAtoms(connectionAtomRuntime);
 export const readTunnelHostname = createReadTunnelHostname(connectionAtomRuntime);
 export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
   initialConfigValueAtom: environmentSession.initialConfigValueAtom,
