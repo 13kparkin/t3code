@@ -118,6 +118,7 @@ describe("broadcast mode", () => {
       expect(pre.hasAttribute("data-broadcast-mask")).toBe(true);
 
       // Character data update clears masking once token is removed
+      tok1.nodeValue = "prefix ";
       tok2.childNodes = [{ nodeType: 3, nodeValue: "safe" }];
       observer.callback?.([{ type: "characterData", target: tok2, addedNodes: [] }]);
       expect(code.hasAttribute("data-broadcast-mask")).toBe(false);
