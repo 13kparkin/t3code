@@ -1,4 +1,4 @@
-import type { RoleOverride } from "@agent-board/app/domain/board";
+import { effectiveAutoRouting, type RoleOverride } from "@agent-board/app/domain/board";
 import {
   resolveRoles,
   roleContext,
@@ -13,12 +13,17 @@ import { boardListAtom } from "../../board/files";
 import { engineProvidersAtom, environmentSnapshot } from "../../connection/engine";
 import { styles } from "../../styles";
 import type { EnginePageProps } from "../pageProps";
-import { missingRoleDefaultsWarning, saveBoardRole } from "../roles/writeRoles";
+import {
+  missingRoleDefaultsWarning,
+  saveBoardAutoRouting,
+  saveBoardRole,
+} from "../roles/writeRoles";
 import { DesktopOnlyNotice } from "../ui/DesktopOnlyNotice";
 import { ModelPickerSheet } from "../ui/ModelPickerSheet";
 import { Row } from "../ui/Row";
 import { Section } from "../ui/Section";
 import { SelectSheet } from "../ui/SelectSheet";
+import { SettingSwitch } from "../ui/SettingSwitch";
 
 const ALL_BOARDS = "";
 const NOT_CLAUDE =
@@ -60,6 +65,26 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
     board?.roleDefaults ?? (boards.length === 1 ? boards[0]?.board.roleDefaults : undefined);
   const resolved = resolveRoles(roles, { board: board?.roleTargets, allBoards }, context);
   const defaultsWarning = board === undefined ? null : missingRoleDefaultsWarning(board);
+  const autoChecked = board === undefined ? false : effectiveAutoRouting(board);
+
+  const saveAuto = (enabled: boolean | null) => {
+    if (choice === undefined) return;
+    setSavingRole("autoRouting");
+    setErrors((prev) => {
+      const { autoRouting: _cleared, ...rest } = prev;
+      return rest;
+    });
+    void saveBoardAutoRouting(
+      registry,
+      { project: choice.project, folder: choice.folder },
+      enabled,
+      context,
+      providers,
+    ).then((problem) => {
+      setSavingRole(null);
+      if (problem !== null) setErrors((prev) => ({ ...prev, autoRouting: problem }));
+    });
+  };
 
   const saveRole = (role: string, target: RoleOverride | null) => {
     if (choice === undefined) return;
@@ -119,6 +144,38 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
             <AppText style={[styles.small, styles.warn]}>{defaultsWarning}</AppText>
           )}
         </Row>
+
+        {choice === undefined ? (
+          <DesktopOnlyNotice
+            title="Automatic model routing"
+            detail="All-boards routing default lives on your PC. Pick a board above to toggle it for that board."
+          />
+        ) : (
+          <Row
+            title="Automatic model routing"
+            description={
+              autoChecked
+                ? "On: picks models from complexity, live usage pace, and cost. Settings models apply only as fallback."
+                : "Off: uses pinned models below and built-in defaults."
+            }
+            origin={{
+              inherited: board?.autoRouting === undefined,
+              onReset: () => saveAuto(null),
+            }}
+          >
+            <SettingSwitch
+              label="Automatic model routing"
+              value={autoChecked}
+              disabled={savingRole !== null}
+              onChange={(checked) => saveAuto(checked)}
+            />
+            {errors["autoRouting"] !== undefined && (
+              <AppText accessibilityRole="alert" style={[styles.small, styles.error]}>
+                {errors["autoRouting"]}
+              </AppText>
+            )}
+          </Row>
+        )}
 
         {choice === undefined
           ? resolved.map((role) => {

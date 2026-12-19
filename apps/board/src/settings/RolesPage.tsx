@@ -4,18 +4,21 @@ import { useContext, useState } from "react";
 
 import { ModelPicker } from "../chat/ModelPicker";
 import { DefaultOrchestratorSection } from "./DefaultOrchestratorSection";
-import type { RoleOverride } from "../domain/board";
+import { effectiveAutoRouting, type RoleOverride } from "../domain/board";
 import { resolveRoles, ROLES } from "../orchestrator/roles";
 import { environmentSnapshotAtom } from "../state/projects";
 import {
   activeBoardsAtom,
+  autoRoutingDefaultAtom,
   roleContext,
   roleDefaultsAtom,
   saveRoleDefault,
   saveRoleTarget,
 } from "../state/roleTargets";
+import { saveAllBoardsAutoRouting, saveBoardAutoRouting } from "../state/routing";
 import { engineProvidersAtom } from "../state/server";
 import { Select } from "./controls/Select";
+import { Switch } from "./controls/Switch";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 
@@ -34,6 +37,7 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
   const registry = useContext(RegistryContext);
   const boards = useAtomValue(activeBoardsAtom);
   const defaults = useAtomValue(roleDefaultsAtom);
+  const autoDefault = useAtomValue(autoRoutingDefaultAtom);
   const providers = useAtomValue(engineProvidersAtom);
   const threads = useAtomValue(environmentSnapshotAtom(environmentId))?.threads;
   const [scope, setScope] = useState(ALL_BOARDS);
@@ -46,6 +50,17 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
   const context = roleContext(providers, threads, board?.orchestratorThreadId ?? null);
   const allBoards = board?.roleDefaults ?? defaults;
   const resolved = resolveRoles(ROLES, { board: board?.roleTargets, allBoards }, context);
+  const autoChecked = board === undefined ? autoDefault : effectiveAutoRouting(board, autoDefault);
+  const autoOwn = choice === undefined ? undefined : board?.autoRouting;
+
+  const saveAuto = (next: boolean | null) => {
+    setStatus("Saving…");
+    void (
+      choice === undefined
+        ? saveAllBoardsAutoRouting(registry, next === true)
+        : saveBoardAutoRouting(registry, choice.project, choice.listed.folder, next)
+    ).then((problem) => setStatus(problem ?? "Saved"));
+  };
 
   const save = (role: string, target: RoleOverride | null) => {
     setStatus("Saving…");
@@ -88,6 +103,26 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
                 }}
               />
             </span>
+          }
+        />
+        <SettingsRow
+          title="Automatic model routing"
+          description={
+            autoChecked
+              ? "On: picks each agent's model and provider from complexity, live usage pace, and cost. Ticket overrides and standing rules win; Settings models apply only as fallback."
+              : "Off: uses the pinned models below and built-in defaults, with no automatic routing or price fetches."
+          }
+          origin={
+            choice === undefined
+              ? undefined
+              : { inherited: autoOwn === undefined, onReset: () => saveAuto(null) }
+          }
+          control={
+            <Switch
+              label="Automatic model routing"
+              checked={autoChecked}
+              onChange={(checked) => saveAuto(checked)}
+            />
           }
         />
         {resolved.map((role) => {

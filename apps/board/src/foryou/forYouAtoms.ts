@@ -52,14 +52,15 @@ export function useBoardForYou(project: EnvironmentProject, listed: ValidBoard):
   const sent = useAtomValue(forYouSentAtom)[listed.board.id] ?? NO_SENT;
   const text = files?.forYou ?? null;
   const roleRequests = listed.board.roleRequests;
+  const settingRequests = listed.board.settingRequests;
   return useMemo(() => {
-    const merged = mergeForYou(text, engineRequestsOf(family), roleRequests);
+    const merged = mergeForYou(text, engineRequestsOf(family), roleRequests, settingRequests);
     return {
       views: cardViews(merged.cards, sent),
       problems: merged.problems,
       open: openCards(merged.cards).length,
     };
-  }, [text, family, sent, roleRequests]);
+  }, [text, family, sent, roleRequests, settingRequests]);
 }
 
 const NO_BOARDS: ReadonlyArray<BoardOpenItems> = [];
@@ -99,7 +100,14 @@ export const forYouBoardsAtom = Atom.make((get): ReadonlyArray<BoardOpenItems> =
             boardName: listed.board.name,
             orchestratorThreadId: root,
             loaded: files !== null,
-            open: openCards(mergeForYou(files?.forYou ?? null, requests).cards).map((card) => ({
+            open: openCards(
+              mergeForYou(
+                files?.forYou ?? null,
+                requests,
+                listed.board.roleRequests,
+                listed.board.settingRequests,
+              ).cards,
+            ).map((card) => ({
               id: card.id,
               title: cardTitle(card),
               card,

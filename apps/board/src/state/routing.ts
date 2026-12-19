@@ -1,0 +1,311 @@
+import { getProviderSkillsForSlashMenu } from "@t3tools/client-runtime/providerSkills";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import type { EnvironmentId } from "@t3tools/contracts";
+import * as Option from "effect/Option";
+import { Atom, type AtomRegistry } from "effect/reactivity";
+
+import { buildersMessage, effectiveAutoRouting } from "../domain/board";
+import { pickTemplate, SHIPPED_TEMPLATES, templateFacts } from "../domain/reviewTemplate";
+import type { LivePricingSnapshot } from "../domain/routingCatalog";
+import {
+  type AnySettingChangeWrite,
+  isRejectedSettingWrite,
+  validateSettingChange,
+} from "../domain/settingChange";
+import { DEFAULT_TICKET_SKILL } from "../domain/ticketSkill";
+import { providerPaceFingerprint } from "../routing";
+import {
+  changeAutoRouting,
+  listBoards,
+  projectSkillNames,
+  readBoard,
+  resolveSettingRequest,
+  updateBoard,
+} from "../store/boardFiles";
+import { localState } from "../store/localState";
+import {
+  applySettingChangeRequests,
+  boardMutationForSetting,
+  buildSettingValidationContext,
+  changeAutoRoutingDefaults,
+  roleTargetFromSetting,
+} from "../store/settingRequests";
+import { runOnePerKey } from "../worktrees/mergeCleanup";
+import { boardEngine, projectBoardsAtom } from "./boards";
+import { engineEnvironmentIdAtom, environmentProjects, environmentSnapshotAtom } from "./projects";
+import {
+  activeBoardsAtom,
+  autoRoutingDefault,
+  roleContext,
+  saveRoleDefault,
+  writeBoardRegistry,
+} from "./roleTargets";
+import { engineProvidersAtom, serverEnvironment } from "./server";
+
+type RoutingProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
+
+async function knownTemplatesAndSkills(
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  workspaceRoot: string,
+): Promise<{
+  readonly knownReviewTemplates: ReadonlyArray<string>;
+  readonly knownTicketSkills: ReadonlyArray<string>;
+}> {
+  const local = await localState.read();
+  const knownReviewTemplates = [
+    ...SHIPPED_TEMPLATES.map((template) => template.name),
+    ...local.reviewTemplates.map((template) => template.name),
+  ];
+  const providers = registry.get(serverEnvironment.configValueAtom(environmentId))?.providers ?? [];
+  const machineSkills = getProviderSkillsForSlashMenu(
+    providers
+      .filter((provider) => provider.driver === "claudeAgent")
+      .flatMap((provider) => provider.skills),
+    true,
+  ).map((skill) => skill.name);
+  const projectSkills = await projectSkillNames(
+    boardEngine(registry, environmentId).files,
+    workspaceRoot,
+  ).catch(() => []);
+  const knownTicketSkills = [
+    ...new Set([DEFAULT_TICKET_SKILL, ...machineSkills, ...projectSkills]),
+  ];
+  return { knownReviewTemplates, knownTicketSkills };
+}
+
+export async function saveBoardAutoRouting(
+  registry: AtomRegistry.AtomRegistry,
+  project: RoutingProject,
+  folder: string,
+  enabled: boolean | null,
+  livePricing: LivePricingSnapshot | null = null,
+): Promise<string | null> {
+  const { files } = boardEngine(registry, project.environmentId);
+  try {
+    await changeAutoRouting(files, project.workspaceRoot, folder, enabled);
+    await writeBoardRegistry(registry, project, folder, undefined, livePricing);
+    return null;
+  } catch (failure) {
+    return failure instanceof Error ? failure.message : String(failure);
+  } finally {
+    registry.refresh(projectBoardsAtom(project.id));
+  }
+}
+
+export async function saveAllBoardsAutoRouting(
+  registry: AtomRegistry.AtomRegistry,
+  enabled: boolean,
+  livePricing: LivePricingSnapshot | null = null,
+): Promise<string | null> {
+  try {
+    await autoRoutingDefault.change(registry, () => enabled);
+  } catch (failure) {
+    return failure instanceof Error ? failure.message : String(failure);
+  }
+  const failures: string[] = [];
+  for (const project of registry.get(environmentProjects.projectsAtom)) {
+    if (project.archivedAt != null) continue;
+    try {
+      const files = boardEngine(registry, project.environmentId).files;
+      for (const board of await changeAutoRoutingDefaults(files, project.workspaceRoot, enabled)) {
+        await writeBoardRegistry(registry, project, board.folder, undefined, livePricing).catch(
+          (failure) =>
+            failures.push(
+              `${project.title} / ${board.name}: ${failure instanceof Error ? failure.message : String(failure)}`,
+            ),
+        );
+      }
+    } catch (failure) {
+      failures.push(
+        `${project.title}: ${failure instanceof Error ? failure.message : String(failure)}`,
+      );
+    } finally {
+      registry.refresh(projectBoardsAtom(project.id));
+    }
+  }
+  return failures.length === 0 ? null : failures.join("\n");
+}
+
+export function runSettingChangeRequests(
+  registry: AtomRegistry.AtomRegistry,
+  project: RoutingProject,
+  storeKey: string,
+  folder: string,
+  forYou: string,
+  livePricing: LivePricingSnapshot | null = null,
+): void {
+  runOnePerKey(`setting-changes:${storeKey}`, async () => {
+    const boards = registry.get(projectBoardsAtom(project.id));
+    if (boards.status !== "ready") return;
+    const listed = boards.boards.find((entry) => entry.ok && entry.folder === folder);
+    const held = listed?.ok === true ? listed.board : null;
+    const { knownReviewTemplates, knownTicketSkills } = await knownTemplatesAndSkills(
+      registry,
+      project.environmentId,
+      project.workspaceRoot,
+    );
+    const outcome = await applySettingChangeRequests({
+      files: boardEngine(registry, project.environmentId).files,
+      cwd: project.workspaceRoot,
+      folder,
+      boardKey: storeKey,
+      roleContext: roleContext(
+        registry.get(engineProvidersAtom),
+        registry.get(environmentSnapshotAtom(project.environmentId))?.threads,
+        held?.orchestratorThreadId ?? null,
+      ),
+      knownReviewTemplates,
+      knownTicketSkills,
+      forYou,
+      held,
+    });
+    if (!outcome.changed) return;
+    try {
+      if (outcome.registryDirty) {
+        await writeBoardRegistry(registry, project, folder, undefined, livePricing);
+      }
+    } finally {
+      registry.refresh(projectBoardsAtom(project.id));
+    }
+  });
+}
+
+export interface ApprovedSettingOutcome {
+  readonly summary: string;
+  readonly followUpNote?: string;
+}
+
+export async function applyApprovedSettingChange(params: {
+  readonly registry: AtomRegistry.AtomRegistry;
+  readonly environmentId: EnvironmentId;
+  readonly projectId: string;
+  readonly folder: string;
+  readonly itemId: string;
+  readonly write: AnySettingChangeWrite;
+  readonly livePricing?: LivePricingSnapshot | null;
+}): Promise<ApprovedSettingOutcome> {
+  const { registry, environmentId, projectId, folder, itemId, write } = params;
+  const livePricing = params.livePricing ?? null;
+  const project = registry
+    .get(environmentProjects.projectsAtom)
+    .find((entry) => entry.id === projectId);
+  if (project === undefined) throw new Error("Project is no longer open.");
+  const { files } = boardEngine(registry, environmentId);
+  const board = await readBoard(files, project.workspaceRoot, folder);
+
+  if (board.settingRequests?.[itemId] !== undefined) {
+    return { summary: board.settingRequests[itemId] };
+  }
+
+  const context = roleContext(
+    registry.get(engineProvidersAtom),
+    registry.get(environmentSnapshotAtom(environmentId))?.threads,
+    board.orchestratorThreadId,
+  );
+  const { knownReviewTemplates, knownTicketSkills } = await knownTemplatesAndSkills(
+    registry,
+    environmentId,
+    project.workspaceRoot,
+  );
+  const validation = validateSettingChange(
+    write,
+    buildSettingValidationContext({
+      roleContext: context,
+      knownReviewTemplates,
+      knownTicketSkills,
+    }),
+  );
+  if (!validation.ok || isRejectedSettingWrite(write)) {
+    const reason = validation.ok ? "forbidden" : validation.reason;
+    const summary = `Rejected: ${reason}`;
+    await resolveSettingRequest(files, project.workspaceRoot, folder, itemId, summary, null);
+    registry.refresh(projectBoardsAtom(projectId));
+    throw new Error(reason);
+  }
+
+  const validated = validation.write;
+  const summary = `Applied: ${validation.summary}`;
+
+  if (validated.scope === "board") {
+    const mutate = boardMutationForSetting(validated);
+    await resolveSettingRequest(files, project.workspaceRoot, folder, itemId, summary, mutate);
+    const updated = await readBoard(files, project.workspaceRoot, folder);
+    if (
+      validated.key === "preferCloud" ||
+      validated.key === "roleTarget" ||
+      validated.key === "autoRouting"
+    ) {
+      await writeBoardRegistry(registry, project, folder, undefined, livePricing);
+    }
+    registry.refresh(projectBoardsAtom(projectId));
+    let followUpNote: string | undefined;
+    if (
+      validated.key === "builderCap" ||
+      validated.key === "preferCloud" ||
+      validated.key === "cloudBuilderCap"
+    ) {
+      followUpNote = buildersMessage(updated);
+    } else if (validated.key === "reviewTemplate") {
+      const template = pickTemplate(
+        updated.reviewTemplate,
+        (await localState.read()).reviewTemplates,
+      );
+      followUpNote = `Review template changed to \`${template.name}\`. It applies from the next ticket.\n${templateFacts(template)}`;
+    }
+    return { summary, ...(followUpNote === undefined ? {} : { followUpNote }) };
+  }
+
+  let failure: string | null = null;
+  if (validated.key === "autoRoutingDefault") {
+    failure = await saveAllBoardsAutoRouting(registry, validated.value, livePricing);
+  } else if (validated.key === "roleDefault") {
+    failure = await saveRoleDefault(
+      registry,
+      validated.value.role,
+      roleTargetFromSetting(validated.value),
+      context,
+    );
+  } else if (validated.key === "defaultOrchestrator") {
+    await localState.update((state) => ({ ...state, defaultOrchestrator: validated.value }));
+  } else if (validated.key === "ticketSkill") {
+    await localState.update((state) => ({ ...state, ticketSkill: validated.value }));
+    for (const entry of registry.get(environmentProjects.projectsAtom)) {
+      const entryFiles = boardEngine(registry, entry.environmentId).files;
+      for (const listed of await listBoards(entryFiles, entry.workspaceRoot, false)) {
+        if (!listed.ok) continue;
+        await updateBoard(entryFiles, entry.workspaceRoot, listed.folder, {
+          ticketSkill: validated.value ?? undefined,
+        });
+      }
+      registry.refresh(projectBoardsAtom(entry.id));
+    }
+  }
+  const finalSummary = failure === null ? summary : `Rejected: ${failure}`;
+  await resolveSettingRequest(files, project.workspaceRoot, folder, itemId, finalSummary, null);
+  registry.refresh(projectBoardsAtom(projectId));
+  if (failure !== null) throw new Error(failure);
+  return { summary: finalSummary };
+}
+
+/**
+ * Board-level watcher across all enabled providers (Claude, Antigravity, Codex).
+ * Rewrites `roles/registry.md` only for active boards with automatic routing ON
+ * when a provider's pace bucket, availability, sign-in, or >=95% limit status flips.
+ */
+export const routingPaceWatcherAtom = Atom.make((get) => {
+  const providers = get(engineProvidersAtom);
+  const environmentId = get(engineEnvironmentIdAtom);
+  const boards = get(activeBoardsAtom);
+  const fingerprint = providerPaceFingerprint(providers, Date.now());
+  const previous = Option.getOrNull(get.self<string>());
+  if (previous !== null && previous !== fingerprint && environmentId !== null) {
+    for (const { project, listed } of boards) {
+      if (!effectiveAutoRouting(listed.board)) continue;
+      runOnePerKey(`routing-pace:${project.id}/${listed.folder}`, () =>
+        writeBoardRegistry(get.registry, project, listed.folder),
+      );
+    }
+  }
+  return fingerprint;
+}).pipe(Atom.withLabel("routing-pace-watcher"));

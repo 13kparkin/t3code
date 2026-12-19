@@ -1,0 +1,230 @@
+import { type Board, withRoleTarget } from "../domain/board";
+import { mergeForYou, type SettingChangeItem } from "../domain/forYou";
+import {
+  canApplyAutoChange,
+  isRejectedSettingWrite,
+  pruneRateWindow,
+  type SettingChangeWrite,
+  type SettingRoleTargetValue,
+  type SettingValidationContext,
+  validateSettingChange,
+} from "../domain/settingChange";
+import { type RoleContext, roleTargetProblem } from "../orchestrator/boardRoles";
+import {
+  changeAutoRoutingDefault,
+  listBoards,
+  type ProjectFiles,
+  readBoard,
+  resolveSettingRequest,
+} from "./boardFiles";
+
+const autoApplyTimestampsByBoard = new Map<string, number[]>();
+
+export function resetSettingRateLimitsForTests(): void {
+  autoApplyTimestampsByBoard.clear();
+}
+
+export function roleTargetFromSetting(value: SettingRoleTargetValue) {
+  return value.model === null
+    ? null
+    : {
+        ...(value.instanceId === undefined ? {} : { instanceId: value.instanceId }),
+        model: value.model,
+        ...(value.effort === undefined ? {} : { effort: value.effort }),
+      };
+}
+
+export function boardMutationForSetting(
+  write: SettingChangeWrite,
+): ((board: Board) => Board) | null {
+  if (write.scope !== "board") return null;
+  switch (write.key) {
+    case "roleTarget":
+      return (board) => withRoleTarget(board, write.value.role, roleTargetFromSetting(write.value));
+    case "autoRouting":
+      return (board) => {
+        if (write.value === null) {
+          const { autoRouting: _cleared, ...rest } = board;
+          return rest;
+        }
+        return { ...board, autoRouting: write.value };
+      };
+    case "builderCap":
+      return (board) => ({ ...board, builderCap: write.value });
+    case "preferCloud":
+      return (board) => ({ ...board, preferCloud: write.value });
+    case "cloudBuilderCap":
+      return (board) => ({ ...board, cloudBuilderCap: write.value });
+    case "reviewTemplate":
+      return (board) => {
+        if (write.value === null) {
+          const { reviewTemplate: _cleared, ...rest } = board;
+          return rest;
+        }
+        return { ...board, reviewTemplate: write.value };
+      };
+  }
+}
+
+export const openSettingChanges = (
+  text: string | null,
+  settingRequests: Readonly<Record<string, string>> | undefined,
+): ReadonlyArray<SettingChangeItem> =>
+  mergeForYou(text, [], {}, settingRequests)
+    .cards.flatMap((card) =>
+      card.origin === "file" && card.item.kind === "setting_change" && card.item.status === "open"
+        ? [card.item]
+        : [],
+    )
+    .toSorted((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));
+
+export function buildSettingValidationContext(params: {
+  readonly roleContext: RoleContext;
+  readonly knownReviewTemplates: ReadonlyArray<string>;
+  readonly knownTicketSkills: ReadonlyArray<string>;
+}): SettingValidationContext {
+  return {
+    roleProblem: (role, value) =>
+      roleTargetProblem(role, roleTargetFromSetting(value), params.roleContext),
+    knownReviewTemplates: params.knownReviewTemplates,
+    knownTicketSkills: params.knownTicketSkills,
+    instanceExists: (instanceId) =>
+      params.roleContext.instances.some((instance) => instance.instanceId === instanceId),
+  };
+}
+
+export async function changeAutoRoutingDefaults(
+  files: ProjectFiles,
+  cwd: string,
+  enabled: boolean,
+): Promise<ReadonlyArray<{ readonly folder: string; readonly name: string }>> {
+  const live: Array<{ readonly folder: string; readonly name: string }> = [];
+  for (const listed of await listBoards(files, cwd, false)) {
+    if (!listed.ok) continue;
+    await changeAutoRoutingDefault(files, cwd, listed.folder, enabled);
+    if (!listed.board.archived) live.push({ folder: listed.folder, name: listed.board.name });
+  }
+  return live;
+}
+
+export interface SettingApplyOutcome {
+  readonly changed: boolean;
+  readonly registryDirty: boolean;
+}
+
+function isLoadingRoleTarget(write: SettingChangeWrite, context: RoleContext): boolean {
+  if (write.key !== "roleTarget" && write.key !== "roleDefault") return false;
+  if (write.value.model === null) return false;
+  const instance = context.instances.find(
+    (entry) => entry.instanceId === (write.value.instanceId ?? context.boardInstanceId),
+  );
+  return (
+    instance?.offered.length === 0 &&
+    instance.signIn !== "signed-out" &&
+    instance.unavailable === null
+  );
+}
+
+/**
+ * Processes open `setting_change` items on a board:
+ * - Tier 3 (forbidden) and invalid Tier 1/2 are recorded as `Rejected:` immediately.
+ * - Tier 1 (auto: `board.roleTarget`, `board.autoRouting`) applies immediately within the 5 / 60s rate limit.
+ * - Valid Tier 2 (approve) stays open in For you waiting on the operator.
+ */
+export async function applySettingChangeRequests(params: {
+  readonly files: ProjectFiles;
+  readonly cwd: string;
+  readonly folder: string;
+  readonly boardKey: string;
+  readonly roleContext: RoleContext;
+  readonly knownReviewTemplates: ReadonlyArray<string>;
+  readonly knownTicketSkills: ReadonlyArray<string>;
+  readonly forYou: string | null;
+  readonly held: Board | null;
+  readonly nowMs?: number;
+}): Promise<SettingApplyOutcome> {
+  const { files, cwd, folder, boardKey, roleContext, forYou, held } = params;
+  const nowMs = params.nowMs ?? Date.now();
+  const pendingCheck = openSettingChanges(forYou, held?.settingRequests);
+  if (held !== null && pendingCheck.length === 0) {
+    return { changed: false, registryDirty: false };
+  }
+
+  const board = await readBoard(files, cwd, folder);
+  const requests = openSettingChanges(forYou, board.settingRequests);
+  if (requests.length === 0) return { changed: false, registryDirty: false };
+
+  const validationContext = buildSettingValidationContext({
+    roleContext,
+    knownReviewTemplates: params.knownReviewTemplates,
+    knownTicketSkills: params.knownTicketSkills,
+  });
+
+  let changed = false;
+  let registryDirty = false;
+  const allLoading = roleContext.instances.every((instance) => instance.offered.length === 0);
+
+  for (const item of requests) {
+    if (!isRejectedSettingWrite(item.write)) {
+      if (allLoading && (item.write.key === "roleTarget" || item.write.key === "roleDefault")) {
+        continue;
+      }
+      if (isLoadingRoleTarget(item.write, roleContext)) continue;
+    }
+
+    const validation = validateSettingChange(item.write, validationContext);
+    if (!validation.ok) {
+      await resolveSettingRequest(
+        files,
+        cwd,
+        folder,
+        item.id,
+        `Rejected: ${validation.reason}`,
+        null,
+      );
+      changed = true;
+      continue;
+    }
+
+    if (validation.tier === "approve") {
+      // Valid Tier 2 items remain open for operator Approve / Hold.
+      continue;
+    }
+
+    const recent = pruneRateWindow(autoApplyTimestampsByBoard.get(boardKey) ?? [], nowMs);
+    if (!canApplyAutoChange(recent, nowMs)) {
+      await resolveSettingRequest(
+        files,
+        cwd,
+        folder,
+        item.id,
+        "Rejected: rate limit exceeded (max 5 automatic setting changes per 60s)",
+        null,
+      );
+      changed = true;
+      continue;
+    }
+
+    const mutate = boardMutationForSetting(validation.write);
+    const nonClaudeWarn =
+      validation.write.key === "roleTarget" &&
+      validation.write.value.instanceId !== undefined &&
+      roleContext.drivers[validation.write.value.instanceId] !== "claudeAgent"
+        ? ". This agent runs tracker and Linear writes without asking"
+        : "";
+
+    await resolveSettingRequest(
+      files,
+      cwd,
+      folder,
+      item.id,
+      `Applied: ${validation.summary}${nonClaudeWarn}`,
+      mutate,
+    );
+    autoApplyTimestampsByBoard.set(boardKey, [...recent, nowMs]);
+    changed = true;
+    registryDirty = true;
+  }
+
+  return { changed, registryDirty };
+}

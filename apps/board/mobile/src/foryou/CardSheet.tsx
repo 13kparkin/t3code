@@ -8,6 +8,11 @@ import {
   MERGE_CONDITIONS,
   sentLine,
 } from "@agent-board/app/domain/forYou";
+import {
+  describeSettingChange,
+  isRejectedSettingWrite,
+  settingTrustTier,
+} from "@agent-board/app/domain/settingChange";
 import { describeTrackerWrite } from "@agent-board/app/issues/issueLinks";
 import { type ReactNode, useState } from "react";
 import { Modal, Pressable, ScrollView, View } from "react-native";
@@ -88,8 +93,18 @@ export function CardSheet({
             {describeTrackerWrite(item.write)}
           </AppText>
         )}
+        {item.kind === "setting_change" && (
+          <AppText selectable style={styles.card}>
+            {describeSettingChange(item.write)}
+          </AppText>
+        )}
         {item.kind === "role_target" ? (
           <AppText>{describeRoleTarget(item.write)}</AppText>
+        ) : item.kind === "setting_change" &&
+          settingTrustTier(item.write) !== "approve" ? null : item.kind === "setting_change" &&
+          !isRejectedSettingWrite(item.write) &&
+          item.write.scope === "app" ? (
+          <AppText>Approve on desktop (stored in PC settings).</AppText>
         ) : (
           !done && (
             <ItemActions

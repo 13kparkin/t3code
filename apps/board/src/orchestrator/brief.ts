@@ -54,6 +54,7 @@ export interface StoreFiles {
   readonly details: string | null;
   readonly docs: string | null;
   readonly cloudRuns: string | null;
+  readonly preferences?: string | null;
 }
 
 export interface OrchestratorStats {

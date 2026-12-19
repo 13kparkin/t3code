@@ -18,6 +18,7 @@ const CARD_EVENT = {
   ticket_draft: "for_you",
   tracker_write: "for_you",
   role_target: "for_you",
+  setting_change: "for_you",
   gate: "for_you",
   read: "for_you",
   resume: "for_you",

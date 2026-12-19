@@ -115,6 +115,12 @@ export const Board = Schema.Struct({
   roleDefaults: Schema.optionalKey(Schema.Record(Text, RoleOverride)),
   /** Each resolved `role_target` item's result, `Applied: ...` or `Rejected: ...`, by item id. Only the app writes this. */
   roleRequests: Schema.optionalKey(Schema.Record(Text, Text)),
+  /** Per-board automatic model routing switch. Missing inherits `autoRoutingDefault`, else false. Only the app writes this. */
+  autoRouting: Schema.optionalKey(Schema.Boolean),
+  /** Snapshot of the desktop all-boards automatic routing default. Missing: false. Only the app writes this. */
+  autoRoutingDefault: Schema.optionalKey(Schema.Boolean),
+  /** Each resolved `setting_change` item's result, `Applied: ...` or `Rejected: ...`, by item id. Only the app writes this. */
+  settingRequests: Schema.optionalKey(Schema.Record(Text, Text)),
   /** Agents the user started from the canvas, outside the orchestrator, at their place on it. Only the app writes this. */
   freeAgents: Schema.optionalKey(Schema.Array(FreeAgent)),
   /** Cards the user moved to To do or Done, or archived, by ticket key, thread id, or call id. Only the app writes this. */
@@ -202,6 +208,11 @@ export const cloudSettings = (board: Board) => ({
   preferCloud: board.preferCloud ?? false,
   cloudBuilderCap: board.cloudBuilderCap ?? DEFAULT_CLOUD_BUILDER_CAP,
 });
+
+export const effectiveAutoRouting = (
+  board: Pick<Board, "autoRouting" | "autoRoutingDefault">,
+  localDefault = false,
+): boolean => board.autoRouting ?? board.autoRoutingDefault ?? localDefault;
 
 /** What the app tells the orchestrator after the user changes where agents run or a cap. */
 export const BUILDERS_MESSAGE = "Builders:";

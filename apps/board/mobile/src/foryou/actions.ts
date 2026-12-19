@@ -6,6 +6,7 @@ import {
   forYouMessage,
   type SentCard,
 } from "@agent-board/app/domain/forYou";
+import type { AnySettingChangeWrite } from "@agent-board/app/domain/settingChange";
 import { type TrackerCall, trackerCall } from "@agent-board/app/issues/issueLinks";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -27,6 +28,8 @@ export interface ForYouEngine {
   ) => Promise<string | null>;
   /** Makes the tracker change and resolves to its outcome, or rejects with the failure. */
   readonly trackerCall: (call: TrackerCall) => Promise<string>;
+  /** Applies an approved `board.*` setting change on mobile and resolves to its summary. */
+  readonly applyBoardSetting?: (itemId: string, write: AnySettingChangeWrite) => Promise<string>;
 }
 
 export interface ForYouTarget {
@@ -164,6 +167,21 @@ export async function answerItem(
         ]);
         return forYouMessage(card.id, { ...answer, result });
       }
+      if (
+        item.kind === "setting_change" &&
+        answer.type === "choice" &&
+        answer.choice === "approve"
+      ) {
+        if (target.engine.applyBoardSetting === undefined) {
+          throw new Error("Approve this setting on desktop.");
+        }
+        result = await target.engine.applyBoardSetting(card.id, item.write);
+        target.registry.set(sentWritesAtom, [
+          ...target.registry.get(sentWritesAtom),
+          { board: target.boardKey, id: card.id, status: item.status, choice: answerLabel(answer) },
+        ]);
+        return forYouMessage(card.id, { ...answer, result });
+      }
       return forYouMessage(card.id, answer);
     });
   } catch (error) {
@@ -174,7 +192,7 @@ export async function answerItem(
     setSent(target, card, null);
     return failure;
   }
-  return `${failure} The tracker change was already made: ${result}`;
+  return `${failure} The change was already made: ${result}`;
 }
 
 /** The card leaves once the engine drops the request. */

@@ -29,6 +29,7 @@ const NO_FILES = {
   details: null,
   docs: null,
   cloudRuns: null,
+  preferences: null,
 };
 const NO_OVERLAY: Overlay = {};
 const NO_TICKETS: ReadonlyArray<Ticket> = [];

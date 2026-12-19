@@ -11,6 +11,7 @@ import {
   describeRoleTarget,
   sentLine,
 } from "../domain/forYou";
+import { describeSettingChange, settingTrustTier } from "../domain/settingChange";
 import { describeTrackerWrite } from "../issues/issueLinks";
 import { answerItem, type ForYouTarget } from "../foryou/actions";
 import { Tooltip } from "../ui/Tooltip";
@@ -155,11 +156,20 @@ export function ForYouCard({
               {describeTrackerWrite(card.item.write)}
             </pre>
           )}
+          {card.item.kind === "setting_change" && (
+            <pre
+              data-testid="setting-change"
+              className="max-h-40 overflow-auto rounded-md border border-line bg-bg p-2 font-mono text-[11px] break-words whitespace-pre-wrap text-fg"
+            >
+              {describeSettingChange(card.item.write)}
+            </pre>
+          )}
           {card.item.kind === "role_target" ? (
             <p data-testid="role-target" className="font-mono text-[11px] break-words text-fg">
               {describeRoleTarget(card.item.write)}
             </p>
-          ) : (
+          ) : card.item.kind === "setting_change" &&
+            settingTrustTier(card.item.write) !== "approve" ? null : (
             <ItemActions
               item={card.item}
               sent={sent}

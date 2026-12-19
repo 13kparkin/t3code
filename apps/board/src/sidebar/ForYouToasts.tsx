@@ -1,11 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 
 import { forYouToastsAtom } from "../foryou/forYouAtoms";
+import { routingPaceWatcherAtom } from "../state/routing";
 import { ForYouToastCard } from "./ForYouToastCard";
 
 /** The corner where For-you toasts stack. */
 export function ForYouToasts() {
   const { toasts } = useAtomValue(forYouToastsAtom);
+  useAtomValue(routingPaceWatcherAtom);
   return (
     <div
       role="status"

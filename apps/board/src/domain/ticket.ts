@@ -2,6 +2,9 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
+import { TicketRoutingOverride } from "./routing";
+import { TICKET_COMPLEXITIES } from "./routingCatalog";
+
 export const TICKET_STAGES = [
   "todo",
   "planned",
@@ -100,6 +103,8 @@ export const Ticket = Schema.Struct({
   /** The poteto-mode playbook's file name, such as `feature.md`. */
   playbook: optional(Schema.String),
   steps: optional(Schema.Array(TicketStep)),
+  complexity: optional(Schema.Literals(TICKET_COMPLEXITIES)),
+  routingOverride: optional(TicketRoutingOverride),
 });
 export type Ticket = typeof Ticket.Type;
 

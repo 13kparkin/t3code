@@ -4,12 +4,15 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
+import { AnySettingChangeWrite, parseRawSettingWrite, settingTrustTier } from "./settingChange";
+
 export const FOR_YOU_KINDS = [
   "merge_approval",
   "question",
   "ticket_draft",
   "tracker_write",
   "role_target",
+  "setting_change",
   "gate",
   "read",
   "resume",
@@ -133,6 +136,13 @@ const RoleTargetItem = Schema.Struct({
   write: RoleTargetWrite,
 });
 
+const SettingChangeItem = Schema.Struct({
+  ...base,
+  kind: Schema.Literal("setting_change"),
+  write: AnySettingChangeWrite,
+});
+export type SettingChangeItem = typeof SettingChangeItem.Type;
+
 const Plain = Schema.Struct({
   ...base,
   kind: Schema.Literals(["ticket_draft", "gate", "read", "resume"]),
@@ -143,6 +153,7 @@ export const ForYouItem = Schema.Union([
   Question,
   TrackerWriteItem,
   RoleTargetItem,
+  SettingChangeItem,
   Plain,
 ]);
 export type ForYouItem = typeof ForYouItem.Type;
@@ -230,15 +241,27 @@ const createdAtOf = (card: ForYouCard): number => {
   return Number.isNaN(time) ? 0 : time;
 };
 
+const decodeSettingFallback = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      ...base,
+      kind: Schema.Literal("setting_change"),
+      write: Schema.Unknown,
+    }),
+  ),
+);
+
 /**
  * The file's items, where the latest line for an id wins, then the engine's requests, with a
- * repeated id dropped. A `role_target` item with a result in `board.json`'s `roleRequests` is
- * resolved with it. Open cards come first, then held, then resolved, each newest first.
+ * repeated id dropped. A `role_target` item with a result in `board.json`'s `roleRequests`, or a
+ * `setting_change` item with a result in `settingRequests`, is resolved with it. Open cards come
+ * first, then held, then resolved, each newest first.
  */
 export function mergeForYou(
   fileText: string | null,
   requests: ReadonlyArray<EngineRequest>,
   roleRequests: Readonly<Record<string, string>> = {},
+  settingRequests: Readonly<Record<string, string>> = {},
 ): ForYouList {
   const problems: ForYouProblem[] = [];
   const items = new Map<string, ForYouItem>();
@@ -249,6 +272,12 @@ export function mergeForYou(
     const full = decodeItem(text);
     if (Result.isSuccess(full)) {
       items.set(full.success.id, full.success);
+      return;
+    }
+    const settingFallback = decodeSettingFallback(text);
+    if (Option.isSome(settingFallback)) {
+      const { write, ...rest } = settingFallback.value;
+      items.set(rest.id, { ...rest, write: parseRawSettingWrite(write) });
       return;
     }
     const update = Option.isSome(known) ? decodeUpdate(text) : Option.none();
@@ -272,7 +301,12 @@ export function mergeForYou(
   });
 
   const cards: ForYouCard[] = [...items.values()].map((item) => {
-    const resolution = item.kind === "role_target" ? roleRequests[item.id] : undefined;
+    const resolution =
+      item.kind === "role_target"
+        ? roleRequests[item.id]
+        : item.kind === "setting_change"
+          ? settingRequests[item.id]
+          : undefined;
     return {
       origin: "file",
       id: item.id,
@@ -298,12 +332,17 @@ export function mergeForYou(
   };
 }
 
-/** The cards waiting on the user now. Held and resolved ones do not count, nor a `role_target` item, which the app applies itself. */
+/** The cards waiting on the user now. Held and resolved ones do not count, nor a `role_target` item or a Tier 1/3 `setting_change` item. */
 export const openCards = (cards: ReadonlyArray<ForYouCard>): ReadonlyArray<ForYouCard> =>
-  cards.filter(
-    (card) =>
-      statusOf(card) === "open" && !(card.origin === "file" && card.item.kind === "role_target"),
-  );
+  cards.filter((card) => {
+    if (statusOf(card) !== "open") return false;
+    if (card.origin !== "file") return true;
+    if (card.item.kind === "role_target") return false;
+    if (card.item.kind === "setting_change") {
+      return settingTrustTier(card.item.write) === "approve";
+    }
+    return true;
+  });
 
 /** What the user chose on a card, which `forYouMessage` words for the orchestrator. */
 export type ForYouAnswer =
@@ -392,6 +431,7 @@ const KIND_LABEL = {
   ticket_draft: "Ticket draft",
   tracker_write: "Tracker write",
   role_target: "Role change",
+  setting_change: "Setting change",
   gate: "Gate",
   read: "Read",
   resume: "Resume",

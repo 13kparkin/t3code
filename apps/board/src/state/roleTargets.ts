@@ -4,8 +4,15 @@ import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { engineBridge } from "../connection/bridge";
-import { cloudSettings, type RoleOverride } from "../domain/board";
+import {
+  BOARDS_DIR,
+  cloudSettings,
+  effectiveAutoRouting,
+  type RoleOverride,
+} from "../domain/board";
 import { agentsInstanceId } from "../domain/orchestratorInstanceId";
+import type { LivePricingSnapshot } from "../domain/routingCatalog";
+import { parseTickets } from "../domain/ticket";
 import { roleContext } from "../orchestrator/boardRoles";
 import { planAgentsInstance } from "../orchestrator/orchestratorInstance";
 import {
@@ -15,6 +22,7 @@ import {
   ROLES,
   roleTargetProblem,
 } from "../orchestrator/roles";
+import { RoutingComposition } from "../routing";
 import { readBoard, updateBoard, writeRegistry } from "../store/boardFiles";
 import { type LocalState, localState, localStateField } from "../store/localState";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
@@ -29,7 +37,11 @@ const roleDefaults = localStateField("roleDefaults");
 /** Each role's pick for every board, from this app's own settings. */
 export const roleDefaultsAtom = roleDefaults.atom;
 
-export { roleContext };
+const autoRoutingDefault = localStateField("autoRouting");
+export const autoRoutingDefaultAtom = autoRoutingDefault.atom;
+export { autoRoutingDefault, roleContext };
+
+const routingComposition = new RoutingComposition();
 
 const contextFor = (
   registry: AtomRegistry.AtomRegistry,
@@ -97,33 +109,73 @@ export async function writeBoardRegistry(
   project: RoleProject,
   folder: string,
   boardInstanceId?: string,
+  livePricing: LivePricingSnapshot | null = null,
 ): Promise<void> {
   const { files } = boardEngine(registry, project.environmentId);
   const read = await readBoard(files, project.workspaceRoot, folder);
-  const local = (await localState.read()).roleDefaults;
+  const savedLocal = await localState.read();
+  const local = savedLocal.roleDefaults;
   // A board with no copy yet takes this client's picks, so one client's picks reach every client.
+  const patch: Partial<{ roleDefaults: LocalState["roleDefaults"]; autoRoutingDefault: boolean }> =
+    {};
+  if (read.roleDefaults === undefined && Object.keys(local).length > 0) {
+    patch.roleDefaults = local;
+  }
+  if (read.autoRoutingDefault === undefined && savedLocal.autoRouting) {
+    patch.autoRoutingDefault = savedLocal.autoRouting;
+  }
   const board =
-    read.roleDefaults === undefined && Object.keys(local).length > 0
-      ? await updateBoard(files, project.workspaceRoot, folder, { roleDefaults: local })
+    Object.keys(patch).length > 0
+      ? await updateBoard(files, project.workspaceRoot, folder, patch)
       : read;
-  const context = contextFor(registry, project.environmentId, board.orchestratorThreadId);
-  const resolved = resolveRoles(
-    ROLES,
-    { board: board.roleTargets, allBoards: board.roleDefaults },
-    boardInstanceId === undefined ? context : { ...context, boardInstanceId },
-  );
-  const used = new Set(resolved.map((role) => role.target.providerInstanceId));
+  const providers = registry.get(engineProvidersAtom);
+  const baseContext = contextFor(registry, project.environmentId, board.orchestratorThreadId);
+  const context = boardInstanceId === undefined ? baseContext : { ...baseContext, boardInstanceId };
+
+  let markdown: string;
+  let used: ReadonlySet<string>;
+  if (!effectiveAutoRouting(board, savedLocal.autoRouting)) {
+    const resolved = resolveRoles(
+      ROLES,
+      { board: board.roleTargets, allBoards: board.roleDefaults },
+      context,
+    );
+    used = new Set(
+      resolved.flatMap((role) =>
+        role.target.providerInstanceId === undefined ? [] : [role.target.providerInstanceId],
+      ),
+    );
+    markdown = registryText(resolved, cloudSettings(board).preferCloud);
+  } else {
+    const [ticketsText, preferencesMd] = await Promise.all([
+      files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/tickets.json`),
+      files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/preferences.md`),
+    ]);
+    const parsedTickets = ticketsText === null ? null : parseTickets(ticketsText);
+    const tickets =
+      parsedTickets !== null && parsedTickets._tag === "Success" ? parsedTickets.success : [];
+    const routed = routingComposition.service.resolveBoard({
+      board: {
+        ...board,
+        autoRoutingDefault: board.autoRoutingDefault ?? savedLocal.autoRouting,
+      },
+      roles: ROLES,
+      context,
+      providers,
+      tickets,
+      preferencesMd,
+      livePricing,
+    });
+    used = routed.usedInstanceIds;
+    markdown = routed.registryMarkdown;
+  }
+
   await createMissingAgentsInstances(
     registry,
     project.environmentId,
     context.instances.filter((instance) => used.has(agentsInstanceId(instance.instanceId))),
   );
-  await writeRegistry(
-    files,
-    project.workspaceRoot,
-    folder,
-    registryText(resolved, cloudSettings(board).preferCloud),
-  );
+  await writeRegistry(files, project.workspaceRoot, folder, markdown);
 }
 
 /** Checks, then saves one role's pick on one board and rewrites its registry. Resolves to the problem, or null once saved. */

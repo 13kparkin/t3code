@@ -80,6 +80,8 @@ const LocalState = Schema.Struct({
   roleDefaults: Schema.Record(Schema.String, RoleOverride).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed({})),
   ),
+  /** All-boards default for automatic model routing. Starts off for backwards compatibility. */
+  autoRouting: Schema.Boolean.pipe(Schema.withDecodingDefaultKey(Effect.succeed(false))),
 });
 export type LocalState = typeof LocalState.Type;
 
@@ -100,6 +102,7 @@ export const EMPTY_LOCAL_STATE: LocalState = {
   fileBoxes: {},
   defaultOrchestrator: null,
   roleDefaults: {},
+  autoRouting: false,
 };
 
 const decode = Schema.decodeUnknownOption(Schema.fromJsonString(LocalState));
