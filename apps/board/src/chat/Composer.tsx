@@ -35,13 +35,12 @@ import { failureText } from "../settings/failureText";
 import { newId } from "../state/boards";
 import { engineConnectionAtom } from "../state/projects";
 import { engineProvidersAtom, serverEnvironment } from "../state/server";
-import { cancelQueued, interruptTurn, startTurn, steerQueued } from "../state/threads";
+import { cancelQueued, interruptTurn, steerQueued } from "../state/threads";
 import type { ChatSubject } from "./chatSubject";
 import { attachmentInputs, pastedFiles } from "./attachments";
 import { useComposerDrop } from "./cardAttachment";
 import { mergeSkills } from "./agentSkills";
 import { agentSkillsAtom } from "./skills";
-import { prepareSend } from "./prepareSend";
 import { AttachedFiles } from "./AttachedFiles";
 import { ComposerActions } from "./ComposerActions";
 import { registerComposerReceiver } from "./composerHandoff";
@@ -71,6 +70,7 @@ import { cancelTarget, queuedEditSubmitText, type QueueRow } from "./queue";
 import { QueuedEditBanner } from "./QueuedEditBanner";
 import { QueueStrip } from "./QueueStrip";
 import { useQueuedEdit } from "./useQueuedEdit";
+import { useComposerDelivery } from "./useComposerDelivery";
 import type { PendingSend } from "./timeline";
 import { useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
 import { emptyText } from "./triggerLookup.logic";
@@ -136,10 +136,6 @@ export function Composer({
   const picker = useRef<HTMLInputElement | null>(null);
   const shell = useRef<HTMLDivElement | null>(null);
   const deleted = useRef(new Set<string>());
-  // Sends whose turn is already on its way, which can no longer be taken back.
-  const [dispatched, setDispatched] = useState<ReadonlySet<string>>(new Set());
-  // Sends go out one at a time, so a quick follow-up cannot overtake one still uploading files.
-  const outbox = useRef<Promise<void>>(Promise.resolve());
 
   const connected = useAtomValue(engineConnectionAtom).state.phase === "connected";
   const {
@@ -289,67 +285,18 @@ export function Composer({
     setCursor(next.cursor);
   };
 
-  const settle = (messageId: PendingSend["messageId"], state: PendingSend["state"]) =>
-    setSends((all) =>
-      all.map((send) => (send.messageId === messageId ? { ...send, state } : send)),
-    );
-
-  const fail = (messageId: PendingSend["messageId"], error: string) =>
-    settle(messageId, { kind: "failed", error });
-
-  const deliver = async (pending: PendingSend) => {
-    if (deleted.current.has(pending.messageId)) return;
-    if (projection === null) {
-      fail(pending.messageId, "The thread is not loaded yet.");
-      return;
-    }
-    const prepared = await prepareSend(
-      registry,
-      environmentId,
-      pending,
-      instances,
-      projection.thread,
-      live || queue.length > 0,
-      chat.kind,
-    );
-    if ("error" in prepared) {
-      fail(pending.messageId, prepared.error);
-      return;
-    }
-    const { selection, standing, runtimeMode, attachments } = prepared;
-    if (deleted.current.has(pending.messageId)) return;
-    setDispatched((all) => new Set(all).add(pending.messageId));
-    const result = await runAtomCommand(
-      registry,
-      startTurn,
-      {
-        environmentId,
-        input: {
-          threadId,
-          message: {
-            messageId: pending.messageId,
-            role: "user",
-            text: standing === null ? pending.text : `${standing}\n\n${pending.text}`,
-            attachments,
-          },
-          runtimeMode: runtimeMode ?? projection.thread.runtimeMode,
-          previousRuntimeMode: runtimeMode === null ? null : projection.thread.runtimeMode,
-          interactionMode: projection.thread.interactionMode,
-          ...(selection === null ? {} : { modelSelection: selection }),
-          ...(pending.fresh ? { freshContext: true } : {}),
-          // A message sent mid-turn waits in the queue, where it can be deleted or steered in.
-          ...(live ? { dispatchMode: "queue" as const } : {}),
-        },
-      },
-      { reportFailure: false },
-    );
-    if (result._tag !== "Success") fail(pending.messageId, failureText(result));
-  };
-
-  const enqueue = (pending: PendingSend) => {
-    const run = outbox.current.then(() => deliver(pending));
-    outbox.current = run.catch(() => undefined);
-  };
+  const { dispatched, enqueue, retry } = useComposerDelivery({
+    registry,
+    environmentId,
+    threadId,
+    projection,
+    instances,
+    live,
+    queueLength: queue.length,
+    chatKind: chat.kind,
+    deleted,
+    setSends,
+  });
 
   const send = (event?: FormEvent) => {
     event?.preventDefault();
@@ -392,11 +339,6 @@ export function Composer({
       void cue.offsetWidth;
       cue.classList.add("composer-sent");
     }
-  };
-
-  const retry = (pending: PendingSend) => {
-    settle(pending.messageId, { kind: "sending" });
-    enqueue(pending);
   };
 
   const editFailed = (pending: PendingSend) => {
