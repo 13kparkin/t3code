@@ -1,6 +1,6 @@
 import { isRunLive } from "@agent-board/app/chat/timeline";
 import type { StartThreadTurnInput } from "@t3tools/client-runtime/operations";
-import type { MessageId, ThreadId } from "@t3tools/contracts";
+import type { MessageId, ModelSelection, ThreadId } from "@t3tools/contracts";
 import { Atom } from "effect/reactivity";
 import type { Node, PhrasingContent, Root, Table, TableCell } from "mdast";
 import remarkGfm from "remark-gfm";
@@ -84,12 +84,21 @@ export const userTurn = (
   thread: { readonly id: ThreadId } & Pick<StartThreadTurnInput, "runtimeMode" | "interactionMode">,
   messageId: MessageId,
   text: string,
-  { live = false, fresh = false }: { readonly live?: boolean; readonly fresh?: boolean } = {},
+  {
+    live = false,
+    fresh = false,
+    modelSelection,
+  }: {
+    readonly live?: boolean;
+    readonly fresh?: boolean;
+    readonly modelSelection?: ModelSelection | null;
+  } = {},
 ): StartThreadTurnInput => ({
   threadId: thread.id,
   message: { messageId, role: "user", text, attachments: [] },
   runtimeMode: thread.runtimeMode,
   interactionMode: thread.interactionMode,
+  ...(modelSelection ? { modelSelection } : {}),
   ...(live ? { dispatchMode: "queue" as const } : {}),
   ...(fresh ? { freshContext: true } : {}),
 });

@@ -60,3 +60,13 @@ export const cancelTarget = (
   if (row.delivery === "sending") return { kind: "local" };
   return row.delivery === "queued" && row.runId !== null ? { kind: "run", runId: row.runId } : null;
 };
+
+export const editTarget = (
+  row: QueueRow,
+): { readonly runId: RunId; readonly text: string } | null =>
+  row.delivery === "queued" && row.runId !== null ? { runId: row.runId, text: row.text } : null;
+
+export const queuedEditSubmitText = (draft: string): string | null => {
+  const trimmed = draft.trim();
+  return trimmed === "" ? null : trimmed;
+};

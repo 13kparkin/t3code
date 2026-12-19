@@ -1,5 +1,6 @@
 import {
   cancelQueuedRun,
+  editQueuedRun,
   interruptThreadTurn,
   promoteQueuedRun,
   respondToThreadApproval,
@@ -39,6 +40,11 @@ const interruptTurn = createEnvironmentCommand(connectionAtomRuntime, {
 const cancelQueued = createEnvironmentCommand(connectionAtomRuntime, {
   label: "phone:thread:cancel-queued-run",
   execute: cancelQueuedRun,
+});
+
+const editQueued = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "phone:thread:edit-queued-run",
+  execute: editQueuedRun,
 });
 
 const steerQueued = createEnvironmentCommand(connectionAtomRuntime, {
@@ -99,6 +105,22 @@ export const cancelQueuedTurn = async (
       registry,
       cancelQueued,
       { environmentId, input: { threadId, runId } },
+      quiet,
+    ),
+  );
+
+export const editQueuedTurn = async (
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  threadId: ThreadId,
+  runId: RunId,
+  text: string,
+) =>
+  failureText(
+    await runAtomCommand(
+      registry,
+      editQueued,
+      { environmentId, input: { threadId, runId, text } },
       quiet,
     ),
   );

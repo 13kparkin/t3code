@@ -1,4 +1,5 @@
 import type { QueueRow } from "@agent-board/app/chat/queue";
+import type { RunId } from "@t3tools/contracts";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
@@ -6,15 +7,19 @@ import { styles } from "../styles";
 
 const LABEL = { sending: "Sending", queued: "Queued", steering: "Steering" } as const;
 
-/** Messages waiting for the running turn, with the desktop's Steer now and Delete. */
+/** Messages waiting for the running turn, with the desktop's Steer now, Edit, and Delete. */
 export function QueueStrip({
   rows,
   canSteer,
+  editingRunId = null,
+  onEdit,
   onDelete,
   onSteer,
 }: {
   rows: ReadonlyArray<QueueRow>;
   canSteer: boolean;
+  editingRunId?: RunId | null;
+  onEdit?: (row: QueueRow) => void;
   onDelete: (row: QueueRow) => void;
   onSteer: (row: QueueRow) => void;
 }) {
@@ -32,6 +37,19 @@ export function QueueStrip({
           {row.delivery === "queued" && canSteer && row.runId !== null && (
             <Pressable accessibilityRole="button" onPress={() => onSteer(row)} hitSlop={8}>
               <AppText style={[styles.small, styles.link]}>Steer now</AppText>
+            </Pressable>
+          )}
+          {row.delivery === "queued" && row.runId !== null && onEdit !== undefined && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Edit queued message"
+              accessibilityState={{ selected: editingRunId === row.runId }}
+              onPress={() => onEdit(row)}
+              hitSlop={8}
+            >
+              <AppText style={[styles.small, styles.link]}>
+                {editingRunId === row.runId ? "Editing" : "Edit"}
+              </AppText>
             </Pressable>
           )}
           {row.delivery === "queued" && (

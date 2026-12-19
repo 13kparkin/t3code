@@ -1,4 +1,10 @@
-import { cancelTarget, type QueueRow, queueRows } from "@agent-board/app/chat/queue";
+import {
+  cancelTarget,
+  editTarget,
+  queuedEditSubmitText,
+  type QueueRow,
+  queueRows,
+} from "@agent-board/app/chat/queue";
 import {
   detectSlashTrigger,
   itemsForTrigger,
@@ -8,7 +14,9 @@ import {
 } from "@agent-board/app/chat/slash";
 import type { TimelineSource } from "@agent-board/app/chat/timeline";
 import { emptyText } from "@agent-board/app/chat/triggerLookup.logic";
+import type { PickerValue } from "@agent-board/app/domain/picker";
 import { baseInstanceId } from "@agent-board/app/domain/orchestratorInstanceId";
+import { pickableInstances } from "@agent-board/app/providers/providers";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import {
   resolveProviderSkillsForCwd,
@@ -16,8 +24,11 @@ import {
   resolveProvidersForCwd,
 } from "@t3tools/client-runtime/providerSkills";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { deriveThreadQueueWorkflowState } from "@t3tools/client-runtime/state/thread-workflows";
-import type { OrchestrationV2ThreadProjection, ThreadId } from "@t3tools/contracts";
+import {
+  deriveThreadQueueWorkflowState,
+  threadSupportsProviderHandoff,
+} from "@t3tools/client-runtime/state/thread-workflows";
+import type { OrchestrationV2ThreadProjection, RunId, ThreadId } from "@t3tools/contracts";
 import { useContext, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
@@ -26,14 +37,21 @@ import { AppTextInput } from "../AppTextInput";
 import { connectedEnvironmentAtom } from "../board/files";
 import { serverEnvironment } from "../connection/engine";
 import { ChoiceButton } from "../foryou/ChoiceButton";
+import { ModelPickerSheet } from "../settings/ui/ModelPickerSheet";
 import {
   cancelQueuedTurn,
+  editQueuedTurn,
   forYouEngine,
   sendTurn,
   steerQueuedTurn,
   stopTurn,
 } from "../state/threads";
 import { styles } from "../styles";
+import {
+  overrideModelSelection,
+  resolveComposerModelChange,
+  shownComposerPick,
+} from "./composerModel";
 import { useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
 import { threadLive } from "./chat";
 import { QueueStrip } from "./QueueStrip";
@@ -91,17 +109,33 @@ export function Composer({
   const [cursor, setCursor] = useState(0);
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
   const [fresh, setFresh] = useState(false);
+  const [override, setOverride] = useState<PickerValue | null>(null);
+  const [editing, setEditing] = useState<{
+    readonly runId: RunId;
+    readonly stashedDraft: string;
+  } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = draft.trim();
 
   const config = useAtomValue(serverEnvironment.configValueAtom(streaming ? environmentId : null));
+  const providersForCwd = useMemo(
+    () => resolveProvidersForCwd(config?.providers ?? [], cwd),
+    [config?.providers, cwd],
+  );
+  const instances = useMemo(() => pickableInstances(providersForCwd), [providersForCwd]);
+  const shownPick = shownComposerPick(instances, thread?.modelSelection ?? null, override);
+  const stayOnInstanceId =
+    projection !== null &&
+    thread !== null &&
+    projection.runs.length > 0 &&
+    !threadSupportsProviderHandoff(projection)
+      ? baseInstanceId(thread.modelSelection.instanceId)
+      : null;
   const provider =
     thread === null
       ? undefined
-      : resolveProvidersForCwd(config?.providers ?? [], cwd).find(
-          (entry) => entry.instanceId === baseInstanceId(thread.modelSelection.instanceId),
-        );
+      : providersForCwd.find((entry) => entry.instanceId === shownPick.instanceId);
   const { refresh } = useWorkspaceSnapshot(environmentId, provider?.instanceId, cwd);
   const canFresh =
     config?.environment.capabilities.freshContext === true &&
@@ -157,12 +191,26 @@ export function Composer({
   };
 
   const send = () => {
+    if (editing !== null) {
+      const nextText = queuedEditSubmitText(draft);
+      if (nextText === null) return;
+      void run(
+        () => editQueuedTurn(registry, environmentId, threadId, editing.runId, nextText),
+        () => {
+          setDraft(editing.stashedDraft);
+          setCursor(editing.stashedDraft.length);
+          setEditing(null);
+        },
+      );
+      return;
+    }
+    const modelSelection = overrideModelSelection(instances, override);
     onSend();
     void run(
       () =>
         thread === null
           ? forYouEngine(registry, environmentId, threadId).message(async () => text)
-          : sendTurn(registry, environmentId, thread, text, { live, fresh }),
+          : sendTurn(registry, environmentId, thread, text, { live, fresh, modelSelection }),
       () => {
         setDraft("");
         setFresh(false);
@@ -170,10 +218,44 @@ export function Composer({
     );
   };
 
+  const beginEdit = (row: QueueRow) => {
+    const target = editTarget(row);
+    if (target === null) return;
+    setError(null);
+    const stashedDraft = editing === null ? draft : editing.stashedDraft;
+    setEditing({ runId: target.runId, stashedDraft });
+    setDraft(target.text);
+    setCursor(target.text.length);
+  };
+
+  const cancelEdit = () => {
+    if (editing === null) return;
+    setDraft(editing.stashedDraft);
+    setCursor(editing.stashedDraft.length);
+    setEditing(null);
+    setError(null);
+  };
+
   const remove = (row: QueueRow) => {
     const target = cancelTarget(row);
-    if (target?.kind === "run")
+    if (target?.kind === "run") {
+      if (editing?.runId === target.runId) {
+        setDraft(editing.stashedDraft);
+        setCursor(editing.stashedDraft.length);
+        setEditing(null);
+      }
       void run(() => cancelQueuedTurn(registry, environmentId, threadId, target.runId));
+    }
+  };
+
+  const pickModel = (next: PickerValue) => {
+    const checked = resolveComposerModelChange({ next, stayOnInstanceId });
+    if (!checked.ok) {
+      setError(checked.error);
+      return;
+    }
+    setError(null);
+    setOverride(checked.value);
   };
 
   const steerNow = (row: QueueRow) => {
@@ -187,7 +269,22 @@ export function Composer({
       {trigger !== null && (
         <TriggerMenu items={items} empty={emptyText(found.status, trigger.kind)} onPick={pick} />
       )}
-      <QueueStrip rows={queue} canSteer={steer !== null} onDelete={remove} onSteer={steerNow} />
+      <QueueStrip
+        rows={queue}
+        canSteer={steer !== null}
+        editingRunId={editing?.runId ?? null}
+        onEdit={beginEdit}
+        onDelete={remove}
+        onSteer={steerNow}
+      />
+      {editing !== null && (
+        <View style={styles.cardRow}>
+          <AppText style={[styles.muted, styles.fill]}>Editing queued message</AppText>
+          <Pressable accessibilityRole="button" onPress={cancelEdit} hitSlop={8}>
+            <AppText style={styles.link}>Cancel</AppText>
+          </Pressable>
+        </View>
+      )}
       {fresh && (
         <View style={styles.cardRow}>
           <AppText style={[styles.muted, styles.fill]}>
@@ -218,7 +315,7 @@ export function Composer({
           accessibilityLabel="Message the orchestrator"
           style={styles.composerInput}
         />
-        {live && text === "" ? (
+        {live && text === "" && editing === null ? (
           <ChoiceButton
             primary
             disabled={busy}
@@ -229,13 +326,22 @@ export function Composer({
         ) : (
           <ChoiceButton
             primary
-            disabled={busy || text === "" || (fresh && thread === null)}
+            disabled={busy || text === "" || (fresh && thread === null && editing === null)}
             onPress={send}
           >
-            {busy ? "Sending" : "Send"}
+            {busy ? (editing === null ? "Sending" : "Saving") : editing === null ? "Send" : "Save"}
           </ChoiceButton>
         )}
       </View>
+      {instances.length > 0 && editing === null && (
+        <ModelPickerSheet
+          label="Orchestrator model"
+          instances={instances}
+          value={shownPick}
+          disabled={busy}
+          onChange={pickModel}
+        />
+      )}
     </View>
   );
 }

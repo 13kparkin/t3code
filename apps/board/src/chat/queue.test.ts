@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { MessageId, RunId } from "@t3tools/contracts";
 
 import { NO_PICK } from "../providers/providers";
-import { cancelTarget, queueRows } from "./queue";
+import { cancelTarget, editTarget, queuedEditSubmitText, queueRows } from "./queue";
 import type { ChatItem, PendingSend } from "./timeline";
 
 const item = (
@@ -63,5 +63,21 @@ describe("the messages waiting above the input", () => {
     [{ key: "a", messageId: "a", text: "", delivery: "steering", runId: null }, null],
   ] as const)("Given row %o, when deleting it, then the target is %o", (row, target) => {
     expect(cancelTarget(row)).toEqual(target);
+  });
+
+  it.each([
+    [
+      { key: "a", messageId: "a", text: "first", delivery: "queued", runId: RunId.make("run-1") },
+      { runId: RunId.make("run-1"), text: "first" },
+    ],
+    [{ key: "a", messageId: "a", text: "sending", delivery: "sending", runId: null }, null],
+    [{ key: "a", messageId: "a", text: "steering", delivery: "steering", runId: null }, null],
+  ] as const)("Given row %o, when editing it, then the target is %o", (row, target) => {
+    expect(editTarget(row)).toEqual(target);
+  });
+
+  it("trims edited queued text and rejects blank edits", () => {
+    expect(queuedEditSubmitText("  updated text  ")).toBe("updated text");
+    expect(queuedEditSubmitText("   ")).toBeNull();
   });
 });
