@@ -127,7 +127,13 @@ export function UsagePage() {
                       <AppText style={[styles.small, styles.faint, usageStyles.windowLabel]}>
                         {segment.title}
                       </AppText>
-                      <AppText style={[styles.small, styles.text, usageStyles.windowValue]}>
+                      <AppText
+                        style={[
+                          styles.small,
+                          segment.text === UNAVAILABLE_DASH ? styles.faint : styles.text,
+                          usageStyles.windowValue,
+                        ]}
+                      >
                         {segment.text}
                       </AppText>
                     </View>

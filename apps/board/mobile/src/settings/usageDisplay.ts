@@ -9,9 +9,9 @@ export type UsageRowView =
   | { readonly kind: "windows"; readonly rows: ReadonlyArray<UsageSegment> };
 
 export function usageRowView(provider: ProviderUsage): UsageRowView {
-  const unavailable = provider.segments.find((segment) => segment.text === UNAVAILABLE_DASH);
-  if (unavailable !== undefined) {
-    return { kind: "unavailable", reason: unavailable.title };
+  const [only] = provider.segments;
+  if (provider.segments.length === 1 && only !== undefined && only.text === UNAVAILABLE_DASH) {
+    return { kind: "unavailable", reason: only.title };
   }
   return { kind: "windows", rows: provider.segments };
 }

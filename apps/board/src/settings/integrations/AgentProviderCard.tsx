@@ -4,6 +4,7 @@ import type { EnvironmentId, ServerProvider, ServerSettings } from "@t3tools/con
 import { toPickable } from "../../providers/providers";
 import { SignIn } from "../../providers/SignIn";
 import { ProviderGlyph } from "../../usage/ProviderGlyph";
+import { showsUsage } from "../../usage/usage";
 import { Switch } from "../controls/Switch";
 import type { SettingsInput } from "../settingsModel";
 import {
@@ -37,7 +38,7 @@ export function AgentProviderCard({
     provider.version === null ? null : `Version ${provider.version}.`,
     instance.account === null ? null : `Signed in as ${instance.account}.`,
     `${instance.models.length} ${instance.models.length === 1 ? "model" : "models"}.`,
-    provider.enabled && provider.installed ? `Usage: ${usageLine(provider, now)}` : null,
+    showsUsage(provider) ? `Usage: ${usageLine(provider, now)}` : null,
   ].filter((fact) => fact !== null);
   const why = provider.unavailableReason ?? provider.message ?? null;
 

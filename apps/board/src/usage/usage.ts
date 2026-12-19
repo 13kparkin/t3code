@@ -26,7 +26,6 @@ const KIND_ORDER = {
 
 const TIMEFRAME_LABEL = /^(session|weekly|monthly|daily|5-hour|5h)$/i;
 
-/** The engine labels a model window `Weekly · Fable`; timeframe suffixes like `· Weekly` are not model names. */
 function modelName(window: ServerProviderUsageWindow): string | undefined {
   const separator = window.label.lastIndexOf("·");
   if (separator < 0) return undefined;
@@ -101,23 +100,23 @@ function segmentsFor(
   return orderWindows(limits.windows).map((window) => formatWindow(window, nowMs));
 }
 
-/** One section per enabled provider that is installed or reports usage limits. One with no limits to read shows a dash that says why. */
+export const showsUsage = (
+  provider: Pick<ServerProvider, "enabled" | "installed" | "usageLimits">,
+): boolean => provider.enabled && (provider.installed || provider.usageLimits !== undefined);
+
+/** Providers with no limits to read return a single `UNAVAILABLE_DASH` segment whose `title` says why. */
 export function describeUsage(
   providers: ReadonlyArray<ServerProvider>,
   nowMs: number,
 ): ReadonlyArray<ProviderUsage> {
-  return providers
-    .filter(
-      (provider) => provider.enabled && (provider.installed || provider.usageLimits !== undefined),
-    )
-    .map((provider) => {
-      const name =
-        provider.displayName ?? providerClients.get(provider.driver)?.label ?? provider.driver;
-      return {
-        instanceId: provider.instanceId,
-        driver: provider.driver,
-        name,
-        segments: segmentsFor(provider, name, nowMs),
-      };
-    });
+  return providers.filter(showsUsage).map((provider) => {
+    const name =
+      provider.displayName ?? providerClients.get(provider.driver)?.label ?? provider.driver;
+    return {
+      instanceId: provider.instanceId,
+      driver: provider.driver,
+      name,
+      segments: segmentsFor(provider, name, nowMs),
+    };
+  });
 }

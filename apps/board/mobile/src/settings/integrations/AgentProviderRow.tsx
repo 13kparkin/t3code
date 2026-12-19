@@ -10,6 +10,7 @@ import {
 import { providerFields, withField } from "@agent-board/app/settings/integrations/providerFields";
 import type { SettingsInput } from "@agent-board/app/settings/settingsModel";
 import { COLORS, PALETTE } from "@agent-board/app/theme/tokens";
+import { showsUsage } from "@agent-board/app/usage/usage";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { usageAccessReadsLabel } from "@t3tools/client-runtime/state/usage-access";
 import type { EnvironmentId, ServerProvider, ServerSettings } from "@t3tools/contracts";
@@ -56,9 +57,7 @@ export function AgentProviderRow({
     provider.version === null ? null : `Version ${provider.version}.`,
     instance.account === null ? null : `Signed in as ${instance.account}.`,
     `${instance.models.length} ${instance.models.length === 1 ? "model" : "models"}.`,
-    provider.enabled && (provider.installed || provider.usageLimits !== undefined)
-      ? `Usage: ${usageLine(provider, now)}`
-      : null,
+    showsUsage(provider) ? `Usage: ${usageLine(provider, now)}` : null,
   ].filter((fact) => fact !== null);
 
   return (
