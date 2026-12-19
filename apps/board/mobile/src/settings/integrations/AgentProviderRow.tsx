@@ -56,7 +56,9 @@ export function AgentProviderRow({
     provider.version === null ? null : `Version ${provider.version}.`,
     instance.account === null ? null : `Signed in as ${instance.account}.`,
     `${instance.models.length} ${instance.models.length === 1 ? "model" : "models"}.`,
-    provider.enabled && provider.installed ? `Usage: ${usageLine(provider, now)}` : null,
+    provider.enabled && (provider.installed || provider.usageLimits !== undefined)
+      ? `Usage: ${usageLine(provider, now)}`
+      : null,
   ].filter((fact) => fact !== null);
 
   return (
