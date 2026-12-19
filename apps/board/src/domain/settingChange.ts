@@ -29,8 +29,6 @@ export const DefaultOrchestratorValue = Schema.Struct({
 });
 export type DefaultOrchestratorValue = typeof DefaultOrchestratorValue.Type;
 
-// Closed discriminated union of every setting an LLM orchestrator may request.
-// Anything outside this union decodes through RejectedSettingChangeWrite and is denied as forbidden.
 export const SettingChangeWrite = Schema.Union([
   Schema.Struct({
     scope: Schema.Literal("board"),
@@ -107,7 +105,6 @@ export type SettingPolicyKey = SettingChangeWrite extends infer W
     : never
   : never;
 
-// Tier 1 auto-apply is strictly limited to board.roleTarget and board.autoRouting (q-T-243-design).
 export const SETTING_TRUST_TIER = {
   "board.roleTarget": "auto",
   "board.autoRouting": "auto",
@@ -121,8 +118,6 @@ export const SETTING_TRUST_TIER = {
   "app.ticketSkill": "approve",
 } as const satisfies Record<SettingPolicyKey, Exclude<SettingTrustTier, "forbidden">>;
 
-// Fallback envelope keeps unknown or forbidden keys from failing foryou.jsonl parsing,
-// so the applier records `Rejected:` in board.json.settingRequests instead.
 export const RejectedSettingChangeWrite = Schema.Struct({
   scope: Schema.optionalKey(Schema.String),
   key: Schema.optionalKey(Schema.String),
@@ -160,8 +155,6 @@ const RawSettingEnvelope = Schema.Struct({
 });
 const decodeRawEnvelope = Schema.decodeUnknownOption(RawSettingEnvelope);
 
-// Accepts an Effect Schema `Schema.Unknown` payload from `foryou.jsonl` and converts unknown or
-// invalid keys into a structured rejected envelope instead of failing the JSONL parser.
 export function parseRawSettingWrite(
   raw: Schema.Schema.Type<typeof Schema.Unknown>,
 ): AnySettingChangeWrite {
@@ -308,7 +301,6 @@ export function validateSettingChange(
   };
 }
 
-/** Sliding-window rate limit for Tier 1 auto-applied writes (<= 5 per 60s per board). */
 export function pruneRateWindow(timestampsMs: ReadonlyArray<number>, nowMs: number): number[] {
   return timestampsMs.filter((ts) => nowMs - ts < AUTO_RATE_WINDOW_MS);
 }

@@ -51,7 +51,6 @@ export class RoutingService {
   resolveBoard(input: RoutingBoardInput): RoutingBoardResult {
     const autoOn = effectiveAutoRouting(input.board);
     if (!autoOn) {
-      // q-T-243-design: OFF mode stays byte-for-byte identical to legacy static resolution.
       const resolved = resolveRoles(
         input.roles,
         { board: input.board.roleTargets, allBoards: input.board.roleDefaults },
@@ -123,37 +122,60 @@ export class RoutingService {
       (ticket) => ticket.stage !== "merged" && ticket.stage !== "off_path",
     );
     const ticketOverrides: TicketOverrideRow[] = [];
+    const seenTicketRoles = new Set<string>();
+    const addTicketOverrideRow = (
+      ticket: Ticket,
+      roleName: string,
+      ticketOverride: Ticket["routingOverride"],
+    ) => {
+      const key = `${ticket.key}:${roleName}`;
+      if (seenTicketRoles.has(key)) return;
+      seenTicketRoles.add(key);
+      const role = input.roles.find((entry) => entry.name === roleName) ?? input.roles[0];
+      if (role === undefined) return;
+      const decision = pickRoleTarget({
+        role,
+        complexity: ticket.complexity ?? "standard",
+        ticketKey: ticket.key,
+        ticketOverride,
+        standingRules: parsedRules.rules,
+        boardPin: input.board.roleTargets?.[roleName],
+        allBoardsPin: input.board.roleDefaults?.[roleName],
+        autoRouting: true,
+        boardInstanceId: input.context.boardInstanceId,
+        instances: candidates,
+        drivers: input.context.drivers,
+        catalog: this.catalog,
+        livePricing: input.livePricing,
+        nowMs: input.context.nowMs,
+      });
+      ticketOverrides.push({ ticketKey: ticket.key, roleName, decision });
+      if (decision.target.providerInstanceId !== undefined) {
+        usedInstanceIds.add(decision.target.providerInstanceId);
+      }
+    };
+
+    const prefixRules = parsedRules.rules.filter((rule) => rule.match.ticketPrefix !== undefined);
     for (const ticket of activeTickets) {
       const override = ticket.routingOverride;
-      if (override === undefined) continue;
-      const roleNames =
-        override.roles !== undefined && Object.keys(override.roles).length > 0
-          ? Object.keys(override.roles)
-          : override.target !== undefined
-            ? ["*"]
-            : [];
-      for (const roleName of roleNames) {
-        const role = input.roles.find((entry) => entry.name === roleName) ?? input.roles[0];
-        if (role === undefined) continue;
-        const decision = pickRoleTarget({
-          role: roleName === "*" ? { ...role, name: role.name } : role,
-          complexity: ticket.complexity ?? "standard",
-          ticketKey: ticket.key,
-          ticketOverride: override,
-          standingRules: parsedRules.rules,
-          boardPin: input.board.roleTargets?.[roleName],
-          allBoardsPin: input.board.roleDefaults?.[roleName],
-          autoRouting: true,
-          boardInstanceId: input.context.boardInstanceId,
-          instances: candidates,
-          drivers: input.context.drivers,
-          catalog: this.catalog,
-          livePricing: input.livePricing,
-          nowMs: input.context.nowMs,
-        });
-        ticketOverrides.push({ ticketKey: ticket.key, roleName, decision });
-        if (decision.target.providerInstanceId !== undefined) {
-          usedInstanceIds.add(decision.target.providerInstanceId);
+      if (override !== undefined) {
+        if (override.roles !== undefined) {
+          for (const roleName of Object.keys(override.roles)) {
+            addTicketOverrideRow(ticket, roleName, override);
+          }
+        }
+        if (override.target !== undefined) {
+          const { roles: _roles, ...wideOnly } = override;
+          addTicketOverrideRow(ticket, "*", wideOnly);
+        }
+      }
+      for (const rule of prefixRules) {
+        const prefix = rule.match.ticketPrefix;
+        if (prefix === undefined || !ticket.key.startsWith(prefix)) continue;
+        const targetRoles =
+          rule.match.roles !== undefined && rule.match.roles.length > 0 ? rule.match.roles : ["*"];
+        for (const roleName of targetRoles) {
+          addTicketOverrideRow(ticket, roleName, undefined);
         }
       }
     }

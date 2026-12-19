@@ -259,8 +259,9 @@ export function parseRegistryDescriptions(markdown: string | null): ReadonlyMap<
   const descriptions = new Map<string, string>();
   if (markdown === null) return descriptions;
   for (const line of markdown.split("\n")) {
+    if (line.startsWith("## ")) break;
     const match = REGISTRY_DESCRIPTION_ROW.exec(line);
-    if (match?.[1] !== undefined && match[2] !== undefined) {
+    if (match?.[1] !== undefined && match[2] !== undefined && !descriptions.has(match[1])) {
       descriptions.set(match[1], match[2].trim().replaceAll("\\|", "|"));
     }
   }

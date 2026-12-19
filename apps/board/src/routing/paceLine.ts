@@ -122,19 +122,24 @@ export function providerPaceFingerprint(
   providers: ReadonlyArray<ServerProvider>,
   nowMs: number,
 ): string {
+  const bucketFor = (pace: PaceReading) =>
+    pace.nearLimit
+      ? "limit"
+      : pace.paceDelta === null
+        ? "unknown"
+        : pace.paceDelta > 0 || (pace.worstUsedPercent ?? 0) >= 80
+          ? "over"
+          : "under";
   return providers
     .filter((provider) => provider.enabled !== false)
     .map((provider) => {
       const windows = provider.usageLimits?.windows ?? [];
-      const pace = summarizeWindows(windows, nowMs);
-      const bucket = pace.nearLimit
-        ? "limit"
-        : pace.paceDelta === null
-          ? "unknown"
-          : pace.paceDelta > 0 || (pace.worstUsedPercent ?? 0) >= 80
-            ? "over"
-            : "under";
-      return `${provider.instanceId}:${provider.auth.status}:${provider.availability}:${bucket}`;
+      const windowState = windows
+        .filter((window) => !isExpiredWindow(window.resetsAt, nowMs))
+        .map((window) => `${window.id}=${bucketFor(summarizeWindows([window], nowMs))}`)
+        .toSorted()
+        .join(",");
+      return `${provider.instanceId}:${provider.auth.status}:${provider.availability}:${windowState || "unknown"}`;
     })
     .toSorted()
     .join("|");

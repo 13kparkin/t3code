@@ -126,10 +126,9 @@ function isLoadingRoleTarget(write: SettingChangeWrite, context: RoleContext): b
 }
 
 /**
- * Processes open `setting_change` items on a board:
- * - Tier 3 (forbidden) and invalid Tier 1/2 are recorded as `Rejected:` immediately.
- * - Tier 1 (auto: `board.roleTarget`, `board.autoRouting`) applies immediately within the 5 / 60s rate limit.
- * - Valid Tier 2 (approve) stays open in For you waiting on the operator.
+ * Processes open `setting_change` items on a board, deferring while providers load.
+ * Rejects invalid or forbidden items immediately, auto-applies Tier 1 within the
+ * board rate window, and leaves valid Tier 2 items open for approval.
  */
 export async function applySettingChangeRequests(params: {
   readonly files: ProjectFiles;
@@ -166,7 +165,13 @@ export async function applySettingChangeRequests(params: {
 
   for (const item of requests) {
     if (!isRejectedSettingWrite(item.write)) {
-      if (allLoading && (item.write.key === "roleTarget" || item.write.key === "roleDefault")) {
+      if (
+        allLoading &&
+        (item.write.key === "roleTarget" ||
+          item.write.key === "roleDefault" ||
+          item.write.key === "defaultOrchestrator" ||
+          item.write.key === "ticketSkill")
+      ) {
         continue;
       }
       if (isLoadingRoleTarget(item.write, roleContext)) continue;
@@ -187,7 +192,6 @@ export async function applySettingChangeRequests(params: {
     }
 
     if (validation.tier === "approve") {
-      // Valid Tier 2 items remain open for operator Approve / Hold.
       continue;
     }
 

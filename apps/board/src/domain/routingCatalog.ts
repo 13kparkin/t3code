@@ -74,8 +74,8 @@ const ANTHROPIC_COST_GUIDE_SOURCE =
   "https://platform.claude.com/docs/en/about-claude/models/optimizing-for-cost-and-intelligence";
 const OPENROUTER_MODELS_SOURCE = "https://openrouter.ai/api/v1/models";
 
-// Seeded from artifacts/T-243/research.md (2026-12-14). Anthropic cost-per-task priors come from
-// Anthropic's SWE-bench Pro subset; other rows use blended-price ratios calibrated to the same scale.
+// Anthropic cost-per-task priors come from Anthropic's SWE-bench Pro subset;
+// other rows use blended-price ratios calibrated to the same scale.
 export const CURATED_MODEL_CATALOG: ReadonlyArray<CatalogEntry> = [
   {
     slug: "claude-haiku-5-5",
@@ -200,7 +200,6 @@ export const CURATED_MODEL_CATALOG: ReadonlyArray<CatalogEntry> = [
   },
 ];
 
-// Single table of role tier bounds and Claude-only locks (q-T-243-design).
 export const ROLE_ROUTING_POLICIES = {
   task: { name: "task", minTier: "balanced", maxTier: "frontier", needsPlugin: true },
   "poteto-agent": {
@@ -308,10 +307,6 @@ export function catalogAgeDays(verifiedAt: string, nowMs: number): number {
   const parsed = Date.parse(`${verifiedAt}T00:00:00Z`);
   if (Number.isNaN(parsed)) return Number.POSITIVE_INFINITY;
   return Math.max(0, Math.floor((nowMs - parsed) / MS_PER_DAY));
-}
-
-export function blendedPerMTok(inputPerMTok: number, outputPerMTok: number): number {
-  return 0.75 * inputPerMTok + 0.25 * outputPerMTok;
 }
 
 export function resolveCatalogFreshness(

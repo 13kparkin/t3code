@@ -14,6 +14,7 @@ import {
 import { describeSettingChange, settingTrustTier } from "../domain/settingChange";
 import { describeTrackerWrite } from "../issues/issueLinks";
 import { answerItem, type ForYouTarget } from "../foryou/actions";
+import { setTicketSkill } from "../state/reviews";
 import { Tooltip } from "../ui/Tooltip";
 import { ApprovalBody } from "./ApprovalBody";
 import { ItemActions } from "./ItemActions";
@@ -175,7 +176,16 @@ export function ForYouCard({
               sent={sent}
               send={(answer) => {
                 setError(null);
-                void answerItem(target, orchestratorThreadId, card, answer).then(setError);
+                const enrichedTarget =
+                  target.onTicketSkill !== undefined
+                    ? target
+                    : {
+                        ...target,
+                        onTicketSkill: (
+                          next: { readonly name: string; readonly projectSkill: boolean } | null,
+                        ) => setTicketSkill(target.registry, next),
+                      };
+                void answerItem(enrichedTarget, orchestratorThreadId, card, answer).then(setError);
               }}
             />
           )}

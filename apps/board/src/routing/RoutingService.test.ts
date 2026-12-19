@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { withRuns } from "../domain/roleRegistry";
-import { registryText, resolveRoles, rolesWithDescriptions } from "../orchestrator/boardRoles";
+import {
+  parseRegistryDescriptions,
+  registryText,
+  resolveRoles,
+  rolesWithDescriptions,
+} from "../orchestrator/boardRoles";
 import { RoutingComposition } from "./index";
 
 const context = {
@@ -109,5 +114,55 @@ describe("RoutingService", () => {
     expect(result.registryMarkdown).toContain("## Standing rule diagnostics");
     const flipped = withRuns(result.registryMarkdown, true, { claudeAgent: "claudeAgent" });
     expect(flipped).toContain("| `cloud` |");
+    const descriptions = parseRegistryDescriptions(result.registryMarkdown);
+    expect(descriptions.get("reviewer")).not.toContain("providerInstanceId");
+  });
+
+  it("emits ticketPrefix standing rules, combined target+roles overrides, per-complexity layers, and flips Runs on Ticket overrides", () => {
+    const composition = new RoutingComposition();
+    const result = composition.service.resolveBoard({
+      board: {
+        roleTargets: {},
+        roleDefaults: {},
+        preferCloud: false,
+        autoRouting: true,
+        autoRoutingDefault: false,
+      },
+      roles,
+      context,
+      providers: [],
+      tickets: [
+        {
+          key: "T-243",
+          title: "Combined",
+          stage: "building",
+          complexity: "standard",
+          routingOverride: {
+            target: { model: "claude-sonnet-5-5", effort: "medium" },
+            roles: { reviewer: { model: "claude-opus-5-5", effort: "high" } },
+          },
+        },
+        {
+          key: "SEC-9",
+          title: "Security ticket",
+          stage: "planned",
+          complexity: "hard",
+        },
+      ],
+      preferencesMd: [
+        "```routing",
+        '{"id":"sec-prefix","kind":"pin","match":{"ticketPrefix":"SEC-","roles":["reviewer"]},"target":{"model":"claude-opus-5-5","effort":"high"},"note":"SEC prefix"}',
+        '{"id":"hard-only-pin","kind":"pin","match":{"roles":["reviewer"],"complexity":["hard"]},"target":{"model":"claude-opus-5-5","effort":"high"},"note":"hard pin"}',
+        "```",
+      ].join("\n"),
+      livePricing: null,
+    });
+    expect(result.registryMarkdown).toContain("| `T-243` | `reviewer` |");
+    expect(result.registryMarkdown).toContain("| `T-243` | `*` |");
+    expect(result.registryMarkdown).toContain("| `SEC-9` | `reviewer` |");
+    expect(result.registryMarkdown).toContain("hard: standing-rule (rule=hard-only-pin)");
+    const flipped = withRuns(result.registryMarkdown, true, { claudeAgent: "claudeAgent" });
+    const secRow = flipped.split("\n").find((line) => line.startsWith("| `SEC-9` | `reviewer` |"));
+    expect(secRow).toContain("| `cloud` |");
   });
 });

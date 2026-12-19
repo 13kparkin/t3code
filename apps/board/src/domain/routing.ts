@@ -397,7 +397,6 @@ function resolveExplicitOverride(
 export function pickRoleTarget(input: RoutingInput): RoutingDecision {
   const freshness = resolveCatalogFreshness(input.catalog, input.livePricing, input.nowMs);
   if (!input.autoRouting) {
-    // q-T-243-design: OFF restores exact legacy static resolution and ignores L1/L2 overrides.
     return resolveStatic(input, freshness);
   }
   const stalenessNote =

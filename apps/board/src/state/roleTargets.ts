@@ -144,9 +144,12 @@ export async function writeBoardRegistry(
     );
     markdown = registryText(resolved, cloudSettings(board).preferCloud);
   } else {
-    const [ticketsText, preferencesMd] = await Promise.all([
+    const [ticketsText, preferencesMd, cachedPricing] = await Promise.all([
       files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/tickets.json`),
       files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/preferences.md`),
+      livePricing === null
+        ? engineBridge.openRouterCache.refresh(false).catch(() => null)
+        : Promise.resolve(livePricing),
     ]);
     const parsedTickets = ticketsText === null ? null : parseTickets(ticketsText);
     const tickets =
@@ -161,7 +164,7 @@ export async function writeBoardRegistry(
       providers,
       tickets,
       preferencesMd,
-      livePricing,
+      livePricing: cachedPricing,
     });
     used = routed.usedInstanceIds;
     markdown = routed.registryMarkdown;

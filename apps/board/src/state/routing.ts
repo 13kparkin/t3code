@@ -33,6 +33,7 @@ import {
 } from "../store/settingRequests";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
 import { boardEngine, projectBoardsAtom } from "./boards";
+import { saveDefaultOrchestrator } from "./defaultOrchestrator";
 import { engineEnvironmentIdAtom, environmentProjects, environmentSnapshotAtom } from "./projects";
 import {
   activeBoardsAtom,
@@ -185,6 +186,9 @@ export async function applyApprovedSettingChange(params: {
   readonly itemId: string;
   readonly write: AnySettingChangeWrite;
   readonly livePricing?: LivePricingSnapshot | null;
+  readonly onTicketSkill?: (
+    next: { readonly name: string; readonly projectSkill: boolean } | null,
+  ) => Promise<string | null>;
 }): Promise<ApprovedSettingOutcome> {
   const { registry, environmentId, projectId, folder, itemId, write } = params;
   const livePricing = params.livePricing ?? null;
@@ -268,18 +272,22 @@ export async function applyApprovedSettingChange(params: {
       context,
     );
   } else if (validated.key === "defaultOrchestrator") {
-    await localState.update((state) => ({ ...state, defaultOrchestrator: validated.value }));
+    await saveDefaultOrchestrator(registry, validated.value);
   } else if (validated.key === "ticketSkill") {
-    await localState.update((state) => ({ ...state, ticketSkill: validated.value }));
-    for (const entry of registry.get(environmentProjects.projectsAtom)) {
-      const entryFiles = boardEngine(registry, entry.environmentId).files;
-      for (const listed of await listBoards(entryFiles, entry.workspaceRoot, false)) {
-        if (!listed.ok) continue;
-        await updateBoard(entryFiles, entry.workspaceRoot, listed.folder, {
-          ticketSkill: validated.value ?? undefined,
-        });
+    if (params.onTicketSkill !== undefined) {
+      failure = await params.onTicketSkill(validated.value);
+    } else {
+      await localState.update((state) => ({ ...state, ticketSkill: validated.value }));
+      for (const entry of registry.get(environmentProjects.projectsAtom)) {
+        const entryFiles = boardEngine(registry, entry.environmentId).files;
+        for (const listed of await listBoards(entryFiles, entry.workspaceRoot, false)) {
+          if (!listed.ok) continue;
+          await updateBoard(entryFiles, entry.workspaceRoot, listed.folder, {
+            ticketSkill: validated.value ?? undefined,
+          });
+        }
+        registry.refresh(projectBoardsAtom(entry.id));
       }
-      registry.refresh(projectBoardsAtom(entry.id));
     }
   }
   const finalSummary = failure === null ? summary : `Rejected: ${failure}`;
@@ -307,9 +315,9 @@ export const liveCatalogAtom = Atom.make<LivePricingSnapshot | null>((get) => {
 }).pipe(Atom.keepAlive, Atom.withLabel("live-routing-catalog"));
 
 /**
- * Board-level watcher across all enabled providers (Claude, Antigravity, Codex).
- * Rewrites `roles/registry.md` only for active boards with automatic routing ON
- * when a provider's pace bucket, availability, sign-in, or >=95% limit status flips.
+ * Board-level watcher across all enabled providers. Rewrites `roles/registry.md`
+ * for active boards with automatic routing on when any active window bucket,
+ * availability, sign-in, or cached pricing timestamp changes.
  */
 export const routingPaceWatcherAtom = Atom.make((get) => {
   const providers = get(engineProvidersAtom);

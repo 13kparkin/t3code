@@ -364,7 +364,6 @@ export function claudeCanSpill(
   ) {
     return true;
   }
-  // Never spill merely when Claude usage is unknown.
   if (boardInstance.instancePaceDelta === null) return false;
   return boardInstance.instancePaceDelta > 0;
 }

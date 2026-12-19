@@ -53,6 +53,12 @@ export interface ForYouTarget {
   readonly projectId: string;
   /** The board's folder under `.agentboard`, used when applying approved `setting_change` items. */
   readonly folder?: string;
+  readonly onTicketSkill?: (
+    next: {
+      readonly name: string;
+      readonly projectSkill: boolean;
+    } | null,
+  ) => Promise<string | null>;
 }
 
 type FileCard = Extract<ForYouCard, { readonly origin: "file" }>;
@@ -207,6 +213,7 @@ export async function answerItem(
             folder: target.folder,
             itemId: card.id,
             write: item.write,
+            ...(target.onTicketSkill === undefined ? {} : { onTicketSkill: target.onTicketSkill }),
           });
           result ??= applied.summary;
           const note =

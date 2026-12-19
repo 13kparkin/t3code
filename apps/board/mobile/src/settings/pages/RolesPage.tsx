@@ -100,6 +100,7 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
       target,
       context,
       settings,
+      providers,
     ).then((problem) => {
       setSavingRole(null);
       if (problem !== null) setErrors((prev) => ({ ...prev, [role]: problem }));

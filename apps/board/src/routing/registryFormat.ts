@@ -62,9 +62,24 @@ export function formatAutoRegistry(params: {
         : `\`${JSON.stringify(decision.target)}\``;
     });
     const std = byComplexity.standard;
-    const layer = layerLabel(std.layer);
+    const layersDiffer =
+      layerLabel(byComplexity.simple.layer) !== layerLabel(std.layer) ||
+      layerLabel(byComplexity.hard.layer) !== layerLabel(std.layer);
+    const layer = layersDiffer
+      ? TICKET_COMPLEXITIES.map((tier) => `${tier}: ${layerLabel(byComplexity[tier].layer)}`).join(
+          "; ",
+        )
+      : layerLabel(std.layer);
+    const reasonsDiffer =
+      byComplexity.simple.reason !== std.reason || byComplexity.hard.reason !== std.reason;
+    const reasonText = (tier: TicketComplexity) => {
+      const d = byComplexity[tier];
+      return d.stalenessNote === null ? d.reason : `${d.reason} ${d.stalenessNote}`;
+    };
     const reason = sanitizeCell(
-      std.stalenessNote === null ? std.reason : `${std.reason} ${std.stalenessNote}`,
+      reasonsDiffer || layersDiffer
+        ? TICKET_COMPLEXITIES.map((tier) => `${tier}: ${reasonText(tier)}`).join("; ")
+        : reasonText("standard"),
     );
     return `| \`${role.name}\` | ${cells[0]} | ${cells[1]} | ${cells[2]} | \`${layer}\` | ${reason} |`;
   });

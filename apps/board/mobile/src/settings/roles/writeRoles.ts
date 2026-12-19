@@ -8,11 +8,15 @@ import {
   serializeBoard,
   withRoleTarget,
 } from "@agent-board/app/domain/board";
+import { SHIPPED_TEMPLATES } from "@agent-board/app/domain/reviewTemplate";
 import { REGISTRY_FILE } from "@agent-board/app/domain/roleRegistry";
 import {
   type AnySettingChangeWrite,
-  describeSettingChange,
+  decodeAllowedSettingWrite,
   isRejectedSettingWrite,
+  type SettingRoleTargetValue,
+  settingTrustTier,
+  validateSettingChange,
 } from "@agent-board/app/domain/settingChange";
 import { parseTickets } from "@agent-board/app/domain/ticket";
 import {
@@ -45,6 +49,7 @@ export function saveBoardRole(
   target: RoleOverride | null,
   context: RoleContext,
   settings: ServerSettings,
+  providers: ReadonlyArray<ServerProvider> = [],
 ): Promise<string | null> {
   const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
   return serializePerBoard(boardKey, async () => {
@@ -55,7 +60,6 @@ export function saveBoardRole(
 
     const { environmentId, workspaceRoot } = boardRef.project;
     const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
-    const registryPath = `${BOARDS_DIR}/${boardRef.folder}/roles/${REGISTRY_FILE}`;
     const files = engineFiles(registry, environmentId);
     const rawBoard = await files.read(workspaceRoot, boardPath);
     if (rawBoard === null) return "Could not read board.json.";
@@ -68,16 +72,7 @@ export function saveBoardRole(
       contents: serializeBoard(updatedBoard),
     });
 
-    const existingRegistry = await files.read(workspaceRoot, registryPath);
-    const roles = rolesWithDescriptions(parseRegistryDescriptions(existingRegistry));
-    const nextRegistry = boardRegistryText(updatedBoard, context, roles);
-    if (existingRegistry !== nextRegistry) {
-      await writeEngineFile(registry, environmentId, {
-        cwd: workspaceRoot,
-        relativePath: registryPath,
-        contents: nextRegistry,
-      });
-    }
+    await renderAndWriteRegistry(registry, boardRef, updatedBoard, context, providers);
     registry.refresh(boardListAtom);
     return null;
   });
@@ -163,6 +158,17 @@ export function saveBoardAutoRouting(
   });
 }
 
+const SHIPPED_TEMPLATE_NAMES = SHIPPED_TEMPLATES.map((template) => template.name);
+
+const roleTargetFromSetting = (value: SettingRoleTargetValue): RoleOverride | null =>
+  value.model === null
+    ? null
+    : {
+        ...(value.instanceId === undefined ? {} : { instanceId: value.instanceId }),
+        model: value.model,
+        ...(value.effort === undefined ? {} : { effort: value.effort }),
+      };
+
 export function applyBoardSettingFromPhone(
   registry: AtomRegistry.AtomRegistry,
   boardRef: { readonly project: EnvironmentProject; readonly folder: string },
@@ -173,8 +179,6 @@ export function applyBoardSettingFromPhone(
 ): Promise<string> {
   const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
   return serializePerBoard(boardKey, async () => {
-    if (isRejectedSettingWrite(write)) throw new Error(write.rejectionReason);
-    if (write.scope !== "board") throw new Error("Approve on desktop (stored in PC settings).");
     const { environmentId, workspaceRoot } = boardRef.project;
     const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
     const files = engineFiles(registry, environmentId);
@@ -186,50 +190,67 @@ export function applyBoardSettingFromPhone(
       return parsed.success.settingRequests[itemId];
     }
 
+    const reject = async (reason: string): Promise<never> => {
+      const summary = `Rejected: ${reason}`;
+      await writeEngineFile(registry, environmentId, {
+        cwd: workspaceRoot,
+        relativePath: boardPath,
+        contents: serializeBoard({
+          ...parsed.success,
+          settingRequests: { ...parsed.success.settingRequests, [itemId]: summary },
+        }),
+      });
+      registry.refresh(boardListAtom);
+      throw new Error(reason);
+    };
+
+    if (isRejectedSettingWrite(write)) return reject(write.rejectionReason);
+    const decoded = decodeAllowedSettingWrite(write);
+    if (Result.isFailure(decoded)) return reject("invalid setting change payload");
+    const allowed = decoded.success;
+    if (allowed.scope !== "board") throw new Error("Approve on desktop (stored in PC settings).");
+    if (settingTrustTier(allowed) !== "approve") {
+      throw new Error("Automatic setting changes apply on desktop.");
+    }
+    if (
+      allowed.key === "reviewTemplate" &&
+      allowed.value !== null &&
+      !SHIPPED_TEMPLATE_NAMES.includes(allowed.value)
+    ) {
+      throw new Error("Approve custom review templates on desktop.");
+    }
+
+    const validation = validateSettingChange(allowed, {
+      roleProblem: (role, value) => roleTargetProblem(role, roleTargetFromSetting(value), context),
+      knownReviewTemplates: SHIPPED_TEMPLATE_NAMES,
+      knownTicketSkills: [],
+      instanceExists: (instanceId) =>
+        context.instances.some((instance) => instance.instanceId === instanceId),
+    });
+    if (!validation.ok) return reject(validation.reason);
+
     let updated: Board = parsed.success;
-    switch (write.key) {
+    switch (allowed.key) {
       case "builderCap":
-        updated = { ...updated, builderCap: write.value };
+        updated = { ...updated, builderCap: allowed.value };
         break;
       case "preferCloud":
-        updated = { ...updated, preferCloud: write.value };
+        updated = { ...updated, preferCloud: allowed.value };
         break;
       case "cloudBuilderCap":
-        updated = { ...updated, cloudBuilderCap: write.value };
+        updated = { ...updated, cloudBuilderCap: allowed.value };
         break;
       case "reviewTemplate":
-        if (write.value === null) {
+        if (allowed.value === null) {
           const { reviewTemplate: _cleared, ...rest } = updated;
           updated = rest;
         } else {
-          updated = { ...updated, reviewTemplate: write.value };
+          updated = { ...updated, reviewTemplate: allowed.value };
         }
         break;
-      case "autoRouting":
-        if (write.value === null) {
-          const { autoRouting: _cleared, ...rest } = updated;
-          updated = rest;
-        } else {
-          updated = { ...updated, autoRouting: write.value };
-        }
-        break;
-      case "roleTarget": {
-        const target =
-          write.value.model === null
-            ? null
-            : {
-                ...(write.value.instanceId === undefined
-                  ? {}
-                  : { instanceId: write.value.instanceId }),
-                model: write.value.model,
-                ...(write.value.effort === undefined ? {} : { effort: write.value.effort }),
-              };
-        updated = withRoleTarget(updated, write.value.role, target);
-        break;
-      }
     }
 
-    const summary = `Applied: ${describeSettingChange(write)}`;
+    const summary = `Applied: ${validation.summary}`;
     updated = {
       ...updated,
       settingRequests: { ...updated.settingRequests, [itemId]: summary },
@@ -239,7 +260,7 @@ export function applyBoardSettingFromPhone(
       relativePath: boardPath,
       contents: serializeBoard(updated),
     });
-    if (write.key === "preferCloud" || write.key === "autoRouting" || write.key === "roleTarget") {
+    if (allowed.key === "preferCloud") {
       await renderAndWriteRegistry(registry, boardRef, updated, context, providers);
     }
     registry.refresh(boardListAtom);

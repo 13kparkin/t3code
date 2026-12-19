@@ -112,6 +112,7 @@ async function fetchHttpsOnly(
   headers: Readonly<Record<string, string>>,
   timeoutMs: number,
 ): Promise<Response> {
+  const signal = AbortSignal.timeout(timeoutMs);
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop += 1) {
     const parsed = new URL(current);
@@ -123,7 +124,7 @@ async function fetchHttpsOnly(
       headers,
       redirect: "manual",
       credentials: "omit",
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
     });
     if (response.status >= 300 && response.status < 400 && response.status !== 304) {
       const location = response.headers.get("location");
