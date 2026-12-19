@@ -1,0 +1,103 @@
+import { Atom, type AtomRegistry } from "effect/reactivity";
+
+export const SENSITIVE_PATTERN = new RegExp(
+  [
+    /[\w.+%-]{1,64}@[\w.-]+\.[a-z]{2,}/,
+    /\b(?:\d{1,3}\.){3}\d{1,3}\b/,
+    /\b(?:sk[-_]|gh[pousr]_|github_pat_|glpat-|xox[baprs]-|AIza|AKIA|npm_|hf_)[\w-]{8,}/,
+    /\b(?:bearer\s+|[\w-]{0,64}(?:api[_-]?key|token|password|secret)\b["']?\s*[:=]\s*["']?)[\w.+/%=~-]{6,}/,
+    /\b(?:t3-pair|agentboard-phone):\/\/\S+/,
+  ]
+    .map((pattern) => pattern.source)
+    .join("|"),
+  "gi",
+);
+
+export const containsSensitiveText = (text: string): boolean => {
+  SENSITIVE_PATTERN.lastIndex = 0;
+  return SENSITIVE_PATTERN.test(text);
+};
+
+export const maskSensitiveText = (text: string): string => {
+  SENSITIVE_PATTERN.lastIndex = 0;
+  return text.replace(SENSITIVE_PATTERN, (match) => "•".repeat(Math.min(match.length, 12)));
+};
+
+export const broadcastModeAtom = Atom.make(false).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("broadcast-mode"),
+);
+
+export const setBroadcastMode = (registry: AtomRegistry.AtomRegistry, enabled: boolean): void => {
+  registry.set(broadcastModeAtom, enabled);
+};
+
+export const toggleBroadcastMode = (registry: AtomRegistry.AtomRegistry): boolean => {
+  const next = !registry.get(broadcastModeAtom);
+  registry.set(broadcastModeAtom, next);
+  return next;
+};
+
+const MASK_TARGETS = "p, li, td, th, code, pre, span, a, dd, div";
+
+/** Marks elements holding sensitive text with `data-broadcast-mask` while Broadcast mode is active. */
+export function observeBroadcastMask(doc: Document): () => void {
+  const root = doc.documentElement;
+  root.dataset.broadcast = "true";
+
+  const scanElement = (element: Element) => {
+    if (element.hasAttribute("data-broadcast-private")) return;
+    if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+      element.toggleAttribute("data-broadcast-mask", containsSensitiveText(element.value));
+      return;
+    }
+    if (element.children.length > 0) return;
+    const text = element.textContent ?? "";
+    if (text.length > 0 && element.matches(MASK_TARGETS)) {
+      element.toggleAttribute("data-broadcast-mask", containsSensitiveText(text));
+    }
+  };
+
+  const scanSubtree = (node: Node) => {
+    if (node instanceof Element) {
+      scanElement(node);
+      for (const child of node.querySelectorAll(MASK_TARGETS)) scanElement(child);
+      for (const field of node.querySelectorAll("input, textarea")) scanElement(field);
+    } else if (node.parentElement !== null) {
+      scanElement(node.parentElement);
+    }
+  };
+
+  scanSubtree(doc.body);
+  const observer = new MutationObserver((records) => {
+    for (const record of records) {
+      if (record.type === "characterData") scanSubtree(record.target);
+      else if (record.type === "attributes" && record.target instanceof Element) {
+        scanElement(record.target);
+      } else {
+        record.addedNodes.forEach(scanSubtree);
+      }
+    }
+  });
+  observer.observe(doc.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["value"],
+  });
+
+  const onInput = (event: Event) => {
+    if (event.target instanceof Element) scanElement(event.target);
+  };
+  doc.addEventListener("input", onInput, true);
+
+  return () => {
+    observer.disconnect();
+    doc.removeEventListener("input", onInput, true);
+    delete root.dataset.broadcast;
+    for (const masked of doc.querySelectorAll("[data-broadcast-mask]")) {
+      masked.removeAttribute("data-broadcast-mask");
+    }
+  };
+}

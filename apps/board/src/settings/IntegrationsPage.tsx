@@ -10,6 +10,7 @@ import { useUsageClock } from "../usage/useUsageClock";
 import { buttonClass } from "./controls/buttonClass";
 import { AgentProviderCard } from "./integrations/AgentProviderCard";
 import { DevicesSection } from "./integrations/DevicesSection";
+import { GithubAccountsCard } from "./integrations/GithubAccountsCard";
 import { IntegrationGroup } from "./integrations/IntegrationGroup";
 import { JiraCard } from "./integrations/JiraCard";
 import { LinearCard } from "./integrations/LinearCard";
@@ -86,6 +87,11 @@ export function IntegrationsPage({
         {hosts.map((item) => (
           <ProviderCard key={item.kind} item={item} purpose="source-control" />
         ))}
+        <GithubAccountsCard
+          settings={settings}
+          github={issueHosts[0]}
+          onSave={(patch) => void save({ patch })}
+        />
       </IntegrationGroup>
       <IntegrationGroup
         title="Task trackers"

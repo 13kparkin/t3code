@@ -1,7 +1,8 @@
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
-import { useContext } from "react";
+import { useCallback, useContext } from "react";
 
 import { OpenBoard } from "./board/OpenBoard";
+import { BroadcastToggle } from "./broadcast/BroadcastToggle";
 import { BrowserMiniPlayer } from "./browser/BrowserMiniPlayer";
 import { attachDockSlot, sidebarModeAtom } from "./browser/panel";
 import { PanelHost } from "./browser/PanelHost";
@@ -9,6 +10,11 @@ import { PanelToggle } from "./browser/PanelToggle";
 import { CallPrompt } from "./calls/CallPrompt";
 import { RecordingBar } from "./calls/RecordingBar";
 import { ForYouPanel } from "./foryou/ForYouPanel";
+import {
+  cycleDirectionForShortcut,
+  cycleRecentBoard,
+  recentBoardsAtom,
+} from "./navigation/recentBoards";
 import { ArchivedPanel } from "./sidebar/ArchivedPanel";
 import { EngineStatus } from "./sidebar/EngineStatus";
 import { EngineVersion } from "./sidebar/EngineVersion";
@@ -20,6 +26,7 @@ import { Sidebar } from "./sidebar/Sidebar";
 import { SidebarRail } from "./sidebar/SidebarRail";
 import { SidebarToggle } from "./sidebar/SidebarToggle";
 import { UpdateToasts } from "./sidebar/UpdateToasts";
+import { lastOpenedBoardAtom, openBoard } from "./state/boards";
 import { cloudWatchAtom } from "./state/cloudWatch";
 import { connectionWatchAtom } from "./state/engine";
 import { phonePushAtom } from "./state/phonePush";
@@ -50,11 +57,39 @@ export function App() {
   useAtomMount(resumeMovesAtom);
   useAtomMount(phonePushAtom);
   useAtomMount(cloudWatchAtom);
+  const bindCycleShortcut = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node === null) return;
+      const win = node.ownerDocument.defaultView;
+      if (win === null) return;
+      const onKeyDown = (event: KeyboardEvent) => {
+        const direction = cycleDirectionForShortcut(event);
+        if (direction === null) return;
+        const next = cycleRecentBoard(
+          registry.get(recentBoardsAtom),
+          registry.get(lastOpenedBoardAtom),
+          direction,
+        );
+        if (next === null) return;
+        event.preventDefault();
+        void openBoard(registry, next);
+      };
+      win.addEventListener("keydown", onKeyDown);
+      return () => win.removeEventListener("keydown", onKeyDown);
+    },
+    [registry],
+  );
   return (
-    <div className="grid h-full grid-rows-[var(--topbar-height)_minmax(0,1fr)_auto]">
+    <div
+      ref={bindCycleShortcut}
+      className="grid h-full grid-rows-[var(--topbar-height)_minmax(0,1fr)_auto]"
+    >
       <header className="drag-region flex items-center justify-between border-b border-line bg-bg px-2">
         <SidebarToggle />
-        <PanelToggle />
+        <div className="flex items-center gap-1">
+          <BroadcastToggle />
+          <PanelToggle />
+        </div>
       </header>
       {/* Hidden, not unmounted, so the viewport keeps its pan and zoom while settings are open. */}
       <div

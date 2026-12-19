@@ -34,6 +34,7 @@
     "./orchestrator/boardRoles": "./src/orchestrator/boardRoles.ts",
     "./settings/integrations/agentProviders": "./src/settings/integrations/agentProviders.ts",
     "./settings/integrations/providerFields": "./src/settings/integrations/providerFields.ts",
+    "./settings/integrations/githubAccounts": "./src/settings/integrations/githubAccounts.ts",
     "./automations/automationDraft": "./src/automations/automationDraft.ts"
   },
   "scripts": {

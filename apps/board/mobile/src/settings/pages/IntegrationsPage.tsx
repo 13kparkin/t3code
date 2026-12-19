@@ -15,6 +15,7 @@ import {
 import { styles } from "../../styles";
 import { AgentProviderRow } from "../integrations/AgentProviderRow";
 import { DevicesSection } from "../integrations/DevicesSection";
+import { GithubAccountsSection } from "../integrations/GithubAccountsSection";
 import { LinearSection } from "../integrations/LinearSection";
 import type { EnginePageProps } from "../pageProps";
 import { Row } from "../ui/Row";
@@ -103,6 +104,12 @@ export function IntegrationsPage({ environmentId, settings, save }: EnginePagePr
           })
         )}
       </Section>
+
+      <GithubAccountsSection
+        settings={settings}
+        github={hosts.find((host) => host.kind === "github")}
+        onSave={(patch) => void save({ patch })}
+      />
 
       <LinearSection
         environmentId={environmentId}

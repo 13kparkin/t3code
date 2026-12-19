@@ -30,6 +30,7 @@ import { createBoard, listBoards, type ProjectFiles, type ValidBoard } from "../
 import { type LocalState, localStateField } from "../store/localState";
 import { ticketChoiceAtom } from "../browser/panel";
 import { closeAgentPanel } from "../board/agentPanel";
+import { pushRecentBoard } from "../navigation/recentBoards";
 import { closePage, showBoard } from "./filesView";
 import type { ListedBoard } from "../domain/board";
 import {
@@ -292,6 +293,7 @@ export function openBoard(
     closePage(registry, "card");
     closeAgentPanel(registry);
   }
+  pushRecentBoard(registry, { projectId: opened.projectId, folder: opened.folder });
   const saved = lastOpenedBoard.change(registry, () => opened);
   showBoard(registry);
   return saved;
