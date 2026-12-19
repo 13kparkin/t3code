@@ -56,9 +56,21 @@ class FakeInput {
 
 type FakeCallback = (records: ReadonlyArray<FakeRecord>) => void;
 
+interface ObserverBox {
+  callback: FakeCallback | null;
+}
+
+interface FakeDocumentShape {
+  documentElement: FakeElement;
+  body: FakeElement;
+  querySelectorAll: () => [];
+  addEventListener: () => void;
+  removeEventListener: () => void;
+}
+
 describe("observeBroadcastMask", () => {
   it("re-scans enclosing code and pre ancestors on streaming token span mutations", () => {
-    const observer: { callback: FakeCallback | null } = { callback: null };
+    const observer: ObserverBox = { callback: null };
 
     vi.stubGlobal("Element", FakeElement);
     vi.stubGlobal("HTMLInputElement", FakeInput);
@@ -94,12 +106,9 @@ describe("observeBroadcastMask", () => {
       const body = new FakeElement("body");
       body.childNodes = [pre];
       body.children = [pre];
-      const fakeDoc: Partial<Record<keyof Document, unknown>> & {
-        documentElement: FakeElement;
-        body: FakeElement;
-        querySelectorAll: () => [];
-        addEventListener: () => void;
-        removeEventListener: () => void;
+      const fakeDoc: FakeDocumentShape & {
+        // SAFETY: Marker keeps structural overlap with Partial<Document> for test double.
+        [K in keyof Omit<Document, keyof FakeDocumentShape>]?: Document[K];
       } = {
         documentElement: new FakeElement("html"),
         body,
@@ -107,8 +116,9 @@ describe("observeBroadcastMask", () => {
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
       };
+      const toDoc = <T extends FakeDocumentShape>(d: T) => d as T & Document;
       // SAFETY: fakeDoc implements every Document member that observeBroadcastMask accesses.
-      const stop = observeBroadcastMask(fakeDoc as Document);
+      const stop = observeBroadcastMask(toDoc(fakeDoc));
       expect(observer.callback).not.toBeNull();
       // Streaming childList update inside <pre><code><span class="line">
       observer.callback?.([{ type: "childList", target: line, addedNodes: [tok2] }]);
