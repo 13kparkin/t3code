@@ -1,9 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import {
-  resolveProviderSkillsForCwd,
-  resolveProviderSlashCommandsForCwd,
-  resolveProvidersForCwd,
-} from "@t3tools/client-runtime/providerSkills";
+import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { threadSupportsProviderHandoff } from "@t3tools/client-runtime/state/thread-workflows";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
@@ -14,7 +10,6 @@ import {
   type RunId,
   type ThreadId,
 } from "@t3tools/contracts";
-import { flushSync } from "react-dom";
 import {
   type Dispatch,
   type FormEvent,
@@ -39,8 +34,6 @@ import { cancelQueued, interruptTurn, steerQueued } from "../state/threads";
 import type { ChatSubject } from "./chatSubject";
 import { attachmentInputs, pastedFiles } from "./attachments";
 import { useComposerDrop } from "./cardAttachment";
-import { mergeSkills } from "./agentSkills";
-import { agentSkillsAtom } from "./skills";
 import { AttachedFiles } from "./AttachedFiles";
 import { ComposerActions } from "./ComposerActions";
 import { registerComposerReceiver } from "./composerHandoff";
@@ -56,23 +49,14 @@ import {
   toggleSecretReveal,
 } from "./pastedSecrets";
 import { SecretChips } from "./SecretChips";
-import {
-  detectSlashTrigger,
-  itemsForTrigger,
-  replaceTrigger,
-  type SlashAction,
-  type SlashItem,
-  type SlashTrigger,
-  slashMessage,
-} from "./slash";
-import { MARK_SLASH, SlashMenu, slashOptionId } from "./SlashMenu";
+import { SlashMenu, slashOptionId } from "./SlashMenu";
 import { cancelTarget, queuedEditSubmitText, type QueueRow } from "./queue";
 import { QueuedEditBanner } from "./QueuedEditBanner";
 import { QueueStrip } from "./QueueStrip";
 import { useQueuedEdit } from "./useQueuedEdit";
 import { useComposerDelivery } from "./useComposerDelivery";
+import { useComposerSlash } from "./useComposerSlash";
 import type { PendingSend } from "./timeline";
-import { useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
 import { emptyText } from "./triggerLookup.logic";
 
 const SLIDE = "transition-[width,transform] duration-200 ease-out motion-reduce:transition-none";
@@ -124,7 +108,6 @@ export function Composer({
 
   const [draft, setDraft] = useState("");
   const [cursor, setCursor] = useState(0);
-  const [active, setActive] = useState(0);
   const [closedFor, setClosedFor] = useState<string | null>(null);
   const [modelOpen, setModelOpen] = useState(false);
   const [override, setOverride] = useState<PickerValue | null>(null);
@@ -175,7 +158,6 @@ export function Composer({
           instanceId: ProviderInstanceId.make(baseInstanceId(thread.modelSelection.instanceId)),
         }));
   const provider = providersForCwd.find((entry) => entry.instanceId === shown.instanceId);
-  const { refresh } = useWorkspaceSnapshot(environmentId, provider?.instanceId, cwd);
   const canFresh =
     useAtomValue(serverEnvironment.configValueAtom(environmentId))?.environment.capabilities
       .freshContext === true && (projection?.messages.length ?? 0) > 0;
@@ -187,39 +169,23 @@ export function Composer({
       ? { reason: SWITCH_BLOCKED, stayOn: baseInstanceId(thread.modelSelection.instanceId) }
       : null;
 
-  const agentSkills = useAtomValue(agentSkillsAtom(cwd));
-  const trigger = useMemo(() => detectSlashTrigger(draft, cursor), [draft, cursor]);
-  const open = trigger !== null && closedFor !== draft;
-  const restIsBlank = draft.slice(cursor).trim() === "";
-  const found = useTriggerLookup(project, open ? trigger : null);
-  const ranked = useMemo(
-    () =>
-      open && provider !== undefined
-        ? itemsForTrigger({
-            trigger,
-            restIsBlank,
-            commands: resolveProviderSlashCommandsForCwd(provider, cwd),
-            skills: mergeSkills(resolveProviderSkillsForCwd(provider, cwd), agentSkills),
-            canClear: canFresh,
-            driver: provider.driver,
-            files: found.files,
-            pullRequests: found.pullRequests,
-          })
-        : [],
-    [
-      open,
-      trigger,
-      restIsBlank,
+  const { trigger, open, found, ranked, highlighted, highlightedItem, setActive, edit, pick } =
+    useComposerSlash({
+      project,
       provider,
-      cwd,
+      draft,
+      cursor,
+      closedFor,
+      setClosedFor,
       canFresh,
-      found.files,
-      found.pullRequests,
-      agentSkills,
-    ],
-  );
-  const highlighted = Math.min(active, Math.max(ranked.length - 1, 0));
-  const highlightedItem = open ? ranked[highlighted] : undefined;
+      setDraft,
+      setCursor,
+      onAction: (action) => {
+        if (action === "model") setModelOpen(true);
+        else setFresh(true);
+      },
+      textareaRef: input,
+    });
 
   const addFiles = useCallback((added: File[]) => {
     setFiles((current) => {
@@ -252,38 +218,6 @@ export function Composer({
     [addFiles, insertExternalText],
   );
   const dropTarget = useComposerDrop(addFiles, chat.kind);
-
-  const edit = (value: string, at: number) => {
-    const next = trigger === null ? detectSlashTrigger(value, at) : null;
-    if (MARK_SLASH && next !== null) performance.mark("board:slash-open");
-    if (next?.kind === "command" || next?.kind === "skill") refresh();
-    setActive(0);
-    setClosedFor(null);
-    setDraft(value);
-    setCursor(at);
-  };
-
-  const runAction = (action: SlashAction, at: SlashTrigger) => {
-    const next = replaceTrigger(draft, at, "");
-    setDraft(next.text);
-    setCursor(next.cursor);
-    if (action === "model") setModelOpen(true);
-    else setFresh(true);
-  };
-
-  const pick = (item: SlashItem) => {
-    if (trigger === null) return;
-    if (item.action !== null) {
-      runAction(item.action, trigger);
-      return;
-    }
-    const next = replaceTrigger(draft, trigger, `${slashMessage(item, "")} `);
-    setActive(0);
-    // The textarea must hold the text before the cursor can move past it.
-    flushSync(() => setDraft(next.text));
-    input.current?.setSelectionRange(next.cursor, next.cursor);
-    setCursor(next.cursor);
-  };
 
   const { dispatched, enqueue, retry } = useComposerDelivery({
     registry,
