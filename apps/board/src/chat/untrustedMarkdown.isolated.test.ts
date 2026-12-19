@@ -169,3 +169,38 @@ describe("markdown from a board file", () => {
     expect(html("[go](javascript:alert(1))", "file")).not.toContain("javascript:");
   });
 });
+
+describe("escaped brackets in thread link labels", () => {
+  it("renders escaped brackets in t3-thread and hosted thread links inline with no display math", () => {
+    const out = renderToStaticMarkup(
+      createElement(ChatMarkdown, {
+        text: "See [\\[PR-20\\] sonic](t3-thread://v2/env-1/t-1) and [\\[T-252\\] settings](https://app.t3.codes/threads/env-1/t-2).",
+      }),
+    );
+    expect(out).toContain(">[PR-20] sonic</a>");
+    expect(out).toContain(">[T-252] settings</a>");
+    expect(out).not.toContain("data-markdown-math");
+    expect(out).not.toContain("katex-display");
+  });
+
+  it("keeps genuine LaTeX display and inline math working beside a bracketed thread link", () => {
+    const out = renderToStaticMarkup(
+      createElement(ChatMarkdown, {
+        text: "See [\\[PR-20\\] sonic](t3-thread://v2/env-1/t-1), then \\[x + y\\] and $a + b$.",
+      }),
+    );
+    expect(out).toContain(">[PR-20] sonic</a>");
+    expect(out).toContain('data-markdown-math="display"');
+    expect(out).toContain('data-markdown-math="inline"');
+  });
+
+  it("leaves non-thread links and code spans untouched", () => {
+    const out = renderToStaticMarkup(
+      createElement(ChatMarkdown, {
+        text: "Code `[\\[PR-20\\] sonic](t3-thread://v2/env-1/t-1)` and [\\[PR-20\\]](https://example.com).",
+      }),
+    );
+    expect(out).toContain(">[\\[PR-20\\] sonic](t3-thread://v2/env-1/t-1)</code>");
+    expect(out).toContain('data-markdown-math="display"');
+  });
+});
