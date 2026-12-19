@@ -7,6 +7,9 @@ import {
   type Icon,
   IconCleanup,
   IconPhone,
+  IconReviews,
+  IconRoles,
+  IconTextModels,
   IconUpdates,
   IconUsage,
   IconVoice,
@@ -14,6 +17,9 @@ import {
 } from "../icons";
 import { CleanupPage } from "./pages/CleanupPage";
 import { PhonePage } from "./pages/PhonePage";
+import { ReviewsPage } from "./pages/ReviewsPage";
+import { RolesPage } from "./pages/RolesPage";
+import { TextModelsPage } from "./pages/TextModelsPage";
 import { UpdatesPage } from "./pages/UpdatesPage";
 import { UsagePage } from "./pages/UsagePage";
 import { VoicePage } from "./pages/VoicePage";
@@ -36,7 +42,7 @@ export type PageEntry = {
   | { readonly needs: "nothing"; readonly Page: ComponentType }
 );
 
-/** In the desktop's order, with Usage added for mobile. Subsequent commits register every section. */
+/** In the desktop's order, with Usage added for mobile. */
 export const PHONE_SETTINGS_PAGES: ReadonlyArray<PageEntry> = [
   {
     id: "worktrees",
@@ -58,6 +64,21 @@ export const PHONE_SETTINGS_PAGES: ReadonlyArray<PageEntry> = [
     icon: IconUpdates,
     needs: "engine",
     Page: UpdatesPage,
+  },
+  {
+    id: "reviews",
+    title: pageTitle("reviews"),
+    icon: IconReviews,
+    needs: "nothing",
+    Page: ReviewsPage,
+  },
+  { id: "roles", title: pageTitle("roles"), icon: IconRoles, needs: "engine", Page: RolesPage },
+  {
+    id: "text",
+    title: pageTitle("text"),
+    icon: IconTextModels,
+    needs: "engine",
+    Page: TextModelsPage,
   },
   { id: "voice", title: pageTitle("voice"), icon: IconVoice, needs: "engine", Page: VoicePage },
   { id: "usage", title: "Usage", icon: IconUsage, needs: "nothing", Page: UsagePage },
