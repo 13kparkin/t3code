@@ -34,6 +34,7 @@ export default defineConfig({
     { ...electronBundle, entry: { "electron/preload": "electron/preload.ts" }, clean: false },
   ],
   test: {
+    setupFiles: ["../../packages/shared/src/testing/i18n.ts"],
     // scripts/*.test.mjs run under node:test, not here.
     include: [
       "src/**/*.test.ts",
