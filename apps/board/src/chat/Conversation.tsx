@@ -17,11 +17,13 @@ import {
 import { dockSlotAtom, panelAtom } from "../browser/panel";
 import { environmentThreads, useEnvironmentThread } from "../state/threads";
 import { useArtifacts } from "../artifacts/ArtifactsContext";
+import { pastedFiles } from "./attachments";
 import { queueRows } from "./queue";
 import { ArtifactLookup, ArtifactLookupContext } from "./artifactLookup";
 import { setThreadShown, threadKey } from "./chatThread";
 import type { ChatSubject } from "./chatSubject";
 import { Composer } from "./Composer";
+import { forwardFilesToComposer } from "./composerHandoff";
 import { timelineSource } from "./projectionSource";
 import {
   isBrief,
@@ -136,7 +138,16 @@ export function Conversation({
       <ArtifactLookupContext value={lookup}>
         <div
           ref={scroller}
+          tabIndex={-1}
           data-testid="orchestrator-timeline"
+          onPaste={(event) => {
+            const pasted = pastedFiles(
+              Array.from(event.clipboardData.files),
+              event.clipboardData.getData("text/plain"),
+            );
+            if (pasted.length === 0) return;
+            if (forwardFilesToComposer(pasted)) event.preventDefault();
+          }}
           onScroll={(event) => {
             const element = event.currentTarget;
             atBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;

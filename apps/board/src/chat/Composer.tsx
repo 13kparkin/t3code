@@ -20,6 +20,7 @@ import {
   type FormEvent,
   type KeyboardEvent,
   type SetStateAction,
+  useCallback,
   useContext,
   useId,
   useMemo,
@@ -43,10 +44,19 @@ import { agentSkillsAtom } from "./skills";
 import { prepareSend } from "./prepareSend";
 import { AttachedFiles } from "./AttachedFiles";
 import { ComposerActions } from "./ComposerActions";
+import { registerComposerReceiver } from "./composerHandoff";
 import { FailedSends } from "./FailedSends";
 import { FreshNotice } from "./FreshNotice";
 import { type ComposerPlacement, composerPlacement } from "./composerPlacement";
 import { ModelPicker } from "./ModelPicker";
+import {
+  composerEscapeAction,
+  detectSecretChips,
+  removeSecretChip,
+  type SecretChip,
+  toggleSecretReveal,
+} from "./pastedSecrets";
+import { SecretChips } from "./SecretChips";
 import {
   detectSlashTrigger,
   itemsForTrigger,
@@ -123,6 +133,7 @@ export function Composer({
     readonly stashedDraft: string;
   } | null>(null);
   const [files, setFiles] = useState<File[]>([]);
+  const [secretChips, setSecretChips] = useState<ReadonlyArray<SecretChip>>([]);
   const [focused, setFocused] = useState(false);
   const picker = useRef<HTMLInputElement | null>(null);
   const shell = useRef<HTMLDivElement | null>(null);
@@ -198,14 +209,36 @@ export function Composer({
   const highlighted = Math.min(active, Math.max(ranked.length - 1, 0));
   const highlightedItem = open ? ranked[highlighted] : undefined;
 
-  const addFiles = (added: File[]) => {
-    const checked = attachmentInputs([...files, ...added]);
-    if ("error" in checked) setError(checked.error);
-    else {
+  const addFiles = useCallback((added: File[]) => {
+    setFiles((current) => {
+      const next = [...current, ...added];
+      const checked = attachmentInputs(next);
+      if ("error" in checked) {
+        setError(checked.error);
+        return current;
+      }
       setError(null);
-      setFiles([...files, ...added]);
-    }
-  };
+      return next;
+    });
+  }, []);
+  const insertExternalText = useCallback((snippet: string) => {
+    setDraft((current) => {
+      const next = current.trim() === "" ? snippet : `${current}\n\n${snippet}`;
+      setCursor(next.length);
+      return next;
+    });
+    input.current?.focus();
+  }, []);
+  const bindReceiver = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node === null) return;
+      return registerComposerReceiver({
+        addFiles,
+        insertText: insertExternalText,
+      });
+    },
+    [addFiles, insertExternalText],
+  );
   const dropTarget = useComposerDrop(addFiles, chat.kind);
 
   const edit = (value: string, at: number) => {
@@ -473,17 +506,18 @@ export function Composer({
       }
     }
     if (event.key === "Escape") {
-      if (open) {
+      const action = composerEscapeAction({ open, editing: editing !== null, live });
+      if (action === "close-menu") {
         setClosedFor(draft);
         event.preventDefault();
         return;
       }
-      if (editing !== null) {
+      if (action === "cancel-edit") {
         cancelEdit();
         event.preventDefault();
         return;
       }
-      if (live) {
+      if (action === "stop-turn") {
         void stop();
         event.preventDefault();
         return;
@@ -496,134 +530,152 @@ export function Composer({
   };
 
   return (
-    <form
-      {...dropTarget}
-      onSubmit={send}
-      // Only the text box opens the input, as T3 web skips its resting controls; a button that moved it would miss its click.
-      onFocus={(event) => event.target instanceof HTMLTextAreaElement && setFocused(true)}
-      onBlur={(event) => {
-        if (!(
-          event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
-        ))
-          setFocused(false);
-      }}
-      data-placement={placement}
-      // In the dock the form sits at the right edge, and center moves it half the dock's width left.
-      style={placement === "center" ? { transform: "translateX(calc(50% - 50cqw))" } : undefined}
-      className={`relative flex flex-col gap-1.5 ${PLACEMENT_CLASS[placement]}`}
-    >
-      {open && (
-        <SlashMenu
-          id={menuId}
-          items={ranked}
-          empty={emptyText(found.status, trigger?.kind)}
-          active={highlighted}
-          onPick={pick}
-          onHover={setActive}
-        />
-      )}
-      <QueueStrip
-        rows={queue}
-        dispatched={dispatched}
-        canSteer={steer !== null}
-        editingRunId={editing?.runId ?? null}
-        onEdit={beginEdit}
-        onDelete={remove}
-        onSteer={steerNow}
-      />
-      {editing !== null && (
-        <div
-          data-testid="editing-queued-banner"
-          className="flex items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1 text-[11px] text-muted"
-        >
-          <span className="min-w-0 flex-1">Editing queued message</span>
-          <button
-            type="button"
-            onClick={() => void saveQueuedEdit()}
-            disabled={queuedEditSubmitText(draft) === null}
-            className="rounded px-1.5 py-0.5 text-fg hover:bg-hover disabled:opacity-50"
-          >
-            Save
-          </button>
-          <button
-            type="button"
-            onClick={cancelEdit}
-            className="rounded px-1.5 py-0.5 hover:bg-hover hover:text-fg"
-          >
-            Cancel
-          </button>
-        </div>
-      )}
-      <FailedSends failed={failed} onRetry={retry} onEdit={editFailed} />
-      {error !== null && (
-        <p role="alert" className="mb-1.5 break-words text-red-400">
-          {error}
-        </p>
-      )}
-      {fresh && <FreshNotice onCancel={() => setFresh(false)} />}
-      <div
-        ref={shell}
-        data-testid="composer-shell"
-        className="flex flex-col gap-1 rounded-2xl border border-line bg-panel p-2 shadow-panel focus-within:border-muted"
+    <div ref={bindReceiver} className="contents">
+      <form
+        {...dropTarget}
+        onSubmit={send}
+        // Only the text box opens the input, as T3 web skips its resting controls; a button that moved it would miss its click.
+        onFocus={(event) => event.target instanceof HTMLTextAreaElement && setFocused(true)}
+        onBlur={(event) => {
+          if (!(
+            event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
+          ))
+            setFocused(false);
+        }}
+        data-placement={placement}
+        // In the dock the form sits at the right edge, and center moves it half the dock's width left.
+        style={placement === "center" ? { transform: "translateX(calc(50% - 50cqw))" } : undefined}
+        className={`relative flex flex-col gap-1.5 ${PLACEMENT_CLASS[placement]}`}
       >
-        {files.length > 0 && (
-          <AttachedFiles
-            files={files}
-            onRemove={(at) => setFiles(files.filter((_, i) => i !== at))}
+        {open && (
+          <SlashMenu
+            id={menuId}
+            items={ranked}
+            empty={emptyText(found.status, trigger?.kind)}
+            active={highlighted}
+            onPick={pick}
+            onHover={setActive}
           />
         )}
-        <div className="flex items-end gap-2">
-          <textarea
-            ref={input}
-            value={draft}
-            onChange={(event) => edit(event.target.value, event.target.selectionStart)}
-            onSelect={(event) => setCursor(event.currentTarget.selectionStart)}
-            onKeyDown={onKeyDown}
-            onPaste={(event) => {
-              const pasted = pastedFiles(
-                Array.from(event.clipboardData.files),
-                event.clipboardData.getData("text/plain"),
-              );
-              if (pasted.length === 0) return;
-              event.preventDefault();
-              addFiles(pasted);
+        <QueueStrip
+          rows={queue}
+          dispatched={dispatched}
+          canSteer={steer !== null}
+          editingRunId={editing?.runId ?? null}
+          onEdit={beginEdit}
+          onDelete={remove}
+          onSteer={steerNow}
+        />
+        {editing !== null && (
+          <div
+            data-testid="editing-queued-banner"
+            className="flex items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1 text-[11px] text-muted"
+          >
+            <span className="min-w-0 flex-1">Editing queued message</span>
+            <button
+              type="button"
+              onClick={() => void saveQueuedEdit()}
+              disabled={queuedEditSubmitText(draft) === null}
+              className="rounded px-1.5 py-0.5 text-fg hover:bg-hover disabled:opacity-50"
+            >
+              Save
+            </button>
+            <button
+              type="button"
+              onClick={cancelEdit}
+              className="rounded px-1.5 py-0.5 hover:bg-hover hover:text-fg"
+            >
+              Cancel
+            </button>
+          </div>
+        )}
+        <FailedSends failed={failed} onRetry={retry} onEdit={editFailed} />
+        {error !== null && (
+          <p role="alert" className="mb-1.5 break-words text-red-400">
+            {error}
+          </p>
+        )}
+        {fresh && <FreshNotice onCancel={() => setFresh(false)} />}
+        <div
+          ref={shell}
+          data-testid="composer-shell"
+          className="flex flex-col gap-1 rounded-2xl border border-line bg-panel p-2 shadow-panel focus-within:border-muted"
+        >
+          <SecretChips
+            chips={secretChips}
+            onToggleReveal={(id) => setSecretChips((all) => toggleSecretReveal(all, id))}
+            onPasteAsIs={(chip) => {
+              insertExternalText(chip.value);
+              setSecretChips((all) => removeSecretChip(all, chip.id));
             }}
-            rows={placement === "corner" ? 1 : 2}
-            placeholder={label}
-            aria-label={label}
-            role="combobox"
-            aria-expanded={open}
-            aria-controls={open && ranked.length > 0 ? menuId : undefined}
-            aria-autocomplete="list"
-            aria-activedescendant={
-              highlightedItem === undefined ? undefined : slashOptionId(menuId, highlightedItem)
-            }
-            className={`field-sizing-content max-h-40 min-w-0 ${placement === "corner" ? "min-h-6" : "min-h-10"} flex-1 resize-none bg-transparent text-fg outline-none placeholder:text-faint`}
+            onRemove={(id) => setSecretChips((all) => removeSecretChip(all, id))}
           />
-          <ComposerActions
-            picker={picker}
-            threadShown={threadShown}
-            stopping={live && draft.trim() === ""}
-            canSend={draft.trim() !== ""}
-            onAttach={addFiles}
-            onToggleThread={onToggleThread}
-            onStop={() => void stop()}
-          />
+          {files.length > 0 && (
+            <AttachedFiles
+              files={files}
+              onRemove={(at) => setFiles(files.filter((_, i) => i !== at))}
+            />
+          )}
+          <div className="flex items-end gap-2">
+            <textarea
+              ref={input}
+              value={draft}
+              onChange={(event) => edit(event.target.value, event.target.selectionStart)}
+              onSelect={(event) => setCursor(event.currentTarget.selectionStart)}
+              onKeyDown={onKeyDown}
+              onPaste={(event) => {
+                const plainText = event.clipboardData.getData("text/plain");
+                const pasted = pastedFiles(Array.from(event.clipboardData.files), plainText);
+                if (pasted.length > 0) {
+                  event.preventDefault();
+                  addFiles(pasted);
+                  return;
+                }
+                const detected = detectSecretChips(plainText, secretChips);
+                if (detected !== null) {
+                  event.preventDefault();
+                  setSecretChips(detected.chips);
+                  if (detected.remainingText !== "") insertExternalText(detected.remainingText);
+                }
+              }}
+              rows={placement === "corner" ? 1 : 2}
+              placeholder={label}
+              aria-label={label}
+              role="combobox"
+              aria-expanded={open}
+              aria-controls={open && ranked.length > 0 ? menuId : undefined}
+              aria-autocomplete="list"
+              aria-activedescendant={
+                highlightedItem === undefined ? undefined : slashOptionId(menuId, highlightedItem)
+              }
+              className={`field-sizing-content max-h-40 min-w-0 ${placement === "corner" ? "min-h-6" : "min-h-10"} flex-1 resize-none bg-transparent text-fg outline-none placeholder:text-faint`}
+            />
+            <ComposerActions
+              picker={picker}
+              threadShown={threadShown}
+              stopping={live && draft.trim() === ""}
+              canSend={draft.trim() !== ""}
+              onAttach={addFiles}
+              onVoiceError={setError}
+              onToggleThread={onToggleThread}
+              onStop={() => void stop()}
+            />
+          </div>
+          {placement !== "corner" && (
+            <ModelPicker
+              instances={instances}
+              value={shown}
+              onChange={setOverride}
+              switchBlocked={switchBlocked}
+              open={modelOpen}
+              onOpenChange={(next) => {
+                setModelOpen(next);
+                if (!next) input.current?.focus();
+              }}
+            />
+          )}
         </div>
-        {placement !== "corner" && (
-          <ModelPicker
-            instances={instances}
-            value={shown}
-            onChange={setOverride}
-            switchBlocked={switchBlocked}
-            open={modelOpen}
-            onOpenChange={(next) => {
-              setModelOpen(next);
-              if (!next) input.current?.focus();
-            }}
-          />
-        )}
-      </div>
-    </form>
+      </form>
+    </div>
   );
 }
