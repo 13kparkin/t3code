@@ -1,4 +1,6 @@
 import { BOARDS_DIR } from "@agent-board/app/domain/board";
+import { isBoardInstance } from "@agent-board/app/domain/orchestratorInstanceId";
+import { createReadTunnelHostname } from "@agent-board/app/settings/phonePairing";
 import {
   AVAILABLE_CONNECTION_STATE,
   ConnectionBlockedError,
@@ -6,6 +8,7 @@ import {
   credentialConnectionId,
   CredentialStore,
 } from "@t3tools/client-runtime/connection";
+import { createAuthEnvironmentAtoms } from "@t3tools/client-runtime/state/auth";
 import { createAssetEnvironmentAtoms } from "@t3tools/client-runtime/state/assets";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { createEnvironmentProjectAtoms } from "@t3tools/client-runtime/state/projects";
@@ -70,9 +73,29 @@ export const environmentProjects = createEnvironmentProjectAtoms({
 });
 export const environmentSession = createEnvironmentSessionAtoms(connectionAtomRuntime);
 export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntime);
+export const authEnvironment = createAuthEnvironmentAtoms(connectionAtomRuntime);
+export const readTunnelHostname = createReadTunnelHostname(connectionAtomRuntime);
 export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
   initialConfigValueAtom: environmentSession.initialConfigValueAtom,
 });
+
+/** The engine's live settings, or null until connected and received. */
+export const engineSettingsAtom = Atom.make((get) => {
+  const status = get(engineStatusAtom);
+  return status.kind === "connected"
+    ? get(serverEnvironment.settingsValueAtom(status.environmentId))
+    : null;
+}).pipe(Atom.withLabel("engine-settings"));
+
+/** Every non-board provider instance reported by the connected engine. */
+export const engineProvidersAtom = Atom.make((get) => {
+  const status = get(engineStatusAtom);
+  if (status.kind !== "connected") return [];
+  const providers = get(serverEnvironment.providersValueAtom(status.environmentId));
+  return providers === null
+    ? []
+    : providers.filter((provider) => !isBoardInstance(provider.instanceId));
+}).pipe(Atom.withLabel("engine-providers"));
 const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "phone:board:list-entries",
   tag: WS_METHODS.projectsListEntries,
