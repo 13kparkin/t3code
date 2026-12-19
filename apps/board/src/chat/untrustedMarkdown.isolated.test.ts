@@ -111,7 +111,16 @@ describe("markdown from an agent", () => {
       }),
     );
     expect(out).toContain('src="http://127.0.0.1:1/t1/home/u/shot.png"');
+    expect(out).toContain('aria-label="Enlarge shot"');
     expect(out).toContain("<strong>Passed.</strong>");
+  });
+
+  it("Given a direct image in a reply, when rendered, then it wraps the image in an enlarge trigger button", () => {
+    const out = renderToStaticMarkup(
+      createElement(ChatMarkdown, { text: "![diagram](https://example.com/a.png)" }),
+    );
+    expect(out).toContain('aria-label="Enlarge diagram"');
+    expect(out).toContain('src="https://example.com/a.png"');
   });
 });
 
