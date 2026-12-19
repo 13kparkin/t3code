@@ -1,6 +1,8 @@
 import { MessagesSquare, Paperclip, SendHorizontal, Square } from "lucide-react";
 import type { RefObject } from "react";
 
+import { VoiceNoteButton } from "./VoiceNoteButton";
+
 const ROUND_BUTTON = "grid size-7 shrink-0 place-items-center rounded-full";
 
 export function ComposerActions({
@@ -9,6 +11,7 @@ export function ComposerActions({
   stopping,
   canSend,
   onAttach,
+  onVoiceError,
   onToggleThread,
   onStop,
 }: {
@@ -17,6 +20,7 @@ export function ComposerActions({
   stopping: boolean;
   canSend: boolean;
   onAttach: (added: File[]) => void;
+  onVoiceError: (message: string) => void;
   /** Null for a free agent, whose thread always shows. */
   onToggleThread: (() => void) | null;
   onStop: () => void;
@@ -42,6 +46,7 @@ export function ComposerActions({
       >
         <Paperclip className="size-3.5" />
       </button>
+      <VoiceNoteButton onAttach={onAttach} onError={onVoiceError} />
       {onToggleThread !== null && (
         <button
           type="button"

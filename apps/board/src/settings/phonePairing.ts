@@ -1,5 +1,11 @@
+import type { EnvironmentRegistry } from "@t3tools/client-runtime/connection";
+import { executeConnectedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
+import { createEnvironmentCommand } from "@t3tools/client-runtime/state/runtime";
 import type { AuthClientSession, ServerDirectEndpoint } from "@t3tools/contracts";
 import { setPairingTokenOnUrl } from "@t3tools/shared/remote";
+import * as Effect from "effect/Effect";
+import type { HttpClient } from "effect/http";
+import type { Atom } from "effect/reactivity";
 
 /** The label the board's phone app gives its session when it pairs. */
 export const PHONE_LABEL = "Agent Board phone";
@@ -31,3 +37,19 @@ export const isPhone = (session: AuthClientSession) =>
   session.client.label === PHONE_LABEL ||
   session.client.deviceType === "mobile" ||
   session.client.deviceType === "tablet";
+
+/** Reads the engine's public T3 Connect tunnel hostname, missing while it has no tunnel. */
+export const createReadTunnelHostname = <R, E>(
+  runtime: Atom.AtomRuntime<EnvironmentRegistry.EnvironmentRegistry | HttpClient.HttpClient | R, E>,
+) =>
+  createEnvironmentCommand(runtime, {
+    label: "board:settings:read-tunnel-hostname",
+    execute: (_input: null) =>
+      executeConnectedEnvironmentHttpRequest({
+        group: "connect",
+        method: "GET",
+        url: (urls) => urls.linkState(),
+        timeoutMs: 8_000,
+        request: ({ client, headers }) => client.linkState({ headers }),
+      }).pipe(Effect.map((state) => state.tunnelHostname)),
+  });

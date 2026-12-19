@@ -32,6 +32,7 @@
     "expo-notifications": "~58.1.9",
     "expo-secure-store": "~58.0.2",
     "expo-splash-screen": "~58.0.13",
+    "gt-i18n": "12.0.0-samsara.21",
     "lucide-react-native": "^0.564.0",
     "react": "catalog:",
     "react-native": "0.88.1",

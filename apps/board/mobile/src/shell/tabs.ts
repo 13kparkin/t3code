@@ -14,7 +14,7 @@ import {
   IconSettings,
   IconTodo,
 } from "../icons";
-import { NotificationSettings } from "../notifications/NotificationSettings";
+import { SettingsScreen } from "../settings/SettingsScreen";
 
 export interface PhoneTab {
   readonly name: "For you" | "To do" | "Running" | "Projects" | "Chat" | "Settings";
@@ -29,7 +29,7 @@ export const PHONE_TABS: ReadonlyArray<PhoneTab> = [
   { name: "Running", icon: IconRunning, component: RunningScreen },
   { name: "Projects", icon: IconProjects, component: ProjectsScreen, phoneOnly: true },
   { name: "Chat", icon: IconChat, component: ChatScreen },
-  { name: "Settings", icon: IconSettings, component: NotificationSettings },
+  { name: "Settings", icon: IconSettings, component: SettingsScreen },
 ];
 
 export const WIDE_TABS = PHONE_TABS.filter((tab) => !tab.phoneOnly);

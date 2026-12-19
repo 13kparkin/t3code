@@ -1,13 +1,22 @@
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
-import { useContext } from "react";
+import { useCallback, useContext } from "react";
 
 import { OpenBoard } from "./board/OpenBoard";
+import { BroadcastToggle } from "./broadcast/BroadcastToggle";
+import { BrowserMiniPlayer } from "./browser/BrowserMiniPlayer";
 import { attachDockSlot, sidebarModeAtom } from "./browser/panel";
 import { PanelHost } from "./browser/PanelHost";
 import { PanelToggle } from "./browser/PanelToggle";
 import { CallPrompt } from "./calls/CallPrompt";
 import { RecordingBar } from "./calls/RecordingBar";
 import { ForYouPanel } from "./foryou/ForYouPanel";
+import {
+  type BoardRef,
+  cycleDirectionForShortcut,
+  cycleRecentBoard,
+  pushRecentBoard,
+  recentBoardsAtom,
+} from "./navigation/recentBoards";
 import { ArchivedPanel } from "./sidebar/ArchivedPanel";
 import { EngineStatus } from "./sidebar/EngineStatus";
 import { EngineVersion } from "./sidebar/EngineVersion";
@@ -19,6 +28,7 @@ import { Sidebar } from "./sidebar/Sidebar";
 import { SidebarRail } from "./sidebar/SidebarRail";
 import { SidebarToggle } from "./sidebar/SidebarToggle";
 import { UpdateToasts } from "./sidebar/UpdateToasts";
+import { lastOpenedBoardAtom, openBoard } from "./state/boards";
 import { cloudWatchAtom } from "./state/cloudWatch";
 import { connectionWatchAtom } from "./state/engine";
 import { phonePushAtom } from "./state/phonePush";
@@ -49,11 +59,54 @@ export function App() {
   useAtomMount(resumeMovesAtom);
   useAtomMount(phonePushAtom);
   useAtomMount(cloudWatchAtom);
+  const bindCycleShortcut = useCallback(
+    (node: HTMLDivElement | null) => {
+      if (node === null) return;
+      const win = node.ownerDocument.defaultView;
+      if (win === null) return;
+      let pendingRecent: BoardRef | null = null;
+      const onKeyDown = (event: KeyboardEvent) => {
+        const direction = cycleDirectionForShortcut(event);
+        if (direction === null) return;
+        const current = pendingRecent ?? registry.get(lastOpenedBoardAtom);
+        const next = cycleRecentBoard(registry.get(recentBoardsAtom), current, direction);
+        if (next === null) return;
+        event.preventDefault();
+        pendingRecent = next;
+        void openBoard(registry, next, { recordRecent: false });
+      };
+      const commitPending = () => {
+        if (pendingRecent === null) return;
+        const chosen = pendingRecent;
+        pendingRecent = null;
+        pushRecentBoard(registry, chosen);
+      };
+      const onKeyUp = (event: KeyboardEvent) => {
+        if (event.key !== "Control") return;
+        commitPending();
+      };
+      win.addEventListener("keydown", onKeyDown);
+      win.addEventListener("keyup", onKeyUp);
+      win.addEventListener("blur", commitPending);
+      return () => {
+        win.removeEventListener("keydown", onKeyDown);
+        win.removeEventListener("keyup", onKeyUp);
+        win.removeEventListener("blur", commitPending);
+      };
+    },
+    [registry],
+  );
   return (
-    <div className="grid h-full grid-rows-[var(--topbar-height)_minmax(0,1fr)_auto]">
+    <div
+      ref={bindCycleShortcut}
+      className="grid h-full grid-rows-[var(--topbar-height)_minmax(0,1fr)_auto]"
+    >
       <header className="drag-region flex items-center justify-between border-b border-line bg-bg px-2">
         <SidebarToggle />
-        <PanelToggle />
+        <div className="flex items-center gap-1">
+          <BroadcastToggle />
+          <PanelToggle />
+        </div>
       </header>
       {/* Hidden, not unmounted, so the viewport keeps its pan and zoom while settings are open. */}
       <div
@@ -97,6 +150,7 @@ export function App() {
         />
       )}
       <CallPrompt />
+      <BrowserMiniPlayer />
       <ForYouToasts />
       <UpdateToasts onOpen={() => setSettingsPage("updates")} />
       <UsageBar />

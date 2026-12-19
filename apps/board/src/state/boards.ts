@@ -30,6 +30,7 @@ import { createBoard, listBoards, type ProjectFiles, type ValidBoard } from "../
 import { type LocalState, localStateField } from "../store/localState";
 import { ticketChoiceAtom } from "../browser/panel";
 import { closeAgentPanel } from "../board/agentPanel";
+import { pushRecentBoard } from "../navigation/recentBoards";
 import { closePage, showBoard } from "./filesView";
 import type { ListedBoard } from "../domain/board";
 import {
@@ -284,6 +285,7 @@ export async function setBoardArchived(
 export function openBoard(
   registry: AtomRegistry.AtomRegistry,
   opened: NonNullable<LocalState["lastOpenedBoard"]>,
+  options?: { readonly recordRecent?: boolean },
 ) {
   const before = registry.get(lastOpenedBoardAtom);
   if (before?.projectId !== opened.projectId || before.folder !== opened.folder) {
@@ -291,6 +293,9 @@ export function openBoard(
     closePage(registry, "ticket");
     closePage(registry, "card");
     closeAgentPanel(registry);
+  }
+  if (options?.recordRecent !== false) {
+    pushRecentBoard(registry, { projectId: opened.projectId, folder: opened.folder });
   }
   const saved = lastOpenedBoard.change(registry, () => opened);
   showBoard(registry);

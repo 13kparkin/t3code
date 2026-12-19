@@ -1,4 +1,5 @@
-import { CornerDownRight, X } from "lucide-react";
+import type { RunId } from "@t3tools/contracts";
+import { CornerDownRight, Pencil, X } from "lucide-react";
 
 import { Tooltip } from "../ui/Tooltip";
 import type { QueueRow } from "./queue";
@@ -10,6 +11,8 @@ export function QueueStrip({
   rows,
   dispatched,
   canSteer,
+  editingRunId = null,
+  onEdit,
   onDelete,
   onSteer,
 }: {
@@ -17,6 +20,8 @@ export function QueueStrip({
   /** Messages already sent to the engine, which can no longer be deleted locally. */
   dispatched: ReadonlySet<string>;
   canSteer: boolean;
+  editingRunId?: RunId | null;
+  onEdit?: (row: QueueRow) => void;
   onDelete: (row: QueueRow) => void;
   onSteer: (row: QueueRow) => void;
 }) {
@@ -51,6 +56,20 @@ export function QueueStrip({
             >
               <CornerDownRight className="size-3" aria-hidden />
               Steer now
+            </button>
+          )}
+          {row.delivery === "queued" && row.runId !== null && onEdit !== undefined && (
+            <button
+              type="button"
+              aria-label="Edit queued message"
+              aria-pressed={editingRunId === row.runId}
+              onClick={() => onEdit(row)}
+              className={`flex shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] leading-5 hover:bg-hover hover:text-fg ${
+                editingRunId === row.runId ? "bg-hover text-fg" : ""
+              }`}
+            >
+              <Pencil className="size-3" aria-hidden />
+              {editingRunId === row.runId ? "Editing" : "Edit"}
             </button>
           )}
           {row.delivery !== "steering" &&

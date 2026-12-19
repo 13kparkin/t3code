@@ -2,6 +2,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { type ComponentProps, createContext } from "react";
 
 import { useMediaFileUrl } from "../state/artifacts";
+import { ChatImageButton } from "./ChatImageButton";
 
 interface MediaHost {
   readonly environmentId: EnvironmentId;
@@ -18,5 +19,5 @@ export function HostImage({
 }: ComponentProps<"img"> & { host: MediaHost; path: string }) {
   const url = useMediaFileUrl(host.environmentId, host.threadId, path);
   if (url._tag !== "Success") return <span>{alt || "Image"}</span>;
-  return <img {...props} alt={alt} src={url.url} />;
+  return <ChatImageButton {...props} alt={alt} src={url.url} />;
 }

@@ -29,7 +29,9 @@ export function ProjectHeader({
         <span className="grid size-[18px] shrink-0 place-items-center rounded-full border-2 border-sky-400 text-[9px] font-bold text-sky-400">
           {Array.from(name)[0]?.toUpperCase() ?? "?"}
         </span>
-        <span className="min-w-0 truncate font-bold">{name}</span>
+        <span data-broadcast-private className="min-w-0 truncate font-bold">
+          {name}
+        </span>
         <ChevronDown
           className={`size-3.5 shrink-0 text-muted transition-transform ${open ? "" : "-rotate-90"}`}
           aria-hidden

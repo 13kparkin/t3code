@@ -24,6 +24,7 @@ import { MarkdownImage } from "./MarkdownImage";
 import { MarkdownPre } from "./MarkdownPre";
 import { withSkillChips } from "./SkillText";
 import { Table } from "./Table";
+import { escapeThreadLinkBrackets } from "./threadLinkBrackets";
 import { MARK_TOKENS } from "./tokenMarks";
 
 interface AlertStyle {
@@ -209,18 +210,19 @@ export const MarkdownBlock = memo(function MarkdownBlock({
   index: number;
   trust?: Trust;
 }) {
+  const renderedText = useMemo(() => escapeThreadLinkBrackets(text), [text]);
   const value = useMemo(() => ({ text, streaming }), [text, streaming]);
   const body = (
     <BlockContext value={value}>
       <Markdown
-        remarkPlugins={remarkPlugins(text, trust)}
+        remarkPlugins={remarkPlugins(renderedText, trust)}
         rehypePlugins={REHYPE_PLUGINS}
         components={
           trust === "file" ? FILE_COMPONENTS : trust === "other" ? UNTRUSTED_COMPONENTS : components
         }
         urlTransform={urlTransform}
       >
-        {text}
+        {renderedText}
       </Markdown>
     </BlockContext>
   );

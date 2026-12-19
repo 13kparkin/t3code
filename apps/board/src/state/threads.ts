@@ -1,6 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   cancelQueuedRun,
+  editQueuedRun,
   interruptThreadTurn,
   promoteQueuedRun,
   setThreadRuntimeMode,
@@ -82,6 +83,11 @@ export const interruptTurn = createEnvironmentCommand(connectionAtomRuntime, {
 export const cancelQueued = createEnvironmentCommand(connectionAtomRuntime, {
   label: "board:thread:cancel-queued-run",
   execute: cancelQueuedRun,
+});
+
+export const editQueued = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "board:thread:edit-queued-run",
+  execute: editQueuedRun,
 });
 
 export const steerQueued = createEnvironmentCommand(connectionAtomRuntime, {

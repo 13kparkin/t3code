@@ -5,13 +5,10 @@ import { useContext, useState } from "react";
 import { engineEnvironmentIdAtom } from "../state/projects";
 import { serverEnvironment } from "../state/server";
 import { failureText } from "./failureText";
+import type { SaveStatus } from "./saveStatus";
 import type { SettingsInput } from "./settingsModel";
 
-export type SaveStatus =
-  | { readonly kind: "idle" }
-  | { readonly kind: "saving" }
-  | { readonly kind: "saved" }
-  | { readonly kind: "failed"; readonly message: string };
+export type { SaveStatus };
 
 /** Writes through the engine's `server.updateSettings`, which stores the patch and notifies every client. */
 export function useSettingsWrite() {

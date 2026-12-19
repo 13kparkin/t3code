@@ -133,6 +133,7 @@ const layerPersistence = Layer.effectContext(
         Effect.map((document) => document.pinnedEnvironmentIds),
         Effect.mapError(persistenceError("list-pinned-targets")),
       ),
+      listLastConnectedRoutes: Effect.succeed(new Map()),
     });
     const registrationStore = Persistence.ConnectionRegistrationStore.of({
       register: (registration, routes) =>
@@ -156,6 +157,7 @@ const layerPersistence = Layer.effectContext(
         save("set-connection-pinned", (document) =>
           setConnectionPinnedInCatalog(document, environmentId, pinned),
         ),
+      setLastConnectedRoute: () => Effect.void,
     });
     const profileStore = ProfileStore.make({
       get: (connectionId) =>
@@ -232,6 +234,7 @@ const layerPersistence = Layer.effectContext(
       saveShell: () => Effect.void,
       loadThread: () => Effect.succeedNone,
       saveThread: () => Effect.void,
+      saveThreadIfNewer: () => Effect.succeed(false),
       removeThread: () => Effect.void,
       loadServerConfig: () => Effect.succeedNone,
       saveServerConfig: () => Effect.void,

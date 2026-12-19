@@ -1,0 +1,200 @@
+import type { RoleOverride } from "@agent-board/app/domain/board";
+import {
+  resolveRoles,
+  roleContext,
+  rolesWithDescriptions,
+} from "@agent-board/app/orchestrator/boardRoles";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { useContext, useState } from "react";
+import { StyleSheet, View } from "react-native";
+
+import { AppText } from "../../AppText";
+import { boardListAtom } from "../../board/files";
+import { engineProvidersAtom, environmentSnapshot } from "../../connection/engine";
+import { styles } from "../../styles";
+import type { EnginePageProps } from "../pageProps";
+import { missingRoleDefaultsWarning, saveBoardRole } from "../roles/writeRoles";
+import { DesktopOnlyNotice } from "../ui/DesktopOnlyNotice";
+import { ModelPickerSheet } from "../ui/ModelPickerSheet";
+import { Row } from "../ui/Row";
+import { Section } from "../ui/Section";
+import { SelectSheet } from "../ui/SelectSheet";
+
+const ALL_BOARDS = "";
+const NOT_CLAUDE =
+  "This agent runs every action without asking. Only Claude Code asks before tracker and Linear writes.";
+
+const describeOverride = (pick: RoleOverride) =>
+  [pick.instanceId, pick.model].filter(Boolean).join(" / ") +
+  (pick.effort === undefined ? "" : ` at ${pick.effort}`);
+
+export function RolesPage({ environmentId, settings }: EnginePageProps) {
+  const registry = useContext(RegistryContext);
+  const boardList = useAtomValue(boardListAtom);
+  const providers = useAtomValue(engineProvidersAtom);
+  const threads = useAtomValue(environmentSnapshot(environmentId))?.threads;
+  const [scope, setScope] = useState(ALL_BOARDS);
+  const [savingRole, setSavingRole] = useState<string | null>(null);
+  const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+
+  const boards =
+    boardList !== null && !(boardList instanceof Error)
+      ? boardList.boards.flatMap((entry) =>
+          entry.listed.ok
+            ? [
+                {
+                  key: entry.key,
+                  project: entry.project,
+                  folder: entry.listed.folder,
+                  board: entry.listed.board,
+                },
+              ]
+            : [],
+        )
+      : [];
+  const choice = boards.find((entry) => entry.key === scope);
+  const board = choice?.board;
+  const context = roleContext(providers, threads, board?.orchestratorThreadId ?? null);
+  const roles = rolesWithDescriptions(new Map());
+  const allBoards =
+    board?.roleDefaults ?? (boards.length === 1 ? boards[0]?.board.roleDefaults : undefined);
+  const resolved = resolveRoles(roles, { board: board?.roleTargets, allBoards }, context);
+  const defaultsWarning = board === undefined ? null : missingRoleDefaultsWarning(board);
+
+  const saveRole = (role: string, target: RoleOverride | null) => {
+    if (choice === undefined) return;
+    setSavingRole(role);
+    setErrors((prev) => {
+      const { [role]: _cleared, ...rest } = prev;
+      return rest;
+    });
+    void saveBoardRole(
+      registry,
+      { project: choice.project, folder: choice.folder },
+      role,
+      target,
+      context,
+      settings,
+    ).then((problem) => {
+      setSavingRole(null);
+      if (problem !== null) setErrors((prev) => ({ ...prev, [role]: problem }));
+    });
+  };
+
+  return (
+    <View style={pageStyles.container}>
+      <Section title="Default orchestrator">
+        <DesktopOnlyNotice
+          title="Default orchestrator model"
+          detail="Stored in desktop local-state.json. Change it in Agent Board on your PC."
+          first
+        />
+      </Section>
+
+      <Section
+        title="Roles"
+        note="An agent the orchestrator starts after a change runs on the new model. Agents already running keep theirs."
+      >
+        <Row
+          title="Boards"
+          description="All boards defaults live on your PC. Pick one board to edit its own overrides."
+          first
+        >
+          <SelectSheet
+            label="Boards"
+            value={choice === undefined ? ALL_BOARDS : scope}
+            options={[
+              { value: ALL_BOARDS, title: "All boards" },
+              ...boards.map((entry) => ({
+                value: entry.key,
+                title: `${entry.project.title} / ${entry.board.name}`,
+              })),
+            ]}
+            onChange={(next) => {
+              setErrors({});
+              setScope(next);
+            }}
+          />
+          {defaultsWarning !== null && (
+            <AppText style={[styles.small, styles.warn]}>{defaultsWarning}</AppText>
+          )}
+        </Row>
+
+        {choice === undefined
+          ? resolved.map((role) => {
+              const shown = allBoards?.[role.name];
+              return (
+                <DesktopOnlyNotice
+                  key={role.name}
+                  title={role.name}
+                  value={shown === undefined ? undefined : describeOverride(shown)}
+                  detail="All-boards defaults are stored on your PC. Pick a board above to override this role."
+                />
+              );
+            })
+          : resolved.map((role) => {
+              const own = board?.roleTargets?.[role.name];
+              const inherited = allBoards?.[role.name];
+              const shown = own ?? inherited;
+              const instanceId = shown?.instanceId ?? context.boardInstanceId ?? "";
+              const driver = context.instances.find(
+                (instance) => instance.instanceId === instanceId,
+              )?.driver;
+              const error = errors[role.name];
+              return (
+                <Row
+                  key={role.name}
+                  title={role.name}
+                  description={[
+                    inherited === undefined
+                      ? `Default: ${role.model.slug} at ${role.model.effort}.`
+                      : `All boards: ${describeOverride(inherited)}.`,
+                    shown !== undefined && driver !== undefined && driver !== "claudeAgent"
+                      ? NOT_CLAUDE
+                      : null,
+                  ]
+                    .filter((line) => line !== null)
+                    .join(" ")}
+                  origin={{
+                    inherited: own === undefined,
+                    onReset: () => saveRole(role.name, null),
+                  }}
+                >
+                  <ModelPickerSheet
+                    label={role.name}
+                    instances={context.instances}
+                    disabled={savingRole !== null}
+                    value={{
+                      instanceId,
+                      model: shown?.model ?? role.model.slug,
+                      effort: shown === undefined ? role.model.effort : (shown.effort ?? ""),
+                    }}
+                    onChange={(next) =>
+                      saveRole(role.name, {
+                        instanceId: next.instanceId,
+                        model: next.model,
+                        ...(next.effort === "" ? {} : { effort: next.effort }),
+                      })
+                    }
+                  />
+                  {error !== undefined && (
+                    <AppText accessibilityRole="alert" style={[styles.small, styles.error]}>
+                      {error}
+                    </AppText>
+                  )}
+                  {error === undefined && role.source !== "built-in" && role.note !== null && (
+                    <AppText accessibilityRole="alert" style={[styles.small, styles.error]}>
+                      {role.note}
+                    </AppText>
+                  )}
+                </Row>
+              );
+            })}
+      </Section>
+    </View>
+  );
+}
+
+const pageStyles = StyleSheet.create({
+  container: { gap: 24 },
+});

@@ -2,12 +2,7 @@ import {
   getProviderSkillsForSlashMenu,
   getProviderSlashCommandsForSlashMenu,
 } from "@t3tools/client-runtime/providerSkills";
-import {
-  detectComposerPullRequestTrigger,
-  detectComposerSkillTrigger,
-  isPathWord,
-  serializeComposerFileLink,
-} from "@t3tools/shared/composerTrigger";
+import { detectComposerTrigger, serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import type {
   ProjectEntry,
   PullRequestListEntry,
@@ -163,22 +158,11 @@ const isBlank = (char: string) => char === " " || char === "\n" || char === "\t"
 
 /** Mirrors T3's `detectComposerTrigger`. */
 export function detectSlashTrigger(text: string, cursor: number): SlashTrigger | null {
-  const rangeEnd = cursor;
-  let rangeStart = rangeEnd;
-  while (rangeStart > 0 && !isBlank(text[rangeStart - 1] ?? "")) rangeStart -= 1;
-  const token = text.slice(rangeStart, rangeEnd);
-  if (token.startsWith("/")) {
-    return isPathWord(text, rangeStart, rangeEnd, isBlank)
-      ? null
-      : { kind: "command", query: token.slice(1), rangeStart, rangeEnd };
-  }
-  const pullRequest = detectComposerPullRequestTrigger(token, rangeEnd);
-  if (pullRequest) return pullRequest;
-  const skill = detectComposerSkillTrigger(token, rangeStart, rangeEnd);
-  if (skill !== undefined) return skill;
-  return token.startsWith("@")
-    ? { kind: "file", query: token.slice(1), rangeStart, rangeEnd }
-    : null;
+  const trigger = detectComposerTrigger(text, cursor, isBlank);
+  if (trigger === null) return null;
+  const kind =
+    trigger.kind === "slash-command" ? "command" : trigger.kind === "path" ? "file" : trigger.kind;
+  return { kind, query: trigger.query, rangeStart: trigger.rangeStart, rangeEnd: trigger.rangeEnd };
 }
 
 const MAX_PULL_REQUESTS = 50;

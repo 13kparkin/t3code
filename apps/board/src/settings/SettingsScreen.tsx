@@ -11,27 +11,15 @@ import { ReviewsPage } from "./ReviewsPage";
 import { RolesPage } from "./RolesPage";
 import { PhonePage } from "./PhonePage";
 import { pageTitle, SettingsNav, type SettingsPage } from "./SettingsNav";
+import { saveStatusText } from "./saveStatus";
 import { TextModelsPage } from "./TextModelsPage";
 import { UpdatesPage } from "./UpdatesPage";
 import { VoicePage } from "./VoicePage";
-import { type SaveStatus, useSettingsWrite } from "./useSettingsWrite";
+import { useSettingsWrite } from "./useSettingsWrite";
 import { WorktreesPage } from "./WorktreesPage";
 import { DOC_COLUMN, DOC_TITLE } from "../ui/docStyles";
 
 const ENVIRONMENT = "";
-
-function statusText(status: SaveStatus): string {
-  switch (status.kind) {
-    case "saving":
-      return "Saving…";
-    case "saved":
-      return "Saved";
-    case "failed":
-      return status.message;
-    case "idle":
-      return "";
-  }
-}
 
 // Two frames: the first commits the page, the second runs after it has been painted. Each marker
 // is a stable function, so a re-render does not run it again.
@@ -98,7 +86,7 @@ export function SettingsScreen({
                 role="status"
                 className={status.kind === "failed" ? "text-red-400" : "text-faint"}
               >
-                {statusText(status)}
+                {saveStatusText(status)}
               </span>
               {(page === "worktrees" || page === "cleanup") && (
                 <Select

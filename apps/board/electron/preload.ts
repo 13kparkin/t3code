@@ -45,6 +45,11 @@ const bridge: BoardBridge = {
     navigate: (id, url) => ipcRenderer.send("board:browser-navigate", id, url),
     history: (id, delta) => ipcRenderer.send("board:browser-history", id, delta),
     reload: (id) => ipcRenderer.send("board:browser-reload", id),
+    reloadIgnoreCache: (id) => ipcRenderer.send("board:browser-reload-hard", id),
+    find: (id, query, options) => ipcRenderer.send("board:browser-find", id, query, options),
+    stopFind: (id) => ipcRenderer.send("board:browser-stop-find", id),
+    setZoom: (id, factor) => ipcRenderer.send("board:browser-zoom", id, factor),
+    captureScreenshot: (id) => ipcRenderer.invoke("board:browser-screenshot", id),
     setBounds: (bounds) => ipcRenderer.send("board:browser-bounds", bounds),
     onTabState: (listener) => {
       const handler = (_event: IpcRendererEvent, state: BrowserTabState) => listener(state);

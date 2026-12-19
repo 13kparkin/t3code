@@ -17,6 +17,8 @@ import {
   serializeBoard,
   uniqueSlug,
   withCardState,
+  withPick,
+  withRoleTarget,
 } from "../domain/board";
 import {
   PROJECT_DIR,
@@ -480,20 +482,6 @@ export const removeCall = (
     const { [id]: _removed, ...cardStates } = states;
     return { calls: calls.filter((call) => call.id !== id), cardStates };
   });
-
-function withPick(
-  picks: Readonly<Record<string, RoleOverride>> | undefined,
-  role: string,
-  target: RoleOverride | null,
-) {
-  const { [role]: _replaced, ...others } = picks ?? {};
-  return target === null ? others : { ...others, [role]: target };
-}
-
-const withRoleTarget = (board: Board, role: string, target: RoleOverride | null): Board => ({
-  ...board,
-  roleTargets: withPick(board.roleTargets, role, target),
-});
 
 /** Sets one role's all-boards pick in the board's copy; a board with no copy yet starts from `saved`, the saving client's picks. */
 export const changeRoleDefault = (

@@ -147,7 +147,7 @@ export function TicketSheet({
           text?.trim() ? (
             <View key={label}>
               <AppText style={styles.bold}>{label}</AppText>
-              <ChatMarkdown text={text} />
+              <ChatMarkdown text={text} trust="file" />
             </View>
           ) : null,
         )}

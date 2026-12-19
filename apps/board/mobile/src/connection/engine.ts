@@ -1,4 +1,6 @@
 import { BOARDS_DIR } from "@agent-board/app/domain/board";
+import { isBoardInstance } from "@agent-board/app/domain/orchestratorInstanceId";
+import { createReadTunnelHostname } from "@agent-board/app/settings/phonePairing";
 import {
   AVAILABLE_CONNECTION_STATE,
   ConnectionBlockedError,
@@ -6,6 +8,11 @@ import {
   credentialConnectionId,
   CredentialStore,
 } from "@t3tools/client-runtime/connection";
+import { createAuthEnvironmentAtoms } from "@t3tools/client-runtime/state/auth";
+import { createAssetEnvironmentAtoms } from "@t3tools/client-runtime/state/assets";
+import { createDeviceEnvironmentAtoms } from "@t3tools/client-runtime/state/device";
+import { createIssueTrackerEnvironmentAtoms } from "@t3tools/client-runtime/state/issue-trackers";
+import { createSourceControlEnvironmentAtoms } from "@t3tools/client-runtime/state/source-control";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { createEnvironmentProjectAtoms } from "@t3tools/client-runtime/state/projects";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
@@ -20,6 +27,7 @@ import {
   createEnvironmentShellAtoms,
   createEnvironmentSnapshotAtom,
 } from "@t3tools/client-runtime/state/shell";
+import { createVcsEnvironmentAtoms } from "@t3tools/client-runtime/state/vcs";
 import { type EnvironmentId, ProjectListEntriesError, WS_METHODS } from "@t3tools/contracts";
 import { parseUrl } from "@t3tools/shared/url";
 import * as Effect from "effect/Effect";
@@ -67,10 +75,35 @@ export const environmentProjects = createEnvironmentProjectAtoms({
   catalogValueAtom: environmentCatalog.catalogValueAtom,
   snapshotAtom: environmentSnapshot,
 });
+export const environmentSession = createEnvironmentSessionAtoms(connectionAtomRuntime);
+export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntime);
+export const authEnvironment = createAuthEnvironmentAtoms(connectionAtomRuntime);
+export const deviceEnvironment = createDeviceEnvironmentAtoms(connectionAtomRuntime);
+export const sourceControlEnvironment = createSourceControlEnvironmentAtoms(connectionAtomRuntime);
+export const issueTrackerEnvironment = createIssueTrackerEnvironmentAtoms(connectionAtomRuntime);
+export const vcsEnvironment = createVcsEnvironmentAtoms(connectionAtomRuntime);
+export const readTunnelHostname = createReadTunnelHostname(connectionAtomRuntime);
 export const serverEnvironment = createServerEnvironmentAtoms(connectionAtomRuntime, {
-  initialConfigValueAtom:
-    createEnvironmentSessionAtoms(connectionAtomRuntime).initialConfigValueAtom,
+  initialConfigValueAtom: environmentSession.initialConfigValueAtom,
 });
+
+/** The engine's live settings, or null until connected and received. */
+export const engineSettingsAtom = Atom.make((get) => {
+  const status = get(engineStatusAtom);
+  return status.kind === "connected"
+    ? get(serverEnvironment.settingsValueAtom(status.environmentId))
+    : null;
+}).pipe(Atom.withLabel("engine-settings"));
+
+/** Every non-board provider instance reported by the connected engine. */
+export const engineProvidersAtom = Atom.make((get) => {
+  const status = get(engineStatusAtom);
+  if (status.kind !== "connected") return [];
+  const providers = get(serverEnvironment.providersValueAtom(status.environmentId));
+  return providers === null
+    ? []
+    : providers.filter((provider) => !isBoardInstance(provider.instanceId));
+}).pipe(Atom.withLabel("engine-providers"));
 const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "phone:board:list-entries",
   tag: WS_METHODS.projectsListEntries,
