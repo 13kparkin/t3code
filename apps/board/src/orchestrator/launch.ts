@@ -3,17 +3,12 @@ import type { ProviderOptionSelection, RuntimeMode } from "@t3tools/contracts";
 import { BOARDS_DIR, type Board, cloudSettings } from "../domain/board";
 import type { ReviewTemplate } from "../domain/reviewTemplate";
 import type { TicketSkill } from "../domain/ticketSkill";
+import type { OrchestratorSelection } from "../providers/providers";
 import { type ProjectFiles, refreshRoles, updateBoard } from "../store/boardFiles";
 import type { UsageReading } from "../usage/usageNotice";
 import { renderFacts } from "./brief";
 
-export interface OrchestratorSelection {
-  readonly instanceId: string;
-  readonly driver: string;
-  readonly model: string;
-  /** The model's options, such as its effort. */
-  readonly options: ReadonlyArray<ProviderOptionSelection>;
-}
+export type { OrchestratorSelection };
 
 export interface OrchestratorTarget {
   readonly instanceId: string;

@@ -1,11 +1,12 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import type { EnvironmentId, OrchestrationV2ThreadShell, ServerProvider } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { engineBridge } from "../connection/bridge";
 import { cloudSettings, type RoleOverride } from "../domain/board";
-import { agentsInstanceId, baseInstanceId } from "../domain/orchestratorInstanceId";
+import { agentsInstanceId } from "../domain/orchestratorInstanceId";
+import { roleContext } from "../orchestrator/boardRoles";
 import { planAgentsInstance } from "../orchestrator/orchestratorInstance";
 import {
   registryText,
@@ -14,7 +15,6 @@ import {
   ROLES,
   roleTargetProblem,
 } from "../orchestrator/roles";
-import { defaultPick, pickableInstances } from "../providers/providers";
 import { readBoard, updateBoard, writeRegistry } from "../store/boardFiles";
 import { type LocalState, localState, localStateField } from "../store/localState";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
@@ -29,21 +29,7 @@ const roleDefaults = localStateField("roleDefaults");
 /** Each role's pick for every board, from this app's own settings. */
 export const roleDefaultsAtom = roleDefaults.atom;
 
-/** What a board's roles resolve against: its orchestrator's instance, or the default pick before it has one. */
-export function roleContext(
-  providers: ReadonlyArray<ServerProvider>,
-  threads: ReadonlyArray<OrchestrationV2ThreadShell> | undefined,
-  orchestratorThreadId: string | null,
-) {
-  const instances = pickableInstances(providers);
-  const thread = threads?.find((shell) => shell.id === orchestratorThreadId);
-  const id =
-    thread === undefined
-      ? defaultPick(instances).value.instanceId
-      : baseInstanceId(thread.modelSelection.instanceId);
-  const drivers = Object.fromEntries(providers.map((entry) => [entry.instanceId, entry.driver]));
-  return { instances, drivers, boardInstanceId: id || null, nowMs: Date.now() };
-}
+export { roleContext };
 
 const contextFor = (
   registry: AtomRegistry.AtomRegistry,

@@ -182,6 +182,22 @@ export function withCardState<
   return { ...store, cardStates: state === null ? others : { ...others, [key]: state } };
 }
 
+/** A role-pick map with one role set; null removes it. */
+export function withPick(
+  picks: Readonly<Record<string, RoleOverride>> | undefined,
+  role: string,
+  target: RoleOverride | null,
+) {
+  const { [role]: _replaced, ...others } = picks ?? {};
+  return target === null ? others : { ...others, [role]: target };
+}
+
+/** The board with one role's own target set; null removes it. */
+export const withRoleTarget = (board: Board, role: string, target: RoleOverride | null): Board => ({
+  ...board,
+  roleTargets: withPick(board.roleTargets, role, target),
+});
+
 export const cloudSettings = (board: Board) => ({
   preferCloud: board.preferCloud ?? false,
   cloudBuilderCap: board.cloudBuilderCap ?? DEFAULT_CLOUD_BUILDER_CAP,

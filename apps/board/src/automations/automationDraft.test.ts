@@ -9,6 +9,8 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   EMPTY_DRAFT,
   nextRunText,
+  runAtFromText,
+  runAtText,
   scheduleFromDraft,
   scheduleLabel,
   taskToDraft,
@@ -81,6 +83,26 @@ describe("automation drafts", () => {
     expect(scheduleFromDraft({ ...base, scheduleMode: "once", runAt: "" })).toEqual({
       problem: "Pick a date and time.",
     });
+    expect(scheduleFromDraft({ ...base, timeOfDay: "25:99" })).toEqual({
+      problem: "Pick a time.",
+    });
+    expect(scheduleFromDraft({ ...base, timeOfDay: "24:00" })).toEqual({
+      problem: "Pick a time.",
+    });
+    expect(scheduleFromDraft({ ...base, timeOfDay: "9:05" })).toEqual({
+      problem: "Pick a time.",
+    });
+    expect(scheduleFromDraft({ ...base, timeOfDay: "12:60" })).toEqual({
+      problem: "Pick a time.",
+    });
+    expect(
+      scheduleFromDraft({
+        ...base,
+        scheduleMode: "once",
+        runAt: runAtFromText("2026-02-30 10:00"),
+      }),
+    ).toEqual({ problem: "That time does not exist in your time zone." });
+    expect(runAtText({ runAt: runAtFromText("2026-12-01 07:30") })).toBe("2026-12-01 07:30");
   });
 
   it("leaves webhook tasks to T3", () => {

@@ -3,6 +3,7 @@ import { type KeyboardEvent, useId, useState } from "react";
 
 import type { PickerValue } from "../domain/picker";
 import {
+  describePick,
   effortOf,
   type ModelRow,
   type PickableInstance,
@@ -12,16 +13,6 @@ import { ProviderGlyph } from "../usage/ProviderGlyph";
 
 const ROW =
   "flex w-full items-center gap-2 rounded-md px-2 py-1 text-left hover:bg-hover disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
-
-/** The trigger's text: the model's name, then its effort. */
-function describe(instances: ReadonlyArray<PickableInstance>, value: PickerValue): string {
-  const instance = instances.find((entry) => entry.instanceId === value.instanceId);
-  const name = instance?.models.find((model) => model.slug === value.model)?.name ?? value.model;
-  const control = effortOf(instances, value);
-  const level = value.effort || control?.defaultChoice;
-  const label = control?.choices.find((choice) => choice.id === level)?.label;
-  return label === undefined ? name : `${name} · ${label}`;
-}
 
 /**
  * The orchestrator's provider instance, model, and effort for the next turn, as T3's composer picks
@@ -122,7 +113,7 @@ export function ModelPicker({
         className="flex max-w-56 items-center gap-1.5 rounded-md px-1.5 py-0.5 text-muted hover:bg-hover hover:text-fg"
       >
         {selected !== undefined && <ProviderGlyph driver={selected.driver} />}
-        <span className="min-w-0 truncate">{describe(instances, value)}</span>
+        <span className="min-w-0 truncate">{describePick(instances, value)}</span>
         <ChevronUp aria-hidden className={`size-3 shrink-0 ${open ? "" : "rotate-180"}`} />
       </button>
       {open && (

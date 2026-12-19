@@ -14,7 +14,14 @@ import {
 } from "@t3tools/contracts";
 
 import type { PickerValue } from "../domain/picker";
-import type { OrchestratorSelection } from "../orchestrator/launch";
+
+export interface OrchestratorSelection {
+  readonly instanceId: string;
+  readonly driver: string;
+  readonly model: string;
+  /** The model's options, such as its effort. */
+  readonly options: ReadonlyArray<ProviderOptionSelection>;
+}
 
 export type SignInState = "signed-in" | "signed-out" | "unknown";
 
@@ -306,6 +313,19 @@ export function modelSelectionOf(
     model: selection.model,
     ...(selection.options.length > 0 ? { options: selection.options } : {}),
   };
+}
+
+/** The trigger's text: the model's name, then its effort. */
+export function describePick(
+  instances: ReadonlyArray<PickableInstance>,
+  value: PickerValue,
+): string {
+  const instance = instances.find((entry) => entry.instanceId === value.instanceId);
+  const name = instance?.models.find((model) => model.slug === value.model)?.name ?? value.model;
+  const control = effortOf(instances, value);
+  const level = value.effort || control?.defaultChoice;
+  const label = control?.choices.find((choice) => choice.id === level)?.label;
+  return label === undefined ? name : `${name} · ${label}`;
 }
 
 /** One model of one instance, as the picker's search lists it. */

@@ -10,8 +10,12 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { describeUsage, UNAVAILABLE_DASH } from "../../usage/usage";
-import type { IntegrationStatus } from "./IntegrationCard";
 import { InstanceConfig } from "./providerFields";
+
+export interface IntegrationStatus {
+  readonly label: string;
+  readonly tone: "connected" | "attention" | "neutral";
+}
 
 const decodeConfig = Schema.decodeUnknownOption(InstanceConfig);
 

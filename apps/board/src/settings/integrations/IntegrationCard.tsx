@@ -1,10 +1,9 @@
 import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 
-export interface IntegrationStatus {
-  readonly label: string;
-  readonly tone: keyof typeof TONE;
-}
+import type { IntegrationStatus } from "./agentProviders";
+
+export type { IntegrationStatus };
 
 const TONE = {
   connected: "border-emerald-500/40 bg-emerald-500/10 text-emerald-300",

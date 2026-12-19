@@ -7,7 +7,8 @@ import { Tooltip } from "../ui/Tooltip";
 import { engineEnvironmentIdAtom } from "../state/projects";
 import { engineProvidersAtom } from "../state/server";
 import { describeUsage, UNAVAILABLE_DASH } from "./usage";
-import { IDLE, limitsCommand, REFRESHING, refreshLimits, type RefreshState } from "./refreshLimits";
+import { limitsCommand } from "./limitsCommand";
+import { IDLE, REFRESHING, refreshLimits, type RefreshState } from "./refreshLimits";
 import { useUsageClock } from "./useUsageClock";
 
 export function UsageBar() {

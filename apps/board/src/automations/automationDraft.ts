@@ -67,6 +67,19 @@ export function taskToDraft(task: ScheduledTask): AutomationDraft | null {
   };
 }
 
+const TIME_OF_DAY = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** Converts `"YYYY-MM-DD HH:MM"` (or ISO-like `"YYYY-MM-DDTHH:MM"`) into the draft's `runAt` format. */
+export function runAtFromText(text: string): string {
+  const trimmed = text.trim();
+  const match = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(trimmed);
+  return match ? `${match[1]}T${match[2]}` : "";
+}
+
+/** Formats a draft's `runAt` value for plain text entry (`"YYYY-MM-DD HH:MM"`). */
+export const runAtText = (draft: Pick<AutomationDraft, "runAt">): string =>
+  draft.runAt.replace("T", " ");
+
 export function scheduleFromDraft(
   draft: AutomationDraft,
 ): ScheduledTaskUpsertSchedule | { readonly problem: string } {
@@ -99,7 +112,7 @@ export function scheduleFromDraft(
       return { problem: "Enter an interval of at least one minute." };
     return { type: "interval", everyMs };
   }
-  if (!/^\d{2}:\d{2}$/.test(draft.timeOfDay)) return { problem: "Pick a time." };
+  if (!TIME_OF_DAY.test(draft.timeOfDay)) return { problem: "Pick a time." };
   const everyDay = draft.weekdays.size === 0 || draft.weekdays.size === 7;
   return {
     type: "fixed_time",
