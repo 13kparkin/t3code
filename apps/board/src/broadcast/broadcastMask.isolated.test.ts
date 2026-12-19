@@ -116,8 +116,8 @@ describe("observeBroadcastMask", () => {
         addEventListener: () => undefined,
         removeEventListener: () => undefined,
       };
+      // SAFETY: FakeDocumentShape implements every Document member observeBroadcastMask reads.
       const toDoc = <T extends FakeDocumentShape>(d: T) => d as T & Document;
-      // SAFETY: fakeDoc implements every Document member that observeBroadcastMask accesses.
       const stop = observeBroadcastMask(toDoc(fakeDoc));
       expect(observer.callback).not.toBeNull();
       // Streaming childList update inside <pre><code><span class="line">
