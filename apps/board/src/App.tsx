@@ -2,6 +2,7 @@ import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react"
 import { useContext } from "react";
 
 import { OpenBoard } from "./board/OpenBoard";
+import { BrowserMiniPlayer } from "./browser/BrowserMiniPlayer";
 import { attachDockSlot, sidebarModeAtom } from "./browser/panel";
 import { PanelHost } from "./browser/PanelHost";
 import { PanelToggle } from "./browser/PanelToggle";
@@ -97,6 +98,7 @@ export function App() {
         />
       )}
       <CallPrompt />
+      <BrowserMiniPlayer />
       <ForYouToasts />
       <UpdateToasts onOpen={() => setSettingsPage("updates")} />
       <UsageBar />

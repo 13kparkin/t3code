@@ -243,6 +243,15 @@ export interface BrowserHost {
   readonly navigate: (id: string, url: string) => void;
   readonly history: (id: string, delta: -1 | 1) => void;
   readonly reload: (id: string) => void;
+  readonly reloadIgnoreCache?: (id: string) => void;
+  readonly find?: (
+    id: string,
+    query: string,
+    options?: { readonly forward?: boolean; readonly findNext?: boolean },
+  ) => void;
+  readonly stopFind?: (id: string) => void;
+  readonly setZoom?: (id: string, factor: number) => void;
+  readonly captureScreenshot?: (id: string) => Promise<string | null>;
   /** Null hides the active page, which a hidden or collapsed panel needs. */
   readonly setBounds: (bounds: BrowserBounds | null) => void;
   readonly onTabState: (listener: (state: BrowserTabState) => void) => () => void;

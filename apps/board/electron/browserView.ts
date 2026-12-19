@@ -22,6 +22,19 @@ const decodeOptionalId = Schema.decodeUnknownOption(Schema.Tuple([Schema.NullOr(
 const decodeNavigate = Schema.decodeUnknownOption(Schema.Tuple([TabId, Schema.String]));
 const decodeHistory = Schema.decodeUnknownOption(Schema.Tuple([TabId, Schema.Literals([-1, 1])]));
 const decodeBounds = Schema.decodeUnknownOption(Schema.Tuple([Schema.NullOr(Bounds)]));
+const decodeFind = Schema.decodeUnknownOption(
+  Schema.Tuple([
+    TabId,
+    Schema.String,
+    Schema.optional(
+      Schema.Struct({
+        forward: Schema.optional(Schema.Boolean),
+        findNext: Schema.optional(Schema.Boolean),
+      }),
+    ),
+  ]),
+);
+const decodeZoom = Schema.decodeUnknownOption(Schema.Tuple([TabId, Schema.Finite]));
 
 type Rect = typeof Bounds.Type;
 
@@ -159,6 +172,43 @@ export function registerBrowserViews(): void {
   });
   ipcMain.on("board:browser-reload", (_event, ...args) => {
     Option.map(decodeId(args), ([id]) => withView(id, ({ webContents }) => webContents.reload()));
+  });
+  ipcMain.on("board:browser-reload-hard", (_event, ...args) => {
+    Option.map(decodeId(args), ([id]) =>
+      withView(id, ({ webContents }) => webContents.reloadIgnoringCache()),
+    );
+  });
+  ipcMain.on("board:browser-find", (_event, ...args) => {
+    Option.map(decodeFind(args), ([id, query, options]) =>
+      withView(id, ({ webContents }) => {
+        if (query === "") webContents.stopFindInPage("clearSelection");
+        else
+          webContents.findInPage(query, {
+            ...(options?.forward !== undefined ? { forward: options.forward } : {}),
+            ...(options?.findNext !== undefined ? { findNext: options.findNext } : {}),
+          });
+      }),
+    );
+  });
+  ipcMain.on("board:browser-stop-find", (_event, ...args) => {
+    Option.map(decodeId(args), ([id]) =>
+      withView(id, ({ webContents }) => webContents.stopFindInPage("clearSelection")),
+    );
+  });
+  ipcMain.on("board:browser-zoom", (_event, ...args) => {
+    Option.map(decodeZoom(args), ([id, factor]) =>
+      withView(id, ({ webContents }) =>
+        webContents.setZoomFactor(Math.min(2, Math.max(0.5, factor))),
+      ),
+    );
+  });
+  ipcMain.handle("board:browser-screenshot", async (_event, ...args): Promise<string | null> => {
+    const decoded = decodeId(args);
+    if (Option.isNone(decoded)) return null;
+    const view = views.get(decoded.value[0]);
+    if (view === undefined || view.webContents.isDestroyed()) return null;
+    const image = await view.webContents.capturePage();
+    return image.isEmpty() ? null : image.toDataURL();
   });
   ipcMain.on("board:browser-bounds", (_event, ...args) => {
     Option.map(decodeBounds(args), ([next]) => {
