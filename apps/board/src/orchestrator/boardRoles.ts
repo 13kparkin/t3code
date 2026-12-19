@@ -1,6 +1,6 @@
 import type { OrchestrationV2ThreadShell, ServerProvider } from "@t3tools/contracts";
 
-import { type Board, cloudSettings, type RoleOverride } from "../domain/board";
+import { type Board, type RoleOverride } from "../domain/board";
 import { agentsInstanceId, baseInstanceId } from "../domain/orchestratorInstanceId";
 import { runsIn } from "../domain/roleRegistry";
 import { defaultPick, pickableInstances } from "../providers/providers";
@@ -267,5 +267,5 @@ export function boardRegistryText(
     { board: board.roleTargets, allBoards: board.roleDefaults },
     context,
   );
-  return registryText(resolved, cloudSettings(board as Board).preferCloud);
+  return registryText(resolved, board.preferCloud ?? false);
 }

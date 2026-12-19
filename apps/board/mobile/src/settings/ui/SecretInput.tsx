@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "../../AppText";
@@ -7,7 +7,7 @@ import { styles } from "../../styles";
 
 /**
  * Password-style input for API keys and sign-in codes. Never commits on blur, hides context menus,
- * holds the secret only in local component state, and clears on success and unmount.
+ * holds the secret only in local component state, and clears on success.
  */
 export function SecretInput({
   label,
@@ -25,8 +25,6 @@ export function SecretInput({
   const [secret, setSecret] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => () => setSecret(""), []);
 
   const submit = async () => {
     const trimmed = secret.trim();

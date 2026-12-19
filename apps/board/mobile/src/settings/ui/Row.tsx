@@ -18,7 +18,7 @@ export function Row({
   children,
 }: {
   title: string;
-  description?: ReactNode;
+  description?: string;
   origin?: RowOrigin;
   control?: ReactNode;
   first?: boolean;
@@ -29,12 +29,9 @@ export function Row({
       <View style={rowStyles.top}>
         <View style={rowStyles.copy}>
           <AppText style={rowStyles.title}>{title}</AppText>
-          {description !== undefined &&
-            (typeof description === "string" ? (
-              <AppText style={rowStyles.description}>{description}</AppText>
-            ) : (
-              description
-            ))}
+          {description !== undefined && (
+            <AppText style={rowStyles.description}>{description}</AppText>
+          )}
           {origin !== undefined && (
             <View style={rowStyles.originRow}>
               <AppText style={origin.inherited ? rowStyles.inherited : rowStyles.overridden}>

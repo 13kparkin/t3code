@@ -13,7 +13,11 @@ import { COLORS, PALETTE } from "@agent-board/app/theme/tokens";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { usageAccessReadsLabel } from "@t3tools/client-runtime/state/usage-access";
 import type { EnvironmentId, ServerProvider, ServerSettings } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { useState } from "react";
+
+const isFlag = Schema.is(Schema.Boolean);
+const isText = Schema.is(Schema.String);
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "../../AppText";
@@ -145,7 +149,7 @@ export function AgentProviderRow({
               }
               const raw = config[field.key];
               if (field.control === "switch") {
-                const checked = typeof raw === "boolean" ? raw : (field.defaultBoolean ?? false);
+                const checked = isFlag(raw) ? raw : (field.defaultBoolean ?? false);
                 return (
                   <View key={field.key} style={rowStyles.inlineRow}>
                     <View style={styles.fill}>
@@ -171,7 +175,7 @@ export function AgentProviderRow({
                 );
               }
               if (field.control === "select") {
-                const current = typeof raw === "string" ? raw : "";
+                const current = isText(raw) ? raw : "";
                 return (
                   <View key={field.key} style={rowStyles.field}>
                     <AppText style={rowStyles.subLabel}>{field.label}</AppText>
@@ -197,7 +201,7 @@ export function AgentProviderRow({
                   <AppText style={rowStyles.subLabel}>{field.label}</AppText>
                   <CommitTextInput
                     label={field.label}
-                    value={typeof raw === "string" ? raw : ""}
+                    value={isText(raw) ? raw : ""}
                     placeholder={field.placeholder ?? undefined}
                     onCommit={(next) => {
                       const trimmed = next.trim();

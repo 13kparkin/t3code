@@ -2,7 +2,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { type ComponentProps, createContext } from "react";
 
 import { useMediaFileUrl } from "../state/artifacts";
-import { ChatImageButton } from "./ImageLightbox";
+import { ChatImageButton } from "./ChatImageButton";
 
 interface MediaHost {
   readonly environmentId: EnvironmentId;

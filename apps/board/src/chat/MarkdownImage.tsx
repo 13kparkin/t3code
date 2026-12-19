@@ -3,8 +3,8 @@ import { chatMarkdownImageSource } from "@t3tools/shared/markdownPipeline";
 import { type ComponentProps, useContext } from "react";
 import type { ExtraProps } from "react-markdown";
 
+import { ChatImageButton } from "./ChatImageButton";
 import { HostImage, MediaHostContext } from "./HostImage";
-import { ChatImageButton } from "./ImageLightbox";
 
 export function MarkdownImage({ node, src, alt, ...props }: ComponentProps<"img"> & ExtraProps) {
   const host = useContext(MediaHostContext);
