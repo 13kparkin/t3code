@@ -3,6 +3,21 @@ import { Atom } from "effect/reactivity";
 
 export type PhoneSettingsPage = SettingsPage | "usage";
 
+/** Mobile Settings page ids in desktop nav order, with Usage placed after Integrations. */
+export const PHONE_SETTINGS_PAGE_IDS: ReadonlyArray<PhoneSettingsPage> = [
+  "worktrees",
+  "cleanup",
+  "automations",
+  "integrations",
+  "usage",
+  "updates",
+  "reviews",
+  "roles",
+  "text",
+  "voice",
+  "phone",
+];
+
 /** The Settings page the user opened, or null for the list. Kept while other tabs are shown. */
 export type SettingsNavState = PhoneSettingsPage | null;
 
