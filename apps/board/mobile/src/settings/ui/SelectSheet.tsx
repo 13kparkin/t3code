@@ -96,7 +96,7 @@ export function SelectSheet<T extends string>({
 
 const selectStyles = StyleSheet.create({
   trigger: { alignItems: "center", flexDirection: "row", gap: 8, minHeight: 44 },
-  triggerText: { flex: 1, fontSize: 14 },
+  triggerText: { flexGrow: 1, flexShrink: 1, fontSize: 14 },
   list: { paddingBottom: 32 },
   option: {
     alignItems: "center",

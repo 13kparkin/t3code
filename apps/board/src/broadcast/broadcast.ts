@@ -74,14 +74,26 @@ export function observeBroadcastMask(doc: Document): () => void {
     }
   };
 
+  const rescanCodeAncestors = (target: Node) => {
+    const targetEl = target instanceof Element ? target : target.parentElement;
+    if (targetEl === null) return;
+    const code = targetEl.closest("code");
+    if (code !== null) scanElement(code);
+    const pre = targetEl.closest("pre");
+    if (pre !== null) scanElement(pre);
+  };
+
   scanSubtree(doc.body);
   const observer = new MutationObserver((records) => {
     for (const record of records) {
-      if (record.type === "characterData") scanSubtree(record.target);
-      else if (record.type === "attributes" && record.target instanceof Element) {
+      if (record.type === "characterData") {
+        scanSubtree(record.target);
+        rescanCodeAncestors(record.target);
+      } else if (record.type === "attributes" && record.target instanceof Element) {
         scanElement(record.target);
       } else {
         record.addedNodes.forEach(scanSubtree);
+        rescanCodeAncestors(record.target);
       }
     }
   });

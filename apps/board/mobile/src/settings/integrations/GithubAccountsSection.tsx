@@ -55,21 +55,20 @@ export function GithubAccountsSection({
                   : "Default login"
               }
               first={groupIndex === 0}
-              control={
-                group.selectable.length > 0 ? (
-                  <SelectSheet
-                    label={`Default GitHub account (${group.host})`}
-                    value={group.defaultAccount ?? ""}
-                    options={options}
-                    onChange={(value) =>
-                      onSave(
-                        setGithubDefaultAccount(settings, group.host, value === "" ? null : value),
-                      )
-                    }
-                  />
-                ) : undefined
-              }
-            />
+            >
+              {group.selectable.length > 0 && (
+                <SelectSheet
+                  label={`Default GitHub account (${group.host})`}
+                  value={group.defaultAccount ?? ""}
+                  options={options}
+                  onChange={(value) =>
+                    onSave(
+                      setGithubDefaultAccount(settings, group.host, value === "" ? null : value),
+                    )
+                  }
+                />
+              )}
+            </Row>
             {repos.map(([repo, account]) => (
               <Row
                 key={`${group.host}:${repo}`}
@@ -101,39 +100,48 @@ export function GithubAccountsSection({
                   placeholder="owner/repo"
                   autoCapitalize="none"
                   autoCorrect={false}
-                  style={localStyles.input}
                 />
-                <SelectSheet
-                  label={`Account for repository (${group.host})`}
-                  value={
-                    accountByHost[group.host] ?? group.defaultAccount ?? group.selectable[0] ?? ""
-                  }
-                  options={group.selectable.map((account) => ({ value: account, title: account }))}
-                  onChange={(value) =>
-                    setAccountByHost((current) => ({ ...current, [group.host]: value }))
-                  }
-                />
-                <Pressable
-                  accessibilityRole="button"
-                  style={[styles.quietButton, localStyles.compact]}
-                  onPress={() => {
-                    const chosen =
-                      accountByHost[group.host] ??
-                      group.defaultAccount ??
-                      group.selectable[0] ??
-                      "";
-                    const patch = setGithubRepoAccount(settings, group.host, repoInput, chosen);
-                    if (patch === null) {
-                      setError("Enter a repository as owner/repo.");
-                      return;
-                    }
-                    setError(null);
-                    setRepoInput("");
-                    onSave(patch);
-                  }}
-                >
-                  <AppText style={styles.small}>Add</AppText>
-                </Pressable>
+                <View style={localStyles.addRow}>
+                  <View style={styles.fill}>
+                    <SelectSheet
+                      label={`Account for repository (${group.host})`}
+                      value={
+                        accountByHost[group.host] ??
+                        group.defaultAccount ??
+                        group.selectable[0] ??
+                        ""
+                      }
+                      options={group.selectable.map((account) => ({
+                        value: account,
+                        title: account,
+                      }))}
+                      onChange={(value) =>
+                        setAccountByHost((current) => ({ ...current, [group.host]: value }))
+                      }
+                    />
+                  </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    style={[styles.quietButton, localStyles.compact]}
+                    onPress={() => {
+                      const chosen =
+                        accountByHost[group.host] ??
+                        group.defaultAccount ??
+                        group.selectable[0] ??
+                        "";
+                      const patch = setGithubRepoAccount(settings, group.host, repoInput, chosen);
+                      if (patch === null) {
+                        setError("Enter a repository as owner/repo.");
+                        return;
+                      }
+                      setError(null);
+                      setRepoInput("");
+                      onSave(patch);
+                    }}
+                  >
+                    <AppText style={styles.small}>Add</AppText>
+                  </Pressable>
+                </View>
               </View>
             )}
             {error !== null && (
@@ -151,12 +159,10 @@ export function GithubAccountsSection({
 const localStyles = StyleSheet.create({
   compact: { paddingHorizontal: 10, paddingVertical: 6 },
   addWrap: {
-    alignItems: "center",
-    flexDirection: "row",
     gap: 8,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
-  input: { flex: 1 },
+  addRow: { alignItems: "center", flexDirection: "row", gap: 8 },
   error: { paddingHorizontal: 14, paddingBottom: 10 },
 });

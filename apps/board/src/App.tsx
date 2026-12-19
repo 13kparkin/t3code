@@ -75,17 +75,23 @@ export function App() {
         pendingRecent = next;
         void openBoard(registry, next, { recordRecent: false });
       };
-      const onKeyUp = (event: KeyboardEvent) => {
-        if (event.key !== "Control" || pendingRecent === null) return;
+      const commitPending = () => {
+        if (pendingRecent === null) return;
         const chosen = pendingRecent;
         pendingRecent = null;
         pushRecentBoard(registry, chosen);
       };
+      const onKeyUp = (event: KeyboardEvent) => {
+        if (event.key !== "Control") return;
+        commitPending();
+      };
       win.addEventListener("keydown", onKeyDown);
       win.addEventListener("keyup", onKeyUp);
+      win.addEventListener("blur", commitPending);
       return () => {
         win.removeEventListener("keydown", onKeyDown);
         win.removeEventListener("keyup", onKeyUp);
+        win.removeEventListener("blur", commitPending);
       };
     },
     [registry],

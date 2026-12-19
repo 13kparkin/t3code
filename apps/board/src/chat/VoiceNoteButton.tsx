@@ -20,6 +20,7 @@ export function VoiceNoteButton({
   const timerRef = useRef<number | null>(null);
   const chunksRef = useRef<BlobPart[]>([]);
   const mountedRef = useRef(true);
+  const startingRef = useRef(false);
 
   const cleanup = useCallback(() => {
     if (timerRef.current !== null) {
@@ -57,12 +58,14 @@ export function VoiceNoteButton({
   };
 
   const start = async () => {
+    if (startingRef.current || recorderRef.current !== null) return;
     const mediaDevices = navigator.mediaDevices;
     const Recorder = globalThis.MediaRecorder;
     if (mediaDevices === undefined || Recorder === undefined) {
       onError("Voice notes are not supported in this browser.");
       return;
     }
+    startingRef.current = true;
     try {
       const stream = await mediaDevices.getUserMedia({ audio: true });
       if (!mountedRef.current) {
@@ -92,6 +95,8 @@ export function VoiceNoteButton({
       cleanup();
       setRecording(false);
       onError("Could not access the microphone.");
+    } finally {
+      startingRef.current = false;
     }
   };
 
