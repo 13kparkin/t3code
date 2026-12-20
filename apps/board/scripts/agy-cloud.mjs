@@ -21,21 +21,23 @@ const CLOUD_SUMMARIES_RE = /Cloud summaries:/;
 const TRANSIENT_AUTH_RE = /You are not logged into Antigravity/i;
 const AUTH_LOADED_RE = /keyringAuth: loaded token|OAuth: authenticated successfully/i;
 const FATAL_AUTH_RE = /authentication required|No validated signed-in account|not eligible/i;
-const PROJECT_NOT_FOUND_RE = /Project Not Found/i;
+const PROJECT_NOT_FOUND_RE = /Cloud project "[^"]*" not found|Project Not Found/i;
+const WORKSPACE_UNTRUSTED_RE = /Do you trust the contents of this project\?/i;
 const QUOTA_RE =
   /INSUFFICIENT_G1_CREDITS_BALANCE|insufficient credits|quota\s+(?:exceeded|limit|exhausted)|out of quota|usage limit|RESOURCE_EXHAUSTED|(?:out of|at|no)\s+capacity|HTTP(?:\/\d(?:\.\d)?)?\s*429\b|status(?:\s+code)?[:=\s]+429\b|rate limit(?:ed| exceeded)?|TOO_MANY_REQUESTS/i;
 const CONV_NOT_FOUND_RE = /Remote agent conversation not found|conversation not found/i;
-const ANSI_RE = /\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
+const ANSI_RE = /\x1b(?:\[[0-9:;<=>?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
+const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const GLOG_PREFIX_RE = /^[IWEF]\d{4}\s+\d{2}:\d{2}:\d{2}\.\d+\s+\d+\s+\S+:\d+\]\s*/;
+const PEEK_NOISE_RE =
+  /^(?:[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]+|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏\s]*Loading conversation(?:\.{0,3}|\u2026)?|Signed in as\b.*|remote\s+·\s+.*|[─━│┃┌┐└┘├┤┬┴┼╭╮╰╯═║╔╗╚╝╠╣╦╩╬\s]+)$|↑\/↓\s*Navigate|\benter\s+Confirm/i;
+const PEEK_LOG_RE =
+  /Warming up the remote environment|Cloud summaries:|cloudproxy: starting on ACE uVM|\b(?:IDLE|WAITING|RUNNING|ERROR)\b/;
 
-const DEFAULT_START_TIMEOUT_S = 180;
-const MAX_START_TIMEOUT_S = 300;
-const DEFAULT_PEEK_WAIT_S = 15;
-const MAX_PEEK_WAIT_S = 45;
-const AUTH_GRACE_MS = 10_000;
-const UVM_SETTLE_MS = 5_000;
-const POLL_MS = 200;
-const MAX_PTY_BYTES = 32 * 1024;
-const MAX_SUMMARY_BYTES = 4 * 1024;
+const [DEFAULT_START_TIMEOUT_S, MAX_START_TIMEOUT_S] = [180, 300];
+const [DEFAULT_PEEK_WAIT_S, MAX_PEEK_WAIT_S] = [15, 45];
+const [AUTH_GRACE_MS, UVM_SETTLE_MS, POLL_MS] = [10_000, 5_000, 200];
+const [MAX_PTY_BYTES, MAX_SUMMARY_BYTES] = [32 * 1024, 4 * 1024];
 
 const PTY_SHIM =
   'import fcntl,os,pty,select,signal,sys,termios,time\nargv=sys.argv[1:]\nif not argv: sys.exit(2)\nm,sl=pty.openpty(); pid=os.fork()\nif pid==0:\n os.close(m); os.setsid()\n try: fcntl.ioctl(sl,termios.TIOCSCTTY,0)\n except OSError: pass\n for fd in (0,1,2): os.dup2(sl,fd)\n if sl>2: os.close(sl)\n try: os.execvp(argv[0],argv)\n except OSError: os._exit(127)\nos.close(sl); sg=None\ndef drain(t):\n try: r,_,_=select.select([m],[],[],t)\n except (InterruptedError,OSError): return False\n if not r: return False\n try: c=os.read(m,4096)\n except OSError: return False\n if not c: return False\n try: os.write(1,c)\n except OSError: pass\n return True\ndef kg(g):\n try: os.killpg(pid,signal.SIGTERM)\n except OSError: return\n reaped,dl=False,time.monotonic()+g\n while time.monotonic()<dl:\n  drain(0.05)\n  if not reaped:\n   try: reaped=os.waitpid(pid,os.WNOHANG)[0]==pid\n   except ChildProcessError: reaped=True\n  if reaped:\n   try: os.killpg(pid,0)\n   except OSError: return\n try: os.killpg(pid,signal.SIGKILL)\n except OSError: pass\n if not reaped:\n  try: os.waitpid(pid,0)\n  except ChildProcessError: pass\ndef on_sig(_s,_f): global sg; sg=5.0\nfor x in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP): signal.signal(x,on_sig)\nso,ec,rp=True,0,False\ntry:\n while sg is None:\n  try: rd,_,_=select.select([m,0] if so else [m],[],[],0.1)\n  except InterruptedError: continue\n  except OSError: break\n  if 0 in rd:\n   try: d=os.read(0,1024)\n   except OSError: d=b""\n   if not d: so,sg=False,3.0; break\n  if m in rd and not drain(0): break\n  try:\n   dn,st=os.waitpid(pid,os.WNOHANG)\n   if dn==pid:\n    rp=True; ec=os.waitstatus_to_exitcode(st)\n    while drain(0.05): pass\n    break\n  except ChildProcessError: rp=True; break\n if sg is not None: kg(sg); ec=0\n else:\n  if not rp:\n   try: _,st=os.waitpid(pid,0); ec=os.waitstatus_to_exitcode(st)\n   except ChildProcessError: pass\n  kg(1.0)\nfinally:\n try: os.close(m)\n except OSError: pass\nsys.exit(ec)';
@@ -56,7 +58,7 @@ const abort = (code, message, exitCode = 1, extra = {}) => {
   throw new CliError(code, message, exitCode, extra);
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const stripAnsi = (text) => text.replace(ANSI_RE, "").replace(/\r/g, "");
+const stripAnsi = (text) => text.replace(ANSI_RE, "").replace(/\r\n?/g, "\n");
 const isValidProject = (value) => value !== null && PROJECT_RE.test(value) && !value.includes("..");
 
 function parseFlags(argv) {
@@ -67,27 +69,21 @@ function parseFlags(argv) {
     const eq = token.indexOf("=");
     if (eq !== -1) {
       flags[token.slice(2, eq)] = token.slice(eq + 1);
-      continue;
+    } else {
+      const next = argv[++i];
+      if (next === undefined || next.startsWith("--")) {
+        throw new Error(`missing value for --${token.slice(2)}`);
+      }
+      flags[token.slice(2)] = next;
     }
-    const key = token.slice(2);
-    const next = argv[i + 1];
-    if (next === undefined || next.startsWith("--")) throw new Error(`missing value for --${key}`);
-    flags[key] = next;
-    i += 1;
   }
   return flags;
 }
-
 function requireProject(flags) {
   const value = asString(flags.project);
-  if (!isValidProject(value)) {
-    throw new Error(
-      "invalid --project: use letters, digits, spaces, '.', '_', '/', or '-' without leading '-' or '..'",
-    );
-  }
+  if (!isValidProject(value)) throw new Error("invalid --project");
   return value;
 }
-
 function requireFlag(flags, name, pattern, label) {
   const value = asString(flags[name]);
   if (value === null || !pattern.test(value)) {
@@ -95,7 +91,6 @@ function requireFlag(flags, name, pattern, label) {
   }
   return value;
 }
-
 function requireRepo(flags, name) {
   const value = requireFlag(flags, name, REPO_RE, "<owner>/<repo>");
   if (value.split("/").some((part) => part === "." || part.includes(".."))) {
@@ -112,14 +107,30 @@ function parseSeconds(flags, name, fallback, max) {
   return value * 1000;
 }
 
-function truncateUtf8(text, maxBytes) {
+function truncateTailUtf8(text, maxBytes) {
   const buf = Buffer.from(text, "utf8");
   if (buf.length <= maxBytes) return text;
-  let end = maxBytes;
-  while (end > 0 && (buf[end] & 0xc0) === 0x80) end -= 1;
-  return `${buf.subarray(0, end).toString("utf8")}\n...[truncated]`;
+  let start = buf.length - maxBytes;
+  while (start < buf.length && (buf[start] & 0xc0) === 0x80) start += 1;
+  return `...[truncated]\n${buf.subarray(start).toString("utf8")}`;
 }
-
+const dedupeLines = (lines) =>
+  lines.filter((line, i) => line !== "" && (i === 0 || lines[i - 1] !== line));
+const cleanPeekScreen = (text) =>
+  dedupeLines(
+    text
+      .split("\n")
+      .map((line) => line.replace(EMAIL_RE, "[redacted]").trim())
+      .filter((line) => line !== "" && !PEEK_NOISE_RE.test(line)),
+  ).join("\n");
+const summarizePeekLog = (log) =>
+  dedupeLines(
+    stripAnsi(log)
+      .split("\n")
+      .filter((line) => !/Ignoring IDLE update|Singleflight refresh failed/i.test(line))
+      .filter((line) => PEEK_LOG_RE.test(line))
+      .map((line) => line.replace(GLOG_PREFIX_RE, "").replace(EMAIL_RE, "[redacted]").trim()),
+  ).join("\n");
 function readLog(logFile) {
   try {
     return NodeFS.readFileSync(logFile, "utf8");
@@ -127,26 +138,28 @@ function readLog(logFile) {
     return "";
   }
 }
-
-function allocateLogDir() {
+function allocateWorkspace() {
   const tmpDir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agy-cloud-"));
   NodeFS.chmodSync(tmpDir, 0o700);
   const logDir = NodePath.join(tmpDir, "log");
+  const cwdDir = NodePath.join(tmpDir, "cwd");
   NodeFS.mkdirSync(logDir, { mode: 0o700 });
-  return { tmpDir, logFile: NodePath.join(logDir, "run.log") };
+  NodeFS.mkdirSync(cwdDir, { mode: 0o700 });
+  const workDir = NodeFS.realpathSync(cwdDir);
+  const settingsPath = NodePath.join(tmpDir, "settings.json");
+  NodeFS.writeFileSync(settingsPath, JSON.stringify({ trustedWorkspaces: [workDir] }), {
+    mode: 0o600,
+  });
+  return { tmpDir, workDir, settingsPath, logFile: NodePath.join(logDir, "run.log") };
 }
-
-function spawnPty(agyArgv) {
+function spawnPty(agyArgv, cwd) {
   const child = NodeChildProcess.spawn("python3", ["-c", PTY_SHIM, ...agyArgv], {
+    cwd,
     shell: false,
     stdio: ["pipe", "pipe", "pipe"],
     env: { ...process.env, AGY_CLI_DISABLE_AUTO_UPDATE: "1", TERM: "xterm-256color" },
   });
-  let ring = Buffer.alloc(0);
-  let stderr = "";
-  let exited = false;
-  let exitCode = null;
-  let spawnError = null;
+  let [ring, stderr, exited, exitCode, spawnError] = [Buffer.alloc(0), "", false, null, null];
   const closed = new Promise((resolve) => {
     child.on("error", (error) => {
       spawnError = error;
@@ -188,6 +201,32 @@ function spawnPty(agyArgv) {
   };
 }
 
+const assertTrustedScreen = (screen, conversation) => {
+  if (WORKSPACE_UNTRUSTED_RE.test(screen)) {
+    abort("workspace_untrusted", "Antigravity blocked on a local workspace trust prompt.", 1, {
+      conversation,
+    });
+  }
+};
+const assertConvFound = (log, conversation) => {
+  if (CONV_NOT_FOUND_RE.test(log)) {
+    abort("not_found", `Remote agent conversation ${conversation} not found.`, 1, { conversation });
+  }
+};
+function matchProjectOrAbort(log, requestedProject, conversation) {
+  const match = USING_PROJECT_RE.exec(log);
+  if (match === null) return null;
+  const [, name, id] = match;
+  if (name !== requestedProject && id.toLowerCase() !== requestedProject.toLowerCase()) {
+    abort(
+      "project_not_found",
+      `Antigravity opened cloud project "${name.slice(0, 120)}" instead of "${requestedProject}".`,
+      1,
+      { conversation },
+    );
+  }
+  return { name, id };
+}
 function detectFatalMarker(text, elapsedMs) {
   if (PROJECT_NOT_FOUND_RE.test(text)) {
     return { code: "project_not_found", message: "Antigravity remote project was not found." };
@@ -196,10 +235,7 @@ function detectFatalMarker(text, elapsedMs) {
     return { code: "quota_exceeded", message: "Antigravity quota or credits exhausted." };
   }
   if (FATAL_AUTH_RE.test(text)) {
-    return {
-      code: "auth_required",
-      message: "Antigravity authentication required. Run `agy login`.",
-    };
+    return { code: "auth_required", message: "Antigravity auth required. Run `agy login`." };
   }
   if (elapsedMs >= AUTH_GRACE_MS && TRANSIENT_AUTH_RE.test(text) && !AUTH_LOADED_RE.test(text)) {
     return {
@@ -208,6 +244,14 @@ function detectFatalMarker(text, elapsedMs) {
     };
   }
   return null;
+}
+function assertSpawnOk(proc) {
+  const err = proc.getSpawnError();
+  if (err !== null) abort("pty_unavailable", `Failed to start python3 PTY shim: ${err.message}`);
+}
+function assertExitedFatal(log, proc, elapsedMs, conversation) {
+  const fatal = detectFatalMarker(`${log}\n${proc.getStderr()}`, elapsedMs);
+  if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
 }
 
 const execText = (cmd, args) =>
@@ -222,7 +266,7 @@ function handleCheck() {
   try {
     execText("python3", ["-c", "import pty"]);
   } catch {
-    abort("pty_unavailable", "python3 with stdlib pty module is required.", 1);
+    abort("pty_unavailable", "python3 with stdlib pty module is required.");
   }
   let version;
   try {
@@ -231,18 +275,14 @@ function handleCheck() {
     abort(
       error?.code === "ENOENT" ? "cli_missing" : "cli_error",
       error?.code === "ENOENT" ? "agy CLI not found on PATH." : "Failed to read agy version.",
-      1,
     );
   }
+  let signedIn = false;
   try {
     const status = execText("agy", ["login", "--status"]);
-    if (!/^\s*signed in\b/im.test(status) || /\bnot\s+signed\s+in\b/i.test(status)) {
-      abort("auth_required", "Antigravity CLI is not signed in. Run `agy login`.", 1, {
-        version,
-        signedIn: false,
-      });
-    }
-  } catch {
+    signedIn = /^\s*signed in\b/im.test(status) && !/\bnot\s+signed\s+in\b/i.test(status);
+  } catch {}
+  if (!signedIn) {
     abort("auth_required", "Antigravity CLI is not signed in. Run `agy login`.", 1, {
       version,
       signedIn: false,
@@ -252,11 +292,7 @@ function handleCheck() {
 }
 
 let interruptedSignal = null;
-for (const sig of ["SIGTERM", "SIGINT"]) {
-  process.on(sig, () => {
-    interruptedSignal = sig;
-  });
-}
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => (interruptedSignal = sig));
 
 async function handleStart(flags) {
   const project = requireProject(flags);
@@ -269,10 +305,12 @@ async function handleStart(flags) {
   const labBranch = requireFlag(flags, "lab-branch", LAB_BRANCH_RE, "valid lab branch");
   const timeoutMs = parseSeconds(flags, "timeout", DEFAULT_START_TIMEOUT_S, MAX_START_TIMEOUT_S);
   const prompt = `You are in a cloud workspace with the project repo and lab repo attached. Fetch and check out branch ${labBranch} of ${labRepo}, read brief.md and role.md on that branch, and follow brief.md exactly.`;
-  const { tmpDir, logFile } = allocateLogDir();
+  const { tmpDir, workDir, settingsPath, logFile } = allocateWorkspace();
   const agyArgv = [
     "agy",
     "--remote-agent",
+    "--settings",
+    settingsPath,
     `--project=${project}`,
     `--model=${model}`,
     ...(effort === undefined ? [] : [`--effort=${effort}`]),
@@ -280,17 +318,19 @@ async function handleStart(flags) {
     "-i",
     prompt,
   ];
-  let proc = null;
+  let [proc, projectName, projectId, conversation, uvmId, uvmStartedAt, uvmLogOffset] = [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    0,
+  ];
   const startedAt = performance.now();
-  let projectName = null;
-  let projectId = null;
-  let conversation = null;
-  let uvmId = null;
-  let uvmStartedAt = null;
-  let uvmLogOffset = 0;
 
   try {
-    proc = spawnPty(agyArgv);
+    proc = spawnPty(agyArgv, workDir);
     while (true) {
       if (interruptedSignal !== null) {
         abort("interrupted", `Received ${interruptedSignal} before ACE uVM settled.`, 1, {
@@ -298,14 +338,14 @@ async function handleStart(flags) {
         });
       }
       const elapsedMs = performance.now() - startedAt;
+      assertTrustedScreen(proc.getScreen(), conversation);
       const log = readLog(logFile);
-      const projMatch = USING_PROJECT_RE.exec(log);
-      if (projMatch !== null) {
-        projectName = projMatch[1];
-        projectId = projMatch[2];
-      }
       const convMatch = CREATED_CONV_RE.exec(log);
       if (convMatch !== null) conversation = convMatch[1];
+      const fatal = detectFatalMarker(log, elapsedMs);
+      if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
+      const matched = matchProjectOrAbort(log, project, conversation);
+      if (matched !== null) ({ name: projectName, id: projectId } = matched);
       if (uvmId === null) {
         const uvmMatch = UVM_STARTING_RE.exec(log);
         if (uvmMatch !== null) {
@@ -314,19 +354,13 @@ async function handleStart(flags) {
           uvmLogOffset = Math.max(0, log.indexOf(uvmMatch[0]));
         }
       }
-      const fatal = detectFatalMarker(log, elapsedMs);
-      if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
       if (uvmId !== null && uvmStartedAt !== null) {
         const settled =
           CLOUD_SUMMARIES_RE.test(log.slice(uvmLogOffset)) ||
           performance.now() - uvmStartedAt >= UVM_SETTLE_MS;
         if (settled) {
           if (conversation === null || !UUID_RE.test(conversation)) {
-            abort(
-              "missing_conversation",
-              "ACE uVM started but no valid conversation UUID was captured.",
-              1,
-            );
+            abort("missing_conversation", "ACE uVM started without a valid conversation UUID.");
           }
           emit({
             ok: true,
@@ -339,13 +373,9 @@ async function handleStart(flags) {
           return;
         }
       }
-      const spawnError = proc.getSpawnError();
-      if (spawnError !== null) {
-        abort("pty_unavailable", `Failed to start python3 PTY shim: ${spawnError.message}`, 1);
-      }
+      assertSpawnOk(proc);
       if (proc.isExited()) {
-        const postFatal = detectFatalMarker(`${log}\n${proc.getStderr()}`, elapsedMs);
-        if (postFatal !== null) abort(postFatal.code, postFatal.message, 1, { conversation });
+        assertExitedFatal(log, proc, elapsedMs, conversation);
         abort(
           "process_exited",
           `agy exited with code ${proc.getExitCode() ?? "unknown"} before ACE uVM settled.`,
@@ -354,12 +384,9 @@ async function handleStart(flags) {
         );
       }
       if (elapsedMs >= timeoutMs) {
-        abort(
-          "provisioning_timeout",
-          "Timed out waiting for Antigravity ACE uVM provisioning checkpoint.",
-          1,
-          { conversation },
-        );
+        abort("provisioning_timeout", "Timed out waiting for ACE uVM checkpoint.", 1, {
+          conversation,
+        });
       }
       await sleep(POLL_MS);
     }
@@ -369,64 +396,78 @@ async function handleStart(flags) {
   }
 }
 
-function peekStateFromText(text) {
-  const filtered = text
+const peekStateFromText = (text) => {
+  const s = text
     .split("\n")
-    .filter(
-      (line) => !/Ignoring IDLE update/i.test(line) && !/Singleflight refresh failed/i.test(line),
-    )
+    .filter((l) => !/Ignoring IDLE update|Singleflight refresh failed/i.test(l))
     .join("\n");
-  if (/\bIDLE\b/.test(filtered)) return "idle";
-  if (/\bWAITING\b/.test(filtered)) return "waiting";
-  if (/\bRUNNING\b/.test(filtered)) return "running";
-  if (/\bERROR\b/.test(filtered)) return "error";
-  return "unknown";
-}
+  if (/\bIDLE\b/.test(s)) return "idle";
+  if (/\bWAITING\b/.test(s)) return "waiting";
+  if (/\bRUNNING\b/.test(s)) return "running";
+  return /\bERROR\b/.test(s) ? "error" : "unknown";
+};
+const buildPeekResult = (conversation, finalScreen, finalLog) => {
+  const cleanedScreen = cleanPeekScreen(finalScreen);
+  const logSummary = summarizePeekLog(finalLog);
+  const summaryText = cleanedScreen !== "" ? cleanedScreen : logSummary;
+  const rawState = peekStateFromText(summaryText);
+  const state =
+    rawState === "unknown" &&
+    cleanedScreen === "" &&
+    /Warming up the remote environment|cloudproxy: starting on ACE uVM/i.test(logSummary)
+      ? "running"
+      : rawState;
+  return {
+    ok: true,
+    conversation,
+    state,
+    summary: truncateTailUtf8(summaryText || "(no output captured)", MAX_SUMMARY_BYTES),
+    untrusted: true,
+  };
+};
 
 async function handlePeek(flags) {
   const project = requireProject(flags);
   const conversation = requireFlag(flags, "conversation", UUID_RE, "RFC-4122 UUID");
   const waitMs = parseSeconds(flags, "wait", DEFAULT_PEEK_WAIT_S, MAX_PEEK_WAIT_S);
-  const { tmpDir, logFile } = allocateLogDir();
+  const { tmpDir, workDir, settingsPath, logFile } = allocateWorkspace();
   let proc = null;
   const startedAt = performance.now();
-
   try {
-    proc = spawnPty([
-      "agy",
-      "--remote-agent",
-      `--project=${project}`,
-      `--conversation=${conversation}`,
-      `--log-file=${logFile}`,
-    ]);
+    proc = spawnPty(
+      [
+        "agy",
+        "--remote-agent",
+        "--settings",
+        settingsPath,
+        `--project=${project}`,
+        `--conversation=${conversation}`,
+        `--log-file=${logFile}`,
+      ],
+      workDir,
+    );
     while (true) {
       if (interruptedSignal !== null) {
         abort("interrupted", `Received ${interruptedSignal} during peek.`, 1, { conversation });
       }
       const elapsedMs = performance.now() - startedAt;
+      assertTrustedScreen(proc.getScreen(), conversation);
       const log = readLog(logFile);
-      if (CONV_NOT_FOUND_RE.test(log)) {
-        abort("not_found", `Remote agent conversation ${conversation} not found.`, 1, {
-          conversation,
-        });
-      }
+      assertConvFound(log, conversation);
       const fatal = detectFatalMarker(log, elapsedMs);
       if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
-      const spawnError = proc.getSpawnError();
-      if (spawnError !== null) {
-        abort("pty_unavailable", `Failed to start python3 PTY shim: ${spawnError.message}`, 1);
-      }
+      matchProjectOrAbort(log, project, conversation);
+      assertSpawnOk(proc);
       if (proc.isExited() || elapsedMs >= waitMs) {
         const finalLog = stripAnsi(readLog(logFile));
         const finalScreen = proc.getScreen();
-        if (CONV_NOT_FOUND_RE.test(finalLog)) {
-          abort("not_found", `Remote agent conversation ${conversation} not found.`, 1, {
-            conversation,
-          });
-        }
+        assertTrustedScreen(finalScreen, conversation);
+        assertConvFound(finalLog, conversation);
+        matchProjectOrAbort(finalLog, project, conversation);
+        const finalFatal = detectFatalMarker(finalLog, elapsedMs);
+        if (finalFatal !== null) abort(finalFatal.code, finalFatal.message, 1, { conversation });
         if (proc.isExited()) {
-          const postFatal = detectFatalMarker(`${finalLog}\n${proc.getStderr()}`, elapsedMs);
-          if (postFatal !== null) abort(postFatal.code, postFatal.message, 1, { conversation });
+          assertExitedFatal(finalLog, proc, elapsedMs, conversation);
           const exitCode = proc.getExitCode();
           if (exitCode !== 0) {
             abort(
@@ -437,17 +478,7 @@ async function handlePeek(flags) {
             );
           }
         }
-        const source = finalScreen.trim() !== "" ? finalScreen : finalLog;
-        emit({
-          ok: true,
-          conversation,
-          state: peekStateFromText(source),
-          summary: truncateUtf8(
-            finalScreen.trim() || finalLog.trim() || "(no output captured)",
-            MAX_SUMMARY_BYTES,
-          ),
-          untrusted: true,
-        });
+        emit(buildPeekResult(conversation, finalScreen, finalLog));
         return;
       }
       await sleep(POLL_MS);
@@ -462,9 +493,8 @@ const COMMANDS = { check: handleCheck, start: handleStart, peek: handlePeek };
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
-  const handler =
-    command !== undefined && Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : undefined;
-  if (handler === undefined) {
+  const handler = command && Object.hasOwn(COMMANDS, command) ? COMMANDS[command] : null;
+  if (!handler) {
     process.stderr.write("usage: agy-cloud.mjs <check|start|peek> [flags]\n");
     process.exit(2);
   }

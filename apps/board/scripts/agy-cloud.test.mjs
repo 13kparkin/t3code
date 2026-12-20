@@ -14,74 +14,48 @@ const SCRIPT = NodePath.resolve(
 
 const CONV = "11111111-2222-4333-8444-555555555555";
 const LAB_BRANCH = "run/acme-app/acme/T-12/T-12-task-1";
-const startArgs = (extra = {}) => [
-  "start",
-  "--project",
-  extra.project ?? "acme/app",
-  "--model",
-  "gemini-4-neon",
-  ...(extra.effort ? ["--effort", extra.effort] : []),
-  "--lab-repo",
-  extra.labRepo ?? "13kparkin/agent-lab",
-  "--lab-branch",
-  extra.labBranch ?? LAB_BRANCH,
-  ...(extra.timeout ? ["--timeout", extra.timeout] : []),
-];
-const peekArgs = (wait) => [
-  "peek",
-  "--project",
-  "acme/app",
-  "--conversation",
-  CONV,
-  "--wait",
-  wait,
-];
-async function runPeek(body, wait) {
+const startArgs = (extra = {}) => {
+  const args = ["start", "--project", extra.project ?? "acme/app", "--model", "gemini-4-neon"];
+  if (extra.effort) args.push("--effort", extra.effort);
+  args.push("--lab-repo", extra.labRepo ?? "13kparkin/agent-lab");
+  args.push("--lab-branch", extra.labBranch ?? LAB_BRANCH);
+  if (extra.timeout) args.push("--timeout", extra.timeout);
+  return args;
+};
+const peekArgs = (w) => ["peek", "--project", "acme/app", "--conversation", CONV, "--wait", w];
+const runWith = async (body, args) => {
   const stub = makeFakeAgy(body);
   try {
-    return await stub.runAsync(peekArgs(wait));
+    return await stub.runAsync(args);
   } finally {
     stub.cleanup();
   }
-}
+};
+const runPeek = (body, wait) => runWith(body, peekArgs(wait));
+const listAgyTempDirs = () =>
+  NodeFS.readdirSync(NodeOS.tmpdir()).filter((n) => n.startsWith("agy-cloud-"));
 
 function isAlive(pid) {
   try {
     process.kill(pid, 0);
-  } catch {
-    return false;
-  }
-  try {
     // Kernel closes a killed process's sockets before the parent reaps its zombie entry.
     const stat = NodeFS.readFileSync(`/proc/${pid}/stat`, "utf8");
-    const state = stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3);
-    return state !== "Z";
+    return stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3) !== "Z";
   } catch {
     return false;
   }
 }
-
-function listAgyTempDirs() {
-  return NodeFS.readdirSync(NodeOS.tmpdir()).filter((name) => name.startsWith("agy-cloud-"));
-}
-
 function createChildSignal() {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agy-sock-"));
   const socketPath = NodePath.join(dir, "child.sock");
-  let resolvePid = () => {};
-  let resolveClosed = () => {};
-  const pidReady = new Promise((resolve) => {
-    resolvePid = resolve;
-  });
-  const childClosed = new Promise((resolve) => {
-    resolveClosed = resolve;
-  });
+  let [resolvePid, resolveClosed] = [() => {}, () => {}];
+  const pidReady = new Promise((r) => (resolvePid = r));
+  const childClosed = new Promise((r) => (resolveClosed = r));
   const server = NodeNet.createServer((socket) => {
     let data = "";
     socket.on("data", (chunk) => {
       data += chunk.toString("utf8");
-      const trimmed = data.trim();
-      if (/^[0-9]+$/.test(trimmed)) resolvePid(Number(trimmed));
+      if (/^[0-9]+$/.test(data.trim())) resolvePid(Number(data.trim()));
     });
     socket.on("close", () => resolveClosed());
   });
@@ -166,31 +140,22 @@ ${body}
 NodeTest.test(
   "check verifies python3 pty and agy login without printing email or accepting Not signed in",
   async () => {
-    const stub = makeFakeAgy(`
-if (args[0] === "--version") { console.log("1.5.29"); process.exit(0); }
-if (args[0] === "login") { console.log("Signed in as secret@example.com (Google OAuth)."); process.exit(0); }
-`);
-    try {
-      const res = await stub.runAsync(["check"]);
-      NodeAssert.equal(res.status, 0);
-      NodeAssert.deepEqual(res.json, { ok: true, version: "1.5.29", signedIn: true });
-      NodeAssert.equal(res.stdout.includes("secret@example.com"), false);
-    } finally {
-      stub.cleanup();
-    }
-
-    const signedOutStub = makeFakeAgy(`
-if (args[0] === "--version") { console.log("1.5.29"); process.exit(0); }
-if (args[0] === "login") { console.log("Not signed in"); process.exit(0); }
-`);
-    try {
-      const res = await signedOutStub.runAsync(["check"]);
-      NodeAssert.equal(res.status, 1);
-      NodeAssert.equal(res.json.code, "auth_required");
-      NodeAssert.equal(res.json.signedIn, false);
-    } finally {
-      signedOutStub.cleanup();
-    }
+    const res = await runWith(
+      `if (args[0] === "--version") { console.log("1.5.29"); process.exit(0); }
+if (args[0] === "login") { console.log("Signed in as secret@example.com (Google OAuth)."); process.exit(0); }`,
+      ["check"],
+    );
+    NodeAssert.equal(res.status, 0);
+    NodeAssert.deepEqual(res.json, { ok: true, version: "1.5.29", signedIn: true });
+    NodeAssert.equal(res.stdout.includes("secret@example.com"), false);
+    const out = await runWith(
+      `if (args[0] === "--version") { console.log("1.5.29"); process.exit(0); }
+if (args[0] === "login") { console.log("Not signed in"); process.exit(0); }`,
+      ["check"],
+    );
+    NodeAssert.equal(out.status, 1);
+    NodeAssert.equal(out.json.code, "auth_required");
+    NodeAssert.equal(out.json.signedIn, false);
   },
 );
 
@@ -205,9 +170,17 @@ NodeTest.test(
       `
 const path = require("node:path");
 const child = cp.spawn("node", ["-e", "const s = require('node:net').connect(process.argv[1], () => s.write(String(process.pid))); setInterval(() => {}, 1000);", SOCK_PATH], { stdio: "ignore" });
+const settingsIdx = args.indexOf("--settings");
+const settingsPath = settingsIdx !== -1 ? args[settingsIdx + 1] : null;
+const cwd = fs.realpathSync(process.cwd());
 fs.writeFileSync(CHILD_PID_FILE, String(child.pid));
 fs.writeFileSync(META_FILE, JSON.stringify({
   args,
+  cwd,
+  cwdMode: fs.statSync(cwd).mode & 0o777,
+  cwdEntries: fs.readdirSync(cwd),
+  settingsMode: settingsPath ? fs.statSync(settingsPath).mode & 0o777 : null,
+  settings: settingsPath ? JSON.parse(fs.readFileSync(settingsPath, "utf8")) : null,
   isatty: Boolean(process.stdout.isTTY),
   disableAutoUpdate: process.env.AGY_CLI_DISABLE_AUTO_UPDATE,
   term: process.env.TERM,
@@ -246,6 +219,10 @@ setInterval(() => {}, 1000);
       NodeAssert.equal(meta.disableAutoUpdate, "1");
       NodeAssert.equal(meta.term, "xterm-256color");
       NodeAssert.equal(meta.tmpMode, 0o700);
+      NodeAssert.equal(meta.cwdMode, 0o700);
+      NodeAssert.deepEqual(meta.cwdEntries, []);
+      NodeAssert.equal(meta.settingsMode, 0o600);
+      NodeAssert.deepEqual(meta.settings, { trustedWorkspaces: [meta.cwd] });
       NodeAssert.equal(meta.logBase, "log/run.log");
       NodeAssert.equal(
         meta.args.some((arg) => arg === "--mode" || arg.startsWith("--mode=")),
@@ -307,17 +284,17 @@ NodeTest.test(
       ["INSUFFICIENT_G1_CREDITS_BALANCE", "quota_exceeded"],
     ]) {
       const beforeTemps = new Set(listAgyTempDirs());
-      const stub = makeFakeAgy(`append(${JSON.stringify(marker)}); setInterval(() => {}, 1000);`);
-      try {
-        const res = await stub.runAsync(startArgs({ timeout: "15" }));
-        NodeAssert.equal(res.status, 1);
-        NodeAssert.equal(res.json.ok, false);
-        NodeAssert.equal(res.json.code, expectedCode);
-        const leakedTemps = listAgyTempDirs().filter((name) => !beforeTemps.has(name));
-        NodeAssert.deepEqual(leakedTemps, []);
-      } finally {
-        stub.cleanup();
-      }
+      const res = await runWith(
+        `append(${JSON.stringify(marker)}); setInterval(() => {}, 1000);`,
+        startArgs({ timeout: "15" }),
+      );
+      NodeAssert.equal(res.status, 1);
+      NodeAssert.equal(res.json.ok, false);
+      NodeAssert.equal(res.json.code, expectedCode);
+      NodeAssert.deepEqual(
+        listAgyTempDirs().filter((name) => !beforeTemps.has(name)),
+        [],
+      );
     }
   },
 );
@@ -349,17 +326,13 @@ setInterval(() => {}, 1000);
 );
 
 NodeTest.test("start returns captured conversation UUID on provisioning_timeout", async () => {
-  const stub = makeFakeAgy(
+  const res = await runWith(
     `append("Created conversation ${CONV} (backend=BACKEND_TYPE_REMOTE_AICODE)"); setInterval(() => {}, 1000);`,
+    startArgs({ timeout: "1" }),
   );
-  try {
-    const res = await stub.runAsync(startArgs({ timeout: "1" }));
-    NodeAssert.equal(res.status, 1);
-    NodeAssert.equal(res.json.code, "provisioning_timeout");
-    NodeAssert.equal(res.json.conversation, CONV);
-  } finally {
-    stub.cleanup();
-  }
+  NodeAssert.equal(res.status, 1);
+  NodeAssert.equal(res.json.code, "provisioning_timeout");
+  NodeAssert.equal(res.json.conversation, CONV);
 });
 
 NodeTest.test(
@@ -419,35 +392,85 @@ NodeTest.test(
     NodeAssert.equal(crash.status, 1);
     NodeAssert.equal(crash.json.code, "process_exited");
     NodeAssert.match(crash.json.message, /17/);
+
+    const spinnerBanner = await runPeek(
+      `process.stdout.write("Signed in as secret@example.com\\r⠋ Loading conversation...\\r⠙ Loading conversation...\\r\\n↑/↓ Navigate · enter Confirm\\r\\nRUNNING step 4\\r\\nRUNNING step 4\\r\\n"); setInterval(() => {}, 1000);`,
+      "1",
+    );
+    NodeAssert.equal(spinnerBanner.status, 0);
+    NodeAssert.equal(spinnerBanner.json.state, "running");
+    NodeAssert.equal(spinnerBanner.json.summary, "RUNNING step 4");
+    const peekMismatch = await runPeek(
+      `append('Using cloud project "CLI Project (PC)" (id=93dee228-c034-428d-9322-da3affad5161)'); setInterval(() => {}, 1000);`,
+      "2",
+    );
+    NodeAssert.equal(peekMismatch.status, 1);
+    NodeAssert.equal(peekMismatch.json.code, "project_not_found");
+
+    const warmupLog = await runPeek(
+      `process.stdout.write("Signed in as secret@example.com\\r\\n⠋ Loading conversation...\\r\\n"); append("I1220 14:26:04.215965 765 server_cloud.go:534] Warming up the remote environment"); setInterval(() => {}, 1000);`,
+      "1",
+    );
+    NodeAssert.equal(warmupLog.status, 0);
+    NodeAssert.equal(warmupLog.json.state, "running");
+    NodeAssert.equal(warmupLog.json.summary, "Warming up the remote environment");
+
+    const csiGt = await runPeek(
+      `process.stdout.write("\\x1b[>c\\x1b[>q\\x1b[>4m\\x1b[>4;2m\\x1b[>5uhello\\r\\n"); setInterval(() => {}, 1000);`,
+      "1",
+    );
+    NodeAssert.equal(csiGt.status, 0);
+    NodeAssert.equal(csiGt.json.summary, "hello");
+
+    const untrustedPrompt = await runPeek(
+      `process.stdout.write("Do you trust the contents of this project?\\r\\n"); setInterval(() => {}, 1000);`,
+      "2",
+    );
+    NodeAssert.equal(untrustedPrompt.status, 1);
+    NodeAssert.equal(untrustedPrompt.json.code, "workspace_untrusted");
   },
 );
 
 NodeTest.test(
-  "start ignores normal agy quotaProject/doRefreshQuota startup logs, T-429 branch, and invalid display project name",
+  "start ignores normal quota startup logs, fails closed on fallback/mismatch/trust prompt, and accepts UUID match",
   async () => {
-    const stub = makeFakeAgy(`
-append("server_oauth.go:314] applyAuthResult: ok, authMethod=consumer, quotaProject=");
+    const t429 = await runWith(
+      `append("server_oauth.go:314] applyAuthResult: ok, authMethod=consumer, quotaProject=");
 append("quota_manager.go:74] doRefreshQuota: starting reload");
-append('Using cloud project "bad $(id)" (id=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee)');
+append('Using cloud project "CLI Project (PC)" (id=93dee228-c034-428d-9322-da3affad5161)');
 append("Created conversation ${CONV} (backend=BACKEND_TYPE_REMOTE_AICODE)");
 append("cloudproxy: starting on ACE uVM uvm_t429");
 setTimeout(() => append("Cloud summaries: ready"), 200);
-setInterval(() => {}, 1000);
-`);
-    try {
-      const res = await stub.runAsync(
-        startArgs({
-          project: "13kparkin/t3code",
-          labBranch: "run/acme-app/board/T-429/T-429-task-1",
-          timeout: "10",
-        }),
+setInterval(() => {}, 1000);`,
+      startArgs({
+        project: "93dee228-c034-428d-9322-da3affad5161",
+        labBranch: "run/acme-app/board/T-429/T-429-task-1",
+        timeout: "10",
+      }),
+    );
+    NodeAssert.equal(t429.status, 0);
+    NodeAssert.equal(t429.json.projectId, "93dee228-c034-428d-9322-da3affad5161");
+    NodeAssert.equal(t429.json.conversation, CONV);
+
+    for (const badLog of [
+      `append('W1220 14:26:04.215822 764 server_cloud.go:583] Cloud project "13kparkin/t3code" not found, using the default project');`,
+      `append('Using cloud project "CLI Project (PC)" (id=93dee228-c034-428d-9322-da3affad5161)');`,
+      `append('Using cloud project "bad $(id)" (id=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee)');`,
+    ]) {
+      const r = await runWith(
+        `${badLog} setInterval(() => {}, 1000);`,
+        startArgs({ project: "13kparkin/t3code", timeout: "10" }),
       );
-      NodeAssert.equal(res.status, 0);
-      NodeAssert.equal(res.json.project, "13kparkin/t3code");
-      NodeAssert.equal(res.json.conversation, CONV);
-    } finally {
-      stub.cleanup();
+      NodeAssert.equal(r.status, 1);
+      NodeAssert.equal(r.json.code, "project_not_found");
     }
+
+    const trust = await runWith(
+      `process.stdout.write("Do you trust the contents of this project?\\r\\n"); setInterval(() => {}, 1000);`,
+      startArgs({ timeout: "10" }),
+    );
+    NodeAssert.equal(trust.status, 1);
+    NodeAssert.equal(trust.json.code, "workspace_untrusted");
   },
 );
 
