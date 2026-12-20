@@ -123,6 +123,7 @@ export function Composer({
   const connected = useAtomValue(engineConnectionAtom).state.phase === "connected";
   const {
     editing,
+    saving,
     beginEdit,
     cancelEdit,
     saveEdit: saveQueuedEdit,
@@ -131,6 +132,7 @@ export function Composer({
     registry,
     environmentId,
     threadId,
+    queue,
     connected,
     draft,
     setDraft,
@@ -304,6 +306,7 @@ export function Composer({
   const steerNow = async (row: QueueRow) => {
     if (steer === null || row.runId === null) return;
     setError(null);
+    clearIfEditing(row.runId);
     const result = await runAtomCommand(
       registry,
       steerQueued,
@@ -411,7 +414,8 @@ export function Composer({
         />
         {editing !== null && (
           <QueuedEditBanner
-            canSave={queuedEditSubmitText(draft) !== null}
+            canSave={!saving && queuedEditSubmitText(draft) !== null}
+            saving={saving}
             onSave={() => void saveQueuedEdit()}
             onCancel={cancelEdit}
           />

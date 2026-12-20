@@ -1,9 +1,11 @@
 export function QueuedEditBanner({
   canSave,
+  saving = false,
   onSave,
   onCancel,
 }: {
   canSave: boolean;
+  saving?: boolean;
   onSave: () => void;
   onCancel: () => void;
 }) {
@@ -16,15 +18,16 @@ export function QueuedEditBanner({
       <button
         type="button"
         onClick={onSave}
-        disabled={!canSave}
+        disabled={!canSave || saving}
         className="rounded px-1.5 py-0.5 text-fg hover:bg-hover disabled:opacity-50"
       >
-        Save
+        {saving ? "Saving" : "Save"}
       </button>
       <button
         type="button"
         onClick={onCancel}
-        className="rounded px-1.5 py-0.5 hover:bg-hover hover:text-fg"
+        disabled={saving}
+        className="rounded px-1.5 py-0.5 hover:bg-hover hover:text-fg disabled:opacity-50"
       >
         Cancel
       </button>

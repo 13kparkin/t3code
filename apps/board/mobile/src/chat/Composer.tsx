@@ -1,9 +1,14 @@
 import {
+  type ActiveQueuedEdit,
   cancelTarget,
   editTarget,
+  isNotQueuedError,
+  isQueuedRunPresent,
   queuedEditSubmitText,
   type QueueRow,
   queueRows,
+  reconcileQueuedEditLeave,
+  shouldLeaveQueuedEdit,
 } from "@agent-board/app/chat/queue";
 import {
   detectSlashTrigger,
@@ -28,8 +33,8 @@ import {
   deriveThreadQueueWorkflowState,
   threadSupportsProviderHandoff,
 } from "@t3tools/client-runtime/state/thread-workflows";
-import type { OrchestrationV2ThreadProjection, RunId, ThreadId } from "@t3tools/contracts";
-import { useContext, useMemo, useState } from "react";
+import type { OrchestrationV2ThreadProjection, ThreadId } from "@t3tools/contracts";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
@@ -92,10 +97,11 @@ export function Composer({
         ? []
         : queueRows(
             source,
-            workflow.queuedRuns.map(({ messageId, text, run }) => ({
+            workflow.queuedRuns.map(({ messageId, text, run, message }) => ({
               messageId,
               text,
               runId: run.id,
+              editable: message?.context?.guest === undefined,
             })),
             [],
             live,
@@ -110,13 +116,27 @@ export function Composer({
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
   const [fresh, setFresh] = useState(false);
   const [override, setOverride] = useState<PickerValue | null>(null);
-  const [editing, setEditing] = useState<{
-    readonly runId: RunId;
-    readonly stashedDraft: string;
-  } | null>(null);
+  const [editing, setEditing] = useState<ActiveQueuedEdit | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const savingRef = useRef(false);
+  const queueRef = useRef(queue);
+  useLayoutEffect(() => {
+    queueRef.current = queue;
+  }, [queue]);
   const text = draft.trim();
+
+  const leaveEditing = (active: ActiveQueuedEdit) => {
+    const recovered = reconcileQueuedEditLeave(active, draft);
+    setEditing(null);
+    setDraft(recovered.draft);
+    setCursor(recovered.draft.length);
+    setError(recovered.notice);
+  };
+
+  if (shouldLeaveQueuedEdit(editing, threadId, queue, busy)) {
+    leaveEditing(editing);
+  }
 
   const config = useAtomValue(serverEnvironment.configValueAtom(streaming ? environmentId : null));
   const providersForCwd = useMemo(
@@ -196,16 +216,41 @@ export function Composer({
 
   const send = () => {
     if (editing !== null) {
+      if (savingRef.current) return;
+      if (editing.threadId !== threadId || !isQueuedRunPresent(queue, editing.runId)) {
+        leaveEditing(editing);
+        return;
+      }
       const nextText = queuedEditSubmitText(draft);
       if (nextText === null) return;
-      void run(
-        () => editQueuedTurn(registry, environmentId, threadId, editing.runId, nextText),
-        () => {
-          setDraft(editing.stashedDraft);
-          setCursor(editing.stashedDraft.length);
+      if (!connected) {
+        setError("Not connected to the engine. Try again once Settings shows Connected.");
+        return;
+      }
+      const active = editing;
+      savingRef.current = true;
+      setBusy(true);
+      setError(null);
+      void (async () => {
+        let failure: string | null;
+        try {
+          failure = await editQueuedTurn(registry, environmentId, threadId, active.runId, nextText);
+        } finally {
+          savingRef.current = false;
+          setBusy(false);
+        }
+        if (failure === null) {
+          setDraft(active.stashedDraft);
+          setCursor(active.stashedDraft.length);
           setEditing(null);
-        },
-      );
+          return;
+        }
+        if (isNotQueuedError(failure) || !isQueuedRunPresent(queueRef.current, active.runId)) {
+          leaveEditing(active);
+          return;
+        }
+        setError(failure);
+      })();
       return;
     }
     const modelSelection = overrideModelSelection(
@@ -230,15 +275,21 @@ export function Composer({
   const beginEdit = (row: QueueRow) => {
     const target = editTarget(row);
     if (target === null) return;
+    if (editing?.runId === target.runId) return;
     setError(null);
     const stashedDraft = editing === null ? draft : editing.stashedDraft;
-    setEditing({ runId: target.runId, stashedDraft });
+    setEditing({
+      threadId,
+      runId: target.runId,
+      originalText: target.text,
+      stashedDraft,
+    });
     setDraft(target.text);
     setCursor(target.text.length);
   };
 
   const cancelEdit = () => {
-    if (editing === null) return;
+    if (editing === null || savingRef.current) return;
     setDraft(editing.stashedDraft);
     setCursor(editing.stashedDraft.length);
     setEditing(null);
@@ -248,11 +299,7 @@ export function Composer({
   const remove = (row: QueueRow) => {
     const target = cancelTarget(row);
     if (target?.kind === "run") {
-      if (editing?.runId === target.runId) {
-        setDraft(editing.stashedDraft);
-        setCursor(editing.stashedDraft.length);
-        setEditing(null);
-      }
+      if (editing?.runId === target.runId) leaveEditing(editing);
       void run(() => cancelQueuedTurn(registry, environmentId, threadId, target.runId));
     }
   };
@@ -274,8 +321,10 @@ export function Composer({
 
   const steerNow = (row: QueueRow) => {
     const queued = row.runId;
-    if (steer !== null && queued !== null)
+    if (steer !== null && queued !== null) {
+      if (editing?.runId === queued) leaveEditing(editing);
       void run(() => steerQueuedTurn(registry, environmentId, threadId, queued, steer));
+    }
   };
 
   return (

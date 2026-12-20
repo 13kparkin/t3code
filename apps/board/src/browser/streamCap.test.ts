@@ -62,6 +62,7 @@ describe("createStreamCapController", () => {
         { width: 1280, height: 720 },
         { width: 1600, height: 900 },
       ]);
+      expect(controller.current()).toEqual({ width: 1600, height: 900 });
       expect(reconnects).toHaveLength(1);
 
       liveCapAccepts = false;
@@ -86,38 +87,6 @@ describe("createStreamCapController", () => {
       controller.dispose();
       vi.advanceTimersByTime(RESIZE_THROTTLE_MS * 2);
       expect(reconnects).toHaveLength(2);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("preserves the latest live-resized cap for subsequent reconnects without calling onReconnect", () => {
-    vi.useFakeTimers();
-    try {
-      let liveCapAccepts = false;
-      let latestCap: StreamCap | null = null;
-      let reconnectCount = 0;
-      const controller = createStreamCapController({
-        setLiveCap: (cap) => {
-          latestCap = cap;
-          return liveCapAccepts;
-        },
-        onReconnect: (cap) => {
-          latestCap = cap;
-          reconnectCount += 1;
-        },
-      });
-
-      controller.measure(640, 360, 1);
-      expect(latestCap).toEqual({ width: 1280, height: 720 });
-      expect(reconnectCount).toBe(1);
-
-      liveCapAccepts = true;
-      controller.measure(1000, 500, 1);
-      vi.advanceTimersByTime(RESIZE_THROTTLE_MS);
-      expect(latestCap).toEqual({ width: 2000, height: 1000 });
-      expect(controller.current()).toEqual({ width: 2000, height: 1000 });
-      expect(reconnectCount).toBe(1);
     } finally {
       vi.useRealTimers();
     }
