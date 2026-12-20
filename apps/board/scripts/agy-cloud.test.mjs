@@ -1,0 +1,510 @@
+import * as NodeAssert from "node:assert/strict";
+import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
+import * as NodeNet from "node:net";
+import * as NodeOS from "node:os";
+import * as NodePath from "node:path";
+import * as NodeTest from "node:test";
+import * as NodeURL from "node:url";
+
+const SCRIPT = NodePath.resolve(
+  NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)),
+  "agy-cloud.mjs",
+);
+
+const CONV = "11111111-2222-4333-8444-555555555555";
+const LAB_BRANCH = "run/acme-app/acme/T-12/T-12-task-1";
+
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+  } catch {
+    return false;
+  }
+  try {
+    // Kernel closes a killed process's sockets before the parent reaps its zombie entry.
+    const stat = NodeFS.readFileSync(`/proc/${pid}/stat`, "utf8");
+    const state = stat.slice(stat.lastIndexOf(")") + 2, stat.lastIndexOf(")") + 3);
+    return state !== "Z";
+  } catch {
+    return false;
+  }
+}
+
+function listAgyTempDirs() {
+  return NodeFS.readdirSync(NodeOS.tmpdir()).filter((name) => name.startsWith("agy-cloud-"));
+}
+
+function createChildSignal() {
+  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agy-sock-"));
+  const socketPath = NodePath.join(dir, "child.sock");
+  let resolvePid = () => {};
+  let resolveClosed = () => {};
+  const pidReady = new Promise((resolve) => {
+    resolvePid = resolve;
+  });
+  const childClosed = new Promise((resolve) => {
+    resolveClosed = resolve;
+  });
+  const server = NodeNet.createServer((socket) => {
+    let data = "";
+    socket.on("data", (chunk) => {
+      data += chunk.toString("utf8");
+      const trimmed = data.trim();
+      if (/^[0-9]+$/.test(trimmed)) resolvePid(Number(trimmed));
+    });
+    socket.on("close", () => resolveClosed());
+  });
+  const listening = new Promise((resolve) => server.listen(socketPath, resolve));
+  return {
+    socketPath,
+    listening,
+    pidReady,
+    childClosed,
+    close() {
+      server.close();
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+function makeFakeAgy(body, extraConst = "") {
+  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agy-stub-"));
+  const binPath = NodePath.join(dir, "agy");
+  const metaFile = NodePath.join(dir, "meta.json");
+  const childPidFile = NodePath.join(dir, "child.pid");
+  NodeFS.writeFileSync(
+    binPath,
+    `#!/usr/bin/env node
+const fs = require("node:fs");
+const cp = require("node:child_process");
+const net = require("node:net");
+const args = process.argv.slice(2);
+const logArg = args.find((a) => a.startsWith("--log-file="));
+const logFile = logArg ? logArg.slice("--log-file=".length) : null;
+const META_FILE = ${JSON.stringify(metaFile)};
+const CHILD_PID_FILE = ${JSON.stringify(childPidFile)};
+${extraConst}
+const append = (line) => { if (logFile) fs.appendFileSync(logFile, line + "\\n"); };
+${body}
+`,
+    { mode: 0o755 },
+  );
+  return {
+    dir,
+    metaFile,
+    childPidFile,
+    env: { ...process.env, PATH: `${dir}:${process.env.PATH ?? ""}` },
+    runAsync(args) {
+      return new Promise((resolve) => {
+        const child = NodeChildProcess.spawn(process.execPath, [SCRIPT, ...args], {
+          env: { ...process.env, PATH: `${dir}:${process.env.PATH ?? ""}` },
+          stdio: ["ignore", "pipe", "pipe"],
+        });
+        let stdout = "";
+        let stderr = "";
+        child.stdout.on("data", (chunk) => (stdout += chunk.toString("utf8")));
+        child.stderr.on("data", (chunk) => (stderr += chunk.toString("utf8")));
+        child.on("close", (code, signal) => {
+          resolve({
+            status: code,
+            signal,
+            stdout,
+            stderr,
+            json: stdout.trim() ? JSON.parse(stdout) : null,
+          });
+        });
+      });
+    },
+    readMeta() {
+      return JSON.parse(NodeFS.readFileSync(metaFile, "utf8"));
+    },
+    cleanup() {
+      if (NodeFS.existsSync(childPidFile)) {
+        const pid = Number(NodeFS.readFileSync(childPidFile, "utf8").trim());
+        if (pid > 0 && isAlive(pid)) {
+          try {
+            process.kill(pid, "SIGKILL");
+          } catch {}
+        }
+      }
+      NodeFS.rmSync(dir, { recursive: true, force: true });
+    },
+  };
+}
+
+NodeTest.test("check verifies python3 pty and agy login without printing email", async () => {
+  const stub = makeFakeAgy(`
+if (args[0] === "--version") { console.log("1.5.29"); process.exit(0); }
+if (args[0] === "login") { console.log("Signed in as secret@example.com (Google OAuth)."); process.exit(0); }
+`);
+  try {
+    const res = await stub.runAsync(["check"]);
+    NodeAssert.equal(res.status, 0);
+    NodeAssert.deepEqual(res.json, { ok: true, version: "1.5.29", signedIn: true });
+    NodeAssert.equal(res.stdout.includes("secret@example.com"), false);
+  } finally {
+    stub.cleanup();
+  }
+});
+
+NodeTest.test(
+  "start runs inside real PTY, omits --mode, ignores pre-keyring auth warning, settles on Cloud summaries, leaves 0 orphan child PIDs, and cleans 0o700 temp dir",
+  { timeout: 15_000 },
+  async () => {
+    const beforeTemps = new Set(listAgyTempDirs());
+    const signal = createChildSignal();
+    await signal.listening;
+    const stub = makeFakeAgy(
+      `
+const path = require("node:path");
+const child = cp.spawn("node", ["-e", "const s = require('node:net').connect(process.argv[1], () => s.write(String(process.pid))); setInterval(() => {}, 1000);", SOCK_PATH], { stdio: "ignore" });
+fs.writeFileSync(CHILD_PID_FILE, String(child.pid));
+fs.writeFileSync(META_FILE, JSON.stringify({
+  args,
+  isatty: Boolean(process.stdout.isTTY),
+  disableAutoUpdate: process.env.AGY_CLI_DISABLE_AUTO_UPDATE,
+  term: process.env.TERM,
+  tmpMode: logFile ? fs.statSync(path.dirname(path.dirname(logFile))).mode & 0o777 : null,
+  logBase: logFile ? path.basename(path.dirname(logFile)) + "/" + path.basename(logFile) : null,
+}));
+append("You are not logged into Antigravity");
+setTimeout(() => {
+  append("keyringAuth: loaded token");
+  append('Using cloud project "My Project" (id=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee)');
+  append("Created conversation ${CONV} (backend=BACKEND_TYPE_REMOTE_AICODE)");
+  append("cloudproxy: starting on ACE uVM uvm_abc123");
+}, 150);
+setTimeout(() => {
+  append("Cloud summaries: ready");
+}, 300);
+setInterval(() => {}, 1000);
+`,
+      `const SOCK_PATH = ${JSON.stringify(signal.socketPath)};`,
+    );
+    try {
+      const res = await stub.runAsync([
+        "start",
+        "--project",
+        "My Project",
+        "--model",
+        "gemini-4-neon",
+        "--effort",
+        "high",
+        "--lab-repo",
+        "13kparkin/agent-lab",
+        "--lab-branch",
+        LAB_BRANCH,
+        "--timeout",
+        "20",
+      ]);
+      NodeAssert.equal(res.status, 0);
+      NodeAssert.deepEqual(res.json, {
+        ok: true,
+        driver: "antigravity",
+        project: "My Project",
+        projectId: "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee",
+        conversation: CONV,
+        uvmId: "uvm_abc123",
+      });
+      const meta = stub.readMeta();
+      NodeAssert.equal(meta.isatty, true);
+      NodeAssert.equal(meta.disableAutoUpdate, "1");
+      NodeAssert.equal(meta.term, "xterm-256color");
+      NodeAssert.equal(meta.tmpMode, 0o700);
+      NodeAssert.equal(meta.logBase, "log/run.log");
+      NodeAssert.equal(
+        meta.args.some((arg) => arg === "--mode" || arg.startsWith("--mode=")),
+        false,
+      );
+      NodeAssert.equal(meta.args.includes("--project=My Project"), true);
+      NodeAssert.equal(meta.args.includes("--model=gemini-4-neon"), true);
+      NodeAssert.equal(meta.args.includes("--effort=high"), true);
+
+      await signal.childClosed;
+      const leakedTemps = listAgyTempDirs().filter((name) => !beforeTemps.has(name));
+      NodeAssert.deepEqual(leakedTemps, []);
+    } finally {
+      signal.close();
+      stub.cleanup();
+    }
+  },
+);
+
+NodeTest.test(
+  "stdin-EOF watchdog kills agy process group when Node parent is hard-killed (SIGKILL)",
+  { timeout: 15_000 },
+  async () => {
+    const signal = createChildSignal();
+    await signal.listening;
+    const stub = makeFakeAgy(
+      `
+const child = cp.spawn("node", ["-e", "const s = require('node:net').connect(process.argv[1], () => s.write(String(process.pid))); setInterval(() => {}, 1000);", SOCK_PATH], { stdio: "ignore" });
+fs.writeFileSync(CHILD_PID_FILE, String(child.pid));
+setInterval(() => {}, 1000);
+`,
+      `const SOCK_PATH = ${JSON.stringify(signal.socketPath)};`,
+    );
+    try {
+      const parent = NodeChildProcess.spawn(
+        process.execPath,
+        [
+          SCRIPT,
+          "start",
+          "--project",
+          "acme/app",
+          "--model",
+          "gemini-4-neon",
+          "--lab-repo",
+          "13kparkin/agent-lab",
+          "--lab-branch",
+          LAB_BRANCH,
+          "--timeout",
+          "30",
+        ],
+        { env: stub.env, stdio: ["ignore", "pipe", "pipe"] },
+      );
+      const childPid = await signal.pidReady;
+      NodeAssert.equal(isAlive(childPid), true);
+
+      const parentClosed = new Promise((resolve) => parent.on("close", resolve));
+      parent.kill("SIGKILL");
+      await parentClosed;
+      await signal.childClosed;
+    } finally {
+      signal.close();
+      stub.cleanup();
+    }
+  },
+);
+
+NodeTest.test(
+  "start fails fast on Project Not Found and INSUFFICIENT_G1_CREDITS_BALANCE and cleans temp dir",
+  async () => {
+    for (const [marker, expectedCode] of [
+      ["Project Not Found", "project_not_found"],
+      ["INSUFFICIENT_G1_CREDITS_BALANCE", "quota_exceeded"],
+    ]) {
+      const beforeTemps = new Set(listAgyTempDirs());
+      const stub = makeFakeAgy(`append(${JSON.stringify(marker)}); setInterval(() => {}, 1000);`);
+      try {
+        const res = await stub.runAsync([
+          "start",
+          "--project",
+          "acme/app",
+          "--model",
+          "gemini-4-neon",
+          "--lab-repo",
+          "13kparkin/agent-lab",
+          "--lab-branch",
+          LAB_BRANCH,
+          "--timeout",
+          "15",
+        ]);
+        NodeAssert.equal(res.status, 1);
+        NodeAssert.equal(res.json.ok, false);
+        NodeAssert.equal(res.json.code, expectedCode);
+        const leakedTemps = listAgyTempDirs().filter((name) => !beforeTemps.has(name));
+        NodeAssert.deepEqual(leakedTemps, []);
+      } finally {
+        stub.cleanup();
+      }
+    }
+  },
+);
+
+NodeTest.test(
+  "start enforces 10s pre-keyring grace window before failing on unauthenticated warning",
+  { timeout: 20_000 },
+  async () => {
+    const stub = makeFakeAgy(
+      `
+append("You are not logged into Antigravity");
+setTimeout(() => fs.writeFileSync(META_FILE, JSON.stringify({ survivedGrace: true })), 9500);
+setInterval(() => {}, 1000);
+`,
+    );
+    try {
+      const res = await stub.runAsync([
+        "start",
+        "--project",
+        "acme/app",
+        "--model",
+        "gemini-4-neon",
+        "--lab-repo",
+        "13kparkin/agent-lab",
+        "--lab-branch",
+        LAB_BRANCH,
+        "--timeout",
+        "20",
+      ]);
+      NodeAssert.equal(res.status, 1);
+      NodeAssert.equal(res.json.code, "auth_required");
+      NodeAssert.equal(
+        stub.readMeta().survivedGrace,
+        true,
+        "failed before 10s pre-keyring grace window elapsed",
+      );
+    } finally {
+      stub.cleanup();
+    }
+  },
+);
+
+NodeTest.test("start returns captured conversation UUID on provisioning_timeout", async () => {
+  const stub = makeFakeAgy(
+    `append("Created conversation ${CONV} (backend=BACKEND_TYPE_REMOTE_AICODE)"); setInterval(() => {}, 1000);`,
+  );
+  try {
+    const res = await stub.runAsync([
+      "start",
+      "--project",
+      "acme/app",
+      "--model",
+      "gemini-4-neon",
+      "--lab-repo",
+      "13kparkin/agent-lab",
+      "--lab-branch",
+      LAB_BRANCH,
+      "--timeout",
+      "1",
+    ]);
+    NodeAssert.equal(res.status, 1);
+    NodeAssert.equal(res.json.code, "provisioning_timeout");
+    NodeAssert.equal(res.json.conversation, CONV);
+  } finally {
+    stub.cleanup();
+  }
+});
+
+NodeTest.test(
+  "peek strips ANSI escapes, detects state, tags untrusted, and handles not_found",
+  async () => {
+    const okStub = makeFakeAgy(
+      `process.stdout.write("\\x1b[32mRUNNING\\x1b[0m step 2\\r\\n"); setInterval(() => {}, 1000);`,
+    );
+    try {
+      const res = await okStub.runAsync([
+        "peek",
+        "--project",
+        "acme/app",
+        "--conversation",
+        CONV,
+        "--wait",
+        "1",
+      ]);
+      NodeAssert.equal(res.status, 0);
+      NodeAssert.equal(res.json.ok, true);
+      NodeAssert.equal(res.json.conversation, CONV);
+      NodeAssert.equal(res.json.state, "running");
+      NodeAssert.equal(res.json.untrusted, true);
+      NodeAssert.match(res.json.summary, /RUNNING step 2/);
+      NodeAssert.equal(res.json.summary.includes("\x1b["), false);
+    } finally {
+      okStub.cleanup();
+    }
+
+    const untrustedStub = makeFakeAgy(
+      `process.stdout.write("RUNNING user said quota capacity Project Not Found\\r\\n"); setInterval(() => {}, 1000);`,
+    );
+    try {
+      const res = await untrustedStub.runAsync([
+        "peek",
+        "--project",
+        "acme/app",
+        "--conversation",
+        CONV,
+        "--wait",
+        "1",
+      ]);
+      NodeAssert.equal(res.status, 0);
+      NodeAssert.equal(res.json.ok, true);
+      NodeAssert.equal(res.json.untrusted, true);
+      NodeAssert.match(res.json.summary, /quota capacity Project Not Found/);
+    } finally {
+      untrustedStub.cleanup();
+    }
+
+    const ansiLogStub = makeFakeAgy(
+      `append("\\x1b[31mIDLE\\x1b[0m log fallback"); process.exit(0);`,
+    );
+    try {
+      const res = await ansiLogStub.runAsync([
+        "peek",
+        "--project",
+        "acme/app",
+        "--conversation",
+        CONV,
+        "--wait",
+        "2",
+      ]);
+      NodeAssert.equal(res.status, 0);
+      NodeAssert.equal(res.json.summary.includes("\x1b["), false);
+      NodeAssert.match(res.json.summary, /IDLE log fallback/);
+    } finally {
+      ansiLogStub.cleanup();
+    }
+
+    const missingStub = makeFakeAgy(
+      `append("Remote agent conversation not found"); setInterval(() => {}, 1000);`,
+    );
+    try {
+      const res = await missingStub.runAsync([
+        "peek",
+        "--project",
+        "acme/app",
+        "--conversation",
+        CONV,
+        "--wait",
+        "5",
+      ]);
+      NodeAssert.equal(res.status, 1);
+      NodeAssert.equal(res.json.code, "not_found");
+    } finally {
+      missingStub.cleanup();
+    }
+  },
+);
+
+NodeTest.test(
+  "rejects traversal, repo injection, and prototype commands before spawning",
+  async () => {
+    const stub = makeFakeAgy(`process.exit(99);`);
+    try {
+      for (const bad of ["-evil", "a..b", "a\nb", ""]) {
+        const res = await stub.runAsync([
+          "start",
+          "--project",
+          bad,
+          "--model",
+          "gemini-4-neon",
+          "--lab-repo",
+          "13kparkin/agent-lab",
+          "--lab-branch",
+          LAB_BRANCH,
+        ]);
+        NodeAssert.equal(res.status, 2);
+        NodeAssert.equal(res.json.code, "invalid_args");
+      }
+      for (const badRepo of ["../repo", "owner/..", "-owner/repo", "owner/a..b"]) {
+        const res = await stub.runAsync([
+          "start",
+          "--project",
+          "acme/app",
+          "--model",
+          "gemini-4-neon",
+          "--lab-repo",
+          badRepo,
+          "--lab-branch",
+          LAB_BRANCH,
+        ]);
+        NodeAssert.equal(res.status, 2);
+        NodeAssert.equal(res.json.code, "invalid_args");
+      }
+      const protoCmd = await stub.runAsync(["toString"]);
+      NodeAssert.equal(protoCmd.status, 2);
+    } finally {
+      stub.cleanup();
+    }
+  },
+);

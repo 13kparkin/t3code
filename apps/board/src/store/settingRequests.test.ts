@@ -3,7 +3,11 @@ import { describe, expect, it } from "vite-plus/test";
 import { type Board, parseBoard, serializeBoard } from "../domain/board";
 import type { RoleContext } from "../orchestrator/boardRoles";
 import type { ProjectFiles } from "./boardFiles";
-import { applySettingChangeRequests, resetSettingRateLimitsForTests } from "./settingRequests";
+import {
+  applySettingChangeRequests,
+  boardMutationForSetting,
+  resetSettingRateLimitsForTests,
+} from "./settingRequests";
 
 function memoryFiles(initial: Board): ProjectFiles & { current: () => Board } {
   const store = new Map<string, string>([[".agentboard/b/board.json", serializeBoard(initial)]]);
@@ -186,5 +190,24 @@ describe("applySettingChangeRequests", () => {
     });
     expect(outcome).toEqual({ changed: false, registryDirty: false });
     expect(files.current().settingRequests?.["sc-orch"]).toBeUndefined();
+  });
+
+  it("mutates and deletes antigravityProject in boardMutationForSetting without writing null", () => {
+    const setMutate = boardMutationForSetting({
+      scope: "board",
+      key: "antigravityProject",
+      value: "My Project",
+    });
+    const withProject = setMutate?.(baseBoard());
+    expect(withProject?.antigravityProject).toBe("My Project");
+
+    const clearMutate = boardMutationForSetting({
+      scope: "board",
+      key: "antigravityProject",
+      value: null,
+    });
+    const cleared = clearMutate?.(withProject ?? baseBoard());
+    expect(cleared).toBeDefined();
+    expect("antigravityProject" in (cleared ?? {})).toBe(false);
   });
 });

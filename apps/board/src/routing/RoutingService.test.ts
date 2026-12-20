@@ -271,7 +271,7 @@ describe("RoutingService", () => {
     expect(result.registryMarkdown).toContain("not-offered-model");
   });
 
-  it("annotates runs=local when a complexity tier spills off Claude under preferCloud", () => {
+  it("keeps Antigravity spillover in cloud and annotates runs=local only for non-cloud drivers", () => {
     const routingService = new RoutingService();
     const nowMs = Date.parse("2026-12-19T12:00:00Z");
     const result = routingService.resolveBoard({
@@ -305,8 +305,16 @@ describe("RoutingService", () => {
               },
             ],
           },
+          {
+            instanceId: "codex",
+            name: "Codex",
+            signIn: "signed-in",
+            unavailable: null,
+            offered: ["gpt-5.5"],
+            models: [{ slug: "gpt-5.5", effort: null, usageOut: null }],
+          },
         ],
-        drivers: { claudeAgent: "claudeAgent", antigravity: "antigravity" },
+        drivers: { claudeAgent: "claudeAgent", antigravity: "antigravity", codex: "codex" },
         boardInstanceId: "claudeAgent",
         nowMs,
       },
@@ -314,20 +322,29 @@ describe("RoutingService", () => {
       tickets: [],
       preferencesMd: [
         "```routing",
-        '{"id":"pin-simple","kind":"pin","match":{"roles":["reviewer"],"complexity":["simple"]},"target":{"instanceId":"antigravity","model":"gemini-4-hydrogen","effort":"low"},"note":"simple local"}',
+        '{"id":"pin-simple","kind":"pin","match":{"roles":["reviewer"],"complexity":["simple"]},"target":{"instanceId":"antigravity","model":"gemini-4-hydrogen","effort":"low"},"note":"simple cloud"}',
+        '{"id":"pin-hard","kind":"pin","match":{"roles":["reviewer"],"complexity":["hard"]},"target":{"instanceId":"codex","model":"gpt-5.5"},"note":"hard local"}',
         "```",
       ].join("\n"),
       livePricing: null,
     });
-    expect(result.registryMarkdown).toContain("Non-Claude targets always run `local`.");
+    expect(result.registryMarkdown).toContain(
+      "Only Claude and Antigravity targets run `cloud`; other targets run `local`.",
+    );
     const reviewerRow = result.registryMarkdown
       .split("\n")
       .find((line) => line.startsWith('| `reviewer` | `{"providerInstanceId":"antigravity"'));
-    expect(reviewerRow).toContain("(runs=local)");
+    expect(reviewerRow).toContain(
+      '| `{"providerInstanceId":"antigravity","model":"gemini-4-hydrogen","options":{"thought_level":"low"}}` |',
+    );
+    expect(reviewerRow).toContain(
+      '`{"providerInstanceId":"codex","model":"gpt-5.5"}` (runs=local)',
+    );
 
     const flippedOff = withRuns(result.registryMarkdown, false, {
       claudeAgent: "claudeAgent",
       antigravity: "antigravity",
+      codex: "codex",
     });
     const reviewerOff = flippedOff
       .split("\n")
@@ -338,10 +355,14 @@ describe("RoutingService", () => {
     const flippedBackOn = withRuns(flippedOff, true, {
       claudeAgent: "claudeAgent",
       antigravity: "antigravity",
+      codex: "codex",
     });
     const reviewerOn = flippedBackOn
       .split("\n")
       .find((line) => line.startsWith('| `reviewer` | `{"providerInstanceId":"antigravity"'));
-    expect(reviewerOn).toContain("(runs=local)");
+    expect(reviewerOn).toContain(
+      '| `{"providerInstanceId":"antigravity","model":"gemini-4-hydrogen","options":{"thought_level":"low"}}` |',
+    );
+    expect(reviewerOn).toContain('`{"providerInstanceId":"codex","model":"gpt-5.5"}` (runs=local)');
   });
 });

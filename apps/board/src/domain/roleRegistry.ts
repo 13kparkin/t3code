@@ -5,12 +5,23 @@ export const REGISTRY_FILE = "registry.md";
 /** Call roles read recordings only this machine has and serve no ticket, so they stay here (operator, 2026-12-10). */
 const LOCAL_ROLES = new Set(["call-notes", "call-router"]);
 
-/** The cloud runs only Claude, and nothing falls back to local, so this is the whole rule. */
+export const CLOUD_CAPABLE_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "antigravity"]);
+
+export const isCloudCapableDriver = (driver: string | null): boolean =>
+  driver !== null && CLOUD_CAPABLE_DRIVERS.has(driver);
+
+export const cannotOrchestrateCloud = (driver: string | null): boolean =>
+  driver !== null && !isCloudCapableDriver(driver);
+
+export const NEEDS_CLOUD_ORCHESTRATOR = "Needs a Claude or Antigravity orchestrator";
+
 export const runsIn = (
   preferCloud: boolean,
   role: { readonly name: string; readonly driver: string | null },
 ): "cloud" | "local" =>
-  preferCloud && role.driver === "claudeAgent" && !LOCAL_ROLES.has(role.name) ? "cloud" : "local";
+  preferCloud && isCloudCapableDriver(role.driver) && !LOCAL_ROLES.has(role.name)
+    ? "cloud"
+    : "local";
 
 const ROW = /^(\| `([^`]+)` \|.* \| `(\{[^`]*\})` \| (?:yes|no) \| `)(?:cloud|local)(` \|)$/;
 const COMPLEXITY_ROW =

@@ -1,7 +1,17 @@
+import {
+  type Board,
+  normalizeAntigravityProject,
+  withAntigravityProject,
+} from "@agent-board/app/domain/board";
 import { roleTargetProblem } from "@agent-board/app/orchestrator/boardRoles";
+import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
-import { missingRoleDefaultsWarning, serializePerBoard } from "./roleWriteRules";
+import {
+  applyBoardSettingWrite,
+  missingRoleDefaultsWarning,
+  serializePerBoard,
+} from "./roleWriteRules";
 
 describe("serializePerBoard", () => {
   it("runs queued writes for the same board in FIFO order without dropping any job", async () => {
@@ -62,5 +72,48 @@ describe("mobile roleTargetProblem with usageOut (AC9)", () => {
       },
     );
     expect(problem).toBeNull();
+  });
+});
+
+describe("mobile antigravityProject save and Tier 2 mutation rules", () => {
+  const baseBoard: Board = {
+    id: "b-1",
+    slug: "b",
+    name: "Board",
+    projectId: "p-1",
+    orchestratorThreadId: "t-1",
+    createdAt: "2026-12-19T12:00:00Z",
+    archived: false,
+    builderCap: 2,
+  };
+
+  it("sets and clears antigravityProject via applyBoardSettingWrite without writing null", () => {
+    const afterSet = applyBoardSettingWrite(baseBoard, {
+      scope: "board",
+      key: "antigravityProject",
+      value: "My Project",
+    });
+    expect(afterSet.antigravityProject).toBe("My Project");
+
+    const afterClear = applyBoardSettingWrite(afterSet, {
+      scope: "board",
+      key: "antigravityProject",
+      value: null,
+    });
+    expect("antigravityProject" in afterClear).toBe(false);
+  });
+
+  it("normalizes, validates, sets, and clears antigravityProject", () => {
+    expect(Result.isFailure(normalizeAntigravityProject("a..b"))).toBe(true);
+    expect(Result.isFailure(normalizeAntigravityProject("-bad"))).toBe(true);
+    expect(normalizeAntigravityProject("  13kparkin/t3code  ")).toEqual(
+      Result.succeed("13kparkin/t3code"),
+    );
+    expect(normalizeAntigravityProject("   ")).toEqual(Result.succeed(null));
+
+    const saved = withAntigravityProject(baseBoard, "13kparkin/t3code");
+    expect(saved.antigravityProject).toBe("13kparkin/t3code");
+    const cleared = withAntigravityProject(saved, null);
+    expect("antigravityProject" in cleared).toBe(false);
   });
 });

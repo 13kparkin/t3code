@@ -4,14 +4,21 @@ import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
 import { ago } from "./ago";
+import { AntigravityProject } from "./board";
 
 export const CLOUD_RUNS_FILE = "cloud-runs.json";
+
+export const CloudDriver = Schema.Literals(["claudeAgent", "antigravity"]);
+export type CloudDriver = typeof CloudDriver.Type;
 
 const Text = Schema.String.check(Schema.isNonEmpty(), Schema.isMaxLength(300));
 const Instant = Schema.String.check(
   Schema.makeFilter((text) => !Number.isNaN(Date.parse(text)), { message: "must be an ISO time" }),
 );
 const Session = Schema.String.check(Schema.isPattern(/^(cse|session)_[A-Za-z0-9]+$/));
+const ConversationId = Schema.String.check(
+  Schema.isPattern(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i),
+);
 const optional = Schema.optionalKey;
 
 /** The run's branch in the lab repo: `run/<owner>-<repo>/<board>/<ticket>/<run id>`. */
@@ -26,6 +33,8 @@ const base = {
   id: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9-]{0,79}$/)),
   ticket: Text,
   role: Text,
+  /** Missing on legacy Claude records; defaults to `"claudeAgent"` via `cloudRunDriver()`. */
+  driver: optional(CloudDriver),
   round: optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   branch: optional(Text),
   /** The board app watches this branch and wakes the orchestrator when it moves. */
@@ -41,11 +50,27 @@ const base = {
 
 const CloudRun = Schema.Union([
   Schema.Struct({ ...base, state: Schema.Literal("blocked"), reason: Text }),
-  Schema.Struct({ ...base, state: Schema.Literal("starting") }),
   Schema.Struct({
     ...base,
+    state: Schema.Literal("starting"),
+    conversation: optional(ConversationId),
+    project: optional(AntigravityProject),
+  }),
+  Schema.Struct({
+    ...base,
+    driver: optional(Schema.Literal("claudeAgent")),
     state: Schema.Literal("running"),
     session: Session,
+    /** When the run last pushed progress to its branch. */
+    activeAt: Instant,
+    doing: optional(Text),
+  }),
+  Schema.Struct({
+    ...base,
+    driver: Schema.Literal("antigravity"),
+    state: Schema.Literal("running"),
+    conversation: ConversationId,
+    project: optional(AntigravityProject),
     /** When the run last pushed progress to its branch. */
     activeAt: Instant,
     doing: optional(Text),
@@ -55,6 +80,8 @@ const CloudRun = Schema.Union([
     ...base,
     state: Schema.Literal("done"),
     session: optional(Session),
+    conversation: optional(ConversationId),
+    project: optional(AntigravityProject),
     finishedAt: Instant,
   }),
   Schema.Struct({
@@ -62,6 +89,8 @@ const CloudRun = Schema.Union([
     state: Schema.Literal("failed"),
     reason: Text,
     session: optional(Session),
+    conversation: optional(ConversationId),
+    project: optional(AntigravityProject),
     finishedAt: optional(Instant),
   }),
 ]);
@@ -109,11 +138,41 @@ export function parseCloudRuns(text: string): ParsedCloudRuns {
   return { runs, problems };
 }
 
-/** Built from the validated session id, never from a link in the file, so the file cannot send the operator elsewhere. */
-export const claudeUrl = (run: CloudRun): string | null =>
-  "session" in run && run.session !== undefined
-    ? `https://claude.ai/code/session_${run.session.replace(/^(cse|session)_/, "")}`
+export const cloudRunDriver = (run: CloudRun): CloudDriver => run.driver ?? "claudeAgent";
+
+export interface CloudRunLink {
+  readonly url: string;
+  readonly label: "Open in Claude" | "Open in Antigravity";
+  readonly resumeCommand?: string;
+}
+
+const quoteProjectArg = (value: string) =>
+  /^[A-Za-z0-9._/-]+$/.test(value) ? value : `'${value}'`;
+
+/** Built strictly from validated provider ids, never from a raw link in `cloud-runs.json`. */
+export function cloudRunLink(run: CloudRun): CloudRunLink | null {
+  if (cloudRunDriver(run) === "antigravity") {
+    if (!("conversation" in run) || run.conversation === undefined) return null;
+    const project =
+      "project" in run && run.project !== undefined
+        ? ` --project=${quoteProjectArg(run.project)}`
+        : "";
+    return {
+      url: "https://antigravity.google.com",
+      label: "Open in Antigravity",
+      resumeCommand: `agy --remote-agent${project} --conversation=${run.conversation}`,
+    };
+  }
+  return "session" in run && run.session !== undefined
+    ? {
+        url: `https://claude.ai/code/session_${run.session.replace(/^(cse|session)_/, "")}`,
+        label: "Open in Claude",
+      }
     : null;
+}
+
+export const claudeUrl = (run: CloudRun): string | null =>
+  cloudRunDriver(run) === "claudeAgent" ? (cloudRunLink(run)?.url ?? null) : null;
 
 /** Two missed 10-minute checks, or a run that stopped pushing progress after its steps. */
 export const UNKNOWN_AFTER_MS = 25 * 60_000;

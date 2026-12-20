@@ -130,7 +130,7 @@ export function formatAutoRegistry(params: {
     "- Read this file again right before each call. Check `## Ticket overrides` for `(ticketKey, role)` first; otherwise read the ticket's complexity column in `## Targets by complexity` (default `standard`). Copy `role`, `isolation`, and `target` as written. `title`: `[<ticket key>] <role>`. `task`: start with `Read <this folder>/<role>.md and act as that role.`",
     "- If a row is marked `BLOCKED`, never switch its provider or model silently. Post a `question` item in `foryou.jsonl` naming the ticket, role, deciding layer, and reason (include any suggested fallback as an option).",
     "- A `providerInstanceId` that does not start with `board-agents-` loads no plugin. Name the pstack-t3 folder in that child's task.",
-    "- `Runs` says where the role runs. The orchestrator starts a `cloud` row as a cloud run, never with `delegate_task`. Any other agent starts only `local` rows. Non-Claude targets always run `local`.",
+    "- `Runs` says where the role runs. The orchestrator starts a `cloud` row as a cloud run, never with `delegate_task`. Any other agent starts only `local` rows. Only Claude and Antigravity targets run `cloud`; other targets run `local`.",
     "",
     "| Role | Use for | `role` | `isolation` | `target` | Read-only | Runs |",
     "| --- | --- | --- | --- | --- | --- | --- |",

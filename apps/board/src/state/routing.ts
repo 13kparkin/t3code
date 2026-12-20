@@ -2,10 +2,15 @@ import { getProviderSkillsForSlashMenu } from "@t3tools/client-runtime/providerS
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { engineBridge } from "../connection/bridge";
-import { buildersMessage, effectiveAutoRouting } from "../domain/board";
+import {
+  buildersMessage,
+  effectiveAutoRouting,
+  normalizeAntigravityProject,
+} from "../domain/board";
 import { pickTemplate, SHIPPED_TEMPLATES, templateFacts } from "../domain/reviewTemplate";
 import type { LivePricingSnapshot } from "../domain/routingCatalog";
 import {
@@ -16,6 +21,7 @@ import {
 import { DEFAULT_TICKET_SKILL } from "../domain/ticketSkill";
 import { providerPaceFingerprint } from "../routing";
 import {
+  changeAntigravityProject,
   changeAutoRouting,
   listBoards,
   projectSkillNames,
@@ -74,6 +80,25 @@ async function knownTemplatesAndSkills(
     ...new Set([DEFAULT_TICKET_SKILL, ...machineSkills, ...projectSkills]),
   ];
   return { knownReviewTemplates, knownTicketSkills };
+}
+
+export async function saveBoardAntigravityProject(
+  registry: AtomRegistry.AtomRegistry,
+  project: RoutingProject,
+  folder: string,
+  raw: string | null,
+): Promise<string | null> {
+  const normalized = normalizeAntigravityProject(raw);
+  if (Result.isFailure(normalized)) return normalized.failure;
+  const { files } = boardEngine(registry, project.environmentId);
+  try {
+    await changeAntigravityProject(files, project.workspaceRoot, folder, normalized.success);
+    return null;
+  } catch (failure) {
+    return failure instanceof Error ? failure.message : String(failure);
+  } finally {
+    registry.refresh(projectBoardsAtom(project.id));
+  }
 }
 
 export async function saveBoardAutoRouting(
@@ -248,7 +273,8 @@ export async function applyApprovedSettingChange(params: {
     if (
       validated.key === "builderCap" ||
       validated.key === "preferCloud" ||
-      validated.key === "cloudBuilderCap"
+      validated.key === "cloudBuilderCap" ||
+      validated.key === "antigravityProject"
     ) {
       followUpNote = buildersMessage(updated);
     } else if (validated.key === "reviewTemplate") {

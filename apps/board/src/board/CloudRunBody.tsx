@@ -3,8 +3,9 @@ import { ExternalLink } from "lucide-react";
 
 import { useArtifacts } from "../artifacts/ArtifactsContext";
 import { openInBrowser } from "../browser/browserTabs";
+import { CopyButton } from "../chat/CopyButton";
 import { ago } from "../domain/ago";
-import { claudeUrl, cloudStatus } from "../domain/cloudRun";
+import { cloudRunDriver, cloudRunLink, cloudStatus } from "../domain/cloudRun";
 import type { CloudAgentView } from "../state/boardModel";
 import { clockAtom } from "../state/prStatus";
 import { ArtifactCards } from "./ArtifactCards";
@@ -23,7 +24,11 @@ export function CloudRunBody({ agent }: { agent: CloudAgentView }) {
     (artifact) =>
       artifact.path.startsWith(`${dir}/`) && !NOTES.includes(artifact.path.slice(dir.length + 1)),
   );
-  const link = claudeUrl(run);
+  const driver = cloudRunDriver(run);
+  const link = cloudRunLink(run);
+  const conversation = "conversation" in run ? run.conversation : undefined;
+  const backendLabel =
+    driver === "antigravity" ? "An Antigravity cloud run." : "A Claude cloud run.";
   const finishedAt = run.state === "done" || run.state === "failed" ? run.finishedAt : undefined;
   const sections = [
     { title: "Asked", file: "brief.md", age: `sent ${ago(run.startedAt, now)}` },
@@ -41,7 +46,7 @@ export function CloudRunBody({ agent }: { agent: CloudAgentView }) {
   return (
     <div data-testid="cloud-run" className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
       <p className="text-[11px] text-muted">
-        A cloud run. This is a copy from the orchestrator's check {ago(run.checkedAt, now)}, not a
+        {backendLabel} This is a copy from the orchestrator's check {ago(run.checkedAt, now)}, not a
         live view.
       </p>
       <p
@@ -53,16 +58,27 @@ export function CloudRunBody({ agent }: { agent: CloudAgentView }) {
       {run.branch !== undefined && (
         <p className="truncate font-mono text-[10px] text-faint">{run.branch}</p>
       )}
+      {driver === "antigravity" && conversation !== undefined && (
+        <p className="truncate font-mono text-[10px] text-faint">Conversation {conversation}</p>
+      )}
       {link !== null && (
         <button
           type="button"
-          data-testid="open-in-claude"
-          onClick={() => openInBrowser(link)}
+          data-testid="open-cloud-run"
+          onClick={() => openInBrowser(link.url)}
           className="mt-2 inline-flex items-center gap-1 rounded border border-line px-2 text-[11px] leading-5 text-fg hover:bg-hover"
         >
           <ExternalLink className="size-3" aria-hidden />
-          Open in Claude
+          {link.label}
         </button>
+      )}
+      {link?.resumeCommand !== undefined && (
+        <div className="mt-1.5 flex min-w-0 items-center gap-1 rounded border border-line bg-bg py-0.5 pr-0.5 pl-2">
+          <code className="min-w-0 flex-1 truncate font-mono text-[10px] text-faint">
+            {link.resumeCommand}
+          </code>
+          <CopyButton read={() => link.resumeCommand ?? ""} label="Copy resume command" />
+        </div>
       )}
       {sections.map(({ title, file, age }) => (
         <section key={file} className="mt-3">

@@ -3,9 +3,11 @@ import {
   type Board,
   BOARDS_DIR,
   effectiveAutoRouting,
+  normalizeAntigravityProject,
   parseBoard,
   type RoleOverride,
   serializeBoard,
+  withAntigravityProject,
   withRoleTarget,
 } from "@agent-board/app/domain/board";
 import { SHIPPED_TEMPLATES } from "@agent-board/app/domain/reviewTemplate";
@@ -36,6 +38,7 @@ import type { AtomRegistry } from "effect/reactivity";
 import { boardListAtom } from "../../board/files";
 import { engineFiles, writeEngineFile } from "../../connection/engine";
 import {
+  applyBoardSettingWrite,
   missingAgentsInstanceProblem,
   missingRoleDefaultsWarning,
   serializePerBoard,
@@ -159,6 +162,33 @@ export function saveBoardAutoRouting(
   });
 }
 
+export function saveBoardAntigravityProject(
+  registry: AtomRegistry.AtomRegistry,
+  boardRef: { readonly project: EnvironmentProject; readonly folder: string },
+  raw: string | null,
+): Promise<string | null> {
+  const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
+  return serializePerBoard(boardKey, async () => {
+    const normalized = normalizeAntigravityProject(raw);
+    if (Result.isFailure(normalized)) return normalized.failure;
+    const { environmentId, workspaceRoot } = boardRef.project;
+    const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
+    const files = engineFiles(registry, environmentId);
+    const rawBoard = await files.read(workspaceRoot, boardPath);
+    if (rawBoard === null) return "Could not read board.json.";
+    const parsed = parseBoard(rawBoard);
+    if (Result.isFailure(parsed)) return parsed.failure.message;
+    const updatedBoard = withAntigravityProject(parsed.success, normalized.success);
+    await writeEngineFile(registry, environmentId, {
+      cwd: workspaceRoot,
+      relativePath: boardPath,
+      contents: serializeBoard(updatedBoard),
+    });
+    registry.refresh(boardListAtom);
+    return null;
+  });
+}
+
 const SHIPPED_TEMPLATE_NAMES = SHIPPED_TEMPLATES.map((template) => template.name);
 
 const roleTargetFromSetting = (value: SettingRoleTargetValue): RoleOverride | null =>
@@ -211,7 +241,11 @@ export function applyBoardSettingFromPhone(
     if (Result.isFailure(decoded)) return reject("invalid setting change payload");
     const allowed = decoded.success;
     if (allowed.scope !== "board") throw new Error("Approve on desktop (stored in PC settings).");
-    if (settingTrustTier(allowed) !== "approve") {
+    if (
+      allowed.key === "roleTarget" ||
+      allowed.key === "autoRouting" ||
+      settingTrustTier(allowed) !== "approve"
+    ) {
       throw new Error("Automatic setting changes apply on desktop.");
     }
     if (
@@ -233,26 +267,7 @@ export function applyBoardSettingFromPhone(
     });
     if (!validation.ok) return reject(validation.reason);
 
-    let updated: Board = parsed.success;
-    switch (allowed.key) {
-      case "builderCap":
-        updated = { ...updated, builderCap: allowed.value };
-        break;
-      case "preferCloud":
-        updated = { ...updated, preferCloud: allowed.value };
-        break;
-      case "cloudBuilderCap":
-        updated = { ...updated, cloudBuilderCap: allowed.value };
-        break;
-      case "reviewTemplate":
-        if (allowed.value === null) {
-          const { reviewTemplate: _cleared, ...rest } = updated;
-          updated = rest;
-        } else {
-          updated = { ...updated, reviewTemplate: allowed.value };
-        }
-        break;
-    }
+    let updated = applyBoardSettingWrite(parsed.success, allowed);
 
     const summary = `Applied: ${validation.summary}`;
     updated = {

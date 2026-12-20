@@ -3,6 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { mergeForYou, openCards } from "./forYou";
 import {
   canApplyAutoChange,
+  describeSettingChange,
   MAX_AUTO_CHANGES_PER_MINUTE,
   parseRawSettingWrite,
   SETTING_TRUST_TIER,
@@ -28,7 +29,33 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
     expect(SETTING_TRUST_TIER["board.reviewTemplate"]).toBe("approve");
     expect(SETTING_TRUST_TIER["board.preferCloud"]).toBe("approve");
     expect(SETTING_TRUST_TIER["board.cloudBuilderCap"]).toBe("approve");
+    expect(SETTING_TRUST_TIER["board.antigravityProject"]).toBe("approve");
     expect(SETTING_TRUST_TIER["app.ticketSkill"]).toBe("approve");
+  });
+
+  it("validates and describes board.antigravityProject set and clear at Tier 2", () => {
+    const setWrite = parseRawSettingWrite({
+      scope: "board",
+      key: "antigravityProject",
+      value: "My Project",
+    });
+    expect(settingTrustTier(setWrite)).toBe("approve");
+    expect(describeSettingChange(setWrite)).toBe("board.antigravityProject -> My Project");
+    const clearWrite = parseRawSettingWrite({
+      scope: "board",
+      key: "antigravityProject",
+      value: null,
+    });
+    expect(settingTrustTier(clearWrite)).toBe("approve");
+    expect(describeSettingChange(clearWrite)).toBe(
+      "board.antigravityProject -> default (<owner>/<repo>)",
+    );
+    const badWrite = parseRawSettingWrite({
+      scope: "board",
+      key: "antigravityProject",
+      value: "a..b",
+    });
+    expect(settingTrustTier(badWrite)).toBe("forbidden");
   });
 
   it("rejects forbidden and unknown keys via fallback envelope without causing foryou.jsonl parse errors", () => {

@@ -15,7 +15,12 @@ import { engineFiles, serverEnvironment, writeEngineFile } from "../connection/e
 import { forYouEngine } from "../state/threads";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
-import { type BuilderFields, NEEDS_CLAUDE, notClaude, updateBuilders } from "./builders";
+import {
+  type BuilderFields,
+  cannotOrchestrateCloud,
+  NEEDS_CLOUD_ORCHESTRATOR,
+  updateBuilders,
+} from "./builders";
 import { CapStepper } from "./CapStepper";
 import { boardListAtom } from "./files";
 import { useOrchestratorDriver } from "./useOrchestratorDriver";
@@ -65,7 +70,7 @@ export function BuilderControls({
     setError(failure);
     setSaving(false);
   };
-  const blocked = notClaude(driver);
+  const blocked = cannotOrchestrateCloud(driver);
   return (
     <View style={styles.builderControls}>
       <View style={styles.builderRow}>
@@ -81,7 +86,9 @@ export function BuilderControls({
         />
       </View>
       {blocked && (
-        <AppText style={[styles.small, styles.faint, styles.alignEnd]}>{NEEDS_CLAUDE}</AppText>
+        <AppText style={[styles.small, styles.faint, styles.alignEnd]}>
+          {NEEDS_CLOUD_ORCHESTRATOR}
+        </AppText>
       )}
       <View style={styles.builderRow}>
         <AppText style={styles.fill}>

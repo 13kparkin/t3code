@@ -2,6 +2,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
+import { AntigravityProject } from "./board";
 import { MAX_BUILDER_CAP, MAX_CLOUD_BUILDER_CAP, MIN_BUILDER_CAP } from "./builderCap";
 import { isBoardInstance } from "./orchestratorInstanceId";
 import { TicketSkill } from "./ticketSkill";
@@ -68,6 +69,12 @@ export const SettingChangeWrite = Schema.Union([
   }),
   Schema.Struct({
     scope: Schema.Literal("board"),
+    key: Schema.Literal("antigravityProject"),
+    value: Schema.NullOr(AntigravityProject),
+    reason: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    scope: Schema.Literal("board"),
     key: Schema.Literal("reviewTemplate"),
     value: Schema.NullOr(NonEmptyText),
     reason: Schema.optionalKey(Schema.String),
@@ -111,6 +118,7 @@ export const SETTING_TRUST_TIER = {
   "board.builderCap": "approve",
   "board.preferCloud": "approve",
   "board.cloudBuilderCap": "approve",
+  "board.antigravityProject": "approve",
   "board.reviewTemplate": "approve",
   "app.roleDefault": "approve",
   "app.autoRoutingDefault": "approve",
@@ -205,6 +213,10 @@ export function describeSettingChange(write: AnySettingChangeWrite): string {
       return `board.preferCloud -> ${write.value ? "on" : "off"}`;
     case "cloudBuilderCap":
       return `board.cloudBuilderCap -> ${write.value}`;
+    case "antigravityProject":
+      return write.value === null
+        ? "board.antigravityProject -> default (<owner>/<repo>)"
+        : `board.antigravityProject -> ${write.value}`;
     case "reviewTemplate":
       return `board.reviewTemplate -> ${write.value ?? "Review loop (default)"}`;
     case "defaultOrchestrator":

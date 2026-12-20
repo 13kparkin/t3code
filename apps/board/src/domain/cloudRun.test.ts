@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { claudeUrl, type CloudRun, isUnknown, parseCloudRuns } from "./cloudRun";
+import {
+  claudeUrl,
+  type CloudRun,
+  cloudRunDriver,
+  cloudRunLink,
+  isUnknown,
+  parseCloudRuns,
+} from "./cloudRun";
 
 const NOW = Date.parse("2026-12-10T12:00:00Z");
 const minutesAgo = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
@@ -143,4 +150,96 @@ it.each([
       JSON.stringify([{ ...base, state: "done", session, finishedAt: base.checkedAt }]),
     ).runs ?? [];
   expect(run === undefined ? "no run" : claudeUrl(run)).toBe(link);
+});
+
+describe("Antigravity cloud runs and backward compatibility", () => {
+  const conv = "11111111-2222-4333-8444-555555555555";
+
+  it("defaults legacy Claude records without driver to claudeAgent and Open in Claude", () => {
+    const parsed = parseCloudRuns(JSON.stringify([running]));
+    expect(parsed.problems).toEqual([]);
+    const run = parsed.runs?.[0];
+    expect(run).toBeDefined();
+    if (run === undefined) return;
+    expect(cloudRunDriver(run)).toBe("claudeAgent");
+    expect(cloudRunLink(run)).toEqual({
+      url: "https://claude.ai/code/session_01Abc",
+      label: "Open in Claude",
+    });
+  });
+
+  it("decodes Antigravity starting and running records with optional project and copyable resume hint", () => {
+    const records = [
+      {
+        ...base,
+        id: "T-2-task-1",
+        driver: "antigravity",
+        state: "starting",
+        conversation: conv,
+        project: "My Project",
+      },
+      {
+        ...base,
+        id: "T-2-task-2",
+        driver: "antigravity",
+        state: "running",
+        conversation: conv,
+        project: "13kparkin/t3code",
+        activeAt: minutesAgo(2),
+      },
+    ];
+    const parsed = parseCloudRuns(JSON.stringify(records));
+    expect(parsed.problems).toEqual([]);
+    expect(parsed.runs).toHaveLength(2);
+    const starting = parsed.runs?.[0];
+    const agyRunning = parsed.runs?.[1];
+    if (starting === undefined || agyRunning === undefined) return;
+    expect(cloudRunDriver(starting)).toBe("antigravity");
+    expect(cloudRunLink(starting)).toEqual({
+      url: "https://antigravity.google.com",
+      label: "Open in Antigravity",
+      resumeCommand: `agy --remote-agent --project='My Project' --conversation=${conv}`,
+    });
+    expect(cloudRunLink(agyRunning)).toEqual({
+      url: "https://antigravity.google.com",
+      label: "Open in Antigravity",
+      resumeCommand: `agy --remote-agent --project=13kparkin/t3code --conversation=${conv}`,
+    });
+    expect(claudeUrl(agyRunning)).toBeNull();
+  });
+
+  it.each([
+    [
+      "running without conversation",
+      { ...base, driver: "antigravity", state: "running", activeAt: minutesAgo(1) },
+    ],
+    [
+      "mismatched driver=antigravity with session only",
+      {
+        ...base,
+        driver: "antigravity",
+        state: "running",
+        session: "cse_01Abc",
+        activeAt: minutesAgo(1),
+      },
+    ],
+    [
+      "URL in conversation",
+      {
+        ...base,
+        driver: "antigravity",
+        state: "running",
+        conversation: "https://evil.example/c",
+        activeAt: minutesAgo(1),
+      },
+    ],
+    [
+      "traversal '..' in project",
+      { ...base, driver: "antigravity", state: "starting", conversation: conv, project: "a..b" },
+    ],
+  ])("rejects Antigravity record with %s", (_case, record) => {
+    const parsed = parseCloudRuns(JSON.stringify([record]));
+    expect(parsed.runs).toEqual([]);
+    expect(parsed.problems).toHaveLength(1);
+  });
 });

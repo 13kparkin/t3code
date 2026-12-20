@@ -1,4 +1,4 @@
-import { type Board, withRoleTarget } from "../domain/board";
+import { type Board, withAntigravityProject, withRoleTarget } from "../domain/board";
 import { mergeForYou, type SettingChangeItem } from "../domain/forYou";
 import {
   canApplyAutoChange,
@@ -59,6 +59,8 @@ export function boardMutationForSetting(
       return (board) => ({ ...board, preferCloud: write.value });
     case "cloudBuilderCap":
       return (board) => ({ ...board, cloudBuilderCap: write.value });
+    case "antigravityProject":
+      return (board) => withAntigravityProject(board, write.value);
     case "reviewTemplate":
       return (board) => {
         if (write.value === null) {

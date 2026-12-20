@@ -4,7 +4,7 @@ import {
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 
-import { type CloudRun, isUnknown } from "../domain/cloudRun";
+import { cloudRunDriver, type CloudRun, isUnknown } from "../domain/cloudRun";
 import type { Ticket, TicketStage } from "../domain/ticket";
 import { ROLE_SPECS } from "../orchestrator/roleSpecs";
 
@@ -168,7 +168,7 @@ function cloudAgentOf(run: CloudRun, orchestratorDown: boolean): CloudAgentView 
     registered: ROLE_NAMES.has(run.role),
     outsideRegistry: false,
     ticketKey: run.ticket,
-    driver: "claudeAgent",
+    driver: cloudRunDriver(run),
     runState: CLOUD_RUN_STATE[run.state],
     pendingRequest: false,
     waitingOnChildren: false,
