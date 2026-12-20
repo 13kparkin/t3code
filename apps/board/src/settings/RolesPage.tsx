@@ -15,11 +15,8 @@ import {
   saveRoleDefault,
   saveRoleTarget,
 } from "../state/roleTargets";
-import {
-  saveAllBoardsAutoRouting,
-  saveBoardAntigravityProject,
-  saveBoardAutoRouting,
-} from "../state/routing";
+import { saveBoardAntigravityProject } from "../state/boardCards";
+import { saveAllBoardsAutoRouting, saveBoardAutoRouting } from "../state/routing";
 import { engineProvidersAtom } from "../state/server";
 import { Select } from "./controls/Select";
 import { Switch } from "./controls/Switch";
@@ -148,6 +145,7 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
             }}
             control={
               <TextInput
+                key={scope}
                 label="Antigravity remote project"
                 value={board?.antigravityProject ?? ""}
                 placeholder="owner/repo"

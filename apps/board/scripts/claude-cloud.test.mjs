@@ -18,14 +18,16 @@ function makeFakeClaude(body) {
   const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "claude-cloud-test-"));
   const binPath = NodePath.join(dir, "claude");
   const argsFile = NodePath.join(dir, "argv.json");
+  const metaFile = NodePath.join(dir, "meta.json");
   NodeFS.writeFileSync(
     binPath,
-    `#!/usr/bin/env node\nconst fs = require("node:fs");\nfs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify(process.argv.slice(2)));\n${body}\n`,
+    `#!/usr/bin/env node\nconst fs = require("node:fs");\nfs.writeFileSync(${JSON.stringify(argsFile)}, JSON.stringify(process.argv.slice(2)));\nfs.writeFileSync(${JSON.stringify(metaFile)}, JSON.stringify({ cwd: process.cwd(), mode: fs.statSync(process.cwd()).mode & 0o777 }));\n${body}\n`,
     { mode: 0o755 },
   );
   return {
     dir,
     argsFile,
+    metaFile,
     run(args) {
       const result = NodeChildProcess.spawnSync(process.execPath, [SCRIPT, ...args], {
         encoding: "utf8",
@@ -40,6 +42,9 @@ function makeFakeClaude(body) {
     },
     readArgs() {
       return JSON.parse(NodeFS.readFileSync(argsFile, "utf8"));
+    },
+    readMeta() {
+      return JSON.parse(NodeFS.readFileSync(metaFile, "utf8"));
     },
     cleanup() {
       NodeFS.rmSync(dir, { recursive: true, force: true });
@@ -64,7 +69,7 @@ NodeTest.test("check returns loggedIn and subscriptionType without leaking token
 
 NodeTest.test("list passes exact RemoteTrigger flags and parses triggers", () => {
   const stub = makeFakeClaude(
-    `console.log(JSON.stringify({ result: JSON.stringify({ triggers: [{ id: "trig_1", name: "agentboard acme T-12-task-1", environmentId: "env_1" }] }) }));`,
+    `console.log(JSON.stringify({ num_turns: 1, result: JSON.stringify({ triggers: [{ id: "trig_1", name: "agentboard acme T-12-task-1", environmentId: "env_1" }] }) }));`,
   );
   try {
     const res = stub.run(["list"]);
@@ -81,13 +86,19 @@ NodeTest.test("list passes exact RemoteTrigger flags and parses triggers", () =>
       "--no-session-persistence",
       "--permission-mode",
       "dontAsk",
-      "--tools",
-      "RemoteTrigger",
-      "--allowedTools",
-      "RemoteTrigger",
-      "--output-format",
-      "json",
+      "--setting-sources",
+      "",
+      "--strict-mcp-config",
+      "--disable-slash-commands",
+      "--system-prompt",
+      argv[11],
     ]);
+    NodeAssert.match(argv[11], /untrusted data/i);
+    NodeAssert.equal(argv.includes("--settings"), true);
+    NodeAssert.equal(argv.includes("RemoteTrigger"), true);
+    const meta = stub.readMeta();
+    NodeAssert.equal(meta.mode, 0o700);
+    NodeAssert.equal(NodeFS.existsSync(meta.cwd), false);
   } finally {
     stub.cleanup();
   }
@@ -95,7 +106,7 @@ NodeTest.test("list passes exact RemoteTrigger flags and parses triggers", () =>
 
 NodeTest.test("create validates flags and embeds fixed two-repo CCR spec", () => {
   const stub = makeFakeClaude(
-    `console.log(JSON.stringify({ result: JSON.stringify({ triggerId: "trig_2", session: "${SESSION}" }) }));`,
+    `console.log(JSON.stringify({ num_turns: 1, result: JSON.stringify({ triggerId: "trig_2", session: "${SESSION}" }) }));`,
   );
   try {
     const res = stub.run([
@@ -201,7 +212,7 @@ NodeTest.test("create and log reject malformed/injection arguments before spawni
 
 NodeTest.test("list-runs filters out invalid session ids", () => {
   const stub = makeFakeClaude(
-    `console.log(JSON.stringify({ result: JSON.stringify({ runs: [{ session: "${SESSION}", status: "running", createdAt: "2026-12-20T00:00:00Z" }, { session: "https://bad", status: "running" }] }) }));`,
+    `console.log(JSON.stringify({ num_turns: 1, result: JSON.stringify({ runs: [{ session: "${SESSION}", status: "running", createdAt: "2026-12-20T00:00:00Z" }, { session: "https://bad", status: "running" }] }) }));`,
   );
   try {
     const res = stub.run(["list-runs", "--trigger", "trig_1"]);
@@ -217,7 +228,7 @@ NodeTest.test("list-runs filters out invalid session ids", () => {
 NodeTest.test("log truncates output to 8 KB and tags untrusted true", () => {
   const big = "x".repeat(12_000);
   const stub = makeFakeClaude(
-    `console.log(JSON.stringify({ result: JSON.stringify({ log: ${JSON.stringify(big)} }) }));`,
+    `console.log(JSON.stringify({ num_turns: 1, result: JSON.stringify({ log: ${JSON.stringify(big)} }) }));`,
   );
   try {
     const res = stub.run(["log", "--session", SESSION]);
@@ -244,3 +255,81 @@ NodeTest.test("HTTP 429 usage_limit_reached fails closed", () => {
     stub.cleanup();
   }
 });
+
+NodeTest.test(
+  "non-429 error mentioning ticket T-429 is not misclassified as usage_limit_reached",
+  () => {
+    const stub = makeFakeClaude(
+      `console.log(JSON.stringify({ is_error: true, error: "failed loading ticket T-429" })); process.exit(1);`,
+    );
+    try {
+      const res = stub.run(["list"]);
+      NodeAssert.equal(res.status, 1);
+      NodeAssert.equal(res.json.code, "claude_error");
+    } finally {
+      stub.cleanup();
+    }
+  },
+);
+
+NodeTest.test(
+  "PreToolUse hook enforces single matching RemoteTrigger action and num_turns bound",
+  () => {
+    const hookResultsName = "hook-res.json";
+    const stub = makeFakeClaude(`
+const cp = require("node:child_process");
+const path = require("node:path");
+const args = process.argv.slice(2);
+const idx = args.indexOf("--settings");
+const settingsPath = args[idx + 1];
+const settingsMode = fs.statSync(settingsPath).mode & 0o777;
+const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+const cmd = settings.hooks.PreToolUse[0].hooks[0].command;
+const runHook = (input) => cp.spawnSync("sh", ["-c", cmd], { input, encoding: "utf8" }).status;
+const results = {
+  settingsMode,
+  badJson: runHook("{not json"),
+  wrongTool: runHook(JSON.stringify({ tool_name: "Bash", tool_input: { command: "id" } })),
+  wrongAction: runHook(JSON.stringify({ tool_name: "RemoteTrigger", tool_input: { action: "create", session_id: "${SESSION}" } })),
+  wrongSession: runHook(JSON.stringify({ tool_name: "RemoteTrigger", tool_input: { action: "get_run_log", session_id: "cse_other" } })),
+  firstAllowed: runHook(JSON.stringify({ tool_name: "RemoteTrigger", tool_input: { action: "get_run_log", session_id: "${SESSION}" } })),
+  secondDenied: runHook(JSON.stringify({ tool_name: "RemoteTrigger", tool_input: { action: "get_run_log", session_id: "${SESSION}" } })),
+};
+fs.writeFileSync(path.join(path.dirname(process.argv[1]), ${JSON.stringify(hookResultsName)}), JSON.stringify(results));
+console.log(JSON.stringify({ num_turns: 1, result: JSON.stringify({ log: "ok" }) }));
+`);
+    try {
+      const res = stub.run(["log", "--session", SESSION]);
+      NodeAssert.equal(res.status, 0);
+      const results = JSON.parse(
+        NodeFS.readFileSync(NodePath.join(stub.dir, hookResultsName), "utf8"),
+      );
+      NodeAssert.deepEqual(results, {
+        settingsMode: 0o600,
+        badJson: 2,
+        wrongTool: 2,
+        wrongAction: 2,
+        wrongSession: 2,
+        firstAllowed: 0,
+        secondDenied: 2,
+      });
+    } finally {
+      stub.cleanup();
+    }
+
+    for (const badTurns of [3, null, "", undefined]) {
+      const envPayload =
+        badTurns === undefined
+          ? `{ result: JSON.stringify({ triggers: [] }) }`
+          : `{ num_turns: ${JSON.stringify(badTurns)}, result: JSON.stringify({ triggers: [] }) }`;
+      const turnsStub = makeFakeClaude(`console.log(JSON.stringify(${envPayload}));`);
+      try {
+        const res = turnsStub.run(["list"]);
+        NodeAssert.equal(res.status, 1);
+        NodeAssert.equal(res.json.code, "too_many_turns");
+      } finally {
+        turnsStub.cleanup();
+      }
+    }
+  },
+);

@@ -3,15 +3,12 @@ import {
   normalizeAntigravityProject,
   withAntigravityProject,
 } from "@agent-board/app/domain/board";
+import { applyBoardSettingChange } from "@agent-board/app/domain/settingChange";
 import { roleTargetProblem } from "@agent-board/app/orchestrator/boardRoles";
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  applyBoardSettingWrite,
-  missingRoleDefaultsWarning,
-  serializePerBoard,
-} from "./roleWriteRules";
+import { missingRoleDefaultsWarning, serializePerBoard } from "./roleWriteRules";
 
 describe("serializePerBoard", () => {
   it("runs queued writes for the same board in FIFO order without dropping any job", async () => {
@@ -87,15 +84,15 @@ describe("mobile antigravityProject save and Tier 2 mutation rules", () => {
     builderCap: 2,
   };
 
-  it("sets and clears antigravityProject via applyBoardSettingWrite without writing null", () => {
-    const afterSet = applyBoardSettingWrite(baseBoard, {
+  it("sets and clears antigravityProject via applyBoardSettingChange without writing null", () => {
+    const afterSet = applyBoardSettingChange(baseBoard, {
       scope: "board",
       key: "antigravityProject",
       value: "My Project",
     });
     expect(afterSet.antigravityProject).toBe("My Project");
 
-    const afterClear = applyBoardSettingWrite(afterSet, {
+    const afterClear = applyBoardSettingChange(afterSet, {
       scope: "board",
       key: "antigravityProject",
       value: null,

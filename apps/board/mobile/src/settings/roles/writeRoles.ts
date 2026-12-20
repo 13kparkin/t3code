@@ -2,6 +2,7 @@ import {
   BOARD_FILE,
   type Board,
   BOARDS_DIR,
+  buildersMessage,
   effectiveAutoRouting,
   normalizeAntigravityProject,
   parseBoard,
@@ -14,9 +15,10 @@ import { SHIPPED_TEMPLATES } from "@agent-board/app/domain/reviewTemplate";
 import { REGISTRY_FILE } from "@agent-board/app/domain/roleRegistry";
 import {
   type AnySettingChangeWrite,
+  applyBoardSettingChange,
   decodeAllowedSettingWrite,
   isRejectedSettingWrite,
-  type SettingRoleTargetValue,
+  roleTargetFromSetting,
   settingTrustTier,
   validateSettingChange,
 } from "@agent-board/app/domain/settingChange";
@@ -37,8 +39,8 @@ import type { AtomRegistry } from "effect/reactivity";
 
 import { boardListAtom } from "../../board/files";
 import { engineFiles, writeEngineFile } from "../../connection/engine";
+import { forYouEngine } from "../../state/threads";
 import {
-  applyBoardSettingWrite,
   missingAgentsInstanceProblem,
   missingRoleDefaultsWarning,
   serializePerBoard,
@@ -185,20 +187,21 @@ export function saveBoardAntigravityProject(
       contents: serializeBoard(updatedBoard),
     });
     registry.refresh(boardListAtom);
-    return null;
+    if (updatedBoard.orchestratorThreadId === null) return null;
+    try {
+      const told = await forYouEngine(
+        registry,
+        environmentId,
+        updatedBoard.orchestratorThreadId,
+      ).message(async () => buildersMessage(updatedBoard));
+      return told === null ? null : `Saved, but the orchestrator was not told: ${told}`;
+    } catch (failure) {
+      return `Saved, but the orchestrator was not told: ${failure instanceof Error ? failure.message : String(failure)}`;
+    }
   });
 }
 
 const SHIPPED_TEMPLATE_NAMES = SHIPPED_TEMPLATES.map((template) => template.name);
-
-const roleTargetFromSetting = (value: SettingRoleTargetValue): RoleOverride | null =>
-  value.model === null
-    ? null
-    : {
-        ...(value.instanceId === undefined ? {} : { instanceId: value.instanceId }),
-        model: value.model,
-        ...(value.effort === undefined ? {} : { effort: value.effort }),
-      };
 
 export function applyBoardSettingFromPhone(
   registry: AtomRegistry.AtomRegistry,
@@ -267,7 +270,7 @@ export function applyBoardSettingFromPhone(
     });
     if (!validation.ok) return reject(validation.reason);
 
-    let updated = applyBoardSettingWrite(parsed.success, allowed);
+    let updated = applyBoardSettingChange(parsed.success, allowed);
 
     const summary = `Applied: ${validation.summary}`;
     updated = {

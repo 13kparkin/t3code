@@ -1,10 +1,5 @@
-import {
-  type Board,
-  type RoleOverride,
-  withAntigravityProject,
-} from "@agent-board/app/domain/board";
+import { type RoleOverride } from "@agent-board/app/domain/board";
 import { agentsInstanceId } from "@agent-board/app/domain/orchestratorInstanceId";
-import type { SettingChangeWrite } from "@agent-board/app/domain/settingChange";
 import type { RoleContext } from "@agent-board/app/orchestrator/boardRoles";
 import type { ServerSettings } from "@t3tools/contracts";
 
@@ -44,29 +39,4 @@ export function missingAgentsInstanceProblem(
   return Object.hasOwn(settings.providerInstances, copyId)
     ? null
     : "Pick this model on the desktop once. It sets up the agents copy this role runs in.";
-}
-
-export type PhoneBoardSettingWrite = Exclude<
-  Extract<SettingChangeWrite, { readonly scope: "board" }>,
-  { readonly key: "roleTarget" | "autoRouting" }
->;
-
-export function applyBoardSettingWrite(board: Board, allowed: PhoneBoardSettingWrite): Board {
-  switch (allowed.key) {
-    case "builderCap":
-      return { ...board, builderCap: allowed.value };
-    case "preferCloud":
-      return { ...board, preferCloud: allowed.value };
-    case "cloudBuilderCap":
-      return { ...board, cloudBuilderCap: allowed.value };
-    case "antigravityProject":
-      return withAntigravityProject(board, allowed.value);
-    case "reviewTemplate": {
-      if (allowed.value === null) {
-        const { reviewTemplate: _cleared, ...rest } = board;
-        return rest;
-      }
-      return { ...board, reviewTemplate: allowed.value };
-    }
-  }
 }

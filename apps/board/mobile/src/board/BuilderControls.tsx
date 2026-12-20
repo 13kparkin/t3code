@@ -1,5 +1,9 @@
 import { BOARD_FILE, BOARDS_DIR, cloudSettings } from "@agent-board/app/domain/board";
-import { REGISTRY_FILE } from "@agent-board/app/domain/roleRegistry";
+import {
+  cannotOrchestrateCloud,
+  NEEDS_CLOUD_ORCHESTRATOR,
+  REGISTRY_FILE,
+} from "@agent-board/app/domain/roleRegistry";
 import {
   MAX_BUILDER_CAP,
   MAX_CLOUD_BUILDER_CAP,
@@ -15,12 +19,7 @@ import { engineFiles, serverEnvironment, writeEngineFile } from "../connection/e
 import { forYouEngine } from "../state/threads";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
-import {
-  type BuilderFields,
-  cannotOrchestrateCloud,
-  NEEDS_CLOUD_ORCHESTRATOR,
-  updateBuilders,
-} from "./builders";
+import { type BuilderFields, updateBuilders } from "./builders";
 import { CapStepper } from "./CapStepper";
 import { boardListAtom } from "./files";
 import { useOrchestratorDriver } from "./useOrchestratorDriver";

@@ -23,7 +23,7 @@ const AUTH_LOADED_RE = /keyringAuth: loaded token|OAuth: authenticated successfu
 const FATAL_AUTH_RE = /authentication required|No validated signed-in account|not eligible/i;
 const PROJECT_NOT_FOUND_RE = /Project Not Found/i;
 const QUOTA_RE =
-  /INSUFFICIENT_G1_CREDITS_BALANCE|insufficient credits|quota|usage limit|resource_exhausted|capacity|\b429\b|rate limit|TOO_MANY_REQUESTS/i;
+  /INSUFFICIENT_G1_CREDITS_BALANCE|insufficient credits|quota\s+(?:exceeded|limit|exhausted)|out of quota|usage limit|RESOURCE_EXHAUSTED|(?:out of|at|no)\s+capacity|HTTP(?:\/\d(?:\.\d)?)?\s*429\b|status(?:\s+code)?[:=\s]+429\b|rate limit(?:ed| exceeded)?|TOO_MANY_REQUESTS/i;
 const CONV_NOT_FOUND_RE = /Remote agent conversation not found|conversation not found/i;
 const ANSI_RE = /\x1b(?:\[[0-9;?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
 
@@ -38,7 +38,7 @@ const MAX_PTY_BYTES = 32 * 1024;
 const MAX_SUMMARY_BYTES = 4 * 1024;
 
 const PTY_SHIM =
-  'import fcntl,os,pty,select,signal,sys,termios,time\nargv=sys.argv[1:]\nif not argv: sys.exit(2)\nm,sl=pty.openpty(); pid=os.fork()\nif pid==0:\n os.close(m); os.setsid()\n try: fcntl.ioctl(sl,termios.TIOCSCTTY,0)\n except OSError: pass\n for fd in (0,1,2): os.dup2(sl,fd)\n if sl>2: os.close(sl)\n try: os.execvp(argv[0],argv)\n except OSError: os._exit(127)\nos.close(sl); sg=None\ndef drain(t):\n try: r,_,_=select.select([m],[],[],t)\n except (InterruptedError,OSError): return False\n if not r: return False\n try: c=os.read(m,4096)\n except OSError: return False\n if not c: return False\n try: os.write(1,c)\n except OSError: pass\n return True\ndef kg(g):\n try: os.killpg(pid,signal.SIGTERM)\n except OSError: return\n reaped,dl=False,time.monotonic()+g\n while time.monotonic()<dl:\n  drain(0.05)\n  if not reaped:\n   try: reaped=os.waitpid(pid,os.WNOHANG)[0]==pid\n   except ChildProcessError: reaped=True\n  if reaped:\n   try: os.killpg(pid,0)\n   except OSError: return\n try: os.killpg(pid,signal.SIGKILL)\n except OSError: pass\n if not reaped:\n  try: os.waitpid(pid,0)\n  except ChildProcessError: pass\ndef on_sig(_s,_f): global sg; sg=5.0\nfor x in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP): signal.signal(x,on_sig)\nso,ec=True,0\ntry:\n while sg is None:\n  try: rd,_,_=select.select([m,0] if so else [m],[],[],0.1)\n  except InterruptedError: continue\n  except OSError: break\n  if 0 in rd:\n   try: d=os.read(0,1024)\n   except OSError: d=b""\n   if not d: so,sg=False,3.0; break\n  if m in rd and not drain(0): break\n  try:\n   dn,st=os.waitpid(pid,os.WNOHANG)\n   if dn==pid:\n    ec=os.waitstatus_to_exitcode(st)\n    while drain(0.05): pass\n    kg(1.0); break\n  except ChildProcessError: break\n if sg is not None: kg(sg); ec=0\nfinally:\n try: os.close(m)\n except OSError: pass\nsys.exit(ec)';
+  'import fcntl,os,pty,select,signal,sys,termios,time\nargv=sys.argv[1:]\nif not argv: sys.exit(2)\nm,sl=pty.openpty(); pid=os.fork()\nif pid==0:\n os.close(m); os.setsid()\n try: fcntl.ioctl(sl,termios.TIOCSCTTY,0)\n except OSError: pass\n for fd in (0,1,2): os.dup2(sl,fd)\n if sl>2: os.close(sl)\n try: os.execvp(argv[0],argv)\n except OSError: os._exit(127)\nos.close(sl); sg=None\ndef drain(t):\n try: r,_,_=select.select([m],[],[],t)\n except (InterruptedError,OSError): return False\n if not r: return False\n try: c=os.read(m,4096)\n except OSError: return False\n if not c: return False\n try: os.write(1,c)\n except OSError: pass\n return True\ndef kg(g):\n try: os.killpg(pid,signal.SIGTERM)\n except OSError: return\n reaped,dl=False,time.monotonic()+g\n while time.monotonic()<dl:\n  drain(0.05)\n  if not reaped:\n   try: reaped=os.waitpid(pid,os.WNOHANG)[0]==pid\n   except ChildProcessError: reaped=True\n  if reaped:\n   try: os.killpg(pid,0)\n   except OSError: return\n try: os.killpg(pid,signal.SIGKILL)\n except OSError: pass\n if not reaped:\n  try: os.waitpid(pid,0)\n  except ChildProcessError: pass\ndef on_sig(_s,_f): global sg; sg=5.0\nfor x in (signal.SIGTERM,signal.SIGINT,signal.SIGHUP): signal.signal(x,on_sig)\nso,ec,rp=True,0,False\ntry:\n while sg is None:\n  try: rd,_,_=select.select([m,0] if so else [m],[],[],0.1)\n  except InterruptedError: continue\n  except OSError: break\n  if 0 in rd:\n   try: d=os.read(0,1024)\n   except OSError: d=b""\n   if not d: so,sg=False,3.0; break\n  if m in rd and not drain(0): break\n  try:\n   dn,st=os.waitpid(pid,os.WNOHANG)\n   if dn==pid:\n    rp=True; ec=os.waitstatus_to_exitcode(st)\n    while drain(0.05): pass\n    break\n  except ChildProcessError: rp=True; break\n if sg is not None: kg(sg); ec=0\n else:\n  if not rp:\n   try: _,st=os.waitpid(pid,0); ec=os.waitstatus_to_exitcode(st)\n   except ChildProcessError: pass\n  kg(1.0)\nfinally:\n try: os.close(m)\n except OSError: pass\nsys.exit(ec)';
 
 class CliError extends Error {
   constructor(code, message, exitCode = 1, extra = {}) {
@@ -57,6 +57,7 @@ const abort = (code, message, exitCode = 1, extra = {}) => {
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const stripAnsi = (text) => text.replace(ANSI_RE, "").replace(/\r/g, "");
+const isValidProject = (value) => value !== null && PROJECT_RE.test(value) && !value.includes("..");
 
 function parseFlags(argv) {
   const flags = Object.create(null);
@@ -79,7 +80,7 @@ function parseFlags(argv) {
 
 function requireProject(flags) {
   const value = asString(flags.project);
-  if (value === null || !PROJECT_RE.test(value) || value.includes("..")) {
+  if (!isValidProject(value)) {
     throw new Error(
       "invalid --project: use letters, digits, spaces, '.', '_', '/', or '-' without leading '-' or '..'",
     );
@@ -234,7 +235,8 @@ function handleCheck() {
     );
   }
   try {
-    if (!/signed in/i.test(execText("agy", ["login", "--status"]))) {
+    const status = execText("agy", ["login", "--status"]);
+    if (!/^\s*signed in\b/im.test(status) || /\bnot\s+signed\s+in\b/i.test(status)) {
       abort("auth_required", "Antigravity CLI is not signed in. Run `agy login`.", 1, {
         version,
         signedIn: false,
@@ -297,23 +299,22 @@ async function handleStart(flags) {
       }
       const elapsedMs = performance.now() - startedAt;
       const log = readLog(logFile);
-      const combined = `${log}\n${proc.getScreen()}`;
-      const projMatch = USING_PROJECT_RE.exec(combined);
+      const projMatch = USING_PROJECT_RE.exec(log);
       if (projMatch !== null) {
         projectName = projMatch[1];
         projectId = projMatch[2];
       }
-      const convMatch = CREATED_CONV_RE.exec(combined);
+      const convMatch = CREATED_CONV_RE.exec(log);
       if (convMatch !== null) conversation = convMatch[1];
       if (uvmId === null) {
-        const uvmMatch = UVM_STARTING_RE.exec(combined);
+        const uvmMatch = UVM_STARTING_RE.exec(log);
         if (uvmMatch !== null) {
           uvmId = uvmMatch[1];
           uvmStartedAt = performance.now();
           uvmLogOffset = Math.max(0, log.indexOf(uvmMatch[0]));
         }
       }
-      const fatal = detectFatalMarker(combined, elapsedMs);
+      const fatal = detectFatalMarker(log, elapsedMs);
       if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
       if (uvmId !== null && uvmStartedAt !== null) {
         const settled =
@@ -330,7 +331,7 @@ async function handleStart(flags) {
           emit({
             ok: true,
             driver: "antigravity",
-            project: projectName ?? project,
+            project: isValidProject(projectName) ? projectName : project,
             projectId,
             conversation,
             uvmId,
@@ -343,7 +344,7 @@ async function handleStart(flags) {
         abort("pty_unavailable", `Failed to start python3 PTY shim: ${spawnError.message}`, 1);
       }
       if (proc.isExited()) {
-        const postFatal = detectFatalMarker(`${combined}\n${proc.getStderr()}`, elapsedMs);
+        const postFatal = detectFatalMarker(`${log}\n${proc.getStderr()}`, elapsedMs);
         if (postFatal !== null) abort(postFatal.code, postFatal.message, 1, { conversation });
         abort(
           "process_exited",
@@ -368,11 +369,17 @@ async function handleStart(flags) {
   }
 }
 
-function peekState(text) {
-  if (/\bIDLE\b/.test(text)) return "idle";
-  if (/\bWAITING\b/.test(text)) return "waiting";
-  if (/\bRUNNING\b/.test(text)) return "running";
-  if (/\bERROR\b/i.test(text)) return "error";
+function peekStateFromText(text) {
+  const filtered = text
+    .split("\n")
+    .filter(
+      (line) => !/Ignoring IDLE update/i.test(line) && !/Singleflight refresh failed/i.test(line),
+    )
+    .join("\n");
+  if (/\bIDLE\b/.test(filtered)) return "idle";
+  if (/\bWAITING\b/.test(filtered)) return "waiting";
+  if (/\bRUNNING\b/.test(filtered)) return "running";
+  if (/\bERROR\b/.test(filtered)) return "error";
   return "unknown";
 }
 
@@ -398,8 +405,7 @@ async function handlePeek(flags) {
       }
       const elapsedMs = performance.now() - startedAt;
       const log = readLog(logFile);
-      const screen = proc.getScreen();
-      if (CONV_NOT_FOUND_RE.test(`${log}\n${screen}`)) {
+      if (CONV_NOT_FOUND_RE.test(log)) {
         abort("not_found", `Remote agent conversation ${conversation} not found.`, 1, {
           conversation,
         });
@@ -413,16 +419,29 @@ async function handlePeek(flags) {
       if (proc.isExited() || elapsedMs >= waitMs) {
         const finalLog = stripAnsi(readLog(logFile));
         const finalScreen = proc.getScreen();
-        const finalCombined = `${finalLog}\n${finalScreen}`;
-        if (CONV_NOT_FOUND_RE.test(finalCombined)) {
+        if (CONV_NOT_FOUND_RE.test(finalLog)) {
           abort("not_found", `Remote agent conversation ${conversation} not found.`, 1, {
             conversation,
           });
         }
+        if (proc.isExited()) {
+          const postFatal = detectFatalMarker(`${finalLog}\n${proc.getStderr()}`, elapsedMs);
+          if (postFatal !== null) abort(postFatal.code, postFatal.message, 1, { conversation });
+          const exitCode = proc.getExitCode();
+          if (exitCode !== 0) {
+            abort(
+              "process_exited",
+              `agy exited with code ${exitCode ?? "unknown"} during peek.`,
+              1,
+              { conversation },
+            );
+          }
+        }
+        const source = finalScreen.trim() !== "" ? finalScreen : finalLog;
         emit({
           ok: true,
           conversation,
-          state: peekState(finalCombined),
+          state: peekStateFromText(source),
           summary: truncateUtf8(
             finalScreen.trim() || finalLog.trim() || "(no output captured)",
             MAX_SUMMARY_BYTES,

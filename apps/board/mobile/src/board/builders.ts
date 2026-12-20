@@ -9,14 +9,8 @@ import {
   MAX_CLOUD_BUILDER_CAP,
   parseBuilderCap,
 } from "@agent-board/app/domain/builderCap";
-import {
-  cannotOrchestrateCloud,
-  NEEDS_CLOUD_ORCHESTRATOR,
-  withRuns,
-} from "@agent-board/app/domain/roleRegistry";
+import { withRuns } from "@agent-board/app/domain/roleRegistry";
 import * as Result from "effect/Result";
-
-export { cannotOrchestrateCloud, NEEDS_CLOUD_ORCHESTRATOR };
 
 export type BuilderFields = Partial<Pick<Board, "preferCloud" | "cloudBuilderCap" | "builderCap">>;
 

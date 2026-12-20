@@ -1,11 +1,12 @@
-import { type Board, withAntigravityProject, withRoleTarget } from "../domain/board";
+import { type Board } from "../domain/board";
 import { mergeForYou, type SettingChangeItem } from "../domain/forYou";
 import {
+  applyBoardSettingChange,
   canApplyAutoChange,
   isRejectedSettingWrite,
   pruneRateWindow,
+  roleTargetFromSetting,
   type SettingChangeWrite,
-  type SettingRoleTargetValue,
   type SettingValidationContext,
   validateSettingChange,
 } from "../domain/settingChange";
@@ -28,48 +29,13 @@ export function resetSettingRateLimitsForTests(): void {
   autoApplyTimestampsByBoard.clear();
 }
 
-export function roleTargetFromSetting(value: SettingRoleTargetValue) {
-  return value.model === null
-    ? null
-    : {
-        ...(value.instanceId === undefined ? {} : { instanceId: value.instanceId }),
-        model: value.model,
-        ...(value.effort === undefined ? {} : { effort: value.effort }),
-      };
-}
+export { roleTargetFromSetting };
 
 export function boardMutationForSetting(
   write: SettingChangeWrite,
 ): ((board: Board) => Board) | null {
   if (write.scope !== "board") return null;
-  switch (write.key) {
-    case "roleTarget":
-      return (board) => withRoleTarget(board, write.value.role, roleTargetFromSetting(write.value));
-    case "autoRouting":
-      return (board) => {
-        if (write.value === null) {
-          const { autoRouting: _cleared, ...rest } = board;
-          return rest;
-        }
-        return { ...board, autoRouting: write.value };
-      };
-    case "builderCap":
-      return (board) => ({ ...board, builderCap: write.value });
-    case "preferCloud":
-      return (board) => ({ ...board, preferCloud: write.value });
-    case "cloudBuilderCap":
-      return (board) => ({ ...board, cloudBuilderCap: write.value });
-    case "antigravityProject":
-      return (board) => withAntigravityProject(board, write.value);
-    case "reviewTemplate":
-      return (board) => {
-        if (write.value === null) {
-          const { reviewTemplate: _cleared, ...rest } = board;
-          return rest;
-        }
-        return { ...board, reviewTemplate: write.value };
-      };
-  }
+  return (board) => applyBoardSettingChange(board, write);
 }
 
 export const openSettingChanges = (

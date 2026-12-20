@@ -2,7 +2,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
-import { AntigravityProject } from "./board";
+import { AntigravityProject, type Board, withAntigravityProject, withRoleTarget } from "./board";
 import { MAX_BUILDER_CAP, MAX_CLOUD_BUILDER_CAP, MIN_BUILDER_CAP } from "./builderCap";
 import { isBoardInstance } from "./orchestratorInstanceId";
 import { TicketSkill } from "./ticketSkill";
@@ -315,6 +315,48 @@ export function validateSettingChange(
     write,
     summary: describeSettingChange(write),
   };
+}
+
+export function roleTargetFromSetting(value: SettingRoleTargetValue) {
+  return value.model === null
+    ? null
+    : {
+        ...(value.instanceId === undefined ? {} : { instanceId: value.instanceId }),
+        model: value.model,
+        ...(value.effort === undefined ? {} : { effort: value.effort }),
+      };
+}
+
+export function applyBoardSettingChange(
+  board: Board,
+  write: Extract<SettingChangeWrite, { readonly scope: "board" }>,
+): Board {
+  switch (write.key) {
+    case "roleTarget":
+      return withRoleTarget(board, write.value.role, roleTargetFromSetting(write.value));
+    case "autoRouting": {
+      if (write.value === null) {
+        const { autoRouting: _cleared, ...rest } = board;
+        return rest;
+      }
+      return { ...board, autoRouting: write.value };
+    }
+    case "builderCap":
+      return { ...board, builderCap: write.value };
+    case "preferCloud":
+      return { ...board, preferCloud: write.value };
+    case "cloudBuilderCap":
+      return { ...board, cloudBuilderCap: write.value };
+    case "antigravityProject":
+      return withAntigravityProject(board, write.value);
+    case "reviewTemplate": {
+      if (write.value === null) {
+        const { reviewTemplate: _cleared, ...rest } = board;
+        return rest;
+      }
+      return { ...board, reviewTemplate: write.value };
+    }
+  }
 }
 
 export function pruneRateWindow(timestampsMs: ReadonlyArray<number>, nowMs: number): number[] {

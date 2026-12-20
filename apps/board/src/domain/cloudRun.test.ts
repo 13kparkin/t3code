@@ -208,6 +208,38 @@ describe("Antigravity cloud runs and backward compatibility", () => {
     expect(claudeUrl(agyRunning)).toBeNull();
   });
 
+  it("omits --project when unset and decodes Antigravity done/failed records", () => {
+    const parsed = parseCloudRuns(
+      JSON.stringify([
+        {
+          ...base,
+          id: "T-2-task-3",
+          driver: "antigravity",
+          state: "done",
+          conversation: conv,
+          finishedAt: minutesAgo(1),
+        },
+        {
+          ...base,
+          id: "T-2-task-4",
+          driver: "antigravity",
+          state: "failed",
+          conversation: conv,
+          reason: "uvm crashed",
+        },
+      ]),
+    );
+    expect(parsed.problems).toEqual([]);
+    const done = parsed.runs?.[0];
+    expect(done).toBeDefined();
+    if (done === undefined) return;
+    expect(cloudRunLink(done)).toEqual({
+      url: "https://antigravity.google.com",
+      label: "Open in Antigravity",
+      resumeCommand: `agy --remote-agent --conversation=${conv}`,
+    });
+  });
+
   it.each([
     [
       "running without conversation",

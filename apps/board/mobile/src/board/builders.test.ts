@@ -1,7 +1,11 @@
 import { DEFAULT_CLOUD_BUILDER_CAP } from "@agent-board/app/domain/board";
+import {
+  cannotOrchestrateCloud,
+  NEEDS_CLOUD_ORCHESTRATOR,
+} from "@agent-board/app/domain/roleRegistry";
 import { expect, it } from "vite-plus/test";
 
-import { cannotOrchestrateCloud, NEEDS_CLOUD_ORCHESTRATOR, updateBuilders } from "./builders";
+import { updateBuilders } from "./builders";
 
 const BOARD = {
   id: "b1",

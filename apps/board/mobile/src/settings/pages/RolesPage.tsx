@@ -44,6 +44,7 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
   const [savingRole, setSavingRole] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const resettingProjectRef = useRef(false);
+  const [projectResetSeq, setProjectResetSeq] = useState(0);
 
   const boards =
     boardList !== null && !(boardList instanceof Error)
@@ -91,7 +92,10 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
 
   const saveAntigravityProject = (next: string | null) => {
     if (choice === undefined) return;
-    if (next === null) resettingProjectRef.current = true;
+    if (next === null) {
+      resettingProjectRef.current = true;
+      setProjectResetSeq((n) => n + 1);
+    }
     setSavingRole("antigravityProject");
     setErrors((prev) => {
       const { antigravityProject: _cleared, ...rest } = prev;
@@ -210,7 +214,7 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
             }}
           >
             <CommitTextInputField
-              key={`${choice.key}:${board?.antigravityProject ?? ""}`}
+              key={`${choice.key}:${board?.antigravityProject ?? ""}:${projectResetSeq}`}
               label="Antigravity remote project"
               value={board?.antigravityProject ?? ""}
               placeholder="owner/repo"

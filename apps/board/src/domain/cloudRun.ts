@@ -147,7 +147,7 @@ export interface CloudRunLink {
 }
 
 const quoteProjectArg = (value: string) =>
-  /^[A-Za-z0-9._/-]+$/.test(value) ? value : `'${value}'`;
+  /^[A-Za-z0-9._/-]+$/.test(value) ? value : `'${value.replaceAll("'", "'\\''")}'`;
 
 /** Built strictly from validated provider ids, never from a raw link in `cloud-runs.json`. */
 export function cloudRunLink(run: CloudRun): CloudRunLink | null {
