@@ -12,11 +12,6 @@ import {
 import { withRuns } from "@agent-board/app/domain/roleRegistry";
 import * as Result from "effect/Result";
 
-export const NEEDS_CLAUDE = "Needs a Claude orchestrator";
-
-/** RemoteTrigger is a Claude Code tool, so only a Claude orchestrator can start cloud runs. Null until the orchestrator's thread loads. */
-export const notClaude = (driver: string | null) => driver !== null && driver !== "claudeAgent";
-
 export type BuilderFields = Partial<Pick<Board, "preferCloud" | "cloudBuilderCap" | "builderCap">>;
 
 export interface BoardFileIo {

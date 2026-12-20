@@ -2,6 +2,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
+import { AntigravityProject, type Board, withAntigravityProject, withRoleTarget } from "./board";
 import { MAX_BUILDER_CAP, MAX_CLOUD_BUILDER_CAP, MIN_BUILDER_CAP } from "./builderCap";
 import { isBoardInstance } from "./orchestratorInstanceId";
 import { TicketSkill } from "./ticketSkill";
@@ -68,6 +69,12 @@ export const SettingChangeWrite = Schema.Union([
   }),
   Schema.Struct({
     scope: Schema.Literal("board"),
+    key: Schema.Literal("antigravityProject"),
+    value: Schema.NullOr(AntigravityProject),
+    reason: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    scope: Schema.Literal("board"),
     key: Schema.Literal("reviewTemplate"),
     value: Schema.NullOr(NonEmptyText),
     reason: Schema.optionalKey(Schema.String),
@@ -111,6 +118,7 @@ export const SETTING_TRUST_TIER = {
   "board.builderCap": "approve",
   "board.preferCloud": "approve",
   "board.cloudBuilderCap": "approve",
+  "board.antigravityProject": "approve",
   "board.reviewTemplate": "approve",
   "app.roleDefault": "approve",
   "app.autoRoutingDefault": "approve",
@@ -205,6 +213,10 @@ export function describeSettingChange(write: AnySettingChangeWrite): string {
       return `board.preferCloud -> ${write.value ? "on" : "off"}`;
     case "cloudBuilderCap":
       return `board.cloudBuilderCap -> ${write.value}`;
+    case "antigravityProject":
+      return write.value === null
+        ? "board.antigravityProject -> default (<owner>/<repo>)"
+        : `board.antigravityProject -> ${write.value}`;
     case "reviewTemplate":
       return `board.reviewTemplate -> ${write.value ?? "Review loop (default)"}`;
     case "defaultOrchestrator":
@@ -303,6 +315,48 @@ export function validateSettingChange(
     write,
     summary: describeSettingChange(write),
   };
+}
+
+export function roleTargetFromSetting(value: SettingRoleTargetValue) {
+  return value.model === null
+    ? null
+    : {
+        ...(value.instanceId === undefined ? {} : { instanceId: value.instanceId }),
+        model: value.model,
+        ...(value.effort === undefined ? {} : { effort: value.effort }),
+      };
+}
+
+export function applyBoardSettingChange(
+  board: Board,
+  write: Extract<SettingChangeWrite, { readonly scope: "board" }>,
+): Board {
+  switch (write.key) {
+    case "roleTarget":
+      return withRoleTarget(board, write.value.role, roleTargetFromSetting(write.value));
+    case "autoRouting": {
+      if (write.value === null) {
+        const { autoRouting: _cleared, ...rest } = board;
+        return rest;
+      }
+      return { ...board, autoRouting: write.value };
+    }
+    case "builderCap":
+      return { ...board, builderCap: write.value };
+    case "preferCloud":
+      return { ...board, preferCloud: write.value };
+    case "cloudBuilderCap":
+      return { ...board, cloudBuilderCap: write.value };
+    case "antigravityProject":
+      return withAntigravityProject(board, write.value);
+    case "reviewTemplate": {
+      if (write.value === null) {
+        const { reviewTemplate: _cleared, ...rest } = board;
+        return rest;
+      }
+      return { ...board, reviewTemplate: write.value };
+    }
+  }
 }
 
 export function pruneRateWindow(timestampsMs: ReadonlyArray<number>, nowMs: number): number[] {

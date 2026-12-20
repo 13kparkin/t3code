@@ -4,6 +4,7 @@ import { useContext, useState } from "react";
 
 import { cloudSettings } from "../domain/board";
 import { MAX_BUILDER_CAP, MAX_CLOUD_BUILDER_CAP, suggestedBuilders } from "../domain/builderCap";
+import { cannotOrchestrateCloud, NEEDS_CLOUD_ORCHESTRATOR } from "../domain/roleRegistry";
 import { Switch } from "../settings/controls/Switch";
 import { setBoardBuilders } from "../state/boardCards";
 import { serverEnvironment } from "../state/server";
@@ -34,8 +35,7 @@ export function Builders({
   const settings = cloudSettings(board);
   const save = (fields: Parameters<typeof setBoardBuilders>[3]) =>
     setBoardBuilders(registry, project, listed, fields);
-  // RemoteTrigger is a Claude Code tool, so only a Claude orchestrator can start cloud runs.
-  const notClaude = orchestratorDriver !== null && orchestratorDriver !== "claudeAgent";
+  const unsupported = cannotOrchestrateCloud(orchestratorDriver);
   const row = "flex items-start justify-between gap-3";
   return (
     <div
@@ -48,13 +48,13 @@ export function Builders({
         <Switch
           label="Prefer cloud"
           checked={settings.preferCloud}
-          disabled={notClaude && !settings.preferCloud}
+          disabled={unsupported && !settings.preferCloud}
           onChange={(preferCloud) => void save({ preferCloud }).then(setError)}
         />
       </div>
-      {notClaude && (
+      {unsupported && (
         <p data-testid="prefer-cloud-reason" className="text-right text-[11px] text-faint">
-          Needs a Claude orchestrator
+          {NEEDS_CLOUD_ORCHESTRATOR}
         </p>
       )}
       <div className={row}>

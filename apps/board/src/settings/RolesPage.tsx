@@ -15,10 +15,12 @@ import {
   saveRoleDefault,
   saveRoleTarget,
 } from "../state/roleTargets";
+import { saveBoardAntigravityProject } from "../state/boardCards";
 import { saveAllBoardsAutoRouting, saveBoardAutoRouting } from "../state/routing";
 import { engineProvidersAtom } from "../state/server";
 import { Select } from "./controls/Select";
 import { Switch } from "./controls/Switch";
+import { TextInput } from "./controls/TextInput";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 
@@ -60,6 +62,14 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
         ? saveAllBoardsAutoRouting(registry, next === true)
         : saveBoardAutoRouting(registry, choice.project, choice.listed.folder, next)
     ).then((problem) => setStatus(problem ?? "Saved"));
+  };
+
+  const saveAntigravityProject = (next: string | null) => {
+    if (choice === undefined) return;
+    setStatus("Saving…");
+    void saveBoardAntigravityProject(registry, choice.project, choice.listed.folder, next).then(
+      (problem) => setStatus(problem ?? "Saved"),
+    );
   };
 
   const save = (role: string, target: RoleOverride | null) => {
@@ -125,6 +135,25 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
             />
           }
         />
+        {choice !== undefined && (
+          <SettingsRow
+            title="Antigravity remote project"
+            description="Optional remote project name or ID for Antigravity cloud runs. Leave blank to default to the repo's owner/repo name."
+            origin={{
+              inherited: board?.antigravityProject === undefined,
+              onReset: () => saveAntigravityProject(null),
+            }}
+            control={
+              <TextInput
+                key={scope}
+                label="Antigravity remote project"
+                value={board?.antigravityProject ?? ""}
+                placeholder="owner/repo"
+                onCommit={(next) => saveAntigravityProject(next)}
+              />
+            }
+          />
+        )}
         {resolved.map((role) => {
           const own = choice === undefined ? defaults[role.name] : board?.roleTargets?.[role.name];
           const inherited = choice === undefined ? undefined : allBoards[role.name];

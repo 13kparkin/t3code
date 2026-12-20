@@ -1,6 +1,7 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { CommandId } from "@t3tools/contracts";
+import * as Result from "effect/Result";
 import type { AtomRegistry } from "effect/reactivity";
 
 import {
@@ -9,11 +10,13 @@ import {
   type CallEvent,
   type CardState,
   type FreeAgent,
+  normalizeAntigravityProject,
 } from "../domain/board";
 import type { ProjectStore } from "../domain/projectCalls";
 import type { PickerValue } from "../domain/picker";
 import { modelSelectionOf, orchestratorPreset, pickableInstances } from "../providers/providers";
 import {
+  changeAntigravityProject,
   changeCardState,
   editCall,
   placeFreeAgent,
@@ -125,6 +128,38 @@ export async function setBoardBuilders(
   if (failure !== null || threadId === null) return failure;
   const told = await messageOrchestrator(registry, project.environmentId, threadId, async () =>
     buildersMessage({ ...listed.board, ...fields }),
+  );
+  return told === null ? null : `Saved, but the orchestrator was not told: ${told}`;
+}
+
+export async function saveBoardAntigravityProject(
+  registry: AtomRegistry.AtomRegistry,
+  project: BoardProject,
+  folder: string,
+  raw: string | null,
+): Promise<string | null> {
+  const normalized = normalizeAntigravityProject(raw);
+  if (Result.isFailure(normalized)) return normalized.failure;
+  const { files } = boardEngine(registry, project.environmentId);
+  let saved: Board;
+  try {
+    saved = await changeAntigravityProject(
+      files,
+      project.workspaceRoot,
+      folder,
+      normalized.success,
+    );
+  } catch (failure) {
+    return failure instanceof Error ? failure.message : String(failure);
+  } finally {
+    registry.refresh(projectBoardsAtom(project.id));
+  }
+  if (saved.orchestratorThreadId === null) return null;
+  const told = await messageOrchestrator(
+    registry,
+    project.environmentId,
+    saved.orchestratorThreadId,
+    async () => buildersMessage(saved),
   );
   return told === null ? null : `Saved, but the orchestrator was not told: ${told}`;
 }

@@ -5,7 +5,7 @@ import {
   rolesWithDescriptions,
 } from "@agent-board/app/orchestrator/boardRoles";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { useContext, useState } from "react";
+import { useContext, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 
 import { AppText } from "../../AppText";
@@ -15,9 +15,11 @@ import { styles } from "../../styles";
 import type { EnginePageProps } from "../pageProps";
 import {
   missingRoleDefaultsWarning,
+  saveBoardAntigravityProject,
   saveBoardAutoRouting,
   saveBoardRole,
 } from "../roles/writeRoles";
+import { CommitTextInputField } from "../ui/CommitTextInputField";
 import { DesktopOnlyNotice } from "../ui/DesktopOnlyNotice";
 import { ModelPickerSheet } from "../ui/ModelPickerSheet";
 import { Row } from "../ui/Row";
@@ -41,6 +43,8 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
   const [scope, setScope] = useState(ALL_BOARDS);
   const [savingRole, setSavingRole] = useState<string | null>(null);
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
+  const resettingProjectRef = useRef(false);
+  const [projectResetSeq, setProjectResetSeq] = useState(0);
 
   const boards =
     boardList !== null && !(boardList instanceof Error)
@@ -83,6 +87,28 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
     ).then((problem) => {
       setSavingRole(null);
       if (problem !== null) setErrors((prev) => ({ ...prev, autoRouting: problem }));
+    });
+  };
+
+  const saveAntigravityProject = (next: string | null) => {
+    if (choice === undefined) return;
+    if (next === null) {
+      resettingProjectRef.current = true;
+      setProjectResetSeq((n) => n + 1);
+    }
+    setSavingRole("antigravityProject");
+    setErrors((prev) => {
+      const { antigravityProject: _cleared, ...rest } = prev;
+      return rest;
+    });
+    void saveBoardAntigravityProject(
+      registry,
+      { project: choice.project, folder: choice.folder },
+      next,
+    ).then((problem) => {
+      resettingProjectRef.current = false;
+      setSavingRole(null);
+      if (problem !== null) setErrors((prev) => ({ ...prev, antigravityProject: problem }));
     });
   };
 
@@ -173,6 +199,33 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
             {errors["autoRouting"] !== undefined && (
               <AppText accessibilityRole="alert" style={[styles.small, styles.error]}>
                 {errors["autoRouting"]}
+              </AppText>
+            )}
+          </Row>
+        )}
+
+        {choice !== undefined && (
+          <Row
+            title="Antigravity remote project"
+            description="Optional remote project name or ID for Antigravity cloud runs. Leave blank to default to the repo's owner/repo name."
+            origin={{
+              inherited: board?.antigravityProject === undefined,
+              onReset: () => saveAntigravityProject(null),
+            }}
+          >
+            <CommitTextInputField
+              key={`${choice.key}:${board?.antigravityProject ?? ""}:${projectResetSeq}`}
+              label="Antigravity remote project"
+              value={board?.antigravityProject ?? ""}
+              placeholder="owner/repo"
+              disabled={savingRole !== null}
+              onCommit={(text) => {
+                if (!resettingProjectRef.current) saveAntigravityProject(text);
+              }}
+            />
+            {errors["antigravityProject"] !== undefined && (
+              <AppText accessibilityRole="alert" style={[styles.small, styles.error]}>
+                {errors["antigravityProject"]}
               </AppText>
             )}
           </Row>

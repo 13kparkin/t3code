@@ -16,6 +16,27 @@ export const LAB_REPO = "13kparkin/agent-lab";
 
 export const Text = Schema.String.check(Schema.isNonEmpty());
 
+/** Antigravity remote project identifier; rejects leading `-`, `..`, and control characters. */
+export const AntigravityProject = Schema.String.check(
+  Schema.isPattern(/^[A-Za-z0-9][A-Za-z0-9 ._/-]{0,119}$/),
+  Schema.makeFilter((text) => !text.includes(".."), { message: "must not contain '..'" }),
+);
+export type AntigravityProject = typeof AntigravityProject.Type;
+
+const decodeAntigravityProject = Schema.decodeUnknownResult(AntigravityProject);
+
+export function normalizeAntigravityProject(
+  raw: string | null,
+): Result.Result<string | null, string> {
+  const trimmed = raw === null ? null : raw.trim() || null;
+  if (trimmed !== null && Result.isFailure(decodeAntigravityProject(trimmed))) {
+    return Result.fail(
+      "Invalid project name. Use letters, digits, spaces, '.', '_', '/', or '-', with no leading '-' or '..'.",
+    );
+  }
+  return Result.succeed(trimmed);
+}
+
 const Doc = Schema.Struct({ name: Text, sentAt: Text });
 export type Doc = typeof Doc.Type;
 
@@ -92,8 +113,10 @@ export const Board = Schema.Struct({
   archived: Schema.Boolean,
   /** The local builder cap. Not renamed, so an older app still reads the board. */
   builderCap: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
-  /** Claude roles run as cloud runs. Missing: off. Only the app writes this. */
+  /** Cloud-capable roles run as cloud runs. Missing: off. Only the app writes this. */
   preferCloud: Schema.optionalKey(Schema.Boolean),
+  /** Optional Antigravity remote project override. Missing: defaults to `<owner>/<repo>`. Only the app writes this. */
+  antigravityProject: Schema.optionalKey(AntigravityProject),
   /** Missing: `DEFAULT_CLOUD_BUILDER_CAP`. Only the app writes this. */
   cloudBuilderCap: Schema.optionalKey(
     Schema.Int.check(
@@ -204,9 +227,19 @@ export const withRoleTarget = (board: Board, role: string, target: RoleOverride 
   roleTargets: withPick(board.roleTargets, role, target),
 });
 
+/** The board with its Antigravity remote project set; null removes the key. */
+export function withAntigravityProject(board: Board, project: string | null): Board {
+  if (project === null) {
+    const { antigravityProject: _cleared, ...rest } = board;
+    return rest;
+  }
+  return { ...board, antigravityProject: project };
+}
+
 export const cloudSettings = (board: Board) => ({
   preferCloud: board.preferCloud ?? false,
   cloudBuilderCap: board.cloudBuilderCap ?? DEFAULT_CLOUD_BUILDER_CAP,
+  antigravityProject: board.antigravityProject ?? null,
 });
 
 export const effectiveAutoRouting = (
@@ -219,7 +252,9 @@ export const BUILDERS_MESSAGE = "Builders:";
 
 export function buildersMessage(board: Board): string {
   const cloud = cloudSettings(board);
-  return `${BUILDERS_MESSAGE} prefer cloud ${cloud.preferCloud ? "on" : "off"}, cloud ${cloud.cloudBuilderCap}, local ${board.builderCap}.`;
+  const project =
+    cloud.antigravityProject === null ? "" : `, agy project ${cloud.antigravityProject}`;
+  return `${BUILDERS_MESSAGE} prefer cloud ${cloud.preferCloud ? "on" : "off"}, cloud ${cloud.cloudBuilderCap}, local ${board.builderCap}${project}.`;
 }
 
 export function serializeBoard(board: Board): string {

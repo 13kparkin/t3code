@@ -16,6 +16,7 @@ import {
   type RoleOverride,
   serializeBoard,
   uniqueSlug,
+  withAntigravityProject,
   withCardState,
   withPick,
   withRoleTarget,
@@ -34,6 +35,8 @@ import { REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
 import CLOUD_COPY_SCRIPT from "../../scripts/cloud-copy.mjs?raw";
+import CLAUDE_CLOUD_SCRIPT from "../../scripts/claude-cloud.mjs?raw";
+import AGY_CLOUD_SCRIPT from "../../scripts/agy-cloud.mjs?raw";
 
 /**
  * The engine's project file calls. Every path is relative to the project, because
@@ -127,6 +130,8 @@ const APP_FILES = [
   { key: "bin/quality.mjs", path: "bin/quality.mjs", text: QUALITY_SCRIPT },
   { key: "bin/quality-blind.mjs", path: "bin/quality-blind.mjs", text: BLIND_SCRIPT },
   { key: "bin/cloud-copy.mjs", path: "bin/cloud-copy.mjs", text: CLOUD_COPY_SCRIPT },
+  { key: "bin/claude-cloud.mjs", path: "bin/claude-cloud.mjs", text: CLAUDE_CLOUD_SCRIPT },
+  { key: "bin/agy-cloud.mjs", path: "bin/agy-cloud.mjs", text: AGY_CLOUD_SCRIPT },
 ];
 
 /**
@@ -538,6 +543,14 @@ export const changeAutoRouting = (
     }
     return { ...board, autoRouting: enabled };
   });
+
+/** Null removes the key so the board defaults to `<owner>/<repo>`. */
+export const changeAntigravityProject = (
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  project: string | null,
+) => changeBoard(files, cwd, folder, (board) => withAntigravityProject(board, project));
 
 /** Updates the board's mirrored copy of the desktop all-boards automatic routing default. */
 export const changeAutoRoutingDefault = (

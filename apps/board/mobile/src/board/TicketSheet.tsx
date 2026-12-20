@@ -2,7 +2,7 @@ import { glanceLines } from "@agent-board/app/domain/glance";
 import { evaluateReadiness } from "@agent-board/app/domain/readiness";
 import { groupAgents } from "@agent-board/app/board/activeAgent";
 import { ago } from "@agent-board/app/domain/ago";
-import { claudeUrl, cloudStatus } from "@agent-board/app/domain/cloudRun";
+import { cloudRunDriver, cloudRunLink, cloudStatus } from "@agent-board/app/domain/cloudRun";
 import { STAGE_LABEL, type Ticket } from "@agent-board/app/domain/ticket";
 import {
   type AgentView,
@@ -86,12 +86,15 @@ export function TicketSheet({
     }
     const { run } = entry;
     const status = cloudStatus(run, now, entry.orchestratorDown);
-    const link = claudeUrl(run);
+    const driver = cloudRunDriver(run);
+    const driverLabel = driver === "antigravity" ? "Antigravity" : "Claude";
+    const link = cloudRunLink(run);
+    const conversation = "conversation" in run ? run.conversation : undefined;
     const checkIn = run.checkIns?.at(-1);
     return (
       <View key={entry.id} style={styles.card}>
         <AppText style={styles.cardTitle} numberOfLines={1}>
-          {entry.title} · Cloud
+          {entry.title} · {driverLabel} Cloud
         </AppText>
         <AppText
           style={[
@@ -101,6 +104,11 @@ export function TicketSheet({
         >
           {status.word} · {status.line}
         </AppText>
+        {driver === "antigravity" && conversation !== undefined && (
+          <AppText style={[styles.small, styles.faint]} numberOfLines={1}>
+            Conversation {conversation}
+          </AppText>
+        )}
         {checkIn !== undefined && (
           <AppText style={[styles.small, styles.muted]}>
             Check-in {ago(checkIn.at, now)} · {checkIn.note}
@@ -109,9 +117,9 @@ export function TicketSheet({
         {link !== null && (
           <Pressable
             accessibilityRole="link"
-            onPress={() => void Linking.openURL(link).catch(() => undefined)}
+            onPress={() => void Linking.openURL(link.url).catch(() => undefined)}
           >
-            <AppText style={[styles.small, styles.link]}>Open in Claude</AppText>
+            <AppText style={[styles.small, styles.link]}>{link.label}</AppText>
           </Pressable>
         )}
       </View>

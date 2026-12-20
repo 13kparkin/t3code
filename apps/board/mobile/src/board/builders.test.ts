@@ -1,7 +1,11 @@
 import { DEFAULT_CLOUD_BUILDER_CAP } from "@agent-board/app/domain/board";
+import {
+  cannotOrchestrateCloud,
+  NEEDS_CLOUD_ORCHESTRATOR,
+} from "@agent-board/app/domain/roleRegistry";
 import { expect, it } from "vite-plus/test";
 
-import { NEEDS_CLAUDE, notClaude, updateBuilders } from "./builders";
+import { updateBuilders } from "./builders";
 
 const BOARD = {
   id: "b1",
@@ -23,9 +27,10 @@ const REGISTRY = [
   "| --- | --- | --- | --- | --- | --- | --- |",
   '| `task` | Do work. | `worker` | `worktree` | `{"providerInstanceId":"board-agents-claudeAgent","model":"opus"}` | no | `local` |',
   '| `call-notes` | Notes. | `worker` | `none` | `{"providerInstanceId":"board-agents-claudeAgent"}` | yes | `local` |',
+  '| `scout` | Scout. | `research` | `shared` | `{"providerInstanceId":"antigravity","model":"gemini-4-neon"}` | yes | `local` |',
   '| `reviewer` | Review. | `worker` | `none` | `{"providerInstanceId":"codex","model":"gpt"}` | yes | `local` |',
 ].join("\n");
-const DRIVERS = { claudeAgent: "claudeAgent", codex: "codex" };
+const DRIVERS = { claudeAgent: "claudeAgent", antigravity: "antigravity", codex: "codex" };
 const runsOf = (text: string) =>
   text
     .split("\n")
@@ -134,7 +139,7 @@ it("returns a failed read or write as text instead of throwing", async () => {
 it("a Prefer cloud flip sets each row's Runs from its driver, and a cap leaves the registry alone", async () => {
   const on = setup();
   await updateBuilders(on.io, () => ({ preferCloud: true }));
-  expect(runsOf(on.registryWrites[0] ?? "")).toEqual(["cloud", "local", "local"]);
+  expect(runsOf(on.registryWrites[0] ?? "")).toEqual(["cloud", "local", "cloud", "local"]);
   const off = setup(undefined, { registry: on.registryWrites[0] ?? "" });
   await updateBuilders(off.io, () => ({ preferCloud: false }));
   expect(off.registryWrites[0]).toBe(REGISTRY);
@@ -180,9 +185,10 @@ it.each([
   expect(writes).toHaveLength(1);
 });
 
-it("calls an orchestrator not Claude only when its driver is known and is not Claude", () => {
-  expect(NEEDS_CLAUDE).toBe("Needs a Claude orchestrator");
-  expect(notClaude("codex")).toBe(true);
-  expect(notClaude("claudeAgent")).toBe(false);
-  expect(notClaude(null)).toBe(false);
+it("allows Claude and Antigravity orchestrators and blocks other known drivers", () => {
+  expect(NEEDS_CLOUD_ORCHESTRATOR).toBe("Needs a Claude or Antigravity orchestrator");
+  expect(cannotOrchestrateCloud("codex")).toBe(true);
+  expect(cannotOrchestrateCloud("claudeAgent")).toBe(false);
+  expect(cannotOrchestrateCloud("antigravity")).toBe(false);
+  expect(cannotOrchestrateCloud(null)).toBe(false);
 });

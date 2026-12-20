@@ -168,6 +168,37 @@ describe("joining tickets with the thread family", () => {
     });
     expect(model.lanes.building[1]?.agents[0]?.pendingRequest).toBe(true);
   });
+
+  it("Given Claude and Antigravity cloud runs, when joined, then driver matches each run and both count toward one cap", () => {
+    const conv = "11111111-2222-4333-8444-555555555555";
+    const joined = joinBoard({
+      tickets: [{ key: "T-1", title: "Multi", stage: "building" }],
+      family: [],
+      cloudRuns: [
+        cloudRun("T-1-task-1", "T-1"),
+        {
+          id: "T-1-task-2",
+          ticket: "T-1",
+          role: "reviewer",
+          driver: "antigravity",
+          state: "running",
+          conversation: conv,
+          project: "13kparkin/t3code",
+          startedAt: "2026-12-10T10:00:00Z",
+          checkedAt: "2026-12-10T10:00:00Z",
+          activeAt: "2026-12-10T10:00:00Z",
+        },
+      ],
+      orchestratorThreadId: ORCHESTRATOR,
+      driverOf,
+    });
+    const agents = joined.lanes.building[0]?.agents ?? [];
+    expect(agents.map((agent) => agent.driver)).toEqual(["claudeAgent", "antigravity"]);
+    expect(countCloud(joined, Date.parse("2026-12-10T10:05:00Z"))).toEqual({
+      live: 2,
+      unknown: 0,
+    });
+  });
 });
 
 describe("counting builders", () => {

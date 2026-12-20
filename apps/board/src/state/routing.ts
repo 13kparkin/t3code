@@ -248,7 +248,8 @@ export async function applyApprovedSettingChange(params: {
     if (
       validated.key === "builderCap" ||
       validated.key === "preferCloud" ||
-      validated.key === "cloudBuilderCap"
+      validated.key === "cloudBuilderCap" ||
+      validated.key === "antigravityProject"
     ) {
       followUpNote = buildersMessage(updated);
     } else if (validated.key === "reviewTemplate") {
