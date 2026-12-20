@@ -196,11 +196,8 @@ setTimeout(() => {
   append("Created conversation ${CONV} (backend=BACKEND_TYPE_REMOTE_AICODE)");
   append("cloudproxy: starting on ACE uVM uvm_abc123");
 }, 150);
-setTimeout(() => {
-  append("Cloud summaries: ready");
-}, 300);
-setInterval(() => {}, 1000);
-`,
+setTimeout(() => append("Cloud summaries: ready"), 300);
+setInterval(() => {}, 1000);`,
       `const SOCK_PATH = ${JSON.stringify(signal.socketPath)};`,
     );
     try {
@@ -256,11 +253,7 @@ NodeTest.test(
     const signal = createChildSignal();
     await signal.listening;
     const stub = makeFakeAgy(
-      `
-const child = cp.spawn("node", ["-e", "const s = require('node:net').connect(process.argv[1], () => s.write(String(process.pid))); setInterval(() => {}, 1000);", SOCK_PATH], { stdio: "ignore" });
-fs.writeFileSync(CHILD_PID_FILE, String(child.pid));
-setInterval(() => {}, 1000);
-`,
+      `const child = cp.spawn("node", ["-e", "const s = require('node:net').connect(process.argv[1], () => s.write(String(process.pid))); setInterval(() => {}, 1000);", SOCK_PATH], { stdio: "ignore" }); fs.writeFileSync(CHILD_PID_FILE, String(child.pid)); setInterval(() => {}, 1000);`,
       `const SOCK_PATH = ${JSON.stringify(signal.socketPath)};`,
     );
     try {
@@ -295,9 +288,10 @@ NodeTest.test(
         `append(${JSON.stringify(marker)}); setInterval(() => {}, 1000);`,
         startArgs({ timeout: "15" }),
       );
-      NodeAssert.equal(res.status, 1);
-      NodeAssert.equal(res.json.ok, false);
-      NodeAssert.equal(res.json.code, expectedCode);
+      NodeAssert.equal(
+        res.status === 1 && res.json.ok === false && res.json.code === expectedCode,
+        true,
+      );
       NodeAssert.deepEqual(
         listAgyTempDirs().filter((name) => !beforeTemps.has(name)),
         [],
@@ -311,21 +305,12 @@ NodeTest.test(
   { timeout: 20_000 },
   async () => {
     const stub = makeFakeAgy(
-      `
-append("You are not logged into Antigravity");
-setTimeout(() => fs.writeFileSync(META_FILE, JSON.stringify({ survivedGrace: true })), 9500);
-setInterval(() => {}, 1000);
-`,
+      `append("You are not logged into Antigravity"); setTimeout(() => fs.writeFileSync(META_FILE, JSON.stringify({ survivedGrace: true })), 9500); setInterval(() => {}, 1000);`,
     );
     try {
       const res = await stub.runAsync(startArgs({ timeout: "20" }));
-      NodeAssert.equal(res.status, 1);
-      NodeAssert.equal(res.json.code, "auth_required");
-      NodeAssert.equal(
-        stub.readMeta().survivedGrace,
-        true,
-        "failed before 10s pre-keyring grace window elapsed",
-      );
+      NodeAssert.equal(res.status === 1 && res.json.code === "auth_required", true);
+      NodeAssert.equal(stub.readMeta().survivedGrace, true);
     } finally {
       stub.cleanup();
     }
@@ -378,8 +363,18 @@ NodeTest.test(
     await check(noise, "2", 0, "running");
     NodeAssert.match((await check(`process.exit(17);`, "2", 1, "process_exited")).message, /17/);
     const spinText =
-      "Signed in as secret@example.com\r⠋ Loading conversation...\r⠙ Loading conversation...\r\n↑/↓ Navigate · enter Confirm\r\nRUNNING step 4\r\nRUNNING step 4\r\n";
-    eq((await check(w(spinText), "1", 0, "running")).summary, "RUNNING step 4");
+      "Signed in as secret@example.com\r⣷  Loading conversation...\n>\n? for shortcutsremote · 13kparkin/rifthold\n⣟  L\n\b\b\n⡿  Lo\n\b\b\b\nin\ning co\ng conv\nconve\nconver\nonvers\n⣽  Loading conversa\n▄▀▀▄        Antigravity CLI 1.6.1\n▀▀▀▀▀▀       [redacted] (Google AI Ultra)\n▀▀▀▀▀▀▀▀      Gemini Neon (High)\n▄▀▀    ▀▀▄     remote workspace\n┃ Auto is now the default agent mode\n┃ Press Shift+Tab to switch agent modes, or change Agent Mode in /config.\n┃ esc to dismiss\n>\n? for shortcuts\t\t\tremote · 13kparkin/rifthold · Gemini Neon · high\nRUNNING step 4\r\nRUNNING step 4\r\n";
+    const s4 = (await check(w(spinText), "1", 0, "running")).summary;
+    eq(s4, "RUNNING step 4");
+    const cnf = `⚠ Conversation Not Found\n⎿  Remote agent conversation ${CONV} not found\n`;
+    await check(`append("Cloud summaries: 14 updated, 0 deleted"); ${w(cnf)}`, "2", 1, "not_found");
+    const spoofCnf = await check(
+      `append('Warming up the remote environment of conversation "${CONV}"'); ${w(cnf)}`,
+      "1",
+      0,
+      "unknown",
+    );
+    eq(spoofCnf.untrusted, true);
     const mismatch =
       'Using cloud project "CLI Project (PC)" (id=93dee228-c034-428d-9322-da3affad5161)';
     await check(a(mismatch), "2", 1, "project_not_found");
@@ -441,48 +436,52 @@ setInterval(() => {}, 1000);`,
     NodeAssert.equal(t429.json.projectId, "93dee228-c034-428d-9322-da3affad5161");
     NodeAssert.equal(t429.json.conversation, CONV);
 
-    for (const badLog of [
-      `append('W1220 14:26:04.215822 764 server_cloud.go:583] Cloud project "13kparkin/t3code" not found, using the default project');`,
-      `append('Using cloud project "CLI Project (PC)" (id=93dee228-c034-428d-9322-da3affad5161)');`,
-      `append('Using cloud project "bad $(id)" (id=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee)');`,
-    ]) {
+    const fail = async (body, project, code) => {
       const r = await runWith(
-        `${badLog} setInterval(() => {}, 1000);`,
-        startArgs({ project: "13kparkin/t3code", timeout: "10" }),
+        `${body} setInterval(() => {}, 1000);`,
+        startArgs({ project, timeout: "10" }),
       );
-      NodeAssert.equal(r.status, 1);
-      NodeAssert.equal(r.json.code, "project_not_found");
-    }
-
-    const trust = await runWith(
-      `process.stdout.write("Do you trust the contents of this project?\\r\\n"); setInterval(() => {}, 1000);`,
-      startArgs({ timeout: "10" }),
+      NodeAssert.equal(r.status === 1 && r.json.code === code, true);
+    };
+    await fail(
+      `append('W1220 14:26:04.215822 764 server_cloud.go:583] Cloud project "13kparkin/t3code" not found, using the default project');`,
+      "13kparkin/t3code",
+      "project_not_found",
     );
-    NodeAssert.equal(trust.status, 1);
-    NodeAssert.equal(trust.json.code, "workspace_untrusted");
+    await fail(
+      `append('Using cloud project "CLI Project (PC)" (id=93dee228-c034-428d-9322-da3affad5161)');`,
+      "13kparkin/t3code",
+      "project_not_found",
+    );
+    await fail(
+      `append('Using cloud project "bad $(id)" (id=aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee)');`,
+      "13kparkin/t3code",
+      "project_not_found",
+    );
+    await fail(
+      `process.stdout.write("Do you trust the contents of this project?\\r\\n");`,
+      "acme/app",
+      "workspace_untrusted",
+    );
   },
 );
 
 NodeTest.test(
-  "PTY_SHIM surfaces non-zero exit code 42 and kills detached-stdio grandchild",
+  "PTY_SHIM surfaces exit 42 and kills detached-stdio grandchild",
   { timeout: 10_000 },
   async () => {
     const signal = createChildSignal();
     await signal.listening;
     const stub = makeFakeAgy(
-      `
-const child = cp.spawn("node", ["-e", "const s = require('node:net').connect(process.argv[1], () => { s.write(String(process.pid)); }); setInterval(() => {}, 1000);", SOCK_PATH], { stdio: "ignore" });
-fs.writeFileSync(CHILD_PID_FILE, String(child.pid));
-child.unref();
-setTimeout(() => process.exit(42), 150);
-`,
+      `const child = cp.spawn("node", ["-e", "const s = require('node:net').connect(process.argv[1], () => s.write(String(process.pid))); setInterval(() => {}, 1000);", SOCK_PATH], { stdio: "ignore" }); fs.writeFileSync(CHILD_PID_FILE, String(child.pid)); child.unref(); setTimeout(() => process.exit(42), 150);`,
       `const SOCK_PATH = ${JSON.stringify(signal.socketPath)};`,
     );
     try {
       const res = await stub.runAsync(startArgs({ timeout: "10" }));
-      NodeAssert.equal(res.status, 1);
-      NodeAssert.equal(res.json.code, "process_exited");
-      NodeAssert.match(res.json.message, /42/);
+      NodeAssert.equal(
+        res.status === 1 && res.json.code === "process_exited" && /42/.test(res.json.message),
+        true,
+      );
       await signal.childClosed;
     } finally {
       signal.close();
@@ -491,25 +490,20 @@ setTimeout(() => process.exit(42), 150);
   },
 );
 
-NodeTest.test(
-  "rejects traversal, repo injection, and prototype commands before spawning",
-  async () => {
-    const stub = makeFakeAgy(`process.exit(99);`);
-    try {
-      const cases = [
-        ...["-evil", "a..b", "a\nb", ""].map((project) => startArgs({ project })),
-        ...["../repo", "owner/..", "-owner/repo", "owner/a..b"].map((labRepo) =>
-          startArgs({ labRepo }),
-        ),
-      ];
-      for (const args of cases) {
-        const res = await stub.runAsync(args);
-        NodeAssert.equal(res.status, 2);
-        NodeAssert.equal(res.json.code, "invalid_args");
-      }
-      NodeAssert.equal((await stub.runAsync(["toString"])).status, 2);
-    } finally {
-      stub.cleanup();
+NodeTest.test("rejects traversal, repo injection, and prototype commands", async () => {
+  const stub = makeFakeAgy(`process.exit(99);`);
+  try {
+    for (const args of [
+      ...["-evil", "a..b", "a\nb", ""].map((project) => startArgs({ project })),
+      ...["../repo", "owner/..", "-owner/repo", "owner/a..b"].map((labRepo) =>
+        startArgs({ labRepo }),
+      ),
+    ]) {
+      const res = await stub.runAsync(args);
+      NodeAssert.equal(res.status === 2 && res.json.code === "invalid_args", true);
     }
-  },
-);
+    NodeAssert.equal((await stub.runAsync(["toString"])).status, 2);
+  } finally {
+    stub.cleanup();
+  }
+});

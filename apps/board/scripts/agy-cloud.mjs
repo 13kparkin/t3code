@@ -28,13 +28,14 @@ const REMOTE_ATTACHED_RE =
   /Created conversation [0-9a-f-]+|Warming up the remote environment of conversation "[0-9a-f-]+"|cloudproxy: starting on ACE uVM|Cloud summaries:/i;
 const QUOTA_RE =
   /INSUFFICIENT_G1_CREDITS_BALANCE|insufficient credits|quota\s+(?:exceeded|limit|exhausted)|out of quota|usage limit|RESOURCE_EXHAUSTED|(?:out of|at|no)\s+capacity|HTTP(?:\/\d(?:\.\d)?)?\s*429\b|status(?:\s+code)?[:=\s]+429\b|rate limit(?:ed| exceeded)?|TOO_MANY_REQUESTS/i;
-const CONV_NOT_FOUND_RE = /Remote agent conversation not found|conversation not found/i;
+const CONV_NOT_FOUND_RE =
+  /Remote agent conversation(?:\s+[0-9a-f-]+)?\s+not found|conversation not found/i;
 const ANSI_RE = /\x1b(?:\[[0-9:;<=>?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
 const EMAIL_RE =
   /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}/g;
 const GLOG_PREFIX_RE = /^[IWEF]\d{4}\s+\d{2}:\d{2}:\d{2}\.\d+\s+\d+\s+\S+:\d+\]\s*/;
 const PEEK_NOISE_RE =
-  /^(?:[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]+|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏\s]*Loading conversation(?:\.{0,3}|\u2026)?|Signed in as\b.*|remote\s+·\s+.*|[─━│┃┌┐└┘├┤┬┴┼╭╮╰╯═║╔╗╚╝╠╣╦╩╬\s]+)$|↑\/↓\s*Navigate|\benter\s+Confirm/i;
+  /[\u2800-\u28ff▄▀]|Antigravity CLI|\(Google AI |remote workspace|Auto is now the default agent mode|Press Shift\+Tab|esc to dismiss|\? for shortcuts|↑\/↓\s*Navigate|\benter\s+Confirm|^(?:Signed in as\b.*|remote\s+·\s+.*|>|[─━│┃┌┐└┘├┤┬┴┼╭╮╰╯═║╔╗╚╝╠╣╦╩╬\s]+)$/i;
 const PEEK_LOG_RE =
   /Warming up the remote environment|Cloud summaries:|cloudproxy: starting on ACE uVM|\b(?:IDLE|WAITING|RUNNING|ERROR)\b/;
 
@@ -62,7 +63,11 @@ const abort = (code, message, exitCode = 1, extra = {}) => {
   throw new CliError(code, message, exitCode, extra);
 };
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const stripAnsi = (text) => text.replace(ANSI_RE, "").replace(/\r\n?/g, "\n");
+const stripAnsi = (text) =>
+  text
+    .replace(ANSI_RE, "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, "");
 const isValidProject = (value) => value !== null && PROJECT_RE.test(value) && !value.includes("..");
 
 function parseFlags(argv) {
@@ -125,7 +130,7 @@ const cleanPeekScreen = (text) =>
     text
       .split("\n")
       .map(redact)
-      .filter((l) => l !== "" && !PEEK_NOISE_RE.test(l)),
+      .filter((l) => l && !PEEK_NOISE_RE.test(l) && !"Loading conversation...".includes(l)),
   ).join("\n");
 const summarizePeekLog = (log) =>
   dedupeLines(
@@ -213,9 +218,15 @@ const assertTrustedScreen = (screen, log, conv, attached = false) => {
       conversation: conv,
     });
 };
-const assertConvFound = (log, conversation) => {
-  if (CONV_NOT_FOUND_RE.test(log)) {
-    abort("not_found", `Remote agent conversation ${conversation} not found.`, 1, { conversation });
+const assertConvFound = (log, screen, conv) => {
+  const low = conv.toLowerCase();
+  const exact = new RegExp(`Remote agent conversation\\s+${low}\\s+not found`, "i");
+  const screenMissing =
+    !log.toLowerCase().includes(`conversation "${low}"`) &&
+    /(?:^|\n)\s*⚠\s*Conversation Not Found\b/i.test(screen) &&
+    exact.test(screen);
+  if (CONV_NOT_FOUND_RE.test(log) || screenMissing) {
+    abort("not_found", `Remote agent conversation ${conv} not found.`, 1, { conversation: conv });
   }
 };
 function matchProjectOrAbort(log, requestedProject, conversation) {
@@ -250,14 +261,17 @@ function detectFatalMarker(text, elapsedMs) {
   }
   return null;
 }
-function assertSpawnOk(proc) {
+const checkPeekGuards = (log, screen, project, conv, elapsedMs) => {
+  assertTrustedScreen(screen, log, conv);
+  assertConvFound(log, cleanPeekScreen(screen), conv);
+  matchProjectOrAbort(log, project, conv);
+  const fatal = detectFatalMarker(log, elapsedMs);
+  if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation: conv });
+};
+const assertSpawnOk = (proc) => {
   const err = proc.getSpawnError();
   if (err !== null) abort("pty_unavailable", `Failed to start python3 PTY shim: ${err.message}`);
-}
-function assertExitedFatal(log, proc, elapsedMs, conversation) {
-  const fatal = detectFatalMarker(`${log}\n${proc.getStderr()}`, elapsedMs);
-  if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
-}
+};
 
 const execText = (cmd, args) =>
   NodeChildProcess.execFileSync(cmd, args, {
@@ -277,9 +291,10 @@ function handleCheck() {
   try {
     version = execText("agy", ["--version"]);
   } catch (error) {
+    const missing = error?.code === "ENOENT";
     abort(
-      error?.code === "ENOENT" ? "cli_missing" : "cli_error",
-      error?.code === "ENOENT" ? "agy CLI not found on PATH." : "Failed to read agy version.",
+      missing ? "cli_missing" : "cli_error",
+      missing ? "agy CLI not found on PATH." : "Failed to read agy version.",
     );
   }
   let signedIn = false;
@@ -287,12 +302,11 @@ function handleCheck() {
     const status = execText("agy", ["login", "--status"]);
     signedIn = /^\s*signed in\b/im.test(status) && !/\bnot\s+signed\s+in\b/i.test(status);
   } catch {}
-  if (!signedIn) {
+  if (!signedIn)
     abort("auth_required", "Antigravity CLI is not signed in. Run `agy login`.", 1, {
       version,
-      signedIn: false,
+      signedIn,
     });
-  }
   emit({ ok: true, version, signedIn: true });
 }
 
@@ -378,13 +392,12 @@ async function handleStart(flags) {
       }
       assertSpawnOk(proc);
       if (proc.isExited()) {
-        assertExitedFatal(log, proc, elapsedMs, conversation);
-        abort(
-          "process_exited",
-          `agy exited with code ${proc.getExitCode() ?? "unknown"} before ACE uVM settled.`,
-          1,
-          { conversation },
-        );
+        const fatal = detectFatalMarker(`${log}\n${proc.getStderr()}`, elapsedMs);
+        if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
+        const code = proc.getExitCode() ?? "unknown";
+        abort("process_exited", `agy exited with code ${code} before ACE uVM settled.`, 1, {
+          conversation,
+        });
       }
       if (elapsedMs >= timeoutMs) {
         abort("provisioning_timeout", "Timed out waiting for ACE uVM checkpoint.", 1, {
@@ -448,32 +461,16 @@ async function handlePeek(flags) {
         abort("interrupted", `Received ${interruptedSignal} during peek.`, 1, { conversation });
       }
       const elapsedMs = performance.now() - startedAt;
-      const log = readLog(logFile);
-      assertTrustedScreen(proc.getScreen(), log, conversation);
-      assertConvFound(log, conversation);
-      const fatal = detectFatalMarker(log, elapsedMs);
-      if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
-      matchProjectOrAbort(log, project, conversation);
+      const [log, screen] = [readLog(logFile), proc.getScreen()];
+      checkPeekGuards(log, screen, project, conversation, elapsedMs);
       assertSpawnOk(proc);
       if (proc.isExited() || elapsedMs >= waitMs) {
-        const finalLog = stripAnsi(readLog(logFile));
-        const finalScreen = proc.getScreen();
-        assertTrustedScreen(finalScreen, finalLog, conversation);
-        assertConvFound(finalLog, conversation);
-        matchProjectOrAbort(finalLog, project, conversation);
-        const finalFatal = detectFatalMarker(finalLog, elapsedMs);
-        if (finalFatal !== null) abort(finalFatal.code, finalFatal.message, 1, { conversation });
-        if (proc.isExited()) {
-          assertExitedFatal(finalLog, proc, elapsedMs, conversation);
-          const exitCode = proc.getExitCode();
-          if (exitCode !== 0) {
-            abort(
-              "process_exited",
-              `agy exited with code ${exitCode ?? "unknown"} during peek.`,
-              1,
-              { conversation },
-            );
-          }
+        const [finalLog, finalScreen] = [stripAnsi(readLog(logFile)), proc.getScreen()];
+        const errLog = proc.isExited() ? `${finalLog}\n${proc.getStderr()}` : finalLog;
+        checkPeekGuards(errLog, finalScreen, project, conversation, elapsedMs);
+        if (proc.isExited() && proc.getExitCode() !== 0) {
+          const code = proc.getExitCode() ?? "unknown";
+          abort("process_exited", `agy exited with code ${code} during peek.`, 1, { conversation });
         }
         emit(buildPeekResult(conversation, finalScreen, finalLog));
         return;
