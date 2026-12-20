@@ -13,6 +13,10 @@ export const runsIn = (
   preferCloud && role.driver === "claudeAgent" && !LOCAL_ROLES.has(role.name) ? "cloud" : "local";
 
 const ROW = /^(\| `([^`]+)` \|.* \| `(\{[^`]*\})` \| (?:yes|no) \| `)(?:cloud|local)(` \|)$/;
+const COMPLEXITY_ROW =
+  /^\| `([^`]+)` \| ((?:BLOCKED )?`\{[^`]*\}`)(?: \(runs=(?:cloud|local)\))? \| ((?:BLOCKED )?`\{[^`]*\}`)(?: \(runs=(?:cloud|local)\))? \| ((?:BLOCKED )?`\{[^`]*\}`)(?: \(runs=(?:cloud|local)\))? (\| `[^|]+` \| .* \|)$/;
+const TICKET_OVERRIDE_ROW =
+  /^(\| `[^`]+` \| `([^`]+)` \| `(\{[^`]*\})` \| `)(?:cloud|local)(` \|.*)$/;
 const INSTANCE = /"providerInstanceId":"([^"]*)"/;
 
 /**
@@ -25,14 +29,39 @@ export function withRuns(
   preferCloud: boolean,
   drivers: Readonly<Record<string, string>>,
 ): string {
+  const runFor = (name: string, target: string) => {
+    const instanceId = INSTANCE.exec(target)?.[1];
+    const driver = instanceId === undefined ? null : (drivers[agentsBaseId(instanceId)] ?? null);
+    return runsIn(preferCloud, { name, driver });
+  };
   return registry
     .split("\n")
     .map((line) => {
       const [, head, name, target, tail] = ROW.exec(line) ?? [];
-      if (head === undefined || name === undefined || target === undefined) return line;
-      const instanceId = INSTANCE.exec(target)?.[1];
-      const driver = instanceId === undefined ? null : (drivers[agentsBaseId(instanceId)] ?? null);
-      return `${head}${runsIn(preferCloud, { name, driver })}${tail}`;
+      if (head !== undefined && name !== undefined && target !== undefined) {
+        return `${head}${runFor(name, target)}${tail}`;
+      }
+      const complexity = COMPLEXITY_ROW.exec(line);
+      if (
+        complexity?.[1] !== undefined &&
+        complexity[2] !== undefined &&
+        complexity[3] !== undefined &&
+        complexity[4] !== undefined &&
+        complexity[5] !== undefined
+      ) {
+        const [, roleName, simple, standard, hard, rest] = complexity;
+        const stdRuns = runFor(roleName, standard);
+        const annotate = (cell: string) => {
+          const runs = runFor(roleName, cell);
+          return runs === stdRuns ? cell : `${cell} (runs=${runs})`;
+        };
+        return `| \`${roleName}\` | ${annotate(simple)} | ${standard} | ${annotate(hard)} ${rest}`;
+      }
+      const override = TICKET_OVERRIDE_ROW.exec(line);
+      if (override?.[1] !== undefined && override[2] !== undefined && override[3] !== undefined) {
+        return `${override[1]}${runFor(override[2], override[3])}${override[4]}`;
+      }
+      return line;
     })
     .join("\n");
 }

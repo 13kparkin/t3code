@@ -31,6 +31,7 @@
     "./worktrees/projectWorktrees": "./src/worktrees/projectWorktrees.ts",
     "./providers/providers": "./src/providers/providers.ts",
     "./orchestrator/boardRoles": "./src/orchestrator/boardRoles.ts",
+    "./routing": "./src/routing/index.ts",
     "./settings/integrations/agentProviders": "./src/settings/integrations/agentProviders.ts",
     "./settings/integrations/providerFields": "./src/settings/integrations/providerFields.ts",
     "./settings/integrations/githubAccounts": "./src/settings/integrations/githubAccounts.ts",

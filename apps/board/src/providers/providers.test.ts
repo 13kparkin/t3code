@@ -417,3 +417,81 @@ describe("the sign-in page link beside a step", () => {
     },
   );
 });
+
+describe("expired usageOut windows (AC9)", () => {
+  it("ignores a 100% usage window whose resetsAt is in the past and flags one in the future", () => {
+    const nowMs = Date.parse("2026-12-19T12:00:00Z");
+    const pastReset = "2026-12-19T11:00:00Z";
+    const futureReset = "2026-12-19T14:00:00Z";
+    const base = provider({
+      instanceId: "antigravity",
+      driver: "antigravity",
+      models: [{ slug: "gemini-4-neon" }],
+    });
+    const expired = pickableInstances(
+      [
+        {
+          ...base,
+          usageLimits: {
+            checkedAt: "2026-12-19T12:00:00Z",
+            windows: [
+              {
+                id: "w-expired",
+                kind: "session",
+                label: "Session",
+                usedPercent: 100,
+                resetsAt: pastReset,
+              },
+            ],
+          },
+        },
+      ],
+      nowMs,
+    );
+    expect(expired[0]?.models[0]?.usageOut).toBeNull();
+
+    const active = pickableInstances(
+      [
+        {
+          ...base,
+          usageLimits: {
+            checkedAt: "2026-12-19T12:00:00Z",
+            windows: [
+              {
+                id: "w-active",
+                kind: "session",
+                label: "Session",
+                usedPercent: 100,
+                resetsAt: futureReset,
+              },
+            ],
+          },
+        },
+      ],
+      nowMs,
+    );
+    expect(active[0]?.models[0]?.usageOut).toEqual({ resetsAt: futureReset });
+
+    const textListed = textInstances(
+      [
+        {
+          ...base,
+          usageLimits: {
+            checkedAt: "2026-12-19T12:00:00Z",
+            windows: [
+              {
+                id: "w-expired",
+                kind: "session",
+                label: "Session",
+                usedPercent: 100,
+                resetsAt: pastReset,
+              },
+            ],
+          },
+        },
+      ],
+      nowMs,
+    );
+    expect(textListed[0]?.models[0]?.usageOut).toBeNull();
+  });
+});

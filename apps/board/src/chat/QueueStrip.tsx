@@ -2,7 +2,7 @@ import type { RunId } from "@t3tools/contracts";
 import { CornerDownRight, Pencil, X } from "lucide-react";
 
 import { Tooltip } from "../ui/Tooltip";
-import type { QueueRow } from "./queue";
+import { editTarget, type QueueRow } from "./queue";
 
 const LABEL = { sending: "Sending", queued: "Queued", steering: "Steering" } as const;
 const STEER_LOCKED = "The running turn already has this message, so it can no longer be deleted.";
@@ -58,7 +58,7 @@ export function QueueStrip({
               Steer now
             </button>
           )}
-          {row.delivery === "queued" && row.runId !== null && onEdit !== undefined && (
+          {editTarget(row) !== null && onEdit !== undefined && (
             <button
               type="button"
               aria-label="Edit queued message"

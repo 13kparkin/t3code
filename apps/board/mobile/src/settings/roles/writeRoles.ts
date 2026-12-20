@@ -1,21 +1,35 @@
 import {
   BOARD_FILE,
+  type Board,
   BOARDS_DIR,
+  effectiveAutoRouting,
   parseBoard,
   type RoleOverride,
   serializeBoard,
   withRoleTarget,
 } from "@agent-board/app/domain/board";
+import { SHIPPED_TEMPLATES } from "@agent-board/app/domain/reviewTemplate";
 import { REGISTRY_FILE } from "@agent-board/app/domain/roleRegistry";
 import {
+  type AnySettingChangeWrite,
+  decodeAllowedSettingWrite,
+  isRejectedSettingWrite,
+  type SettingRoleTargetValue,
+  settingTrustTier,
+  validateSettingChange,
+} from "@agent-board/app/domain/settingChange";
+import { parseTickets } from "@agent-board/app/domain/ticket";
+import {
   boardRegistryText,
+  instanceTargetProblem,
   parseRegistryDescriptions,
   type RoleContext,
   rolesWithDescriptions,
   roleTargetProblem,
 } from "@agent-board/app/orchestrator/boardRoles";
+import { RoutingService } from "@agent-board/app/routing";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import type { ServerSettings } from "@t3tools/contracts";
+import type { ServerProvider, ServerSettings } from "@t3tools/contracts";
 import * as Result from "effect/Result";
 import type { AtomRegistry } from "effect/reactivity";
 
@@ -36,6 +50,7 @@ export function saveBoardRole(
   target: RoleOverride | null,
   context: RoleContext,
   settings: ServerSettings,
+  providers: ReadonlyArray<ServerProvider> = [],
 ): Promise<string | null> {
   const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
   return serializePerBoard(boardKey, async () => {
@@ -46,7 +61,6 @@ export function saveBoardRole(
 
     const { environmentId, workspaceRoot } = boardRef.project;
     const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
-    const registryPath = `${BOARDS_DIR}/${boardRef.folder}/roles/${REGISTRY_FILE}`;
     const files = engineFiles(registry, environmentId);
     const rawBoard = await files.read(workspaceRoot, boardPath);
     if (rawBoard === null) return "Could not read board.json.";
@@ -59,17 +73,201 @@ export function saveBoardRole(
       contents: serializeBoard(updatedBoard),
     });
 
-    const existingRegistry = await files.read(workspaceRoot, registryPath);
-    const roles = rolesWithDescriptions(parseRegistryDescriptions(existingRegistry));
-    const nextRegistry = boardRegistryText(updatedBoard, context, roles);
-    if (existingRegistry !== nextRegistry) {
-      await writeEngineFile(registry, environmentId, {
-        cwd: workspaceRoot,
-        relativePath: registryPath,
-        contents: nextRegistry,
-      });
-    }
+    await renderAndWriteRegistry(registry, boardRef, updatedBoard, context, providers);
     registry.refresh(boardListAtom);
     return null;
+  });
+}
+
+const routingService = new RoutingService();
+
+async function renderAndWriteRegistry(
+  registry: AtomRegistry.AtomRegistry,
+  boardRef: { readonly project: EnvironmentProject; readonly folder: string },
+  updatedBoard: Board,
+  context: RoleContext,
+  providers: ReadonlyArray<ServerProvider>,
+) {
+  const { environmentId, workspaceRoot } = boardRef.project;
+  const registryPath = `${BOARDS_DIR}/${boardRef.folder}/roles/${REGISTRY_FILE}`;
+  const files = engineFiles(registry, environmentId);
+  const existingRegistry = await files.read(workspaceRoot, registryPath);
+  const roles = rolesWithDescriptions(parseRegistryDescriptions(existingRegistry));
+
+  let nextRegistry: string;
+  if (!effectiveAutoRouting(updatedBoard)) {
+    nextRegistry = boardRegistryText(updatedBoard, context, roles);
+  } else {
+    const [ticketsText, preferencesMd] = await Promise.all([
+      files.read(workspaceRoot, `${BOARDS_DIR}/${boardRef.folder}/tickets.json`),
+      files.read(workspaceRoot, `${BOARDS_DIR}/${boardRef.folder}/preferences.md`),
+    ]);
+    const parsedTickets = ticketsText === null ? null : parseTickets(ticketsText);
+    const tickets =
+      parsedTickets !== null && Result.isSuccess(parsedTickets) ? parsedTickets.success : [];
+    nextRegistry = routingService.resolveBoard({
+      board: updatedBoard,
+      roles,
+      context,
+      providers,
+      tickets,
+      preferencesMd,
+      livePricing: null,
+    }).registryMarkdown;
+  }
+
+  if (existingRegistry !== nextRegistry) {
+    await writeEngineFile(registry, environmentId, {
+      cwd: workspaceRoot,
+      relativePath: registryPath,
+      contents: nextRegistry,
+    });
+  }
+}
+
+export function saveBoardAutoRouting(
+  registry: AtomRegistry.AtomRegistry,
+  boardRef: { readonly project: EnvironmentProject; readonly folder: string },
+  enabled: boolean | null,
+  context: RoleContext,
+  providers: ReadonlyArray<ServerProvider>,
+): Promise<string | null> {
+  const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
+  return serializePerBoard(boardKey, async () => {
+    const { environmentId, workspaceRoot } = boardRef.project;
+    const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
+    const files = engineFiles(registry, environmentId);
+    const rawBoard = await files.read(workspaceRoot, boardPath);
+    if (rawBoard === null) return "Could not read board.json.";
+    const parsed = parseBoard(rawBoard);
+    if (Result.isFailure(parsed)) return parsed.failure.message;
+    const updatedBoard: Board =
+      enabled === null
+        ? (() => {
+            const { autoRouting: _cleared, ...rest } = parsed.success;
+            return rest;
+          })()
+        : { ...parsed.success, autoRouting: enabled };
+    await writeEngineFile(registry, environmentId, {
+      cwd: workspaceRoot,
+      relativePath: boardPath,
+      contents: serializeBoard(updatedBoard),
+    });
+    await renderAndWriteRegistry(registry, boardRef, updatedBoard, context, providers);
+    registry.refresh(boardListAtom);
+    return null;
+  });
+}
+
+const SHIPPED_TEMPLATE_NAMES = SHIPPED_TEMPLATES.map((template) => template.name);
+
+const roleTargetFromSetting = (value: SettingRoleTargetValue): RoleOverride | null =>
+  value.model === null
+    ? null
+    : {
+        ...(value.instanceId === undefined ? {} : { instanceId: value.instanceId }),
+        model: value.model,
+        ...(value.effort === undefined ? {} : { effort: value.effort }),
+      };
+
+export function applyBoardSettingFromPhone(
+  registry: AtomRegistry.AtomRegistry,
+  boardRef: { readonly project: EnvironmentProject; readonly folder: string },
+  itemId: string,
+  write: AnySettingChangeWrite,
+  context: RoleContext,
+  providers: ReadonlyArray<ServerProvider>,
+): Promise<string> {
+  const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
+  return serializePerBoard(boardKey, async () => {
+    const { environmentId, workspaceRoot } = boardRef.project;
+    const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
+    const files = engineFiles(registry, environmentId);
+    const rawBoard = await files.read(workspaceRoot, boardPath);
+    if (rawBoard === null) throw new Error("Could not read board.json.");
+    const parsed = parseBoard(rawBoard);
+    if (Result.isFailure(parsed)) throw new Error(parsed.failure.message);
+    const existingRequests = parsed.success.settingRequests;
+    if (existingRequests !== undefined && Object.hasOwn(existingRequests, itemId)) {
+      return existingRequests[itemId] ?? "";
+    }
+
+    const reject = async (reason: string): Promise<never> => {
+      const summary = `Rejected: ${reason}`;
+      await writeEngineFile(registry, environmentId, {
+        cwd: workspaceRoot,
+        relativePath: boardPath,
+        contents: serializeBoard({
+          ...parsed.success,
+          settingRequests: { ...parsed.success.settingRequests, [itemId]: summary },
+        }),
+      });
+      registry.refresh(boardListAtom);
+      throw new Error(reason);
+    };
+
+    if (isRejectedSettingWrite(write)) return reject(write.rejectionReason);
+    const decoded = decodeAllowedSettingWrite(write);
+    if (Result.isFailure(decoded)) return reject("invalid setting change payload");
+    const allowed = decoded.success;
+    if (allowed.scope !== "board") throw new Error("Approve on desktop (stored in PC settings).");
+    if (settingTrustTier(allowed) !== "approve") {
+      throw new Error("Automatic setting changes apply on desktop.");
+    }
+    if (
+      allowed.key === "reviewTemplate" &&
+      allowed.value !== null &&
+      !SHIPPED_TEMPLATE_NAMES.includes(allowed.value)
+    ) {
+      throw new Error("Approve custom review templates on desktop.");
+    }
+
+    const validation = validateSettingChange(allowed, {
+      roleProblem: (role, value) => roleTargetProblem(role, roleTargetFromSetting(value), context),
+      orchestratorProblem: (target) =>
+        instanceTargetProblem(target.instanceId, target.model, target.effort, context),
+      knownReviewTemplates: SHIPPED_TEMPLATE_NAMES,
+      knownTicketSkills: [],
+      instanceExists: (instanceId) =>
+        context.instances.some((instance) => instance.instanceId === instanceId),
+    });
+    if (!validation.ok) return reject(validation.reason);
+
+    let updated: Board = parsed.success;
+    switch (allowed.key) {
+      case "builderCap":
+        updated = { ...updated, builderCap: allowed.value };
+        break;
+      case "preferCloud":
+        updated = { ...updated, preferCloud: allowed.value };
+        break;
+      case "cloudBuilderCap":
+        updated = { ...updated, cloudBuilderCap: allowed.value };
+        break;
+      case "reviewTemplate":
+        if (allowed.value === null) {
+          const { reviewTemplate: _cleared, ...rest } = updated;
+          updated = rest;
+        } else {
+          updated = { ...updated, reviewTemplate: allowed.value };
+        }
+        break;
+    }
+
+    const summary = `Applied: ${validation.summary}`;
+    updated = {
+      ...updated,
+      settingRequests: { ...updated.settingRequests, [itemId]: summary },
+    };
+    await writeEngineFile(registry, environmentId, {
+      cwd: workspaceRoot,
+      relativePath: boardPath,
+      contents: serializeBoard(updated),
+    });
+    if (allowed.key === "preferCloud") {
+      await renderAndWriteRegistry(registry, boardRef, updated, context, providers);
+    }
+    registry.refresh(boardListAtom);
+    return summary;
   });
 }

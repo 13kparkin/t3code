@@ -61,6 +61,13 @@ module.exports = {
       to: { pathNot: ["^apps/board/src/domain/", "node_modules/effect/"] },
     },
     {
+      name: "routing-barrel-only",
+      comment: "Code outside apps/board/src/routing imports only its public barrel.",
+      severity: "error",
+      from: { path: "^apps/board/", pathNot: "^apps/board/src/routing/" },
+      to: { path: "^apps/board/src/routing/", pathNot: "^apps/board/src/routing/index\\.ts$" },
+    },
+    {
       name: "no-circular",
       severity: "error",
       from: { path: "^(apps|packages)/" },

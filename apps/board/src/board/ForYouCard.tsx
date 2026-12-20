@@ -11,8 +11,10 @@ import {
   describeRoleTarget,
   sentLine,
 } from "../domain/forYou";
+import { describeSettingChange, settingTrustTier } from "../domain/settingChange";
 import { describeTrackerWrite } from "../issues/issueLinks";
 import { answerItem, type ForYouTarget } from "../foryou/actions";
+import { setTicketSkill } from "../state/reviews";
 import { Tooltip } from "../ui/Tooltip";
 import { ApprovalBody } from "./ApprovalBody";
 import { ItemActions } from "./ItemActions";
@@ -155,17 +157,35 @@ export function ForYouCard({
               {describeTrackerWrite(card.item.write)}
             </pre>
           )}
+          {card.item.kind === "setting_change" && (
+            <pre
+              data-testid="setting-change"
+              className="max-h-40 overflow-auto rounded-md border border-line bg-bg p-2 font-mono text-[11px] break-words whitespace-pre-wrap text-fg"
+            >
+              {describeSettingChange(card.item.write)}
+            </pre>
+          )}
           {card.item.kind === "role_target" ? (
             <p data-testid="role-target" className="font-mono text-[11px] break-words text-fg">
               {describeRoleTarget(card.item.write)}
             </p>
-          ) : (
+          ) : card.item.kind === "setting_change" &&
+            settingTrustTier(card.item.write) !== "approve" ? null : (
             <ItemActions
               item={card.item}
               sent={sent}
               send={(answer) => {
                 setError(null);
-                void answerItem(target, orchestratorThreadId, card, answer).then(setError);
+                const enrichedTarget =
+                  target.onTicketSkill !== undefined
+                    ? target
+                    : {
+                        ...target,
+                        onTicketSkill: (
+                          next: { readonly name: string; readonly projectSkill: boolean } | null,
+                        ) => setTicketSkill(target.registry, next),
+                      };
+                void answerItem(enrichedTarget, orchestratorThreadId, card, answer).then(setError);
               }}
             />
           )}

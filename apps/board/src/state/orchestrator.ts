@@ -37,6 +37,7 @@ import { localState } from "../store/localState";
 import { boardEngine, boardProjectAtom, newId, projectBoardsAtom } from "./boards";
 import { runMergeCleanup } from "../worktrees/mergeCleanupAtoms";
 import { runRoleTargetRequests, writeBoardRegistry } from "./roleTargets";
+import { runSettingChangeRequests } from "./routing";
 import { engineConnectionAtom } from "./projects";
 import { engineProvidersAtom, engineSettingsAtom, serverEnvironment } from "./server";
 
@@ -234,7 +235,8 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
   left.additions === right.additions &&
   left.details === right.details &&
   left.docs === right.docs &&
-  left.cloudRuns === right.cloudRuns;
+  left.cloudRuns === right.cloudRuns &&
+  left.preferences === right.preferences;
 
 /**
  * The orchestrator's store files for one board, by `<projectId>/<folder>`. The orchestrator writes
@@ -259,13 +261,39 @@ export const boardStoreAtom = Atom.family((key: string) =>
           read("ticket-details.json"),
           read("docs.json"),
           read(CLOUD_RUNS_FILE),
+          read("preferences.md"),
         ]).then(
-          ([tickets, forYou, decisions, additions, details, docs, cloudRuns]) => {
-            const next = { tickets, forYou, decisions, additions, details, docs, cloudRuns };
+          ([tickets, forYou, decisions, additions, details, docs, cloudRuns, preferences]) => {
+            const next = {
+              tickets,
+              forYou,
+              decisions,
+              additions,
+              details,
+              docs,
+              cloudRuns,
+              preferences,
+            };
             const last = Option.getOrNull(get.self<StoreFiles | null>()) ?? null;
             // Every read, not only on a change, so an item that waited on the provider list resolves once it loads.
             if (forYou?.includes('"role_target"')) {
               runRoleTargetRequests(get.registry, project, key, folder, forYou);
+            }
+            if (forYou?.includes('"setting_change"')) {
+              runSettingChangeRequests(get.registry, project, key, folder, forYou);
+            }
+            if (
+              last !== null &&
+              (last.tickets !== next.tickets || last.preferences !== next.preferences)
+            ) {
+              const boards = get.registry.get(projectBoardsAtom(project.id));
+              const listed =
+                boards.status === "ready"
+                  ? boards.boards.find((entry) => entry.ok && entry.folder === folder)
+                  : undefined;
+              if (listed?.ok && (listed.board.autoRouting ?? listed.board.autoRoutingDefault)) {
+                void writeBoardRegistry(get.registry, project, folder);
+              }
             }
             if (!sameFiles(last, next)) {
               if (last !== null && last.tickets !== next.tickets) {

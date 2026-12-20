@@ -17,6 +17,7 @@ import { IconRefresh } from "../../icons";
 import { styles } from "../../styles";
 import { Row } from "../ui/Row";
 import { Section } from "../ui/Section";
+import { usageRowView } from "../usageDisplay";
 
 export function UsagePage() {
   const registry = useContext(RegistryContext);
@@ -47,7 +48,7 @@ export function UsagePage() {
     <View style={usageStyles.container}>
       <Section
         title="Usage limits"
-        note="Shows enabled, installed providers. Reset times refresh every 30 seconds."
+        note="Shows enabled providers that are installed or report usage limits. Reset times refresh every 30 seconds."
       >
         <Row
           title="Refresh usage limits"
@@ -104,35 +105,41 @@ export function UsagePage() {
           />
         ) : (
           usage.map((provider, index) => {
-            const firstUnavailable = provider.segments.find(
-              (segment) => segment.text === UNAVAILABLE_DASH,
-            );
+            const view = usageRowView(provider);
+            if (view.kind === "unavailable") {
+              return (
+                <Row
+                  key={provider.instanceId}
+                  title={provider.name}
+                  description={view.reason}
+                  first={index === 0}
+                  control={
+                    <AppText style={[styles.small, styles.faint]}>{UNAVAILABLE_DASH}</AppText>
+                  }
+                />
+              );
+            }
             return (
-              <Row
-                key={provider.instanceId}
-                title={provider.name}
-                description={
-                  firstUnavailable !== undefined
-                    ? firstUnavailable.title
-                    : provider.segments.map((segment) => segment.title).join(" · ")
-                }
-                first={index === 0}
-                control={
-                  <View style={usageStyles.segments}>
-                    {provider.segments.map((segment, segIndex) => (
+              <Row key={provider.instanceId} title={provider.name} first={index === 0}>
+                <View style={usageStyles.windows}>
+                  {view.rows.map((segment) => (
+                    <View key={segment.key} style={usageStyles.windowRow}>
+                      <AppText style={[styles.small, styles.faint, usageStyles.windowLabel]}>
+                        {segment.title}
+                      </AppText>
                       <AppText
-                        key={segment.key}
                         style={[
                           styles.small,
                           segment.text === UNAVAILABLE_DASH ? styles.faint : styles.text,
+                          usageStyles.windowValue,
                         ]}
                       >
-                        {segIndex > 0 ? `· ${segment.text}` : segment.text}
+                        {segment.text}
                       </AppText>
-                    ))}
-                  </View>
-                }
-              />
+                    </View>
+                  ))}
+                </View>
+              </Row>
             );
           })
         )}
@@ -144,5 +151,8 @@ export function UsagePage() {
 const usageStyles = StyleSheet.create({
   container: { gap: 24 },
   refreshButton: { alignItems: "center", flexDirection: "row", gap: 6, paddingVertical: 8 },
-  segments: { alignItems: "center", flexDirection: "row", flexWrap: "wrap", gap: 4 },
+  windows: { gap: 4 },
+  windowRow: { alignItems: "center", flexDirection: "row", gap: 12 },
+  windowLabel: { flex: 1 },
+  windowValue: { flexShrink: 0 },
 });

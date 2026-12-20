@@ -87,15 +87,27 @@ const SIGN_IN = {
   unknown: "unknown",
 } as const satisfies Record<ServerProvider["auth"]["status"], SignInState>;
 
-function usageOut(provider: ServerProvider, slug: string): PickableModel["usageOut"] {
+function isWindowExpired(resetsAt: string | undefined, nowMs: number): boolean {
+  if (resetsAt === undefined) return false;
+  const parsed = Date.parse(resetsAt);
+  return !Number.isNaN(parsed) && parsed <= nowMs;
+}
+
+function usageOut(
+  provider: ServerProvider,
+  slug: string,
+  nowMs: number,
+): PickableModel["usageOut"] {
   const window = provider.usageLimits?.windows.find(
     (entry) =>
-      entry.usedPercent >= 100 && (entry.modelIds === undefined || entry.modelIds.includes(slug)),
+      entry.usedPercent >= 100 &&
+      !isWindowExpired(entry.resetsAt, nowMs) &&
+      (entry.modelIds === undefined || entry.modelIds.includes(slug)),
   );
   return window === undefined ? null : { resetsAt: window.resetsAt ?? null };
 }
 
-export function toPickable(provider: ServerProvider): PickableInstance {
+export function toPickable(provider: ServerProvider, nowMs = Date.now()): PickableInstance {
   const models = provider.models.toSorted(
     (left, right) => Number(left.isLegacy === true) - Number(right.isLegacy === true),
   );
@@ -124,7 +136,7 @@ export function toPickable(provider: ServerProvider): PickableInstance {
       name: model.name,
       effort: effortControl(model),
       legacy: model.isLegacy === true,
-      usageOut: usageOut(provider, model.slug),
+      usageOut: usageOut(provider, model.slug, nowMs),
     })),
     defaultModel: (models.find((model) => model.isDefault === true) ?? models[0])?.slug ?? null,
   };
@@ -144,15 +156,17 @@ const byInstanceId = (left: PickableInstance, right: PickableInstance) =>
 /** Every enabled non-board provider instance the engine runs, with each one's sign-in state and models. */
 export function pickableInstances(
   providers: ReadonlyArray<ServerProvider>,
+  nowMs = Date.now(),
 ): ReadonlyArray<PickableInstance> {
   return providers
     .filter((provider) => provider.enabled && !isBoardInstance(provider.instanceId))
-    .map(toPickable)
+    .map((provider) => toPickable(provider, nowMs))
     .toSorted(byInstanceId);
 }
 
 export function textInstances(
   providers: ReadonlyArray<ServerProvider>,
+  nowMs = Date.now(),
 ): ReadonlyArray<PickableInstance> {
   return providers
     .filter(
@@ -161,7 +175,7 @@ export function textInstances(
         !isBoardInstance(provider.instanceId) &&
         provider.supportsTextGeneration !== false,
     )
-    .map(toPickable)
+    .map((provider) => toPickable(provider, nowMs))
     .toSorted(byInstanceId);
 }
 

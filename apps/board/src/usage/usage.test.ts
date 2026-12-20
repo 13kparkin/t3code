@@ -180,4 +180,100 @@ describe("describeUsage", () => {
       ["Claude", ["Session"]],
     ]);
   });
+
+  it("Given Antigravity multi-window limits including `· Weekly` and `· 5-hour` labels, when described, then reset times are kept and timeframe labels are not mistaken for model names", () => {
+    const [agy] = describeUsage(
+      [
+        provider({
+          instanceId: ProviderInstanceId.make("antigravity"),
+          driver: ProviderDriverKind.make("antigravity"),
+          displayName: "Antigravity",
+          usageLimits: {
+            checkedAt: at(0),
+            windows: [
+              window({
+                id: "3p-weekly",
+                kind: "weekly",
+                label: "Claude and GPT weekly",
+                usedPercent: 30,
+                resetsAt: at(3 * DAY + 4 * HOUR),
+              }),
+              window({
+                id: "shared-weekly",
+                kind: "weekly",
+                label: "Claude & GPT (shared) · Weekly",
+                usedPercent: 42,
+                resetsAt: at(2 * DAY + 5 * HOUR),
+              }),
+              window({
+                id: "gemini-5h",
+                kind: "session",
+                label: "Gemini · 5-hour",
+                usedPercent: 12,
+                resetsAt: at(3 * HOUR),
+              }),
+              window({
+                id: "3p-5h",
+                kind: "session",
+                label: "Claude and GPT session",
+                usedPercent: 15,
+                resetsAt: at(2 * HOUR),
+              }),
+              window({
+                id: "gemini-session",
+                kind: "session",
+                label: "Session",
+                usedPercent: 10,
+                resetsAt: at(1 * HOUR),
+              }),
+              window({
+                id: "gemini-week",
+                kind: "weekly",
+                label: "Weekly",
+                usedPercent: 25,
+                resetsAt: at(4 * DAY),
+              }),
+            ],
+          },
+        }),
+      ],
+      NOW,
+    );
+    expect(agy?.segments.map((segment) => [segment.title, segment.text])).toEqual([
+      ["Gemini · 5-hour", "12% 3h"],
+      ["Claude and GPT session", "15% 2h"],
+      ["Session", "10% 1h"],
+      ["Claude and GPT weekly", "30% 3d 4h"],
+      ["Claude & GPT (shared) · Weekly", "42% 2d 5h"],
+      ["Weekly", "25% 4d"],
+    ]);
+  });
+
+  it("Given an enabled provider that reports usageLimits while installed is false, when described, then it is still included", () => {
+    const described = describeUsage(
+      [
+        provider({
+          instanceId: ProviderInstanceId.make("antigravity"),
+          driver: ProviderDriverKind.make("antigravity"),
+          displayName: "Antigravity",
+          installed: false,
+          usageLimits: {
+            checkedAt: at(0),
+            windows: [
+              window({
+                id: "5h",
+                kind: "session",
+                label: "Session",
+                usedPercent: 20,
+                resetsAt: at(2 * HOUR),
+              }),
+            ],
+          },
+        }),
+      ],
+      NOW,
+    );
+    expect(described.map((entry) => entry.instanceId)).toEqual(["antigravity"]);
+    expect(described[0]?.segments[0]?.text).toBe("20% 2h");
+  });
 });

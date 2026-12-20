@@ -10,6 +10,7 @@ type EngineBridge = Pick<
   | "resolveFolder"
   | "readLocalState"
   | "writeLocalState"
+  | "openRouterCache"
   | "ensurePstack"
   | "listAgentSkills"
   | "listGitWorktrees"
@@ -64,6 +65,10 @@ function webBridge(): EngineBridge {
     resolveFolder: (text) => Promise.resolve(webFolder(text)),
     readLocalState: () => Promise.resolve(localStorage.getItem(LOCAL_STATE_KEY) ?? ""),
     writeLocalState: (text) => Promise.resolve(localStorage.setItem(LOCAL_STATE_KEY, text)),
+    openRouterCache: {
+      read: () => Promise.resolve(null),
+      refresh: () => Promise.resolve(null),
+    },
     // Without the main process there is no WSL home to read.
     listAgentSkills: () => Promise.resolve(""),
     listGitWorktrees: () => Promise.resolve(null),

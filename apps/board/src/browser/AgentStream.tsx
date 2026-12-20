@@ -13,12 +13,7 @@ import { useCallback, useContext, useLayoutEffect, useRef, useState } from "reac
 import { Notice } from "../artifacts/Notice";
 import type { AgentTabRef } from "./browserTabs";
 import { previewStreamAccessAtom, usePreviewStreamAccess } from "./previewStream";
-import {
-  computeStreamCap,
-  RESIZE_THROTTLE_MS,
-  shouldUpdateStreamCap,
-  type StreamCap,
-} from "./streamCap";
+import { createStreamCapController, type StreamCap } from "./streamCap";
 
 /** A refused ticket is minted again. Past this many refusals without a frame, the stream is not coming. */
 const MAX_REFUSALS = 3;
@@ -42,25 +37,52 @@ export function AgentStream({
   const [viewport, setViewport] = useState<PreviewStreamViewport | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [setup, setSetup] = useState<PreviewStreamHostSetup | null>(null);
+  const [capGeneration, setCapGeneration] = useState(0);
+  // Tracks live-resized caps across access refreshes without restarting when setFrameCap succeeds.
+  const capRef = useRef<StreamCap | null>(null);
+  const clientRef = useRef<ReturnType<typeof createPreviewStreamClient> | null>(null);
   const onCanvasReadyRef = useRef(onCanvasReady);
   useLayoutEffect(() => {
     onCanvasReadyRef.current = onCanvasReady;
   }, [onCanvasReady]);
   const { threadId, tabId } = target;
 
-  // A new ticket gives a new `access`, which starts a new stream.
+  const observeBounds = useCallback((box: HTMLDivElement | null) => {
+    if (box === null) return;
+    const controller = createStreamCapController({
+      setLiveCap: (cap) => {
+        capRef.current = cap;
+        return clientRef.current?.setFrameCap(cap.width, cap.height) ?? false;
+      },
+      onReconnect: (cap) => {
+        capRef.current = cap;
+        setCapGeneration((generation) => generation + 1);
+      },
+    });
+    const rect = box.getBoundingClientRect();
+    controller.measure(rect.width, rect.height, window.devicePixelRatio);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (!entry) return;
+      controller.measure(
+        entry.contentRect.width,
+        entry.contentRect.height,
+        window.devicePixelRatio,
+      );
+    });
+    observer.observe(box);
+    return () => {
+      controller.dispose();
+      observer.disconnect();
+      capRef.current = null;
+    };
+  }, []);
+
   const connect = useCallback(
     (canvas: HTMLCanvasElement | null) => {
       onCanvasReadyRef.current?.(canvas);
-      const box = canvas?.parentElement;
-      if (canvas === null || !box || access === null) return;
-      const initialRect = box.getBoundingClientRect();
-      let currentCap: StreamCap | null = computeStreamCap(
-        initialRect.width,
-        initialRect.height,
-        window.devicePixelRatio,
-      );
-      let pendingTimer: number | undefined;
+      const cap = capRef.current;
+      if (canvas === null || access === null || capGeneration === 0 || cap === null) return;
       let refusals = 0;
 
       const painter = createPreviewFramePainter(canvas, () => {
@@ -72,8 +94,8 @@ export function AgentStream({
           access,
           threadId,
           tabId,
-          maxWidth: currentCap?.width ?? Math.max(1, Math.round(initialRect.width)),
-          maxHeight: currentCap?.height ?? Math.max(1, Math.round(initialRect.height)),
+          maxWidth: cap.width,
+          maxHeight: cap.height,
           interactive: false,
         },
         {
@@ -90,38 +112,21 @@ export function AgentStream({
           onHostSetup: setSetup,
         },
       );
-
-      const observer = new ResizeObserver((entries) => {
-        const entry = entries[0];
-        if (!entry) return;
-        const next = computeStreamCap(
-          entry.contentRect.width,
-          entry.contentRect.height,
-          window.devicePixelRatio,
-        );
-        if (next === null || !shouldUpdateStreamCap(currentCap, next)) return;
-        if (pendingTimer !== undefined) window.clearTimeout(pendingTimer);
-        pendingTimer = window.setTimeout(() => {
-          pendingTimer = undefined;
-          if (client.setFrameCap(next.width, next.height)) currentCap = next;
-        }, RESIZE_THROTTLE_MS);
-      });
-      observer.observe(box);
+      clientRef.current = client;
 
       return () => {
-        if (pendingTimer !== undefined) window.clearTimeout(pendingTimer);
-        observer.disconnect();
+        if (clientRef.current === client) clientRef.current = null;
         onCanvasReadyRef.current?.(null);
         client.stop();
         painter.stop();
       };
     },
-    [access, threadId, tabId, environmentId, registry],
+    [access, threadId, tabId, environmentId, registry, capGeneration],
   );
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="relative min-h-0 flex-1 overflow-hidden bg-bg">
+      <div ref={observeBounds} className="relative min-h-0 flex-1 overflow-hidden bg-bg">
         <canvas
           ref={connect}
           data-testid="agent-stream"

@@ -36,6 +36,7 @@ import { failureText } from "../settings/failureText";
 import { newId } from "../state/boards";
 import { forYouSentAtom } from "./forYouAtoms";
 import { runTrackerCall } from "../issues/issueAtoms";
+import { applyApprovedSettingChange } from "../state/routing";
 import { serverEnvironment } from "../state/server";
 import { environmentThreads, startTurn } from "../state/threads";
 
@@ -50,6 +51,14 @@ export interface ForYouTarget {
   readonly boardId: string;
   /** The project the board is in, which tracker writes are made through. */
   readonly projectId: string;
+  /** The board's folder under `.agentboard`, used when applying approved `setting_change` items. */
+  readonly folder?: string;
+  readonly onTicketSkill?: (
+    next: {
+      readonly name: string;
+      readonly projectSkill: boolean;
+    } | null,
+  ) => Promise<string | null>;
 }
 
 type FileCard = Extract<ForYouCard, { readonly origin: "file" }>;
@@ -189,6 +198,30 @@ export async function answerItem(
           );
           return forYouMessage(card.id, { ...answer, result });
         }
+        if (
+          item.kind === "setting_change" &&
+          answer.type === "choice" &&
+          answer.choice === "approve"
+        ) {
+          if (target.folder === undefined) {
+            throw new Error("Board folder is unavailable for this setting change.");
+          }
+          const applied = await applyApprovedSettingChange({
+            registry: target.registry,
+            environmentId: target.environmentId,
+            projectId: target.projectId,
+            folder: target.folder,
+            itemId: card.id,
+            write: item.write,
+            ...(target.onTicketSkill === undefined ? {} : { onTicketSkill: target.onTicketSkill }),
+          });
+          result ??= applied.summary;
+          const note =
+            applied.followUpNote === undefined
+              ? applied.summary
+              : `${applied.summary}\n${applied.followUpNote}`;
+          return forYouMessage(card.id, { ...answer, result: note });
+        }
         return forYouMessage(card.id, answer);
       },
       () => setSent(target, card, answerLabel(answer), false),
@@ -201,7 +234,8 @@ export async function answerItem(
     setSent(target, card, "", true);
     return failure;
   }
-  return `${failure} The tracker change was already made: ${result}`;
+  const what = item.kind === "setting_change" ? "setting change" : "tracker change";
+  return `${failure} The ${what} was already made: ${result}`;
 }
 
 /** Answers an engine approval directly. The card leaves once the engine drops the request. */

@@ -40,7 +40,12 @@ export const shownForYouAtom = Atom.make((get): ForYouList | null => {
   const shown = get(shownBoardAtom);
   if (shown === null || !shown.listed.ok) return null;
   const text = get(boardFilesAtom(shown.key))?.forYou ?? null;
-  const list = mergeForYou(text, get(shownRequestsAtom), shown.listed.board.roleRequests);
+  const list = mergeForYou(
+    text,
+    get(shownRequestsAtom),
+    shown.listed.board.roleRequests,
+    shown.listed.board.settingRequests,
+  );
   const writes = get.once(sentWritesAtom);
   const kept = settleWrites(writes, shown.key, list.cards);
   if (kept !== writes) get.set(sentWritesAtom, kept);

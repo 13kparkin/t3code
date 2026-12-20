@@ -72,14 +72,36 @@ export function roleContext(
   threads: ReadonlyArray<OrchestrationV2ThreadShell> | undefined,
   orchestratorThreadId: string | null,
 ) {
-  const instances = pickableInstances(providers);
+  const nowMs = Date.now();
+  const instances = pickableInstances(providers, nowMs);
   const thread = threads?.find((shell) => shell.id === orchestratorThreadId);
   const id =
     thread === undefined
       ? defaultPick(instances).value.instanceId
       : baseInstanceId(thread.modelSelection.instanceId);
   const drivers = Object.fromEntries(providers.map((entry) => [entry.instanceId, entry.driver]));
-  return { instances, drivers, boardInstanceId: id || null, nowMs: Date.now() };
+  return { instances, drivers, boardInstanceId: id || null, nowMs };
+}
+
+function isActiveUsageOut(
+  out: { readonly resetsAt: string | null } | null | undefined,
+  nowMs: number,
+): out is { readonly resetsAt: string | null } {
+  if (out == null) return false;
+  if (out.resetsAt === null) return true;
+  const resetMs = Date.parse(out.resetsAt);
+  return Number.isNaN(resetMs) || resetMs > nowMs;
+}
+
+function structuralProblem(
+  instance: RoleInstance | undefined,
+  instanceId: string,
+  model: string,
+): string | null {
+  if (instance === undefined) return `${instanceId} is not on.`;
+  if (instance.unavailable !== null) return `${instance.name}: ${instance.unavailable}`;
+  if (instance.signIn === "signed-out") return `${instance.name} is signed out.`;
+  return instance.offered.includes(model) ? null : `${instanceId} does not offer ${model}.`;
 }
 
 function runProblem(
@@ -88,15 +110,14 @@ function runProblem(
   model: string,
   nowMs: number,
 ): string | null {
-  if (instance === undefined) return `${instanceId} is not on.`;
-  if (instance.unavailable !== null) return `${instance.name}: ${instance.unavailable}`;
-  if (instance.signIn === "signed-out") return `${instance.name} is signed out.`;
-  const out = instance.models.find((entry) => entry.slug === model)?.usageOut;
-  if (out != null) {
+  const structural = structuralProblem(instance, instanceId, model);
+  if (structural !== null) return structural;
+  const out = instance?.models.find((entry) => entry.slug === model)?.usageOut;
+  if (isActiveUsageOut(out, nowMs)) {
     const reset = out.resetsAt === null ? "" : `, resets in ${formatReset(out.resetsAt, nowMs)}`;
-    return `${instance.name} usage has run out${reset}.`;
+    return `${instance?.name ?? instanceId} usage has run out${reset}.`;
   }
-  return instance.offered.includes(model) ? null : `${instanceId} does not offer ${model}.`;
+  return null;
 }
 
 // A Claude row names its agents copy even while the instance is off, so it never loses the ask rule.
@@ -204,6 +225,28 @@ The app writes this file whenever the user changes a role, and replaces any edit
 ${targetsTable(roles, preferCloud)}
 `;
 
+export function instanceTargetProblem(
+  instanceId: string,
+  model: string,
+  effort: string | undefined,
+  context: RoleContext,
+): string | null {
+  const instance = context.instances.find((entry) => entry.instanceId === instanceId);
+  if (instance === undefined) {
+    return `${instanceId} is not on. Instances on: ${context.instances.map((entry) => entry.instanceId).join(", ") || "none"}.`;
+  }
+  const problem = structuralProblem(instance, instanceId, model);
+  if (problem !== null) return problem;
+  if (effort === undefined) return null;
+  const choices =
+    instance.models
+      .find((entry) => entry.slug === model)
+      ?.effort?.choices.map((choice) => choice.id) ?? [];
+  return choices.includes(effort)
+    ? null
+    : `${model} has no effort ${effort}. Pick one of ${choices.join(", ") || "none"}.`;
+}
+
 /** Why `role` cannot run on this pick, or null when it can. A null pick, the role's inherited target, needs only a known role. */
 export function roleTargetProblem(
   role: string,
@@ -215,20 +258,7 @@ export function roleTargetProblem(
   if (pick === null) return null;
   const id = pick.instanceId ?? context.boardInstanceId;
   if (id === null) return NO_PROVIDER;
-  const instance = context.instances.find((entry) => entry.instanceId === id);
-  if (instance === undefined) {
-    return `${id} is not on. Instances on: ${context.instances.map((entry) => entry.instanceId).join(", ") || "none"}.`;
-  }
-  const problem = runProblem(instance, id, pick.model, context.nowMs);
-  if (problem !== null) return problem;
-  if (pick.effort === undefined) return null;
-  const choices =
-    instance.models
-      .find((model) => model.slug === pick.model)
-      ?.effort?.choices.map((choice) => choice.id) ?? [];
-  return choices.includes(pick.effort)
-    ? null
-    : `${pick.model} has no effort ${pick.effort}. Pick one of ${choices.join(", ") || "none"}.`;
+  return instanceTargetProblem(id, pick.model, pick.effort, context);
 }
 
 const REGISTRY_DESCRIPTION_ROW = /^\| `([^`]+)` \| ((?:\\.|[^|])+) \|/;
@@ -238,8 +268,9 @@ export function parseRegistryDescriptions(markdown: string | null): ReadonlyMap<
   const descriptions = new Map<string, string>();
   if (markdown === null) return descriptions;
   for (const line of markdown.split("\n")) {
+    if (line.startsWith("## ")) break;
     const match = REGISTRY_DESCRIPTION_ROW.exec(line);
-    if (match?.[1] !== undefined && match[2] !== undefined) {
+    if (match?.[1] !== undefined && match[2] !== undefined && !descriptions.has(match[1])) {
       descriptions.set(match[1], match[2].trim().replaceAll("\\|", "|"));
     }
   }

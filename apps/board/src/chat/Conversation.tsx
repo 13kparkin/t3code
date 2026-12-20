@@ -78,10 +78,11 @@ export function Conversation({
     () =>
       queueRows(
         source ?? EMPTY,
-        workflow?.queuedRuns.map(({ messageId, text, run }) => ({
+        workflow?.queuedRuns.map(({ messageId, text, run, message }) => ({
           messageId,
           text,
           runId: run.id,
+          editable: message?.context?.guest === undefined,
         })) ?? [],
         pending,
         live,

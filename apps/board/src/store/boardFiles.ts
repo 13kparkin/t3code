@@ -516,10 +516,55 @@ export const resolveRoleRequest = (
   applied: { readonly role: string; readonly target: RoleOverride | null } | null,
 ) =>
   changeBoard(files, cwd, folder, (board) =>
-    board.roleRequests?.[id] !== undefined
+    board.roleRequests !== undefined && Object.hasOwn(board.roleRequests, id)
       ? board
       : {
           ...(applied === null ? board : withRoleTarget(board, applied.role, applied.target)),
           roleRequests: { ...board.roleRequests, [id]: resolution },
+        },
+  );
+
+/** Sets the board's own automatic routing override; null clears it so the board inherits `autoRoutingDefault`. */
+export const changeAutoRouting = (
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  enabled: boolean | null,
+) =>
+  changeBoard(files, cwd, folder, (board) => {
+    if (enabled === null) {
+      const { autoRouting: _cleared, ...rest } = board;
+      return rest;
+    }
+    return { ...board, autoRouting: enabled };
+  });
+
+/** Updates the board's mirrored copy of the desktop all-boards automatic routing default. */
+export const changeAutoRoutingDefault = (
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  enabled: boolean,
+) =>
+  changeBoard(files, cwd, folder, (board) => ({
+    ...board,
+    autoRoutingDefault: enabled,
+  }));
+
+/** Records a `setting_change` item's result, and its board mutation when applied, in one write. An id already recorded changes nothing. */
+export const resolveSettingRequest = (
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  id: string,
+  resolution: string,
+  mutate: ((board: Board) => Board) | null,
+) =>
+  changeBoard(files, cwd, folder, (board) =>
+    board.settingRequests !== undefined && Object.hasOwn(board.settingRequests, id)
+      ? board
+      : {
+          ...(mutate === null ? board : mutate(board)),
+          settingRequests: { ...board.settingRequests, [id]: resolution },
         },
   );

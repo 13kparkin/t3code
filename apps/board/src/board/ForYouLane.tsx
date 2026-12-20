@@ -26,6 +26,7 @@ export const cardContext = (
     environmentId: project.environmentId,
     boardId: listed.board.id,
     projectId: project.id,
+    folder: listed.folder,
   },
   orchestratorThreadId: listed.board.orchestratorThreadId,
   focused,

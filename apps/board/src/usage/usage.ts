@@ -24,10 +24,13 @@ const KIND_ORDER = {
   other: 3,
 } as const satisfies Record<ServerProviderUsageWindow["kind"], number>;
 
-/** The engine labels a model window `Weekly · Fable`. */
+const TIMEFRAME_LABEL = /^(session|weekly|monthly|daily|5-hour|5h)$/i;
+
 function modelName(window: ServerProviderUsageWindow): string | undefined {
   const separator = window.label.lastIndexOf("·");
-  return separator >= 0 ? window.label.slice(separator + 1).trim() : undefined;
+  if (separator < 0) return undefined;
+  const trailing = window.label.slice(separator + 1).trim();
+  return TIMEFRAME_LABEL.test(trailing) ? undefined : trailing;
 }
 
 /** Time to reset: `5d 22h`, `3h 12m`, or minutes under an hour. */
@@ -97,21 +100,23 @@ function segmentsFor(
   return orderWindows(limits.windows).map((window) => formatWindow(window, nowMs));
 }
 
-/** One section per provider that is on and installed. One with no limits to read shows a dash that says why. */
+export const showsUsage = (
+  provider: Pick<ServerProvider, "enabled" | "installed" | "usageLimits">,
+): boolean => provider.enabled && (provider.installed || provider.usageLimits !== undefined);
+
+/** Providers with no limits to read return a single `UNAVAILABLE_DASH` segment whose `title` says why. */
 export function describeUsage(
   providers: ReadonlyArray<ServerProvider>,
   nowMs: number,
 ): ReadonlyArray<ProviderUsage> {
-  return providers
-    .filter((provider) => provider.enabled && provider.installed)
-    .map((provider) => {
-      const name =
-        provider.displayName ?? providerClients.get(provider.driver)?.label ?? provider.driver;
-      return {
-        instanceId: provider.instanceId,
-        driver: provider.driver,
-        name,
-        segments: segmentsFor(provider, name, nowMs),
-      };
-    });
+  return providers.filter(showsUsage).map((provider) => {
+    const name =
+      provider.displayName ?? providerClients.get(provider.driver)?.label ?? provider.driver;
+    return {
+      instanceId: provider.instanceId,
+      driver: provider.driver,
+      name,
+      segments: segmentsFor(provider, name, nowMs),
+    };
+  });
 }

@@ -1,4 +1,4 @@
-import type { QueueRow } from "@agent-board/app/chat/queue";
+import { editTarget, type QueueRow } from "@agent-board/app/chat/queue";
 import type { RunId } from "@t3tools/contracts";
 import { Pressable, View } from "react-native";
 
@@ -39,7 +39,7 @@ export function QueueStrip({
               <AppText style={[styles.small, styles.link]}>Steer now</AppText>
             </Pressable>
           )}
-          {row.delivery === "queued" && row.runId !== null && onEdit !== undefined && (
+          {editTarget(row) !== null && onEdit !== undefined && (
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="Edit queued message"

@@ -18,6 +18,7 @@ import { LabBranch } from "../src/domain/cloudRun";
 import { headOnOrigin, labHeads, listGitWorktrees } from "./gitWorktrees";
 import { migrateLegacyEvidence } from "./legacyEvidence";
 import { decodeMoveFiles, moveCallFiles } from "./moveCall";
+import { createOpenRouterCache } from "./openRouterCache";
 import { ensurePstack } from "./pstack";
 import { createWindowsEditors } from "./windowsEditors";
 import {
@@ -237,6 +238,13 @@ export function registerEngineIpc(options: {
     const contents = Option.getOrUndefined(decodeText(text));
     if (contents !== undefined) localState.write(contents);
   });
+  const openRouterCache = createOpenRouterCache({
+    filePath: NodePath.join(userData, "openrouter-models.json"),
+  });
+  ipcMain.handle("board:openrouter-cache-read", () => openRouterCache.read());
+  ipcMain.handle("board:openrouter-cache-refresh", (_event, force) =>
+    openRouterCache.refresh(force === true),
+  );
   ipcMain.handle("board:ensure-pstack", () =>
     env["AGENT_BOARD_PSTACK_DIR"]
       ? { ok: true, dir: env["AGENT_BOARD_PSTACK_DIR"] }
