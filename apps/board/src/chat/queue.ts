@@ -95,13 +95,14 @@ export const shouldLeaveQueuedEdit = (
   threadId: ThreadId,
   queue: ReadonlyArray<QueueRow>,
   saving: boolean,
+  queueLoaded = true,
 ): editing is ActiveQueuedEdit =>
   editing !== null &&
   !saving &&
-  (editing.threadId !== threadId || !isQueuedRunPresent(queue, editing.runId));
+  (editing.threadId !== threadId || (queueLoaded && !isQueuedRunPresent(queue, editing.runId)));
 
 export function reconcileQueuedEditLeave(editing: ActiveQueuedEdit, draft: string) {
-  if (draft === editing.originalText) {
+  if (draft === editing.originalText || draft.trim() === "") {
     return { draft: editing.stashedDraft, notice: null };
   }
   const kept = editing.stashedDraft.trim() === "" ? draft : `${draft}\n\n${editing.stashedDraft}`;

@@ -133,6 +133,7 @@ export function Composer({
     environmentId,
     threadId,
     queue,
+    queueLoaded: projection !== null,
     connected,
     draft,
     setDraft,

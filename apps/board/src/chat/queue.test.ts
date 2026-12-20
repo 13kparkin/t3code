@@ -131,6 +131,10 @@ describe("the messages waiting above the input", () => {
       draft: "my draft",
       notice: null,
     });
+    expect(reconcileQueuedEditLeave(editing, "   ")).toEqual({
+      draft: "my draft",
+      notice: null,
+    });
     expect(reconcileQueuedEditLeave(editing, "edited queued")).toEqual({
       draft: "edited queued\n\nmy draft",
       notice: QUEUED_EDIT_LEFT_NOTICE,
@@ -159,8 +163,11 @@ describe("the messages waiting above the input", () => {
     expect(isQueuedRunPresent([], RunId.make("run-1"))).toBe(false);
     expect(shouldLeaveQueuedEdit(editing, ThreadId.make("t-1"), [queuedRow], false)).toBe(false);
     expect(shouldLeaveQueuedEdit(editing, ThreadId.make("t-1"), [], true)).toBe(false);
+    expect(shouldLeaveQueuedEdit(editing, ThreadId.make("t-1"), [], false, false)).toBe(false);
     expect(shouldLeaveQueuedEdit(editing, ThreadId.make("t-1"), [], false)).toBe(true);
-    expect(shouldLeaveQueuedEdit(editing, ThreadId.make("t-2"), [queuedRow], false)).toBe(true);
+    expect(shouldLeaveQueuedEdit(editing, ThreadId.make("t-2"), [queuedRow], false, false)).toBe(
+      true,
+    );
     expect(isNotQueuedError("OrchestrationV2DispatchCommandError: Run x is not queued.")).toBe(
       true,
     );

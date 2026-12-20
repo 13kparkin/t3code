@@ -22,6 +22,7 @@ export function useQueuedEdit(input: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly queue: ReadonlyArray<QueueRow>;
+  readonly queueLoaded: boolean;
   readonly connected: boolean;
   readonly draft: string;
   readonly setDraft: (text: string) => void;
@@ -34,9 +35,13 @@ export function useQueuedEdit(input: {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const queueRef = useRef(input.queue);
+  const draftRef = useRef(input.draft);
   useLayoutEffect(() => {
     queueRef.current = input.queue;
   }, [input.queue]);
+  useLayoutEffect(() => {
+    draftRef.current = input.draft;
+  }, [input.draft]);
 
   const restoreDraft = (stashed: string) => {
     input.setDraft(stashed);
@@ -44,19 +49,20 @@ export function useQueuedEdit(input: {
     setEditing(null);
   };
 
-  const leaveEditing = (active: ActiveQueuedEdit) => {
-    const recovered = reconcileQueuedEditLeave(active, input.draft);
+  const leaveEditing = (active: ActiveQueuedEdit, currentDraft: string) => {
+    const recovered = reconcileQueuedEditLeave(active, currentDraft);
     setEditing(null);
     input.setDraft(recovered.draft);
     input.setCursor(recovered.draft.length);
     input.setError(recovered.notice);
   };
 
-  if (shouldLeaveQueuedEdit(editing, input.threadId, input.queue, saving)) {
-    leaveEditing(editing);
+  if (shouldLeaveQueuedEdit(editing, input.threadId, input.queue, saving, input.queueLoaded)) {
+    leaveEditing(editing, input.draft);
   }
 
   const beginEdit = (row: QueueRow) => {
+    if (savingRef.current) return;
     const target = editTarget(row);
     if (target === null) return;
     if (editing?.runId === target.runId) {
@@ -86,8 +92,11 @@ export function useQueuedEdit(input: {
 
   const saveEdit = async () => {
     if (editing === null || savingRef.current) return;
-    if (editing.threadId !== input.threadId || !isQueuedRunPresent(input.queue, editing.runId)) {
-      leaveEditing(editing);
+    if (
+      editing.threadId !== input.threadId ||
+      (input.queueLoaded && !isQueuedRunPresent(input.queue, editing.runId))
+    ) {
+      leaveEditing(editing, input.draft);
       return;
     }
     const text = queuedEditSubmitText(input.draft);
@@ -118,7 +127,7 @@ export function useQueuedEdit(input: {
     if (result._tag !== "Success") {
       const message = failureText(result);
       if (isNotQueuedError(message) || !isQueuedRunPresent(queueRef.current, active.runId)) {
-        leaveEditing(active);
+        leaveEditing(active, draftRef.current);
         return;
       }
       input.setError(message);
@@ -128,7 +137,8 @@ export function useQueuedEdit(input: {
   };
 
   const clearIfEditing = (runId: RunId) => {
-    if (editing?.runId === runId) leaveEditing(editing);
+    if (savingRef.current) return;
+    if (editing?.runId === runId) leaveEditing(editing, draftRef.current);
   };
 
   return { editing, saving, beginEdit, cancelEdit, saveEdit, clearIfEditing };

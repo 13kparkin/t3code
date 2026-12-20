@@ -116,26 +116,31 @@ export function Composer({
   const [selection, setSelection] = useState<{ start: number; end: number } | undefined>();
   const [fresh, setFresh] = useState(false);
   const [override, setOverride] = useState<PickerValue | null>(null);
+  const queueLoaded = streaming && projection !== null && source !== null;
   const [editing, setEditing] = useState<ActiveQueuedEdit | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false);
   const queueRef = useRef(queue);
+  const draftRef = useRef(draft);
   useLayoutEffect(() => {
     queueRef.current = queue;
   }, [queue]);
+  useLayoutEffect(() => {
+    draftRef.current = draft;
+  }, [draft]);
   const text = draft.trim();
 
-  const leaveEditing = (active: ActiveQueuedEdit) => {
-    const recovered = reconcileQueuedEditLeave(active, draft);
+  const leaveEditing = (active: ActiveQueuedEdit, currentDraft: string) => {
+    const recovered = reconcileQueuedEditLeave(active, currentDraft);
     setEditing(null);
     setDraft(recovered.draft);
     setCursor(recovered.draft.length);
     setError(recovered.notice);
   };
 
-  if (shouldLeaveQueuedEdit(editing, threadId, queue, busy)) {
-    leaveEditing(editing);
+  if (shouldLeaveQueuedEdit(editing, threadId, queue, busy, queueLoaded)) {
+    leaveEditing(editing, draft);
   }
 
   const config = useAtomValue(serverEnvironment.configValueAtom(streaming ? environmentId : null));
@@ -182,13 +187,17 @@ export function Composer({
         }).filter((item) => item.action !== "model");
 
   // A command sent over a dropped socket waits for it with no sign, so the composer refuses it up front.
-  const run = async (action: () => Promise<string | null>, onDone?: () => void) => {
+  const run = async (
+    action: () => Promise<string | null>,
+    onDone?: () => void,
+    clearError = true,
+  ) => {
     if (!connected) {
       setError("Not connected to the engine. Try again once Settings shows Connected.");
       return;
     }
     setBusy(true);
-    setError(null);
+    if (clearError) setError(null);
     const failure = await action();
     setBusy(false);
     if (failure === null) onDone?.();
@@ -217,8 +226,11 @@ export function Composer({
   const send = () => {
     if (editing !== null) {
       if (savingRef.current) return;
-      if (editing.threadId !== threadId || !isQueuedRunPresent(queue, editing.runId)) {
-        leaveEditing(editing);
+      if (
+        editing.threadId !== threadId ||
+        (queueLoaded && !isQueuedRunPresent(queue, editing.runId))
+      ) {
+        leaveEditing(editing, draft);
         return;
       }
       const nextText = queuedEditSubmitText(draft);
@@ -246,7 +258,7 @@ export function Composer({
           return;
         }
         if (isNotQueuedError(failure) || !isQueuedRunPresent(queueRef.current, active.runId)) {
-          leaveEditing(active);
+          leaveEditing(active, draftRef.current);
           return;
         }
         setError(failure);
@@ -273,6 +285,7 @@ export function Composer({
   };
 
   const beginEdit = (row: QueueRow) => {
+    if (savingRef.current) return;
     const target = editTarget(row);
     if (target === null) return;
     if (editing?.runId === target.runId) return;
@@ -297,10 +310,20 @@ export function Composer({
   };
 
   const remove = (row: QueueRow) => {
+    if (savingRef.current) return;
     const target = cancelTarget(row);
     if (target?.kind === "run") {
-      if (editing?.runId === target.runId) leaveEditing(editing);
-      void run(() => cancelQueuedTurn(registry, environmentId, threadId, target.runId));
+      if (!connected) {
+        setError("Not connected to the engine. Try again once Settings shows Connected.");
+        return;
+      }
+      const clearing = editing?.runId === target.runId;
+      if (clearing) leaveEditing(editing, draftRef.current);
+      void run(
+        () => cancelQueuedTurn(registry, environmentId, threadId, target.runId),
+        undefined,
+        !clearing,
+      );
     }
   };
 
@@ -320,10 +343,20 @@ export function Composer({
   };
 
   const steerNow = (row: QueueRow) => {
+    if (savingRef.current) return;
     const queued = row.runId;
     if (steer !== null && queued !== null) {
-      if (editing?.runId === queued) leaveEditing(editing);
-      void run(() => steerQueuedTurn(registry, environmentId, threadId, queued, steer));
+      if (!connected) {
+        setError("Not connected to the engine. Try again once Settings shows Connected.");
+        return;
+      }
+      const clearing = editing?.runId === queued;
+      if (clearing) leaveEditing(editing, draftRef.current);
+      void run(
+        () => steerQueuedTurn(registry, environmentId, threadId, queued, steer),
+        undefined,
+        !clearing,
+      );
     }
   };
 
