@@ -1,8 +1,11 @@
 import {
+  CATALOG_MAX_AGE_DAYS,
+  catalogAgeDays,
   type CatalogEntry,
   type CatalogFreshness,
   type EffortProfile,
   formatFreshnessTag,
+  newestCatalogDate,
   resolveCatalogFreshness,
   roleRoutingPolicy,
   type TicketComplexity,
@@ -13,7 +16,6 @@ import {
   claudeCanSpill,
   computeWindowPace,
   effectiveCostPerTask,
-  formatPickDecisionLine,
   HARD_LIMIT_PERCENT,
   layerLabel,
   paceBucket,
@@ -42,7 +44,6 @@ import {
 
 export {
   computeWindowPace,
-  formatPickDecisionLine,
   HARD_LIMIT_PERCENT,
   layerLabel,
   type PaceReading,
@@ -98,9 +99,13 @@ function pickAutomatic(
   const boardInstance = input.instances.find((entry) => entry.instanceId === input.boardInstanceId);
   const boardIsClaude =
     input.boardInstanceId !== null && input.drivers[input.boardInstanceId] === "claudeAgent";
+  const claudeInstance = boardIsClaude
+    ? boardInstance
+    : input.instances.find((entry) => entry.driver === "claudeAgent");
+  const claudeInstanceId = claudeInstance?.instanceId ?? null;
   const allowSpillover =
     !policy.needsPlugin &&
-    claudeCanSpill(boardInstance, input.drivers, input.boardInstanceId, input.nowMs);
+    claudeCanSpill(claudeInstance, input.drivers, claudeInstanceId, input.nowMs);
 
   const matchingDenies = input.standingRules.filter(
     (rule) =>
@@ -112,10 +117,12 @@ function pickAutomatic(
   const excluded: string[] = [];
 
   for (const instance of input.instances) {
-    if (boardIsClaude && instance.driver !== "claudeAgent" && !allowSpillover) {
-      excluded.push(
-        `${instance.instanceId} (${policy.needsPlugin ? "claude-only role" : "Claude under pace or unknown"})`,
-      );
+    if (policy.needsPlugin && instance.driver !== "claudeAgent") {
+      excluded.push(`${instance.instanceId} (claude-only role)`);
+      continue;
+    }
+    if (claudeInstance !== undefined && instance.driver !== "claudeAgent" && !allowSpillover) {
+      excluded.push(`${instance.instanceId} (Claude under pace or unknown)`);
       continue;
     }
     const deniedByProvider = matchingDenies.find(
@@ -222,9 +229,9 @@ function pickAutomatic(
       ),
     ...excluded.slice(0, 3),
   ];
-  const claudeDelta = boardInstance?.instancePaceDelta;
+  const claudeDelta = claudeInstance?.instancePaceDelta;
   const spillNote =
-    boardIsClaude && best.instance.driver !== "claudeAgent"
+    claudeInstance !== undefined && best.instance.driver !== "claudeAgent"
       ? `spillover from Claude (${claudeDelta != null ? `pace ${claudeDelta > 0 ? "+" : ""}${claudeDelta}%` : "unavailable/limit"}), `
       : "";
   const downgradeNote = downgraded ? "downgraded: no candidate met target tier, " : "";
@@ -399,9 +406,10 @@ export function pickRoleTarget(input: RoutingInput): RoutingDecision {
   if (!input.autoRouting) {
     return resolveStatic(input, freshness);
   }
+  const catalogStale =
+    catalogAgeDays(newestCatalogDate(input.catalog), input.nowMs) > CATALOG_MAX_AGE_DAYS;
   const stalenessNote =
-    freshness.state === "live-stale-cache" ||
-    (freshness.state === "offline-curated" && freshness.stale)
+    freshness.state === "live-stale-cache" || catalogStale
       ? formatFreshnessTag(input.catalog, freshness, input.nowMs)
       : null;
 

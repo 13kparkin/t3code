@@ -188,50 +188,6 @@ export function layerLabel(layer: RoutingLayer): string {
   }
 }
 
-export interface PickDecisionFormatInput {
-  readonly status: "ok" | "blocked";
-  readonly layer: RoutingLayer;
-  readonly target: {
-    readonly providerInstanceId?: string;
-    readonly model?: string;
-    readonly options?: Readonly<Record<string, string>>;
-  };
-  readonly reason: string;
-  readonly alternatives: ReadonlyArray<string>;
-  readonly stalenessNote: string | null;
-}
-
-export function formatPickDecisionLine(params: {
-  readonly timeIso: string;
-  readonly ticketKey: string | null;
-  readonly roleName: string;
-  readonly complexity: TicketComplexity;
-  readonly decision: PickDecisionFormatInput;
-}): string {
-  const { timeIso, ticketKey, roleName, complexity, decision } = params;
-  const who = ticketKey === null ? roleName : `${ticketKey} ${roleName}`;
-  const targetStr =
-    decision.status === "blocked"
-      ? `BLOCKED (${decision.target.providerInstanceId ?? "none"}/${decision.target.model ?? "none"})`
-      : [
-          decision.target.providerInstanceId ?? "default",
-          decision.target.model ?? "orchestrator-model",
-          Object.values(decision.target.options ?? {})[0],
-        ]
-          .filter(Boolean)
-          .join("/");
-  const alternatives =
-    decision.alternatives.length === 0 ? "-" : decision.alternatives.slice(0, 4).join(", ");
-  const stale = decision.stalenessNote === null ? "" : ` ${decision.stalenessNote}`;
-  return [
-    timeIso,
-    `route ${who} -> ${targetStr}`,
-    alternatives,
-    `layer=${layerLabel(decision.layer)} complexity=${complexity} ${decision.reason}${stale}`,
-    "roles/registry.md",
-  ].join("\t");
-}
-
 export const HARD_LIMIT_PERCENT = 95;
 export const OVER_PACE_WARN_PERCENT = 80;
 

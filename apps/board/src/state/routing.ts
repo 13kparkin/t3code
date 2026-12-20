@@ -199,8 +199,8 @@ export async function applyApprovedSettingChange(params: {
   const { files } = boardEngine(registry, environmentId);
   const board = await readBoard(files, project.workspaceRoot, folder);
 
-  if (board.settingRequests?.[itemId] !== undefined) {
-    return { summary: board.settingRequests[itemId] };
+  if (board.settingRequests !== undefined && Object.hasOwn(board.settingRequests, itemId)) {
+    return { summary: board.settingRequests[itemId] ?? "" };
   }
 
   const context = roleContext(

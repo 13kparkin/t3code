@@ -302,9 +302,9 @@ export function mergeForYou(
 
   const cards: ForYouCard[] = [...items.values()].map((item) => {
     const resolution =
-      item.kind === "role_target"
+      item.kind === "role_target" && Object.hasOwn(roleRequests, item.id)
         ? roleRequests[item.id]
-        : item.kind === "setting_change"
+        : item.kind === "setting_change" && Object.hasOwn(settingRequests, item.id)
           ? settingRequests[item.id]
           : undefined;
     return {

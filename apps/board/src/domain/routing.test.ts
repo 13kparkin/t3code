@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   computeWindowPace,
-  formatPickDecisionLine,
   type PaceReading,
   parseStandingRules,
   pickRoleTarget,
@@ -446,15 +445,48 @@ describe("automatic routing rules (AC1-AC5)", () => {
     );
     expect(decision.stalenessNote).toContain("stale-prices:");
     expect(decision.stalenessNote).toContain("stale-catalog:");
-    const line = formatPickDecisionLine({
-      timeIso: "2026-12-19T16:00:00Z",
-      ticketKey: "T-243",
-      roleName: "reviewer",
-      complexity: "standard",
-      decision,
-    });
-    expect(line.split("\t")).toHaveLength(5);
-    expect(line).toContain("layer=automatic");
+  });
+
+  it("reports stale-catalog even when OpenRouter cache is live-fresh", () => {
+    const futureMs = Date.parse("2027-03-15T00:00:00Z");
+    const freshCache: LivePricingSnapshot = {
+      schemaVersion: 1,
+      fetchedAt: new Date(futureMs - 60_000).toISOString(),
+      etag: '"fresh"',
+      models: {},
+    };
+    const decision = pickRoleTarget(baseInput({ livePricing: freshCache, nowMs: futureMs }));
+    expect(decision.freshness.state).toBe("live-fresh");
+    expect(decision.stalenessNote).toContain("stale-catalog:");
+  });
+
+  it("keeps all 7 Claude-only roles on Claude or blocked when board orchestrator is non-Claude", () => {
+    const claudeOnly = [
+      "task",
+      "poteto-agent",
+      "designer",
+      "egm-bootstrap-orchestrator",
+      "blind-mutator",
+      "verifier",
+      "security-reviewer",
+    ];
+    for (const name of claudeOnly) {
+      const base = {
+        ...baseInput({ boardInstanceId: "antigravity" }),
+        role: { name, model: { slug: "claude-opus-5-5", effort: "high" } },
+      };
+      expect(
+        pickRoleTarget({
+          ...base,
+          instances: [antigravityInstance()],
+          drivers: { antigravity: "antigravity" },
+        }).status,
+        name,
+      ).toBe("blocked");
+      const withClaude = pickRoleTarget(base);
+      expect(withClaude.status, `${name} with Claude`).toBe("ok");
+      expect(withClaude.driver, `${name} driver`).toBe("claudeAgent");
+    }
   });
 });
 

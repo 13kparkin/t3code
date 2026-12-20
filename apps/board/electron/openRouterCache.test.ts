@@ -97,4 +97,67 @@ describe("createOpenRouterCache", () => {
     });
     expect(await bigCache.refresh()).toBeNull();
   });
+
+  it("filters to tracked IDs before decoding and skips null or empty pricing strings", async () => {
+    const filePath = tempFile();
+    const mixedPayload = JSON.stringify({
+      data: [
+        { id: 123, pricing: "bogus" },
+        { id: "untracked/bad", pricing: { prompt: null, completion: 42 } },
+        {
+          id: "anthropic/claude-sonnet-5-5",
+          pricing: { prompt: "0.000003", completion: "0.000015" },
+          benchmarks: null,
+        },
+        {
+          id: "anthropic/claude-opus-5-5",
+          pricing: { prompt: "", completion: "0.00002" },
+        },
+        {
+          id: "google/gemini-4-neon",
+          pricing: { prompt: null, completion: "0.00001" },
+        },
+      ],
+    });
+    const cache = createOpenRouterCache({
+      filePath,
+      fetch: async () => new Response(mixedPayload, { status: 200 }),
+    });
+    const snapshot = await cache.refresh();
+    expect(snapshot?.models["anthropic/claude-sonnet-5-5"]).toEqual({
+      openRouterId: "anthropic/claude-sonnet-5-5",
+      inputPerMTok: 3,
+      outputPerMTok: 15,
+      aaIntelligenceIndex: null,
+    });
+    expect(snapshot?.models["anthropic/claude-opus-5-5"]).toBeUndefined();
+    expect(snapshot?.models["google/gemini-4-neon"]).toBeUndefined();
+  });
+
+  it("refuses cross-origin HTTPS redirects and cancels redirect response bodies", async () => {
+    const filePath = tempFile();
+    let cancelled = false;
+    const redirectCache = createOpenRouterCache({
+      filePath,
+      fetch: async (url) => {
+        if (String(url).startsWith("https://openrouter.ai/")) {
+          const body = new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode("redirect"));
+            },
+            cancel() {
+              cancelled = true;
+            },
+          });
+          return new Response(body, {
+            status: 302,
+            headers: { location: "https://evil.example/api/v1/models" },
+          });
+        }
+        throw new Error(`unexpected fetch to ${String(url)}`);
+      },
+    });
+    expect(await redirectCache.refresh()).toBeNull();
+    expect(cancelled).toBe(true);
+  });
 });

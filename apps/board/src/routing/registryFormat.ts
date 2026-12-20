@@ -20,10 +20,17 @@ export interface TicketOverrideRow {
   readonly decision: RoutingDecision;
 }
 
-const useFor = (role: Role) =>
-  (role.description.split(/(?<=\.)\s/)[0] ?? role.description).replaceAll("|", "\\|");
+const sanitizeCell = (text: string) =>
+  text
+    .replace(/[\r\n\t]+/g, " ")
+    .replaceAll("|", "\\|")
+    .replaceAll("`", "'")
+    .trim();
 
-const sanitizeCell = (text: string) => text.replaceAll("|", "\\|").replaceAll("\n", " ");
+const formatTarget = (target: RoutingDecision["target"]) => sanitizeCell(JSON.stringify(target));
+
+const useFor = (role: Role) =>
+  sanitizeCell(role.description.split(/(?<=\.)\s/)[0] ?? role.description);
 
 export function formatAutoRegistry(params: {
   readonly roleDecisions: ReadonlyArray<RoleTierDecisions>;
@@ -51,25 +58,30 @@ export function formatAutoRegistry(params: {
   const primaryRows = roleDecisions.map(({ role, byComplexity }) => {
     const standard = byComplexity.standard;
     const runs = runsIn(preferCloud, { name: role.name, driver: standard.driver });
-    return `| \`${role.name}\` | ${useFor(role)} | \`${role.t3Role}\` | \`${role.isolation}\` | \`${JSON.stringify(standard.target)}\` | ${role.readOnly ? "yes" : "no"} | \`${runs}\` |`;
+    return `| \`${sanitizeCell(role.name)}\` | ${useFor(role)} | \`${sanitizeCell(role.t3Role)}\` | \`${sanitizeCell(role.isolation)}\` | \`${formatTarget(standard.target)}\` | ${role.readOnly ? "yes" : "no"} | \`${runs}\` |`;
   });
 
   const complexityRows = roleDecisions.map(({ role, byComplexity }) => {
+    const std = byComplexity.standard;
+    const standardRuns = runsIn(preferCloud, { name: role.name, driver: std.driver });
     const cells = TICKET_COMPLEXITIES.map((tier) => {
       const decision = byComplexity[tier];
+      const tierRuns = runsIn(preferCloud, { name: role.name, driver: decision.driver });
+      const runsSuffix = tierRuns === standardRuns ? "" : ` (runs=${tierRuns})`;
       return decision.status === "blocked"
-        ? `BLOCKED \`${JSON.stringify(decision.target)}\``
-        : `\`${JSON.stringify(decision.target)}\``;
+        ? `BLOCKED \`${formatTarget(decision.target)}\`${runsSuffix}`
+        : `\`${formatTarget(decision.target)}\`${runsSuffix}`;
     });
-    const std = byComplexity.standard;
     const layersDiffer =
       layerLabel(byComplexity.simple.layer) !== layerLabel(std.layer) ||
       layerLabel(byComplexity.hard.layer) !== layerLabel(std.layer);
-    const layer = layersDiffer
-      ? TICKET_COMPLEXITIES.map((tier) => `${tier}: ${layerLabel(byComplexity[tier].layer)}`).join(
-          "; ",
-        )
-      : layerLabel(std.layer);
+    const layer = sanitizeCell(
+      layersDiffer
+        ? TICKET_COMPLEXITIES.map(
+            (tier) => `${tier}: ${layerLabel(byComplexity[tier].layer)}`,
+          ).join("; ")
+        : layerLabel(std.layer),
+    );
     const reasonsDiffer =
       byComplexity.simple.reason !== std.reason || byComplexity.hard.reason !== std.reason;
     const reasonText = (tier: TicketComplexity) => {
@@ -81,7 +93,7 @@ export function formatAutoRegistry(params: {
         ? TICKET_COMPLEXITIES.map((tier) => `${tier}: ${reasonText(tier)}`).join("; ")
         : reasonText("standard"),
     );
-    return `| \`${role.name}\` | ${cells[0]} | ${cells[1]} | ${cells[2]} | \`${layer}\` | ${reason} |`;
+    return `| \`${sanitizeCell(role.name)}\` | ${cells[0]} | ${cells[1]} | ${cells[2]} | \`${layer}\` | ${reason} |`;
   });
 
   const blockedLines: string[] = [];
@@ -92,9 +104,9 @@ export function formatAutoRegistry(params: {
       const fallback =
         decision.suggestedFallback === null
           ? ""
-          : ` Suggested fallback: \`${JSON.stringify(decision.suggestedFallback.target)}\` (${decision.suggestedFallback.summary}).`;
+          : ` Suggested fallback: \`${formatTarget(decision.suggestedFallback.target)}\` (${sanitizeCell(decision.suggestedFallback.summary)}).`;
       blockedLines.push(
-        `- \`${role.name}\` (${tier}, layer=\`${layerLabel(decision.layer)}\`): ${decision.reason.replace(/\.?$/, ".")}${fallback}`,
+        `- \`${sanitizeCell(role.name)}\` (${tier}, layer=\`${sanitizeCell(layerLabel(decision.layer))}\`): ${sanitizeCell(decision.reason.replace(/\.?$/, "."))}${fallback}`,
       );
     }
   }
@@ -103,22 +115,22 @@ export function formatAutoRegistry(params: {
     const fallback =
       row.decision.suggestedFallback === null
         ? ""
-        : ` Suggested fallback: \`${JSON.stringify(row.decision.suggestedFallback.target)}\` (${row.decision.suggestedFallback.summary}).`;
+        : ` Suggested fallback: \`${formatTarget(row.decision.suggestedFallback.target)}\` (${sanitizeCell(row.decision.suggestedFallback.summary)}).`;
     blockedLines.push(
-      `- \`${row.ticketKey}\` / \`${row.roleName}\` (layer=\`${layerLabel(row.decision.layer)}\`): ${row.decision.reason.replace(/\.?$/, ".")}${fallback}`,
+      `- \`${sanitizeCell(row.ticketKey)}\` / \`${sanitizeCell(row.roleName)}\` (layer=\`${sanitizeCell(layerLabel(row.decision.layer))}\`): ${sanitizeCell(row.decision.reason.replace(/\.?$/, "."))}${fallback}`,
     );
   }
 
   const sections: string[] = [
     "# Role registry",
     "",
-    `Automatic routing: on · ${freshnessBanner}`,
+    `Automatic routing: on · ${sanitizeCell(freshnessBanner)}`,
     "",
     "The app writes this file whenever routing inputs change, and replaces any edit. Start a child only as a role below, with `delegate_task`, and only when a skill step you run names one.",
     "- Read this file again right before each call. Check `## Ticket overrides` for `(ticketKey, role)` first; otherwise read the ticket's complexity column in `## Targets by complexity` (default `standard`). Copy `role`, `isolation`, and `target` as written. `title`: `[<ticket key>] <role>`. `task`: start with `Read <this folder>/<role>.md and act as that role.`",
     "- If a row is marked `BLOCKED`, never switch its provider or model silently. Post a `question` item in `foryou.jsonl` naming the ticket, role, deciding layer, and reason (include any suggested fallback as an option).",
     "- A `providerInstanceId` that does not start with `board-agents-` loads no plugin. Name the pstack-t3 folder in that child's task.",
-    "- `Runs` says where the role runs. The orchestrator starts a `cloud` row as a cloud run, never with `delegate_task`. Any other agent starts only `local` rows.",
+    "- `Runs` says where the role runs. The orchestrator starts a `cloud` row as a cloud run, never with `delegate_task`. Any other agent starts only `local` rows. Non-Claude targets always run `local`.",
     "",
     "| Role | Use for | `role` | `isolation` | `target` | Read-only | Runs |",
     "| --- | --- | --- | --- | --- | --- | --- |",
@@ -144,7 +156,7 @@ export function formatAutoRegistry(params: {
           row.decision.status === "blocked"
             ? `BLOCKED: ${sanitizeCell(row.decision.reason)}`
             : sanitizeCell(row.decision.reason);
-        return `| \`${row.ticketKey}\` | \`${row.roleName}\` | \`${JSON.stringify(row.decision.target)}\` | \`${runs}\` | \`${layerLabel(row.decision.layer)}\` | ${status} |`;
+        return `| \`${sanitizeCell(row.ticketKey)}\` | \`${sanitizeCell(row.roleName)}\` | \`${formatTarget(row.decision.target)}\` | \`${runs}\` | \`${sanitizeCell(layerLabel(row.decision.layer))}\` | ${status} |`;
       }),
     );
   }
@@ -158,12 +170,12 @@ export function formatAutoRegistry(params: {
       "",
       "## Standing rule diagnostics",
       "",
-      ...ruleProblems.map((problem) => `- line ${problem.line}: ${problem.message}`),
+      ...ruleProblems.map((problem) => `- line ${problem.line}: ${sanitizeCell(problem.message)}`),
     );
   }
 
   if (unlistedModels.length > 0) {
-    sections.push("", `Unlisted offered models: ${unlistedModels.join(", ")}.`);
+    sections.push("", `Unlisted offered models: ${unlistedModels.map(sanitizeCell).join(", ")}.`);
   }
 
   sections.push("");

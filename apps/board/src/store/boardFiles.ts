@@ -516,7 +516,7 @@ export const resolveRoleRequest = (
   applied: { readonly role: string; readonly target: RoleOverride | null } | null,
 ) =>
   changeBoard(files, cwd, folder, (board) =>
-    board.roleRequests?.[id] !== undefined
+    board.roleRequests !== undefined && Object.hasOwn(board.roleRequests, id)
       ? board
       : {
           ...(applied === null ? board : withRoleTarget(board, applied.role, applied.target)),
@@ -561,7 +561,7 @@ export const resolveSettingRequest = (
   mutate: ((board: Board) => Board) | null,
 ) =>
   changeBoard(files, cwd, folder, (board) =>
-    board.settingRequests?.[id] !== undefined
+    board.settingRequests !== undefined && Object.hasOwn(board.settingRequests, id)
       ? board
       : {
           ...(mutate === null ? board : mutate(board)),

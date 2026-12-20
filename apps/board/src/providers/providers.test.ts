@@ -471,5 +471,27 @@ describe("expired usageOut windows (AC9)", () => {
       nowMs,
     );
     expect(active[0]?.models[0]?.usageOut).toEqual({ resetsAt: futureReset });
+
+    const textListed = textInstances(
+      [
+        {
+          ...base,
+          usageLimits: {
+            checkedAt: "2026-12-19T12:00:00Z",
+            windows: [
+              {
+                id: "w-expired",
+                kind: "session",
+                label: "Session",
+                usedPercent: 100,
+                resetsAt: pastReset,
+              },
+            ],
+          },
+        },
+      ],
+      nowMs,
+    );
+    expect(textListed[0]?.models[0]?.usageOut).toBeNull();
   });
 });

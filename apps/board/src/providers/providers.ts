@@ -166,6 +166,7 @@ export function pickableInstances(
 
 export function textInstances(
   providers: ReadonlyArray<ServerProvider>,
+  nowMs = Date.now(),
 ): ReadonlyArray<PickableInstance> {
   return providers
     .filter(
@@ -174,7 +175,7 @@ export function textInstances(
         !isBoardInstance(provider.instanceId) &&
         provider.supportsTextGeneration !== false,
     )
-    .map(toPickable)
+    .map((provider) => toPickable(provider, nowMs))
     .toSorted(byInstanceId);
 }
 

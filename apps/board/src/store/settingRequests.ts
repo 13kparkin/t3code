@@ -9,7 +9,11 @@ import {
   type SettingValidationContext,
   validateSettingChange,
 } from "../domain/settingChange";
-import { type RoleContext, roleTargetProblem } from "../orchestrator/boardRoles";
+import {
+  instanceTargetProblem,
+  type RoleContext,
+  roleTargetProblem,
+} from "../orchestrator/boardRoles";
 import {
   changeAutoRoutingDefault,
   listBoards,
@@ -86,6 +90,8 @@ export function buildSettingValidationContext(params: {
   return {
     roleProblem: (role, value) =>
       roleTargetProblem(role, roleTargetFromSetting(value), params.roleContext),
+    orchestratorProblem: (target) =>
+      instanceTargetProblem(target.instanceId, target.model, target.effort, params.roleContext),
     knownReviewTemplates: params.knownReviewTemplates,
     knownTicketSkills: params.knownTicketSkills,
     instanceExists: (instanceId) =>

@@ -117,4 +117,63 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
     expect(merged.problems).toEqual([]);
     expect(openCards(merged.cards).map((c) => c.id)).toEqual(["sc-2"]);
   });
+
+  it("validates defaultOrchestrator with orchestratorProblem when supplied", () => {
+    const strictCtx = {
+      ...ctx,
+      orchestratorProblem: (target: { instanceId: string; model: string; effort: string }) => {
+        if (target.model !== "claude-opus-5-5") return `unoffered model ${target.model}`;
+        if (target.effort !== "medium") return `invalid effort ${target.effort}`;
+        return null;
+      },
+    };
+    const badModel = parseRawSettingWrite({
+      scope: "app",
+      key: "defaultOrchestrator",
+      value: { instanceId: "claudeAgent", model: "missing-model", effort: "medium" },
+    });
+    expect(validateSettingChange(badModel, strictCtx)).toEqual({
+      ok: false,
+      tier: "approve",
+      reason: "unoffered model missing-model",
+    });
+
+    const badEffort = parseRawSettingWrite({
+      scope: "app",
+      key: "defaultOrchestrator",
+      value: { instanceId: "claudeAgent", model: "claude-opus-5-5", effort: "turbo" },
+    });
+    expect(validateSettingChange(badEffort, strictCtx)).toEqual({
+      ok: false,
+      tier: "approve",
+      reason: "invalid effort turbo",
+    });
+  });
+
+  it("ignores inherited prototype keys when resolving roleRequests and settingRequests", () => {
+    const jsonl = [
+      JSON.stringify({
+        id: "toString",
+        kind: "setting_change",
+        title: "Raise cap",
+        body: "",
+        status: "open",
+        createdAt: "2026-12-19T12:00:00Z",
+        write: { scope: "board", key: "builderCap", value: 3 },
+      }),
+      JSON.stringify({
+        id: "constructor",
+        kind: "role_target",
+        title: "Switch role",
+        body: "",
+        status: "open",
+        createdAt: "2026-12-19T12:01:00Z",
+        write: { role: "reviewer", model: "claude-opus-5-5" },
+      }),
+    ].join("\n");
+    const merged = mergeForYou(jsonl, [], {}, {});
+    expect(
+      merged.cards.every((card) => card.origin === "file" && card.item.status === "open"),
+    ).toBe(true);
+  });
 });

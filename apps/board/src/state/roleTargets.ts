@@ -22,7 +22,7 @@ import {
   ROLES,
   roleTargetProblem,
 } from "../orchestrator/roles";
-import { RoutingComposition } from "../routing";
+import { RoutingService } from "../routing";
 import { readBoard, updateBoard, writeRegistry } from "../store/boardFiles";
 import { type LocalState, localState, localStateField } from "../store/localState";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
@@ -41,7 +41,7 @@ const autoRoutingDefault = localStateField("autoRouting");
 export const autoRoutingDefaultAtom = autoRoutingDefault.atom;
 export { autoRoutingDefault, roleContext };
 
-const routingComposition = new RoutingComposition();
+const routingService = new RoutingService();
 
 const contextFor = (
   registry: AtomRegistry.AtomRegistry,
@@ -154,7 +154,7 @@ export async function writeBoardRegistry(
     const parsedTickets = ticketsText === null ? null : parseTickets(ticketsText);
     const tickets =
       parsedTickets !== null && parsedTickets._tag === "Success" ? parsedTickets.success : [];
-    const routed = routingComposition.service.resolveBoard({
+    const routed = routingService.resolveBoard({
       board: {
         ...board,
         autoRoutingDefault: board.autoRoutingDefault ?? savedLocal.autoRouting,

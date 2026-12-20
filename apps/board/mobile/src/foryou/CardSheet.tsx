@@ -108,7 +108,7 @@ export function CardSheet({
             (item.write.key === "reviewTemplate" &&
               item.write.value !== null &&
               !SHIPPED_TEMPLATES.some((template) => template.name === item.write.value))) ? (
-          <AppText>Approve on desktop (stored in PC settings).</AppText>
+          !done && <AppText>Approve on desktop (stored in PC settings).</AppText>
         ) : (
           !done && (
             <ItemActions

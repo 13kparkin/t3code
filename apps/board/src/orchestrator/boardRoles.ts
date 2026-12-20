@@ -225,6 +225,28 @@ The app writes this file whenever the user changes a role, and replaces any edit
 ${targetsTable(roles, preferCloud)}
 `;
 
+export function instanceTargetProblem(
+  instanceId: string,
+  model: string,
+  effort: string | undefined,
+  context: RoleContext,
+): string | null {
+  const instance = context.instances.find((entry) => entry.instanceId === instanceId);
+  if (instance === undefined) {
+    return `${instanceId} is not on. Instances on: ${context.instances.map((entry) => entry.instanceId).join(", ") || "none"}.`;
+  }
+  const problem = structuralProblem(instance, instanceId, model);
+  if (problem !== null) return problem;
+  if (effort === undefined) return null;
+  const choices =
+    instance.models
+      .find((entry) => entry.slug === model)
+      ?.effort?.choices.map((choice) => choice.id) ?? [];
+  return choices.includes(effort)
+    ? null
+    : `${model} has no effort ${effort}. Pick one of ${choices.join(", ") || "none"}.`;
+}
+
 /** Why `role` cannot run on this pick, or null when it can. A null pick, the role's inherited target, needs only a known role. */
 export function roleTargetProblem(
   role: string,
@@ -236,20 +258,7 @@ export function roleTargetProblem(
   if (pick === null) return null;
   const id = pick.instanceId ?? context.boardInstanceId;
   if (id === null) return NO_PROVIDER;
-  const instance = context.instances.find((entry) => entry.instanceId === id);
-  if (instance === undefined) {
-    return `${id} is not on. Instances on: ${context.instances.map((entry) => entry.instanceId).join(", ") || "none"}.`;
-  }
-  const problem = structuralProblem(instance, id, pick.model);
-  if (problem !== null) return problem;
-  if (pick.effort === undefined) return null;
-  const choices =
-    instance.models
-      .find((model) => model.slug === pick.model)
-      ?.effort?.choices.map((choice) => choice.id) ?? [];
-  return choices.includes(pick.effort)
-    ? null
-    : `${pick.model} has no effort ${pick.effort}. Pick one of ${choices.join(", ") || "none"}.`;
+  return instanceTargetProblem(id, pick.model, pick.effort, context);
 }
 
 const REGISTRY_DESCRIPTION_ROW = /^\| `([^`]+)` \| ((?:\\.|[^|])+) \|/;

@@ -7,7 +7,7 @@ import {
   resolveRoles,
   rolesWithDescriptions,
 } from "../orchestrator/boardRoles";
-import { RoutingComposition } from "./index";
+import { RoutingService } from "./index";
 
 const context = {
   instances: [
@@ -45,7 +45,7 @@ const roles = rolesWithDescriptions(new Map());
 
 describe("RoutingService", () => {
   it("produces byte-identical legacy registry when autoRouting is OFF even with ticket and standing overrides", () => {
-    const composition = new RoutingComposition();
+    const routingService = new RoutingService();
     const board = {
       roleTargets: { reviewer: { model: "claude-opus-5-5", effort: "high" } },
       roleDefaults: {},
@@ -53,7 +53,7 @@ describe("RoutingService", () => {
       autoRouting: false,
       autoRoutingDefault: false,
     };
-    const result = composition.service.resolveBoard({
+    const result = routingService.resolveBoard({
       board,
       roles,
       context,
@@ -80,8 +80,8 @@ describe("RoutingService", () => {
   });
 
   it("renders 7-column primary table compatible with withRuns plus complexity and ticket sections when ON", () => {
-    const composition = new RoutingComposition();
-    const result = composition.service.resolveBoard({
+    const routingService = new RoutingService();
+    const result = routingService.resolveBoard({
       board: {
         roleTargets: {},
         roleDefaults: {},
@@ -119,8 +119,8 @@ describe("RoutingService", () => {
   });
 
   it("emits ticketPrefix standing rules, combined target+roles overrides, per-complexity layers, and flips Runs on Ticket overrides", () => {
-    const composition = new RoutingComposition();
-    const result = composition.service.resolveBoard({
+    const routingService = new RoutingService();
+    const result = routingService.resolveBoard({
       board: {
         roleTargets: {},
         roleDefaults: {},
@@ -164,5 +164,165 @@ describe("RoutingService", () => {
     const flipped = withRuns(result.registryMarkdown, true, { claudeAgent: "claudeAgent" });
     const secRow = flipped.split("\n").find((line) => line.startsWith("| `SEC-9` | `reviewer` |"));
     expect(secRow).toContain("| `cloud` |");
+  });
+
+  it("lets Layer 1 ticket overrides beat ticketPrefix rules, expands wildcard forbid rules per role, and honors complexity", () => {
+    const routingService = new RoutingService();
+    const result = routingService.resolveBoard({
+      board: {
+        roleTargets: {},
+        roleDefaults: {},
+        preferCloud: false,
+        autoRouting: true,
+        autoRoutingDefault: false,
+      },
+      roles,
+      context: {
+        ...context,
+        instances: [
+          ...context.instances,
+          {
+            instanceId: "antigravity",
+            name: "Antigravity",
+            signIn: "signed-in",
+            unavailable: null,
+            offered: ["gemini-4-neon"],
+            models: [{ slug: "gemini-4-neon", effort: null, usageOut: null }],
+          },
+        ],
+        drivers: { claudeAgent: "claudeAgent", antigravity: "antigravity" },
+      },
+      providers: [],
+      tickets: [
+        {
+          key: "PAY-1",
+          title: "Simple",
+          stage: "todo",
+          complexity: "simple",
+          routingOverride: {
+            target: { instanceId: "claudeAgent", model: "claude-opus-5-5" },
+            reason: "L1 wins",
+          },
+        },
+        {
+          key: "PAY-2",
+          title: "Wildcard only",
+          stage: "todo",
+          complexity: "simple",
+        },
+      ],
+      preferencesMd: [
+        "```routing",
+        '{"id":"p-hard","kind":"forbid_provider","match":{"ticketPrefix":"PAY-","complexity":["hard"]},"provider":"antigravity","note":"hard only"}',
+        '{"id":"p-all","kind":"forbid_provider","match":{"ticketPrefix":"PAY-"},"provider":"antigravity","note":"no antigravity"}',
+        '{"id":"p-pin","kind":"pin","match":{"ticketPrefix":"PAY-","roles":["reviewer"]},"target":{"instanceId":"claudeAgent","model":"claude-sonnet-5-5"},"note":"L2 loses"}',
+        "```",
+      ].join("\n"),
+      livePricing: null,
+    });
+    const pay1Lines = result.registryMarkdown
+      .split("\n")
+      .filter((line) => line.startsWith("| `PAY-1` |"));
+    expect(pay1Lines.some((line) => line.includes("L1 wins"))).toBe(true);
+    expect(pay1Lines.some((line) => line.includes("L2 loses"))).toBe(false);
+    expect(result.registryMarkdown).not.toContain("| `PAY-2` | `*` |");
+    expect(result.registryMarkdown).toContain("| `PAY-2` | `security-reviewer` |");
+    expect(result.registryMarkdown).toContain("| `PAY-2` | `sonic` |");
+    expect(result.registryMarkdown).not.toContain("hard only");
+  });
+
+  it("sanitizes newlines, pipes, and backticks and ignores unknown role names in ticket overrides", () => {
+    const routingService = new RoutingService();
+    const result = routingService.resolveBoard({
+      board: {
+        roleTargets: {},
+        roleDefaults: {},
+        preferCloud: false,
+        autoRouting: true,
+        autoRoutingDefault: false,
+      },
+      roles,
+      context,
+      providers: [],
+      tickets: [
+        {
+          key: "T-9\n# INJECTED",
+          title: "Injection test",
+          stage: "todo",
+          complexity: "standard",
+          routingOverride: {
+            roles: {
+              "bogus`|`role": { model: "claude-opus-5-5" },
+              reviewer: { model: "claude-opus-5-5" },
+              scout: { model: "not-offered-model" },
+            },
+            reason: "bad\n- fake instruction|pipe`tick",
+          },
+        },
+      ],
+      preferencesMd: "```routing\n{not json\n```",
+      livePricing: null,
+    });
+    expect(result.registryMarkdown).not.toContain("\n# INJECTED");
+    expect(result.registryMarkdown).not.toContain("\n- fake instruction");
+    expect(result.registryMarkdown).not.toContain("bogus");
+    expect(result.registryMarkdown).not.toContain("pipe`tick");
+    expect(result.registryMarkdown).toContain("instruction\\|pipe'tick");
+    expect(result.registryMarkdown).toContain("not-offered-model");
+  });
+
+  it("annotates runs=local when a complexity tier spills off Claude under preferCloud", () => {
+    const routingService = new RoutingService();
+    const nowMs = Date.parse("2026-12-19T12:00:00Z");
+    const result = routingService.resolveBoard({
+      board: {
+        roleTargets: {},
+        roleDefaults: {},
+        preferCloud: true,
+        autoRouting: true,
+        autoRoutingDefault: false,
+      },
+      roles,
+      context: {
+        instances: [
+          ...context.instances,
+          {
+            instanceId: "antigravity",
+            name: "Antigravity",
+            signIn: "signed-in",
+            unavailable: null,
+            offered: ["gemini-4-hydrogen", "gemini-4-neon"],
+            models: [
+              {
+                slug: "gemini-4-hydrogen",
+                effort: { id: "thought_level", choices: [{ id: "low" }, { id: "medium" }] },
+                usageOut: null,
+              },
+              {
+                slug: "gemini-4-neon",
+                effort: { id: "thought_level", choices: [{ id: "medium" }, { id: "high" }] },
+                usageOut: null,
+              },
+            ],
+          },
+        ],
+        drivers: { claudeAgent: "claudeAgent", antigravity: "antigravity" },
+        boardInstanceId: "claudeAgent",
+        nowMs,
+      },
+      providers: [],
+      tickets: [],
+      preferencesMd: [
+        "```routing",
+        '{"id":"pin-simple","kind":"pin","match":{"roles":["reviewer"],"complexity":["simple"]},"target":{"instanceId":"antigravity","model":"gemini-4-hydrogen","effort":"low"},"note":"simple local"}',
+        "```",
+      ].join("\n"),
+      livePricing: null,
+    });
+    expect(result.registryMarkdown).toContain("Non-Claude targets always run `local`.");
+    const reviewerRow = result.registryMarkdown
+      .split("\n")
+      .find((line) => line.startsWith('| `reviewer` | `{"providerInstanceId":"antigravity"'));
+    expect(reviewerRow).toContain("(runs=local)");
   });
 });

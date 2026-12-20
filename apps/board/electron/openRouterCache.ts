@@ -17,8 +17,8 @@ const MAX_REDIRECTS = 3;
 const decodeSnapshot = Schema.decodeUnknownOption(Schema.fromJsonString(LivePricingSnapshot));
 
 const RawPricing = Schema.Struct({
-  prompt: Schema.optionalKey(Schema.String),
-  completion: Schema.optionalKey(Schema.String),
+  prompt: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  completion: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 
 const RawBenchmarks = Schema.Struct({
@@ -31,14 +31,20 @@ const RawBenchmarks = Schema.Struct({
   ),
 });
 
+const RawModelId = Schema.Struct({
+  id: Schema.String,
+});
+const decodeRawModelId = Schema.decodeUnknownOption(RawModelId);
+
 const RawModel = Schema.Struct({
   id: Schema.String,
-  pricing: Schema.optionalKey(RawPricing),
+  pricing: Schema.optionalKey(Schema.NullOr(RawPricing)),
   benchmarks: Schema.optionalKey(Schema.NullOr(RawBenchmarks)),
 });
+const decodeRawModel = Schema.decodeUnknownOption(RawModel);
 
 const RawResponse = Schema.Struct({
-  data: Schema.Array(RawModel),
+  data: Schema.Array(Schema.Unknown),
 });
 const decodeRawResponse = Schema.decodeUnknownOption(Schema.fromJsonString(RawResponse));
 
@@ -48,8 +54,8 @@ const TRACKED_OPENROUTER_IDS = new Set(
   ),
 );
 
-function parsePerMTok(raw: string | undefined): number | null {
-  if (raw === undefined) return null;
+function parsePerMTok(raw: string | null | undefined): number | null {
+  if (raw === null || raw === undefined || raw.trim() === "") return null;
   const perToken = Number(raw);
   if (!Number.isFinite(perToken) || perToken < 0) return null;
   return Number((perToken * 1_000_000).toFixed(4));
@@ -64,8 +70,12 @@ function extractSnapshot(
   const parsed = decodeRawResponse(rawJson);
   if (Option.isNone(parsed)) return null;
   const models: Record<string, LiveCatalogModel> = {};
-  for (const row of parsed.value.data) {
-    if (!trackedIds.has(row.id)) continue;
+  for (const item of parsed.value.data) {
+    const idRow = decodeRawModelId(item);
+    if (Option.isNone(idRow) || !trackedIds.has(idRow.value.id)) continue;
+    const decoded = decodeRawModel(item);
+    if (Option.isNone(decoded)) continue;
+    const row = decoded.value;
     const inputPerMTok = parsePerMTok(row.pricing?.prompt);
     const outputPerMTok = parsePerMTok(row.pricing?.completion);
     if (inputPerMTok === null || outputPerMTok === null) continue;
@@ -119,6 +129,9 @@ async function fetchHttpsOnly(
     if (parsed.protocol !== "https:") {
       throw new Error(`refused non-HTTPS redirect: ${current}`);
     }
+    if (parsed.hostname !== "openrouter.ai" && !parsed.hostname.endsWith(".openrouter.ai")) {
+      throw new Error(`refused cross-origin redirect: ${current}`);
+    }
     const response = await fetchImpl(current, {
       method: "GET",
       headers,
@@ -127,6 +140,7 @@ async function fetchHttpsOnly(
       signal,
     });
     if (response.status >= 300 && response.status < 400 && response.status !== 304) {
+      await response.body?.cancel();
       const location = response.headers.get("location");
       if (location === null) throw new Error("redirect missing location header");
       current = new URL(location, current).toString();

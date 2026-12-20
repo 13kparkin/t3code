@@ -4,6 +4,7 @@ import { type Board, effectiveAutoRouting } from "../domain/board";
 import { parseStandingRules, pickRoleTarget, type RoutingDecision } from "../domain/routing";
 import {
   type CatalogEntry,
+  CURATED_MODEL_CATALOG,
   type LivePricingSnapshot,
   resolveCatalogFreshness,
   type TicketComplexity,
@@ -44,7 +45,7 @@ export interface RoutingBoardResult {
 export class RoutingService {
   private readonly catalog: ReadonlyArray<CatalogEntry>;
 
-  constructor(catalog: ReadonlyArray<CatalogEntry>) {
+  constructor(catalog: ReadonlyArray<CatalogEntry> = CURATED_MODEL_CATALOG) {
     this.catalog = catalog;
   }
 
@@ -121,6 +122,7 @@ export class RoutingService {
     const activeTickets = input.tickets.filter(
       (ticket) => ticket.stage !== "merged" && ticket.stage !== "off_path",
     );
+    const knownRoles = new Set(input.roles.map((role) => role.name));
     const ticketOverrides: TicketOverrideRow[] = [];
     const seenTicketRoles = new Set<string>();
     const addTicketOverrideRow = (
@@ -128,10 +130,12 @@ export class RoutingService {
       roleName: string,
       ticketOverride: Ticket["routingOverride"],
     ) => {
+      if (roleName !== "*" && !knownRoles.has(roleName)) return;
       const key = `${ticket.key}:${roleName}`;
       if (seenTicketRoles.has(key)) return;
       seenTicketRoles.add(key);
-      const role = input.roles.find((entry) => entry.name === roleName) ?? input.roles[0];
+      const role =
+        roleName === "*" ? input.roles[0] : input.roles.find((entry) => entry.name === roleName);
       if (role === undefined) return;
       const decision = pickRoleTarget({
         role,
@@ -158,24 +162,39 @@ export class RoutingService {
     const prefixRules = parsedRules.rules.filter((rule) => rule.match.ticketPrefix !== undefined);
     for (const ticket of activeTickets) {
       const override = ticket.routingOverride;
+      const wideOnly =
+        override?.target !== undefined
+          ? (({ roles: _roles, ...rest }) => rest)(override)
+          : undefined;
       if (override !== undefined) {
         if (override.roles !== undefined) {
           for (const roleName of Object.keys(override.roles)) {
             addTicketOverrideRow(ticket, roleName, override);
           }
         }
-        if (override.target !== undefined) {
-          const { roles: _roles, ...wideOnly } = override;
+        if (wideOnly !== undefined) {
           addTicketOverrideRow(ticket, "*", wideOnly);
         }
       }
+      const complexity = ticket.complexity ?? "standard";
       for (const rule of prefixRules) {
         const prefix = rule.match.ticketPrefix;
         if (prefix === undefined || !ticket.key.startsWith(prefix)) continue;
+        if (
+          rule.match.complexity !== undefined &&
+          rule.match.complexity.length > 0 &&
+          !rule.match.complexity.includes(complexity)
+        ) {
+          continue;
+        }
         const targetRoles =
-          rule.match.roles !== undefined && rule.match.roles.length > 0 ? rule.match.roles : ["*"];
+          rule.match.roles !== undefined && rule.match.roles.length > 0
+            ? rule.match.roles.filter((name) => knownRoles.has(name))
+            : rule.kind === "pin"
+              ? ["*"]
+              : input.roles.map((role) => role.name);
         for (const roleName of targetRoles) {
-          addTicketOverrideRow(ticket, roleName, undefined);
+          addTicketOverrideRow(ticket, roleName, roleName === "*" ? wideOnly : override);
         }
       }
     }

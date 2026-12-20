@@ -234,6 +234,7 @@ export type SettingValidationResult =
 
 export interface SettingValidationContext {
   readonly roleProblem: (role: string, target: SettingRoleTargetValue) => string | null;
+  readonly orchestratorProblem?: (target: DefaultOrchestratorValue) => string | null;
   readonly knownReviewTemplates: ReadonlyArray<string>;
   readonly knownTicketSkills: ReadonlyArray<string>;
   readonly instanceExists?: (instanceId: string) => boolean;
@@ -267,7 +268,10 @@ export function validateSettingChange(
         reason: `${write.value.instanceId} is a board-managed instance and cannot be picked directly`,
       };
     }
-    if (context.instanceExists && !context.instanceExists(write.value.instanceId)) {
+    if (context.orchestratorProblem !== undefined) {
+      const problem = context.orchestratorProblem(write.value);
+      if (problem !== null) return { ok: false, tier, reason: problem };
+    } else if (context.instanceExists && !context.instanceExists(write.value.instanceId)) {
       return {
         ok: false,
         tier,

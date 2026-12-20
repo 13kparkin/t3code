@@ -21,12 +21,13 @@ import {
 import { parseTickets } from "@agent-board/app/domain/ticket";
 import {
   boardRegistryText,
+  instanceTargetProblem,
   parseRegistryDescriptions,
   type RoleContext,
   rolesWithDescriptions,
   roleTargetProblem,
 } from "@agent-board/app/orchestrator/boardRoles";
-import { RoutingComposition } from "@agent-board/app/routing";
+import { RoutingService } from "@agent-board/app/routing";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { ServerProvider, ServerSettings } from "@t3tools/contracts";
 import * as Result from "effect/Result";
@@ -78,7 +79,7 @@ export function saveBoardRole(
   });
 }
 
-const routingComposition = new RoutingComposition();
+const routingService = new RoutingService();
 
 async function renderAndWriteRegistry(
   registry: AtomRegistry.AtomRegistry,
@@ -104,7 +105,7 @@ async function renderAndWriteRegistry(
     const parsedTickets = ticketsText === null ? null : parseTickets(ticketsText);
     const tickets =
       parsedTickets !== null && Result.isSuccess(parsedTickets) ? parsedTickets.success : [];
-    nextRegistry = routingComposition.service.resolveBoard({
+    nextRegistry = routingService.resolveBoard({
       board: updatedBoard,
       roles,
       context,
@@ -186,8 +187,9 @@ export function applyBoardSettingFromPhone(
     if (rawBoard === null) throw new Error("Could not read board.json.");
     const parsed = parseBoard(rawBoard);
     if (Result.isFailure(parsed)) throw new Error(parsed.failure.message);
-    if (parsed.success.settingRequests?.[itemId] !== undefined) {
-      return parsed.success.settingRequests[itemId];
+    const existingRequests = parsed.success.settingRequests;
+    if (existingRequests !== undefined && Object.hasOwn(existingRequests, itemId)) {
+      return existingRequests[itemId] ?? "";
     }
 
     const reject = async (reason: string): Promise<never> => {
@@ -222,6 +224,8 @@ export function applyBoardSettingFromPhone(
 
     const validation = validateSettingChange(allowed, {
       roleProblem: (role, value) => roleTargetProblem(role, roleTargetFromSetting(value), context),
+      orchestratorProblem: (target) =>
+        instanceTargetProblem(target.instanceId, target.model, target.effort, context),
       knownReviewTemplates: SHIPPED_TEMPLATE_NAMES,
       knownTicketSkills: [],
       instanceExists: (instanceId) =>
