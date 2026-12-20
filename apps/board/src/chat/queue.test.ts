@@ -13,6 +13,7 @@ import {
   queuedEditSubmitText,
   queueRows,
   reconcileQueuedEditLeave,
+  shouldLeaveOnSaveFailure,
   shouldLeaveQueuedEdit,
 } from "./queue";
 import type { ChatItem, PendingSend } from "./timeline";
@@ -172,5 +173,15 @@ describe("the messages waiting above the input", () => {
       true,
     );
     expect(isNotQueuedError("Network timeout")).toBe(false);
+    expect(shouldLeaveOnSaveFailure("Network timeout", [], RunId.make("run-1"), false)).toBe(false);
+    expect(shouldLeaveOnSaveFailure("Network timeout", [], RunId.make("run-1"), true)).toBe(true);
+    expect(
+      shouldLeaveOnSaveFailure(
+        "OrchestrationV2DispatchCommandError: Run x is not queued.",
+        [queuedRow],
+        RunId.make("run-1"),
+        false,
+      ),
+    ).toBe(true);
   });
 });

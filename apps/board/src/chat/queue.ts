@@ -90,6 +90,13 @@ export const isQueuedRunPresent = (queue: ReadonlyArray<QueueRow>, runId: RunId)
 
 export const isNotQueuedError = (message: string): boolean => /is not queued/i.test(message);
 
+export const shouldLeaveOnSaveFailure = (
+  message: string,
+  queue: ReadonlyArray<QueueRow>,
+  runId: RunId,
+  queueLoaded: boolean,
+): boolean => isNotQueuedError(message) || (queueLoaded && !isQueuedRunPresent(queue, runId));
+
 export const shouldLeaveQueuedEdit = (
   editing: ActiveQueuedEdit | null,
   threadId: ThreadId,

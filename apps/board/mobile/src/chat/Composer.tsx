@@ -2,12 +2,12 @@ import {
   type ActiveQueuedEdit,
   cancelTarget,
   editTarget,
-  isNotQueuedError,
   isQueuedRunPresent,
   queuedEditSubmitText,
   type QueueRow,
   queueRows,
   reconcileQueuedEditLeave,
+  shouldLeaveOnSaveFailure,
   shouldLeaveQueuedEdit,
 } from "@agent-board/app/chat/queue";
 import {
@@ -122,10 +122,14 @@ export function Composer({
   const [error, setError] = useState<string | null>(null);
   const savingRef = useRef(false);
   const queueRef = useRef(queue);
+  const queueLoadedRef = useRef(queueLoaded);
   const draftRef = useRef(draft);
   useLayoutEffect(() => {
     queueRef.current = queue;
   }, [queue]);
+  useLayoutEffect(() => {
+    queueLoadedRef.current = queueLoaded;
+  }, [queueLoaded]);
   useLayoutEffect(() => {
     draftRef.current = draft;
   }, [draft]);
@@ -257,7 +261,9 @@ export function Composer({
           setEditing(null);
           return;
         }
-        if (isNotQueuedError(failure) || !isQueuedRunPresent(queueRef.current, active.runId)) {
+        if (
+          shouldLeaveOnSaveFailure(failure, queueRef.current, active.runId, queueLoadedRef.current)
+        ) {
           leaveEditing(active, draftRef.current);
           return;
         }

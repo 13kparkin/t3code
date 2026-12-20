@@ -8,11 +8,11 @@ import { editQueued } from "../state/threads";
 import {
   type ActiveQueuedEdit,
   editTarget,
-  isNotQueuedError,
   isQueuedRunPresent,
   queuedEditSubmitText,
   type QueueRow,
   reconcileQueuedEditLeave,
+  shouldLeaveOnSaveFailure,
   shouldLeaveQueuedEdit,
 } from "./queue";
 
@@ -35,10 +35,14 @@ export function useQueuedEdit(input: {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
   const queueRef = useRef(input.queue);
+  const queueLoadedRef = useRef(input.queueLoaded);
   const draftRef = useRef(input.draft);
   useLayoutEffect(() => {
     queueRef.current = input.queue;
   }, [input.queue]);
+  useLayoutEffect(() => {
+    queueLoadedRef.current = input.queueLoaded;
+  }, [input.queueLoaded]);
   useLayoutEffect(() => {
     draftRef.current = input.draft;
   }, [input.draft]);
@@ -126,7 +130,9 @@ export function useQueuedEdit(input: {
     }
     if (result._tag !== "Success") {
       const message = failureText(result);
-      if (isNotQueuedError(message) || !isQueuedRunPresent(queueRef.current, active.runId)) {
+      if (
+        shouldLeaveOnSaveFailure(message, queueRef.current, active.runId, queueLoadedRef.current)
+      ) {
         leaveEditing(active, draftRef.current);
         return;
       }
