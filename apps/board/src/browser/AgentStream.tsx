@@ -37,7 +37,9 @@ export function AgentStream({
   const [viewport, setViewport] = useState<PreviewStreamViewport | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [setup, setSetup] = useState<PreviewStreamHostSetup | null>(null);
-  const [reconnectCap, setReconnectCap] = useState<StreamCap | null>(null);
+  const [capGeneration, setCapGeneration] = useState(0);
+  // Tracks live-resized caps across access refreshes without restarting when setFrameCap succeeds.
+  const capRef = useRef<StreamCap | null>(null);
   const clientRef = useRef<ReturnType<typeof createPreviewStreamClient> | null>(null);
   const onCanvasReadyRef = useRef(onCanvasReady);
   useLayoutEffect(() => {
@@ -48,8 +50,14 @@ export function AgentStream({
   const observeBounds = useCallback((box: HTMLDivElement | null) => {
     if (box === null) return;
     const controller = createStreamCapController({
-      setLiveCap: (cap) => clientRef.current?.setFrameCap(cap.width, cap.height) ?? false,
-      onReconnect: (cap) => setReconnectCap({ width: cap.width, height: cap.height }),
+      setLiveCap: (cap) => {
+        capRef.current = cap;
+        return clientRef.current?.setFrameCap(cap.width, cap.height) ?? false;
+      },
+      onReconnect: (cap) => {
+        capRef.current = cap;
+        setCapGeneration((generation) => generation + 1);
+      },
     });
     const rect = box.getBoundingClientRect();
     controller.measure(rect.width, rect.height, window.devicePixelRatio);
@@ -66,13 +74,15 @@ export function AgentStream({
     return () => {
       controller.dispose();
       observer.disconnect();
+      capRef.current = null;
     };
   }, []);
 
   const connect = useCallback(
     (canvas: HTMLCanvasElement | null) => {
       onCanvasReadyRef.current?.(canvas);
-      if (canvas === null || access === null || reconnectCap === null) return;
+      const cap = capRef.current;
+      if (canvas === null || access === null || capGeneration === 0 || cap === null) return;
       let refusals = 0;
 
       const painter = createPreviewFramePainter(canvas, () => {
@@ -84,8 +94,8 @@ export function AgentStream({
           access,
           threadId,
           tabId,
-          maxWidth: reconnectCap.width,
-          maxHeight: reconnectCap.height,
+          maxWidth: cap.width,
+          maxHeight: cap.height,
           interactive: false,
         },
         {
@@ -111,7 +121,7 @@ export function AgentStream({
         painter.stop();
       };
     },
-    [access, threadId, tabId, environmentId, registry, reconnectCap],
+    [access, threadId, tabId, environmentId, registry, capGeneration],
   );
 
   return (
