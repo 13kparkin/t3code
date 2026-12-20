@@ -13,7 +13,7 @@ const REPO_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const LAB_BRANCH_RE =
   /^run\/[A-Za-z0-9._-]+\/[a-z0-9-]+\/[A-Za-z0-9-]+\/[A-Za-z0-9][A-Za-z0-9-]{0,79}$/;
 
-const USING_PROJECT_RE = /Using cloud project "([^"]+)" \(id=([0-9a-f-]+)\)/;
+const USING_PROJECT_RE = /Using cloud project "([^"]+)" \(id=([0-9a-f-]+)\)/i;
 const CREATED_CONV_RE =
   /Created conversation ([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i;
 const UVM_STARTING_RE = /cloudproxy: starting on ACE uVM ([A-Za-z0-9_-]+)/;
@@ -22,12 +22,16 @@ const TRANSIENT_AUTH_RE = /You are not logged into Antigravity/i;
 const AUTH_LOADED_RE = /keyringAuth: loaded token|OAuth: authenticated successfully/i;
 const FATAL_AUTH_RE = /authentication required|No validated signed-in account|not eligible/i;
 const PROJECT_NOT_FOUND_RE = /Cloud project "[^"]*" not found|Project Not Found/i;
-const WORKSPACE_UNTRUSTED_RE = /Do you trust the contents of this project\?/i;
+const WORKSPACE_UNTRUSTED_RE =
+  /^\s*(?:[│┃║]\s*)?Do you trust the contents of this project\?(?:\s*[│┃║])?\s*$/im;
+const REMOTE_ATTACHED_RE =
+  /Created conversation [0-9a-f-]+|Warming up the remote environment of conversation "[0-9a-f-]+"|cloudproxy: starting on ACE uVM|Cloud summaries:/i;
 const QUOTA_RE =
   /INSUFFICIENT_G1_CREDITS_BALANCE|insufficient credits|quota\s+(?:exceeded|limit|exhausted)|out of quota|usage limit|RESOURCE_EXHAUSTED|(?:out of|at|no)\s+capacity|HTTP(?:\/\d(?:\.\d)?)?\s*429\b|status(?:\s+code)?[:=\s]+429\b|rate limit(?:ed| exceeded)?|TOO_MANY_REQUESTS/i;
 const CONV_NOT_FOUND_RE = /Remote agent conversation not found|conversation not found/i;
 const ANSI_RE = /\x1b(?:\[[0-9:;<=>?]*[ -/]*[@-~]|\][^\x07\x1b]*(?:\x07|\x1b\\)|[@-Z\\-_])/g;
-const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const EMAIL_RE =
+  /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}/g;
 const GLOG_PREFIX_RE = /^[IWEF]\d{4}\s+\d{2}:\d{2}:\d{2}\.\d+\s+\d+\s+\S+:\d+\]\s*/;
 const PEEK_NOISE_RE =
   /^(?:[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏]+|[⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏\s]*Loading conversation(?:\.{0,3}|\u2026)?|Signed in as\b.*|remote\s+·\s+.*|[─━│┃┌┐└┘├┤┬┴┼╭╮╰╯═║╔╗╚╝╠╣╦╩╬\s]+)$|↑\/↓\s*Navigate|\benter\s+Confirm/i;
@@ -114,22 +118,23 @@ function truncateTailUtf8(text, maxBytes) {
   while (start < buf.length && (buf[start] & 0xc0) === 0x80) start += 1;
   return `...[truncated]\n${buf.subarray(start).toString("utf8")}`;
 }
-const dedupeLines = (lines) =>
-  lines.filter((line, i) => line !== "" && (i === 0 || lines[i - 1] !== line));
+const dedupeLines = (lines) => lines.filter((l, i) => l !== "" && (i === 0 || lines[i - 1] !== l));
+const redact = (s) => s.replace(EMAIL_RE, "[redacted]").trim();
 const cleanPeekScreen = (text) =>
   dedupeLines(
     text
       .split("\n")
-      .map((line) => line.replace(EMAIL_RE, "[redacted]").trim())
-      .filter((line) => line !== "" && !PEEK_NOISE_RE.test(line)),
+      .map(redact)
+      .filter((l) => l !== "" && !PEEK_NOISE_RE.test(l)),
   ).join("\n");
 const summarizePeekLog = (log) =>
   dedupeLines(
     stripAnsi(log)
       .split("\n")
-      .filter((line) => !/Ignoring IDLE update|Singleflight refresh failed/i.test(line))
-      .filter((line) => PEEK_LOG_RE.test(line))
-      .map((line) => line.replace(GLOG_PREFIX_RE, "").replace(EMAIL_RE, "[redacted]").trim()),
+      .filter(
+        (l) => !/Ignoring IDLE update|Singleflight refresh failed/i.test(l) && PEEK_LOG_RE.test(l),
+      )
+      .map((l) => redact(l.replace(GLOG_PREFIX_RE, ""))),
   ).join("\n");
 function readLog(logFile) {
   try {
@@ -201,12 +206,12 @@ function spawnPty(agyArgv, cwd) {
   };
 }
 
-const assertTrustedScreen = (screen, conversation) => {
-  if (WORKSPACE_UNTRUSTED_RE.test(screen)) {
+const assertTrustedScreen = (screen, log, conv, attached = false) => {
+  if (attached || REMOTE_ATTACHED_RE.test(log) || !WORKSPACE_UNTRUSTED_RE.test(screen)) return;
+  if (peekStateFromText(cleanPeekScreen(screen)) === "unknown")
     abort("workspace_untrusted", "Antigravity blocked on a local workspace trust prompt.", 1, {
-      conversation,
+      conversation: conv,
     });
-  }
 };
 const assertConvFound = (log, conversation) => {
   if (CONV_NOT_FOUND_RE.test(log)) {
@@ -338,21 +343,19 @@ async function handleStart(flags) {
         });
       }
       const elapsedMs = performance.now() - startedAt;
-      assertTrustedScreen(proc.getScreen(), conversation);
       const log = readLog(logFile);
       const convMatch = CREATED_CONV_RE.exec(log);
       if (convMatch !== null) conversation = convMatch[1];
+      assertTrustedScreen(proc.getScreen(), log, conversation, conversation !== null);
       const fatal = detectFatalMarker(log, elapsedMs);
       if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
       const matched = matchProjectOrAbort(log, project, conversation);
       if (matched !== null) ({ name: projectName, id: projectId } = matched);
-      if (uvmId === null) {
-        const uvmMatch = UVM_STARTING_RE.exec(log);
-        if (uvmMatch !== null) {
-          uvmId = uvmMatch[1];
-          uvmStartedAt = performance.now();
-          uvmLogOffset = Math.max(0, log.indexOf(uvmMatch[0]));
-        }
+      const uvmMatch = uvmId === null ? UVM_STARTING_RE.exec(log) : null;
+      if (uvmMatch !== null) {
+        uvmId = uvmMatch[1];
+        uvmStartedAt = performance.now();
+        uvmLogOffset = Math.max(0, log.indexOf(uvmMatch[0]));
       }
       if (uvmId !== null && uvmStartedAt !== null) {
         const settled =
@@ -403,25 +406,19 @@ const peekStateFromText = (text) => {
     .join("\n");
   if (/\bIDLE\b/.test(s)) return "idle";
   if (/\bWAITING\b/.test(s)) return "waiting";
-  if (/\bRUNNING\b/.test(s)) return "running";
-  return /\bERROR\b/.test(s) ? "error" : "unknown";
+  return /\bRUNNING\b/.test(s) ? "running" : /\bERROR\b/.test(s) ? "error" : "unknown";
 };
 const buildPeekResult = (conversation, finalScreen, finalLog) => {
-  const cleanedScreen = cleanPeekScreen(finalScreen);
-  const logSummary = summarizePeekLog(finalLog);
-  const summaryText = cleanedScreen !== "" ? cleanedScreen : logSummary;
-  const rawState = peekStateFromText(summaryText);
-  const state =
-    rawState === "unknown" &&
-    cleanedScreen === "" &&
-    /Warming up the remote environment|cloudproxy: starting on ACE uVM/i.test(logSummary)
-      ? "running"
-      : rawState;
+  const [screen, log] = [cleanPeekScreen(finalScreen), summarizePeekLog(finalLog)];
+  const text = screen || log;
+  const raw = peekStateFromText(text);
+  const warming = /Warming up the remote environment|cloudproxy: starting on ACE uVM/i.test(log);
+  const state = raw === "unknown" && !screen && warming ? "running" : raw;
   return {
     ok: true,
     conversation,
     state,
-    summary: truncateTailUtf8(summaryText || "(no output captured)", MAX_SUMMARY_BYTES),
+    summary: truncateTailUtf8(text || "(no output captured)", MAX_SUMMARY_BYTES),
     untrusted: true,
   };
 };
@@ -451,8 +448,8 @@ async function handlePeek(flags) {
         abort("interrupted", `Received ${interruptedSignal} during peek.`, 1, { conversation });
       }
       const elapsedMs = performance.now() - startedAt;
-      assertTrustedScreen(proc.getScreen(), conversation);
       const log = readLog(logFile);
+      assertTrustedScreen(proc.getScreen(), log, conversation);
       assertConvFound(log, conversation);
       const fatal = detectFatalMarker(log, elapsedMs);
       if (fatal !== null) abort(fatal.code, fatal.message, 1, { conversation });
@@ -461,7 +458,7 @@ async function handlePeek(flags) {
       if (proc.isExited() || elapsedMs >= waitMs) {
         const finalLog = stripAnsi(readLog(logFile));
         const finalScreen = proc.getScreen();
-        assertTrustedScreen(finalScreen, conversation);
+        assertTrustedScreen(finalScreen, finalLog, conversation);
         assertConvFound(finalLog, conversation);
         matchProjectOrAbort(finalLog, project, conversation);
         const finalFatal = detectFatalMarker(finalLog, elapsedMs);

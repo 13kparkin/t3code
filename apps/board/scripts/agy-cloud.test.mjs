@@ -109,15 +109,15 @@ ${body}
         let stderr = "";
         child.stdout.on("data", (chunk) => (stdout += chunk.toString("utf8")));
         child.stderr.on("data", (chunk) => (stderr += chunk.toString("utf8")));
-        child.on("close", (code, signal) => {
+        child.on("close", (code, signal) =>
           resolve({
             status: code,
             signal,
             stdout,
             stderr,
             json: stdout.trim() ? JSON.parse(stdout) : null,
-          });
-        });
+          }),
+        );
       });
     },
     readMeta() {
@@ -145,17 +145,19 @@ NodeTest.test(
 if (args[0] === "login") { console.log("Signed in as secret@example.com (Google OAuth)."); process.exit(0); }`,
       ["check"],
     );
-    NodeAssert.equal(res.status, 0);
-    NodeAssert.deepEqual(res.json, { ok: true, version: "1.5.29", signedIn: true });
-    NodeAssert.equal(res.stdout.includes("secret@example.com"), false);
+    NodeAssert.deepEqual(
+      [res.status, res.json, res.stdout.includes("secret@example.com")],
+      [0, { ok: true, version: "1.5.29", signedIn: true }, false],
+    );
     const out = await runWith(
       `if (args[0] === "--version") { console.log("1.5.29"); process.exit(0); }
 if (args[0] === "login") { console.log("Not signed in"); process.exit(0); }`,
       ["check"],
     );
-    NodeAssert.equal(out.status, 1);
-    NodeAssert.equal(out.json.code, "auth_required");
-    NodeAssert.equal(out.json.signedIn, false);
+    NodeAssert.deepEqual(
+      [out.status, out.json.code, out.json.signedIn],
+      [1, "auth_required", false],
+    );
   },
 );
 
@@ -214,23 +216,28 @@ setInterval(() => {}, 1000);
         conversation: CONV,
         uvmId: "uvm_abc123",
       });
-      const meta = stub.readMeta();
-      NodeAssert.equal(meta.isatty, true);
-      NodeAssert.equal(meta.disableAutoUpdate, "1");
-      NodeAssert.equal(meta.term, "xterm-256color");
-      NodeAssert.equal(meta.tmpMode, 0o700);
-      NodeAssert.equal(meta.cwdMode, 0o700);
-      NodeAssert.deepEqual(meta.cwdEntries, []);
-      NodeAssert.equal(meta.settingsMode, 0o600);
-      NodeAssert.deepEqual(meta.settings, { trustedWorkspaces: [meta.cwd] });
-      NodeAssert.equal(meta.logBase, "log/run.log");
+      const { args, cwd, ...rest } = stub.readMeta();
+      NodeAssert.deepEqual(rest, {
+        isatty: true,
+        disableAutoUpdate: "1",
+        term: "xterm-256color",
+        tmpMode: 0o700,
+        cwdMode: 0o700,
+        cwdEntries: [],
+        settingsMode: 0o600,
+        settings: { trustedWorkspaces: [cwd] },
+        logBase: "log/run.log",
+      });
       NodeAssert.equal(
-        meta.args.some((arg) => arg === "--mode" || arg.startsWith("--mode=")),
+        args.some((a) => a === "--mode" || a.startsWith("--mode=")),
         false,
       );
-      NodeAssert.equal(meta.args.includes("--project=My Project"), true);
-      NodeAssert.equal(meta.args.includes("--model=gemini-4-neon"), true);
-      NodeAssert.equal(meta.args.includes("--effort=high"), true);
+      NodeAssert.equal(
+        ["--project=My Project", "--model=gemini-4-neon", "--effort=high"].every((f) =>
+          args.includes(f),
+        ),
+        true,
+      );
 
       await signal.childClosed;
       const leakedTemps = listAgyTempDirs().filter((name) => !beforeTemps.has(name));
@@ -336,98 +343,80 @@ NodeTest.test("start returns captured conversation UUID on provisioning_timeout"
 });
 
 NodeTest.test(
-  "peek strips ANSI escapes, detects state, tags untrusted, and handles not_found",
+  "peek strips ANSI, cleans noise, detects state, handles trust and UTF-8",
   async () => {
-    const ok = await runPeek(
-      `process.stdout.write("\\x1b[32mRUNNING\\x1b[0m step 2\\r\\n"); setInterval(() => {}, 1000);`,
+    const hold = "; setInterval(() => {}, 1000);";
+    const eq = NodeAssert.equal;
+    const check = async (body, wait, status, want) => {
+      const r = await runPeek(body, wait);
+      eq(r.status, status);
+      eq(status === 0 ? r.json.state : r.json.code, want);
+      return r.json;
+    };
+    const w = (s) => `process.stdout.write(${JSON.stringify(s)})${hold}`;
+    const a = (s) => `append(${JSON.stringify(s)})${hold}`;
+    const ok = await check(w("\x1b[32mRUNNING\x1b[0m step 2\r\n"), "1", 0, "running");
+    eq(ok.conversation === CONV && ok.untrusted && !ok.summary.includes("\x1b["), true);
+    NodeAssert.match(ok.summary, /RUNNING step 2/);
+    const unt = await check(
+      w("RUNNING user said quota capacity Project Not Found\r\n"),
       "1",
+      0,
+      "running",
     );
-    NodeAssert.equal(ok.status, 0);
-    NodeAssert.equal(ok.json.ok, true);
-    NodeAssert.equal(ok.json.conversation, CONV);
-    NodeAssert.equal(ok.json.state, "running");
-    NodeAssert.equal(ok.json.untrusted, true);
-    NodeAssert.match(ok.json.summary, /RUNNING step 2/);
-    NodeAssert.equal(ok.json.summary.includes("\x1b["), false);
-
-    const untrusted = await runPeek(
-      `process.stdout.write("RUNNING user said quota capacity Project Not Found\\r\\n"); setInterval(() => {}, 1000);`,
-      "1",
-    );
-    NodeAssert.equal(untrusted.status, 0);
-    NodeAssert.equal(untrusted.json.ok, true);
-    NodeAssert.equal(untrusted.json.untrusted, true);
-    NodeAssert.match(untrusted.json.summary, /quota capacity Project Not Found/);
-
-    const ansiLog = await runPeek(
+    NodeAssert.match(unt.summary, /quota capacity Project Not Found/);
+    const ansi = await check(
       `append("\\x1b[31mIDLE\\x1b[0m log fallback"); process.exit(0);`,
       "2",
+      0,
+      "idle",
     );
-    NodeAssert.equal(ansiLog.status, 0);
-    NodeAssert.equal(ansiLog.json.summary.includes("\x1b["), false);
-    NodeAssert.match(ansiLog.json.summary, /IDLE log fallback/);
-
-    const missing = await runPeek(
-      `append("Remote agent conversation not found"); setInterval(() => {}, 1000);`,
-      "5",
-    );
-    NodeAssert.equal(missing.status, 1);
-    NodeAssert.equal(missing.json.code, "not_found");
-
-    const screenNotFound = await runPeek(
-      `process.stdout.write("RUNNING note: Remote agent conversation not found\\r\\n"); setInterval(() => {}, 1000);`,
+    eq(!ansi.summary.includes("\x1b[") && /IDLE log fallback/.test(ansi.summary), true);
+    await check(a("Remote agent conversation not found"), "5", 1, "not_found");
+    await check(w("RUNNING note: Remote agent conversation not found\r\n"), "1", 0, "running");
+    const noise = `append("Ignoring IDLE update during startup"); append("Singleflight refresh failed: transient"); append("RUNNING step 3"); process.exit(0);`;
+    await check(noise, "2", 0, "running");
+    NodeAssert.match((await check(`process.exit(17);`, "2", 1, "process_exited")).message, /17/);
+    const spinText =
+      "Signed in as secret@example.com\r⠋ Loading conversation...\r⠙ Loading conversation...\r\n↑/↓ Navigate · enter Confirm\r\nRUNNING step 4\r\nRUNNING step 4\r\n";
+    eq((await check(w(spinText), "1", 0, "running")).summary, "RUNNING step 4");
+    const mismatch =
+      'Using cloud project "CLI Project (PC)" (id=93dee228-c034-428d-9322-da3affad5161)';
+    await check(a(mismatch), "2", 1, "project_not_found");
+    const warmLog = `append("I1220 14:26:04.215965 765 server_cloud.go:534] Warming up the remote environment"); `;
+    const warm = await check(
+      warmLog + w("Signed in as secret@example.com\r\n⠋ Loading conversation...\r\n"),
       "1",
+      0,
+      "running",
     );
-    NodeAssert.equal(screenNotFound.status, 0);
-    NodeAssert.equal(screenNotFound.json.state, "running");
-
-    const noisyLog = await runPeek(
-      `append("Ignoring IDLE update during startup"); append("Singleflight refresh failed: transient"); append("RUNNING step 3"); process.exit(0);`,
+    eq(warm.summary, "Warming up the remote environment");
+    const csi = await check(
+      w("\x1b[>c\x1b[>q\x1b[>4m\x1b[>4;2m\x1b[>5uhello\r\n"),
+      "1",
+      0,
+      "unknown",
+    );
+    eq(csi.summary, "hello");
+    const pDlg = w("Do you trust the contents of this project?\r\n");
+    await check(
+      `append('Warming up the remote environment of conversation ""'); ${pDlg}`,
       "2",
+      1,
+      "workspace_untrusted",
     );
-    NodeAssert.equal(noisyLog.status, 0);
-    NodeAssert.equal(noisyLog.json.state, "running");
-
-    const crash = await runPeek(`process.exit(17);`, "2");
-    NodeAssert.equal(crash.status, 1);
-    NodeAssert.equal(crash.json.code, "process_exited");
-    NodeAssert.match(crash.json.message, /17/);
-
-    const spinnerBanner = await runPeek(
-      `process.stdout.write("Signed in as secret@example.com\\r⠋ Loading conversation...\\r⠙ Loading conversation...\\r\\n↑/↓ Navigate · enter Confirm\\r\\nRUNNING step 4\\r\\nRUNNING step 4\\r\\n"); setInterval(() => {}, 1000);`,
+    const quoted = await check(
+      `append('Warming up the remote environment of conversation "${CONV}"'); ${pDlg}`,
       "1",
+      0,
+      "unknown",
     );
-    NodeAssert.equal(spinnerBanner.status, 0);
-    NodeAssert.equal(spinnerBanner.json.state, "running");
-    NodeAssert.equal(spinnerBanner.json.summary, "RUNNING step 4");
-    const peekMismatch = await runPeek(
-      `append('Using cloud project "CLI Project (PC)" (id=93dee228-c034-428d-9322-da3affad5161)'); setInterval(() => {}, 1000);`,
-      "2",
+    eq(quoted.untrusted, true);
+    const tr = (await check(w(`${"😀".repeat(1200)}\nTAIL_OK!\n`), "1", 0, "unknown")).summary;
+    eq(
+      tr.startsWith("...[truncated]\n") && tr.includes("TAIL_OK!") && !tr.includes("\uFFFD"),
+      true,
     );
-    NodeAssert.equal(peekMismatch.status, 1);
-    NodeAssert.equal(peekMismatch.json.code, "project_not_found");
-
-    const warmupLog = await runPeek(
-      `process.stdout.write("Signed in as secret@example.com\\r\\n⠋ Loading conversation...\\r\\n"); append("I1220 14:26:04.215965 765 server_cloud.go:534] Warming up the remote environment"); setInterval(() => {}, 1000);`,
-      "1",
-    );
-    NodeAssert.equal(warmupLog.status, 0);
-    NodeAssert.equal(warmupLog.json.state, "running");
-    NodeAssert.equal(warmupLog.json.summary, "Warming up the remote environment");
-
-    const csiGt = await runPeek(
-      `process.stdout.write("\\x1b[>c\\x1b[>q\\x1b[>4m\\x1b[>4;2m\\x1b[>5uhello\\r\\n"); setInterval(() => {}, 1000);`,
-      "1",
-    );
-    NodeAssert.equal(csiGt.status, 0);
-    NodeAssert.equal(csiGt.json.summary, "hello");
-
-    const untrustedPrompt = await runPeek(
-      `process.stdout.write("Do you trust the contents of this project?\\r\\n"); setInterval(() => {}, 1000);`,
-      "2",
-    );
-    NodeAssert.equal(untrustedPrompt.status, 1);
-    NodeAssert.equal(untrustedPrompt.json.code, "workspace_untrusted");
   },
 );
 
@@ -443,7 +432,7 @@ append("cloudproxy: starting on ACE uVM uvm_t429");
 setTimeout(() => append("Cloud summaries: ready"), 200);
 setInterval(() => {}, 1000);`,
       startArgs({
-        project: "93dee228-c034-428d-9322-da3affad5161",
+        project: "93DEE228-C034-428D-9322-DA3AFFAD5161",
         labBranch: "run/acme-app/board/T-429/T-429-task-1",
         timeout: "10",
       }),
@@ -507,18 +496,18 @@ NodeTest.test(
   async () => {
     const stub = makeFakeAgy(`process.exit(99);`);
     try {
-      for (const bad of ["-evil", "a..b", "a\nb", ""]) {
-        const res = await stub.runAsync(startArgs({ project: bad }));
+      const cases = [
+        ...["-evil", "a..b", "a\nb", ""].map((project) => startArgs({ project })),
+        ...["../repo", "owner/..", "-owner/repo", "owner/a..b"].map((labRepo) =>
+          startArgs({ labRepo }),
+        ),
+      ];
+      for (const args of cases) {
+        const res = await stub.runAsync(args);
         NodeAssert.equal(res.status, 2);
         NodeAssert.equal(res.json.code, "invalid_args");
       }
-      for (const badRepo of ["../repo", "owner/..", "-owner/repo", "owner/a..b"]) {
-        const res = await stub.runAsync(startArgs({ labRepo: badRepo }));
-        NodeAssert.equal(res.status, 2);
-        NodeAssert.equal(res.json.code, "invalid_args");
-      }
-      const protoCmd = await stub.runAsync(["toString"]);
-      NodeAssert.equal(protoCmd.status, 2);
+      NodeAssert.equal((await stub.runAsync(["toString"])).status, 2);
     } finally {
       stub.cleanup();
     }
