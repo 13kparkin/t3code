@@ -13,6 +13,8 @@ export const runsIn = (
   preferCloud && role.driver === "claudeAgent" && !LOCAL_ROLES.has(role.name) ? "cloud" : "local";
 
 const ROW = /^(\| `([^`]+)` \|.* \| `(\{[^`]*\})` \| (?:yes|no) \| `)(?:cloud|local)(` \|)$/;
+const COMPLEXITY_ROW =
+  /^\| `([^`]+)` \| ((?:BLOCKED )?`\{[^`]*\}`)(?: \(runs=(?:cloud|local)\))? \| ((?:BLOCKED )?`\{[^`]*\}`)(?: \(runs=(?:cloud|local)\))? \| ((?:BLOCKED )?`\{[^`]*\}`)(?: \(runs=(?:cloud|local)\))? (\| `[^|]+` \| .* \|)$/;
 const TICKET_OVERRIDE_ROW =
   /^(\| `[^`]+` \| `([^`]+)` \| `(\{[^`]*\})` \| `)(?:cloud|local)(` \|.*)$/;
 const INSTANCE = /"providerInstanceId":"([^"]*)"/;
@@ -38,6 +40,22 @@ export function withRuns(
       const [, head, name, target, tail] = ROW.exec(line) ?? [];
       if (head !== undefined && name !== undefined && target !== undefined) {
         return `${head}${runFor(name, target)}${tail}`;
+      }
+      const complexity = COMPLEXITY_ROW.exec(line);
+      if (
+        complexity?.[1] !== undefined &&
+        complexity[2] !== undefined &&
+        complexity[3] !== undefined &&
+        complexity[4] !== undefined &&
+        complexity[5] !== undefined
+      ) {
+        const [, roleName, simple, standard, hard, rest] = complexity;
+        const stdRuns = runFor(roleName, standard);
+        const annotate = (cell: string) => {
+          const runs = runFor(roleName, cell);
+          return runs === stdRuns ? cell : `${cell} (runs=${runs})`;
+        };
+        return `| \`${roleName}\` | ${annotate(simple)} | ${standard} | ${annotate(hard)} ${rest}`;
       }
       const override = TICKET_OVERRIDE_ROW.exec(line);
       if (override?.[1] !== undefined && override[2] !== undefined && override[3] !== undefined) {

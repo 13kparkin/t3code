@@ -119,6 +119,16 @@ export interface SettingApplyOutcome {
 }
 
 function isLoadingRoleTarget(write: SettingChangeWrite, context: RoleContext): boolean {
+  if (write.key === "defaultOrchestrator") {
+    if (write.value === null) return false;
+    const instanceId = write.value.instanceId;
+    const instance = context.instances.find((entry) => entry.instanceId === instanceId);
+    return (
+      instance?.offered.length === 0 &&
+      instance.signIn !== "signed-out" &&
+      instance.unavailable === null
+    );
+  }
   if (write.key !== "roleTarget" && write.key !== "roleDefault") return false;
   if (write.value.model === null) return false;
   const instance = context.instances.find(

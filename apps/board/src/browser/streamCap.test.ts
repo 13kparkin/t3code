@@ -73,6 +73,16 @@ describe("createStreamCapController", () => {
       ]);
 
       controller.measure(1200, 600, 1);
+      controller.measure(0, 0, 1);
+      vi.advanceTimersByTime(RESIZE_THROTTLE_MS * 2);
+      expect(reconnects).toHaveLength(2);
+
+      controller.measure(1200, 600, 1);
+      controller.measure(980, 490, 1);
+      vi.advanceTimersByTime(RESIZE_THROTTLE_MS * 2);
+      expect(reconnects).toHaveLength(2);
+
+      controller.measure(1200, 600, 1);
       controller.dispose();
       vi.advanceTimersByTime(RESIZE_THROTTLE_MS * 2);
       expect(reconnects).toHaveLength(2);

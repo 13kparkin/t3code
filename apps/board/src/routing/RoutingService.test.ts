@@ -324,5 +324,24 @@ describe("RoutingService", () => {
       .split("\n")
       .find((line) => line.startsWith('| `reviewer` | `{"providerInstanceId":"antigravity"'));
     expect(reviewerRow).toContain("(runs=local)");
+
+    const flippedOff = withRuns(result.registryMarkdown, false, {
+      claudeAgent: "claudeAgent",
+      antigravity: "antigravity",
+    });
+    const reviewerOff = flippedOff
+      .split("\n")
+      .find((line) => line.startsWith('| `reviewer` | `{"providerInstanceId":"antigravity"'));
+    expect(reviewerOff).not.toContain("(runs=local)");
+    expect(reviewerOff).not.toContain("(runs=cloud)");
+
+    const flippedBackOn = withRuns(flippedOff, true, {
+      claudeAgent: "claudeAgent",
+      antigravity: "antigravity",
+    });
+    const reviewerOn = flippedBackOn
+      .split("\n")
+      .find((line) => line.startsWith('| `reviewer` | `{"providerInstanceId":"antigravity"'));
+    expect(reviewerOn).toContain("(runs=local)");
   });
 });

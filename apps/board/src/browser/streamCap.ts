@@ -6,12 +6,11 @@ export interface StreamCap {
 export const RESIZE_THROTTLE_MS = 150;
 // Shrink hysteresis avoids thrashing the stream frame cap on small layout jitter.
 export const CAP_SHRINK_HYSTERESIS = 0.85;
-// The engine halves screencast dimensions during motion; 2x headroom keeps motion frames native resolution.
+// The engine halves screencast dimensions during motion; 2x headroom keeps motion frames native resolution (capped below at 3840x2160).
 export const MOTION_HEADROOM_SCALE = 2;
 export const MAX_STREAM_CAP_WIDTH = 3840;
 export const MAX_STREAM_CAP_HEIGHT = 2160;
 
-/** Converts container CSS size and DPR into positive integer pixel caps with motion headroom. */
 export function computeStreamCap(width: number, height: number, dpr: number): StreamCap | null {
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) {
     return null;
@@ -39,7 +38,6 @@ export interface StreamCapController {
   readonly dispose: () => void;
 }
 
-/** Coordinates measured container caps: waits for non-zero bounds, throttles resizes, and reconnects when live cap updates fail. */
 export function createStreamCapController(options: {
   readonly setLiveCap: (cap: StreamCap) => boolean;
   readonly onReconnect: (cap: StreamCap) => void;
@@ -65,7 +63,13 @@ export function createStreamCapController(options: {
     current: () => currentCap,
     measure: (width, height, dpr) => {
       const next = computeStreamCap(width, height, dpr);
-      if (next === null || !shouldUpdateStreamCap(currentCap, next)) return;
+      if (next === null || !shouldUpdateStreamCap(currentCap, next)) {
+        if (pendingTimer !== null) {
+          clearTimeoutFn(pendingTimer);
+          pendingTimer = null;
+        }
+        return;
+      }
       if (pendingTimer !== null) clearTimeoutFn(pendingTimer);
       if (currentCap === null) {
         commit(next);

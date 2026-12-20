@@ -140,4 +140,51 @@ describe("applySettingChangeRequests", () => {
     expect(requests["sc-4"]).toContain("Applied:");
     expect(requests["sc-5"]).toContain("rate limit");
   });
+
+  it("defers defaultOrchestrator validation while its target provider is still loading models", async () => {
+    resetSettingRateLimitsForTests();
+    const files = memoryFiles(baseBoard());
+    const forYou = JSON.stringify({
+      id: "sc-orch",
+      kind: "setting_change",
+      title: "Switch default orchestrator",
+      body: "",
+      status: "open",
+      createdAt: "2026-12-19T12:00:00Z",
+      write: {
+        scope: "app",
+        key: "defaultOrchestrator",
+        value: { instanceId: "antigravity", model: "gemini-4-neon", effort: "high" },
+      },
+    });
+    const partialCtx = {
+      ...roleCtx,
+      instances: [
+        ...roleCtx.instances,
+        {
+          instanceId: "antigravity",
+          name: "Antigravity",
+          signIn: "signed-in",
+          unavailable: null,
+          offered: [],
+          models: [],
+        },
+      ],
+      drivers: { ...roleCtx.drivers, antigravity: "antigravity" },
+    };
+    const outcome = await applySettingChangeRequests({
+      files,
+      cwd: "/repo",
+      folder: "b",
+      boardKey: "p-partial/b",
+      roleContext: partialCtx,
+      knownReviewTemplates: ["Review loop"],
+      knownTicketSkills: ["create-ticket"],
+      forYou,
+      held: files.current(),
+      nowMs: 1_000_000,
+    });
+    expect(outcome).toEqual({ changed: false, registryDirty: false });
+    expect(files.current().settingRequests?.["sc-orch"]).toBeUndefined();
+  });
 });

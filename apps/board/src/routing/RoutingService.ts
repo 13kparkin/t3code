@@ -162,9 +162,12 @@ export class RoutingService {
     const prefixRules = parsedRules.rules.filter((rule) => rule.match.ticketPrefix !== undefined);
     for (const ticket of activeTickets) {
       const override = ticket.routingOverride;
-      const wideOnly =
+      const wideOnly: Ticket["routingOverride"] =
         override?.target !== undefined
-          ? (({ roles: _roles, ...rest }) => rest)(override)
+          ? {
+              target: override.target,
+              ...(override.reason === undefined ? {} : { reason: override.reason }),
+            }
           : undefined;
       if (override !== undefined) {
         if (override.roles !== undefined) {
