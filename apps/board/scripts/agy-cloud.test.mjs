@@ -380,12 +380,15 @@ NodeTest.test(
     await check(a(mismatch), "2", 1, "project_not_found");
     const warmLog = `append("I1220 14:26:04.215965 765 server_cloud.go:534] Warming up the remote environment"); `;
     const warm = await check(
-      warmLog + w("Signed in as secret@example.com\r\n⠋ Loading conversation...\r\n"),
+      warmLog + w("Signed in as secret@example.com\r\nLoading conversation…\r\n"),
       "1",
       0,
       "running",
     );
     eq(warm.summary, "Warming up the remote environment");
+    const keepReal = "ERROR: Antigravity CLI failed\nRUNNING remote workspace setup\n";
+    eq((await check(w(keepReal), "1", 0, "running")).summary, keepReal.trim());
+    eq((await check(w("Loading conversation…\nin\n"), "1", 0, "unknown")).summary, "in");
     const csi = await check(
       w("\x1b[>c\x1b[>q\x1b[>4m\x1b[>4;2m\x1b[>5uhello\r\n"),
       "1",

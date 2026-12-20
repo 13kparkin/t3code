@@ -35,7 +35,7 @@ const EMAIL_RE =
   /(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}/g;
 const GLOG_PREFIX_RE = /^[IWEF]\d{4}\s+\d{2}:\d{2}:\d{2}\.\d+\s+\d+\s+\S+:\d+\]\s*/;
 const PEEK_NOISE_RE =
-  /[\u2800-\u28ff▄▀]|Antigravity CLI|\(Google AI |remote workspace|Auto is now the default agent mode|Press Shift\+Tab|esc to dismiss|\? for shortcuts|↑\/↓\s*Navigate|\benter\s+Confirm|^(?:Signed in as\b.*|remote\s+·\s+.*|>|[─━│┃┌┐└┘├┤┬┴┼╭╮╰╯═║╔╗╚╝╠╣╦╩╬\s]+)$/i;
+  /[\u2800-\u28ff▄▀]|^(?:Antigravity CLI \d[^\n]*|[^()]*\(Google AI [^)]+\)|remote workspace|Auto is now the default agent mode|Press Shift\+Tab[^\n]*|esc to dismiss|\? for shortcuts[^\n]*|Signed in as\b[^\n]*|remote\s+·\s+[^\n]*|↑\/↓\s*Navigate[^\n]*|enter\s+Confirm[^\n]*|>|[─━│┃┌┐└┘├┤┬┴┼╭╮╰╯═║╔╗╚╝╠╣╦╩╬\s]+|Loading conversation(?:\.{0,3}|\u2026)?)$/i;
 const PEEK_LOG_RE =
   /Warming up the remote environment|Cloud summaries:|cloudproxy: starting on ACE uVM|\b(?:IDLE|WAITING|RUNNING|ERROR)\b/;
 
@@ -123,24 +123,29 @@ function truncateTailUtf8(text, maxBytes) {
   while (start < buf.length && (buf[start] & 0xc0) === 0x80) start += 1;
   return `...[truncated]\n${buf.subarray(start).toString("utf8")}`;
 }
-const dedupeLines = (lines) => lines.filter((l, i) => l !== "" && (i === 0 || lines[i - 1] !== l));
 const redact = (s) => s.replace(EMAIL_RE, "[redacted]").trim();
-const cleanPeekScreen = (text) =>
-  dedupeLines(
-    text
-      .split("\n")
-      .map(redact)
-      .filter((l) => l && !PEEK_NOISE_RE.test(l) && !"Loading conversation...".includes(l)),
-  ).join("\n");
+const cleanPeekScreen = (text) => {
+  let [out, spinning] = [[], false];
+  for (const l of text.split("\n").map(redact)) {
+    if (!l || PEEK_NOISE_RE.test(l.replace(/^[┃│║]\s*/, ""))) {
+      if (/[\u2800-\u28ff]/.test(l)) spinning = true;
+      continue;
+    }
+    if (spinning && "Loading conversation...".includes(l.replace(/\u2026/g, "..."))) continue;
+    spinning = false;
+    if (out.at(-1) !== l) out.push(l);
+  }
+  return out.join("\n");
+};
 const summarizePeekLog = (log) =>
-  dedupeLines(
-    stripAnsi(log)
-      .split("\n")
-      .filter(
-        (l) => !/Ignoring IDLE update|Singleflight refresh failed/i.test(l) && PEEK_LOG_RE.test(l),
-      )
-      .map((l) => redact(l.replace(GLOG_PREFIX_RE, ""))),
-  ).join("\n");
+  stripAnsi(log)
+    .split("\n")
+    .filter(
+      (l) => !/Ignoring IDLE update|Singleflight refresh failed/i.test(l) && PEEK_LOG_RE.test(l),
+    )
+    .map((l) => redact(l.replace(GLOG_PREFIX_RE, "")))
+    .filter((l, i, arr) => l && (i === 0 || arr[i - 1] !== l))
+    .join("\n");
 function readLog(logFile) {
   try {
     return NodeFS.readFileSync(logFile, "utf8");
