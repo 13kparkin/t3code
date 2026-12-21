@@ -18,6 +18,7 @@ const agent = (
   outsideRegistry: false,
   ticketKey: null,
   driver: null,
+  model: null,
   runState,
   pendingRequest: false,
   waitingOnChildren: false,

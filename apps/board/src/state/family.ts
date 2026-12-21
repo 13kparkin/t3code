@@ -4,6 +4,7 @@ import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useContext, useEffect, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { createDriverLookup } from "../providers/modelTag";
 import type { FamilyRow } from "./boardModel";
 import { environmentShell } from "./projects";
 import { engineProvidersAtom } from "./server";
@@ -49,10 +50,5 @@ export function useThreadFamily(
 /** The driver behind a provider instance, which picks an agent's glyph. */
 export function useDriverOf(): (instanceId: string) => string | null {
   const providers = useAtomValue(engineProvidersAtom);
-  return useMemo(() => {
-    const drivers = new Map<string, string>(
-      providers.map((provider) => [provider.instanceId, provider.driver]),
-    );
-    return (instanceId) => drivers.get(instanceId) ?? null;
-  }, [providers]);
+  return useMemo(() => createDriverLookup(providers), [providers]);
 }

@@ -68,10 +68,51 @@ describe("cloud-runs.json", () => {
       ids: ["T-1-task-1"],
       problems: 0,
     },
+    {
+      name: "a Claude cloud run with model",
+      records: [{ ...running, model: "claude-opus-5-5" }],
+      ids: ["T-1-task-1"],
+      problems: 0,
+    },
+    {
+      name: "a cloud run with an empty model",
+      records: [{ ...running, model: "" }],
+      ids: [],
+      problems: 1,
+    },
+    {
+      name: "a cloud run with an oversized model",
+      records: [{ ...running, model: "m".repeat(301) }],
+      ids: [],
+      problems: 1,
+    },
   ])("$name", ({ records, ids, problems }) => {
     const parsed = parseCloudRuns(JSON.stringify(records));
     expect(parsed.runs?.map((run) => run.id)).toEqual(ids);
     expect(parsed.problems).toHaveLength(problems);
+  });
+
+  it("preserves model when present and leaves it undefined on legacy records", () => {
+    const parsed = parseCloudRuns(
+      JSON.stringify([
+        { ...running, id: "T-1-task-1", model: "claude-opus-5-5" },
+        { ...running, id: "T-1-task-2" },
+        {
+          ...base,
+          id: "T-1-task-3",
+          driver: "antigravity",
+          model: "gemini-4-neon",
+          state: "starting",
+          conversation: "11111111-2222-4333-8444-555555555555",
+        },
+      ]),
+    );
+    expect(parsed.problems).toEqual([]);
+    expect(parsed.runs?.map((run) => run.model)).toEqual([
+      "claude-opus-5-5",
+      undefined,
+      "gemini-4-neon",
+    ]);
   });
 
   it("a file that is not an array keeps the last runs and names one problem", () => {

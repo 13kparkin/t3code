@@ -8,7 +8,10 @@ import { chooseTicket } from "../browser/panel";
 import type { FreeAgent } from "../domain/board";
 import { iconButton } from "../browser/styles";
 import { agentPanelAtom, closeAgentPanel } from "./agentPanel";
+import { resolveAgentModelTag } from "../providers/modelTag";
 import { allAgents, type BoardModel } from "../state/boardModel";
+import { engineProvidersAtom } from "../state/server";
+import { Tooltip } from "../ui/Tooltip";
 import { Conversation } from "../chat/Conversation";
 import { AgentLog } from "./AgentLog";
 import { CloudRunBody } from "./CloudRunBody";
@@ -25,9 +28,16 @@ export function AgentPanel({
 }) {
   const registry = useContext(RegistryContext);
   const agentId = useAtomValue(agentPanelAtom);
+  const providers = useAtomValue(engineProvidersAtom);
   const agent = allAgents(model).find((entry) => entry.id === agentId);
   if (agentId === null) return null;
   const free = agent === undefined && freeAgents.some((entry) => entry.threadId === agentId);
+  const tag =
+    agent === undefined
+      ? null
+      : resolveAgentModelTag({ model: agent.model, driver: agent.driver, providers });
+  const modelTooltip =
+    tag === null ? null : tag.full === tag.slug ? tag.full : `${tag.full} (${tag.slug})`;
   return (
     <aside
       aria-label="Agent activity"
@@ -38,6 +48,16 @@ export function AgentPanel({
         <h2 className="min-w-0 flex-1 truncate font-semibold">
           {agent?.title ?? (free ? "Agent" : "Agent activity")}
         </h2>
+        {tag !== null && modelTooltip !== null && (
+          <Tooltip text={modelTooltip} side="bottom" align="end">
+            <span
+              data-testid="agent-panel-model"
+              className="max-w-[120px] shrink-0 truncate rounded border border-line/70 bg-panel px-1.5 text-[10px] leading-4 font-medium text-muted"
+            >
+              {tag.short}
+            </span>
+          </Tooltip>
+        )}
         {agent?.ticketKey != null && (
           <button
             type="button"

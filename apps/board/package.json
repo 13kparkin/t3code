@@ -30,6 +30,7 @@
     "./updates/engineUpdate": "./src/updates/engineUpdate.ts",
     "./worktrees/projectWorktrees": "./src/worktrees/projectWorktrees.ts",
     "./providers/providers": "./src/providers/providers.ts",
+    "./providers/modelTag": "./src/providers/modelTag.ts",
     "./orchestrator/boardRoles": "./src/orchestrator/boardRoles.ts",
     "./routing": "./src/routing/index.ts",
     "./settings/integrations/agentProviders": "./src/settings/integrations/agentProviders.ts",

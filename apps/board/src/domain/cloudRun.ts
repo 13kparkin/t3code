@@ -35,6 +35,8 @@ const base = {
   role: Text,
   /** Missing on legacy Claude records; defaults to `"claudeAgent"` via `cloudRunDriver()`. */
   driver: optional(CloudDriver),
+  /** Model slug the run launched with; missing on legacy records. */
+  model: optional(Text),
   round: optional(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
   branch: optional(Text),
   /** The board app watches this branch and wakes the orchestrator when it moves. */

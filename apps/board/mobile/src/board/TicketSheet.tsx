@@ -9,6 +9,8 @@ import {
   RUN_STATE_LABEL,
   type ThreadAgentView,
 } from "@agent-board/app/state/boardModel";
+import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
+import { useAtomValue } from "@effect/atom-react";
 import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
@@ -16,8 +18,10 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
 import { AppText } from "../AppText";
 import { ChatMarkdown } from "../chat/ChatMarkdown";
+import { engineProvidersAtom } from "../connection/engine";
 import { useOnScreen } from "../notifications/routing";
 import { styles } from "../styles";
+import { ProviderGlyph } from "./ProviderGlyph";
 import { ThreadActivity } from "./ThreadActivity";
 
 function fileReadiness(ticket: Ticket, tickets: ReadonlyArray<Ticket>) {
@@ -56,6 +60,7 @@ export function TicketSheet({
   presentation?: "sheet" | "panel";
   onClose: () => void;
 }) {
+  const providers = useAtomValue(engineProvidersAtom);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [agentsOpen, setAgentsOpen] = useState(true);
   // Keyed by ticket, because the wide canvas keeps this panel when the user picks another ticket.
@@ -65,6 +70,7 @@ export function TicketSheet({
   const under = [...running, ...(showRest ? rest : [])];
   // The phone shows a cloud run read-only, with its status and a link to the live session.
   const card = (entry: AgentView) => {
+    const tag = resolveAgentModelTag({ model: entry.model, driver: entry.driver, providers });
     if (entry.source === "thread") {
       return (
         <Pressable
@@ -73,14 +79,28 @@ export function TicketSheet({
           onPress={() => setAgent(entry)}
           style={styles.card}
         >
-          <AppText style={styles.cardTitle} numberOfLines={1}>
-            {entry.title}
-          </AppText>
-          <AppText
-            style={[styles.small, entry.runState === "working" ? styles.working : styles.muted]}
-          >
-            {entry.role} · {RUN_STATE_LABEL[entry.runState]}
-          </AppText>
+          <View style={styles.cardRow}>
+            <ProviderGlyph driver={entry.driver} />
+            <AppText style={[styles.cardTitle, styles.fill]} numberOfLines={1}>
+              {entry.title}
+            </AppText>
+          </View>
+          <View style={styles.cardRow}>
+            <AppText
+              style={[
+                styles.small,
+                styles.noShrink,
+                entry.runState === "working" ? styles.working : styles.muted,
+              ]}
+            >
+              {entry.role} · {RUN_STATE_LABEL[entry.runState]}
+            </AppText>
+            {tag !== null && (
+              <AppText style={[styles.tag, styles.muted, styles.shrink]} numberOfLines={1}>
+                {tag.short}
+              </AppText>
+            )}
+          </View>
         </Pressable>
       );
     }
@@ -93,17 +113,33 @@ export function TicketSheet({
     const checkIn = run.checkIns?.at(-1);
     return (
       <View key={entry.id} style={styles.card}>
-        <AppText style={styles.cardTitle} numberOfLines={1}>
-          {entry.title} · {driverLabel} Cloud
-        </AppText>
-        <AppText
-          style={[
-            styles.small,
-            status.unknown ? styles.warn : run.state === "running" ? styles.working : styles.muted,
-          ]}
-        >
-          {status.word} · {status.line}
-        </AppText>
+        <View style={styles.cardRow}>
+          <ProviderGlyph driver={driver} />
+          <AppText style={[styles.cardTitle, styles.fill]} numberOfLines={1}>
+            {entry.title} · {driverLabel} Cloud
+          </AppText>
+        </View>
+        <View style={styles.cardRow}>
+          <AppText
+            style={[
+              styles.small,
+              styles.fill,
+              status.unknown
+                ? styles.warn
+                : run.state === "running"
+                  ? styles.working
+                  : styles.muted,
+            ]}
+            numberOfLines={1}
+          >
+            {status.word} · {status.line}
+          </AppText>
+          {tag !== null && (
+            <AppText style={[styles.tag, styles.muted, styles.shrink]} numberOfLines={1}>
+              {tag.short}
+            </AppText>
+          )}
+        </View>
         {driver === "antigravity" && conversation !== undefined && (
           <AppText style={[styles.small, styles.faint]} numberOfLines={1}>
             Conversation {conversation}

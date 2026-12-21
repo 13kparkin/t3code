@@ -22,6 +22,7 @@ const agent = (threadId: string, extra: Partial<ThreadAgentView> = {}): ThreadAg
   outsideRegistry: false,
   ticketKey: null,
   driver: null,
+  model: null,
   runState: "idle",
   pendingRequest: false,
   waitingOnChildren: false,

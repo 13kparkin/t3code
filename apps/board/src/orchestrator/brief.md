@@ -244,9 +244,9 @@ Read `roles/registry.md` and `board.json` again first.
 1. Pick the run id `<ticket>-<role>-<n>`, with `n` one more than that ticket's last run of that role in `cloud-runs.json`. Its lab branch is `run/<owner>-<repo>/<board folder name>/<ticket>/<run id>`. Check `cloud-runs.json` first so you never launch a duplicate `<run id>`.
 2. In a scratch folder outside the project, push the lab branch as an orphan branch of `{{labRepo}}` holding `brief.md`, `role.md`, which is a copy of `roles/<role>.md`, and `inputs/` with any board file the work needs, each under 2 MB. Never push the lab's `main`.
 3. Launch on the role target's provider:
-   - **If the target driver is `claudeAgent`:** Its trigger name is `agentboard <board folder name> <run id>`. Adopt before you create by listing triggers with `RemoteTrigger` `list` (or `node <board folder>/bin/claude-cloud.mjs list`). When one already has that name, the run already started, so record it and create no second one. Otherwise create a one-time trigger with `RemoteTrigger` `create` (or `node <board folder>/bin/claude-cloud.mjs create --name <name> --model <model> --env <env> --repo <owner>/<repo> --lab-repo {{labRepo}} --lab-branch <lab branch>`): no MCP connectors, both repos in `job_config.ccr.session_context.sources` as `{ "git_repository": { "url": "https://github.com/<owner>/<repo>" } }`, prompt reading `brief.md` on the lab branch, and `job_config.ccr.environment_id` copied from the account's earlier triggers. Record `"driver": "claudeAgent"` and `"state": "starting"`.
-   - **If the target driver is `antigravity`:** Read `model` and optional `effort` (`options.thought_level` or `options.effort`) from the registry `target` without altering the model slug. Read `antigravityProject` from `board.json` when set, else `<owner>/<repo>`. Run `node <board folder>/bin/agy-cloud.mjs start --project <project> --model <model> [--effort <effort>] --lab-repo {{labRepo}} --lab-branch <lab branch>`. On `ok: true`, record `"driver": "antigravity"`, `"state": "starting"`, `"conversation": "<uuid>"`, and `"project": "<project>"`. On `project_not_found`, `workspace_untrusted`, `auth_required`, `quota_exceeded`, `provisioning_timeout`, or `pty_unavailable`, record `"state": "blocked"` with the reason (never fall back to `delegate_task`) and post `cloud-blocked-antigravity-<cause>`.
-4. Append the record to `cloud-runs.json` with `state` set to `starting`, `lab` set to the lab branch, `branch` set to the code branch, and `startedAt` and `checkedAt` set to now. The board reads these field names:
+   - **If the target driver is `claudeAgent`:** Its trigger name is `agentboard <board folder name> <run id>`. Adopt before you create by listing triggers with `RemoteTrigger` `list` (or `node <board folder>/bin/claude-cloud.mjs list`). When one already has that name, the run already started, so record it and create no second one. Otherwise create a one-time trigger with `RemoteTrigger` `create` (or `node <board folder>/bin/claude-cloud.mjs create --name <name> --model <model> --env <env> --repo <owner>/<repo> --lab-repo {{labRepo}} --lab-branch <lab branch>`): no MCP connectors, both repos in `job_config.ccr.session_context.sources` as `{ "git_repository": { "url": "https://github.com/<owner>/<repo>" } }`, prompt reading `brief.md` on the lab branch, and `job_config.ccr.environment_id` copied from the account's earlier triggers. Record `"driver": "claudeAgent"`, `"model": "<model>"`, and `"state": "starting"`.
+   - **If the target driver is `antigravity`:** Read `model` and optional `effort` (`options.thought_level` or `options.effort`) from the registry `target` without altering the model slug. Read `antigravityProject` from `board.json` when set, else `<owner>/<repo>`. Run `node <board folder>/bin/agy-cloud.mjs start --project <project> --model <model> [--effort <effort>] --lab-repo {{labRepo}} --lab-branch <lab branch>`. On `ok: true`, record `"driver": "antigravity"`, `"model": "<model>"`, `"state": "starting"`, `"conversation": "<uuid>"`, and `"project": "<project>"`. On `project_not_found`, `workspace_untrusted`, `auth_required`, `quota_exceeded`, `provisioning_timeout`, or `pty_unavailable`, record `"state": "blocked"` with the reason (never fall back to `delegate_task`) and post `cloud-blocked-antigravity-<cause>`.
+4. Append the record to `cloud-runs.json` with `state` set to `starting`, `model` set to the exact slug passed to the launch command, `lab` set to the lab branch, `branch` set to the code branch, and `startedAt` and `checkedAt` set to now. The board reads these field names:
 
    ```json
    {
@@ -254,6 +254,7 @@ Read `roles/registry.md` and `board.json` again first.
      "ticket": "T-12",
      "role": "task",
      "driver": "claudeAgent",
+     "model": "claude-opus-5-5",
      "state": "starting",
      "lab": "run/acme-app/acme/T-12/T-12-task-1",
      "branch": "feat/acme-login",
@@ -262,7 +263,7 @@ Read `roles/registry.md` and `board.json` again first.
    }
    ```
 
-   Legacy records without `driver` default to `claudeAgent`. Later states add fields: Claude `running` needs `session` and `activeAt`, Antigravity `running` needs `driver: "antigravity"`, `conversation`, and `activeAt` (with optional `project`), `done` needs `finishedAt`, and `blocked` and `failed` need `reason`.
+   Legacy records without `driver` default to `claudeAgent`, and legacy records without `model` stay valid and render without a model tag. Later states add fields: Claude `running` needs `session` and `activeAt`, Antigravity `running` needs `driver: "antigravity"`, `conversation`, and `activeAt` (with optional `project`), `done` needs `finishedAt`, and `blocked` and `failed` need `reason`.
 
 `brief.md` stands alone, because the run sees nothing else. It opens with these lines, then gives the task text you would give a local agent:
 

@@ -1,11 +1,13 @@
+import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import type { ThreadAgentView } from "@agent-board/app/state/boardModel";
 import { findTicketView, type RunningItem, runningItems } from "@agent-board/app/state/cardStates";
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ThreadId } from "@t3tools/contracts";
 import { useContext, useState } from "react";
-import { Pressable, ScrollView } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText } from "../AppText";
+import { engineProvidersAtom } from "../connection/engine";
 import { clearRoute, useRoutedId } from "../notifications/routing";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
@@ -24,6 +26,7 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
   const [open, setOpen] = useState<string | null>(null);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const registry = useContext(RegistryContext);
+  const providers = useAtomValue(engineProvidersAtom);
   const routedTicket = useRoutedId(choice, "ticket");
   const routedAgent = useRoutedId(choice, "agent");
   if (files === null) return <AppText style={styles.body}>Reading the board</AppText>;
@@ -52,8 +55,26 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
             {split === null ? "Reading the agents" : "Nothing is running."}
           </AppText>
         )}
-        {items.map((item) =>
-          item.kind === "agent" ? (
+        {items.map((item) => {
+          if (item.kind !== "agent") {
+            return (
+              <Pressable
+                key={itemKey(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.view.ticket.key} ${item.view.ticket.title}`}
+                onPress={() => setOpen(item.view.ticket.key)}
+                style={styles.card}
+              >
+                <RunningTicket view={item.view} tickets={tickets} now={now} />
+              </Pressable>
+            );
+          }
+          const tag = resolveAgentModelTag({
+            model: item.agent.model,
+            driver: item.agent.driver,
+            providers,
+          });
+          return (
             <Pressable
               key={itemKey(item)}
               accessibilityRole="button"
@@ -63,20 +84,19 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
               <AppText style={[styles.bold, styles.cardTitle]} numberOfLines={1}>
                 {item.agent.title}
               </AppText>
-              <AppText style={[styles.small, styles.working]}>{item.agent.role} · Working</AppText>
+              <View style={styles.cardRow}>
+                <AppText style={[styles.small, styles.working, styles.noShrink]}>
+                  {item.agent.role} · Working
+                </AppText>
+                {tag !== null && (
+                  <AppText style={[styles.tag, styles.muted, styles.shrink]} numberOfLines={1}>
+                    {tag.short}
+                  </AppText>
+                )}
+              </View>
             </Pressable>
-          ) : (
-            <Pressable
-              key={itemKey(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.view.ticket.key} ${item.view.ticket.title}`}
-              onPress={() => setOpen(item.view.ticket.key)}
-              style={styles.card}
-            >
-              <RunningTicket view={item.view} tickets={tickets} now={now} />
-            </Pressable>
-          ),
-        )}
+          );
+        })}
       </ScrollView>
       {openView !== undefined && (
         <TicketSheet

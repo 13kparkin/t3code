@@ -10,8 +10,10 @@ import { useContext } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
+import { createDriverLookup, resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import { shouldRetryHistory } from "../chat/chat";
 import { ChatRow } from "../chat/ChatRow";
+import { engineProvidersAtom } from "../connection/engine";
 import { useOnScreen } from "../notifications/routing";
 import { environmentThreads, loadEarlier } from "../state/threads";
 import { AppText } from "../AppText";
@@ -36,6 +38,15 @@ export function ThreadActivity({
     () => EMPTY_ENVIRONMENT_THREAD_STATE,
   );
   const projection = Option.getOrNull(state.data);
+  const providers = useAtomValue(engineProvidersAtom);
+  const modelTag =
+    projection === null
+      ? null
+      : resolveAgentModelTag({
+          model: projection.thread.modelSelection.model,
+          driver: createDriverLookup(providers)(projection.thread.providerInstanceId),
+          providers,
+        });
   const rows = projection === null ? [] : timelineRows(timelineSource(projection));
   const failure = Option.getOrNull(state.error);
   return (
@@ -43,9 +54,16 @@ export function ThreadActivity({
       <SafeAreaProvider>
         <SafeAreaView style={styles.sheet}>
           <View style={[styles.header, styles.sheetTop]}>
-            <AppText style={styles.headerText} numberOfLines={1}>
-              {title ?? projection?.thread.title ?? "Agent"}
-            </AppText>
+            <View style={styles.headerTitleBox}>
+              <AppText style={styles.bold} numberOfLines={1}>
+                {title ?? projection?.thread.title ?? "Agent"}
+              </AppText>
+              {modelTag !== null && (
+                <AppText style={[styles.small, styles.muted]} numberOfLines={1}>
+                  {modelTag.full}
+                </AppText>
+              )}
+            </View>
             <Pressable accessibilityRole="button" onPress={onClose}>
               <AppText style={styles.link}>Close</AppText>
             </Pressable>

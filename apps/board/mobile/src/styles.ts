@@ -36,6 +36,10 @@ export const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   headerText: { flex: 1, fontWeight: "600" },
+  headerTitleBox: { flex: 1, minWidth: 0 },
+  claudeGlyph: { color: "#d97757", fontSize: 13, lineHeight: 14 },
+  shrink: { flexShrink: 1 },
+  noShrink: { flexShrink: 0 },
   notice: {
     alignItems: "center",
     borderBottomColor: COLORS.line,

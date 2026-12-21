@@ -47,6 +47,7 @@ const agent = (overrides: Partial<ThreadAgentView>): ThreadAgentView => ({
   outsideRegistry: false,
   ticketKey: "T-1",
   driver: null,
+  model: null,
   runState: "stopped",
   pendingRequest: false,
   waitingOnChildren: false,
