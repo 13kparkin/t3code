@@ -36,13 +36,6 @@ const withReleaseSigning = (config: ExpoConfig) =>
     return nextConfig;
   });
 
-// Expo runs this file in Node, but React Native's global require type has no resolve.
-declare global {
-  interface NodeRequire {
-    resolve(id: string): string;
-  }
-}
-
 // require.resolve, unlike a bare path string, shows knip that the font package is used.
 const INTER_FILES = {
   400: require.resolve("@expo-google-fonts/inter/400Regular/Inter_400Regular.ttf"),

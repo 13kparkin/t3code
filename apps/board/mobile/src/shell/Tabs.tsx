@@ -5,6 +5,7 @@ import { Atom } from "effect/reactivity";
 import { type ComponentProps, useState } from "react";
 import { View } from "react-native";
 
+import { BrowserSheet } from "../browser";
 import { forYouOpenCountAtom, startTabAtom } from "../foryou/forYouAtoms";
 import { pushSyncAtom } from "../notifications/register";
 import { ROUTE_TAB } from "../notifications/routes";
@@ -51,29 +52,32 @@ export function Tabs() {
     setInitial(route === null ? start : ROUTE_TAB[route.kind]);
   if (initial === null) return <LoadingScreen text="Reading your boards" />;
   return (
-    <Tab.Navigator
-      initialRouteName={initial}
-      screenLayout={screenLayout}
-      {...(wide ? { tabBar: renderSidebar } : {})}
-      screenOptions={{
-        tabBarPosition: wide ? "left" : "bottom",
-        headerShown: false,
-        tabBarInactiveTintColor: COLORS.faint,
-        tabBarBadgeStyle: { color: COLORS.bg },
-      }}
-    >
-      {(wide ? WIDE_TABS : PHONE_TABS).map(({ name, icon, component }) => (
-        <Tab.Screen
-          key={name}
-          name={name}
-          component={component}
-          options={{
-            tabBarIcon: tabIcon(icon),
-            tabBarBadge: name === "For you" && openCount > 0 ? openCount : undefined,
-            tabBarHideOnKeyboard: name === "Chat",
-          }}
-        />
-      ))}
-    </Tab.Navigator>
+    <>
+      <Tab.Navigator
+        initialRouteName={initial}
+        screenLayout={screenLayout}
+        {...(wide ? { tabBar: renderSidebar } : {})}
+        screenOptions={{
+          tabBarPosition: wide ? "left" : "bottom",
+          headerShown: false,
+          tabBarInactiveTintColor: COLORS.faint,
+          tabBarBadgeStyle: { color: COLORS.bg },
+        }}
+      >
+        {(wide ? WIDE_TABS : PHONE_TABS).map(({ name, icon, component }) => (
+          <Tab.Screen
+            key={name}
+            name={name}
+            component={component}
+            options={{
+              tabBarIcon: tabIcon(icon),
+              tabBarBadge: name === "For you" && openCount > 0 ? openCount : undefined,
+              tabBarHideOnKeyboard: name === "Chat",
+            }}
+          />
+        ))}
+      </Tab.Navigator>
+      {!wide && <BrowserSheet />}
+    </>
   );
 }

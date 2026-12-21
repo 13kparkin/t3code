@@ -12,6 +12,7 @@ import { createAuthEnvironmentAtoms } from "@t3tools/client-runtime/state/auth";
 import { createAssetEnvironmentAtoms } from "@t3tools/client-runtime/state/assets";
 import { createDeviceEnvironmentAtoms } from "@t3tools/client-runtime/state/device";
 import { createIssueTrackerEnvironmentAtoms } from "@t3tools/client-runtime/state/issue-trackers";
+import { createPreviewEnvironmentAtoms } from "@t3tools/client-runtime/state/preview";
 import { createSourceControlEnvironmentAtoms } from "@t3tools/client-runtime/state/source-control";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { createEnvironmentProjectAtoms } from "@t3tools/client-runtime/state/projects";
@@ -79,6 +80,7 @@ export const environmentSession = createEnvironmentSessionAtoms(connectionAtomRu
 export const assetEnvironment = createAssetEnvironmentAtoms(connectionAtomRuntime);
 export const authEnvironment = createAuthEnvironmentAtoms(connectionAtomRuntime);
 export const deviceEnvironment = createDeviceEnvironmentAtoms(connectionAtomRuntime);
+export const previewEnvironment = createPreviewEnvironmentAtoms(connectionAtomRuntime);
 export const sourceControlEnvironment = createSourceControlEnvironmentAtoms(connectionAtomRuntime);
 export const issueTrackerEnvironment = createIssueTrackerEnvironmentAtoms(connectionAtomRuntime);
 export const vcsEnvironment = createVcsEnvironmentAtoms(connectionAtomRuntime);

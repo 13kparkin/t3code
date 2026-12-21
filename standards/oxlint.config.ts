@@ -117,6 +117,12 @@ export default {
           "project/no-shared-worker-state": "error",
         },
       },
+      {
+        files: ["**/metro.config.js"],
+        rules: {
+          "typescript/no-require-imports": "off",
+        },
+      },
     ],
   } satisfies OxlintConfig,
 };
