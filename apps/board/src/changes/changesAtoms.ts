@@ -20,7 +20,12 @@ import { type DiffSource } from "../state/filesView";
 import { previewInput } from "./changesView";
 import { environmentThreads, startTurn } from "../state/threads";
 
-export const reviewEnvironment = createReviewEnvironmentAtoms(connectionAtomRuntime);
+const review = createReviewEnvironmentAtoms(connectionAtomRuntime);
+export const reviewEnvironment = {
+  branchCommits: review.branchCommits,
+  diffPreview: review.diffPreview,
+  diffFileContents: review.diffFileContents,
+};
 const readDiffPatch = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "board:changes:diff-patch",
   tag: WS_METHODS.reviewGetDiffPreview,
