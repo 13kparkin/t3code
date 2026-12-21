@@ -31,6 +31,23 @@ const pace = (
       : `${worstUsedPercent ?? 0}% vs ${(worstUsedPercent ?? 0) - paceDelta}% pace`,
 });
 
+const uniformPace = (slugs: ReadonlyArray<string>, reading: PaceReading) =>
+  Object.fromEntries(slugs.map((slug) => [slug, reading]));
+
+const CLAUDE_SLUGS = [
+  "claude-haiku-5-5",
+  "claude-sonnet-5-5",
+  "claude-opus-5-5",
+  "claude-fable-5-2",
+];
+const AGY_SLUGS = ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon", "claude-sonnet-5-5"];
+
+const modelDef = (slug: string, id: string, choices: ReadonlyArray<string>) => ({
+  slug,
+  effort: { id, choices: choices.map((choice) => ({ id: choice })) },
+  usageOut: null,
+});
+
 const claudeInstance = (
   overrides: Partial<RoutingCandidateInstance> = {},
 ): RoutingCandidateInstance => ({
@@ -39,35 +56,14 @@ const claudeInstance = (
   driver: "claudeAgent",
   signIn: "signed-in",
   unavailable: null,
-  offered: ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5", "claude-fable-5-2"],
+  offered: CLAUDE_SLUGS,
   models: [
-    {
-      slug: "claude-haiku-5-5",
-      effort: { id: "effort", choices: [{ id: "low" }, { id: "medium" }] },
-      usageOut: null,
-    },
-    {
-      slug: "claude-sonnet-5-5",
-      effort: { id: "effort", choices: [{ id: "medium" }, { id: "high" }] },
-      usageOut: null,
-    },
-    {
-      slug: "claude-opus-5-5",
-      effort: { id: "effort", choices: [{ id: "low" }, { id: "medium" }, { id: "high" }] },
-      usageOut: null,
-    },
-    {
-      slug: "claude-fable-5-2",
-      effort: { id: "effort", choices: [{ id: "medium" }, { id: "high" }] },
-      usageOut: null,
-    },
+    modelDef("claude-haiku-5-5", "effort", ["low", "medium"]),
+    modelDef("claude-sonnet-5-5", "effort", ["medium", "high"]),
+    modelDef("claude-opus-5-5", "effort", ["low", "medium", "high"]),
+    modelDef("claude-fable-5-2", "effort", ["medium", "high"]),
   ],
-  paceByModel: {
-    "claude-haiku-5-5": pace(30, -10),
-    "claude-sonnet-5-5": pace(30, -10),
-    "claude-opus-5-5": pace(30, -10),
-    "claude-fable-5-2": pace(20, -20),
-  },
+  paceByModel: { ...uniformPace(CLAUDE_SLUGS, pace(30, -10)), "claude-fable-5-2": pace(20, -20) },
   instancePaceDelta: -10,
   instanceWorstUsedPercent: 30,
   ...overrides,
@@ -81,35 +77,14 @@ const antigravityInstance = (
   driver: "antigravity",
   signIn: "signed-in",
   unavailable: null,
-  offered: ["gemini-4-hydrogen", "gemini-4-neon", "gemini-4-carbon", "claude-sonnet-5-5"],
+  offered: AGY_SLUGS,
   models: [
-    {
-      slug: "gemini-4-hydrogen",
-      effort: { id: "thought_level", choices: [{ id: "low" }, { id: "medium" }] },
-      usageOut: null,
-    },
-    {
-      slug: "gemini-4-neon",
-      effort: { id: "thought_level", choices: [{ id: "medium" }, { id: "high" }] },
-      usageOut: null,
-    },
-    {
-      slug: "gemini-4-carbon",
-      effort: { id: "thought_level", choices: [{ id: "medium" }, { id: "high" }] },
-      usageOut: null,
-    },
-    {
-      slug: "claude-sonnet-5-5",
-      effort: { id: "thought_level", choices: [{ id: "medium" }, { id: "high" }] },
-      usageOut: null,
-    },
+    modelDef("gemini-4-hydrogen", "thought_level", ["low", "medium"]),
+    modelDef("gemini-4-neon", "thought_level", ["medium", "high"]),
+    modelDef("gemini-4-carbon", "thought_level", ["medium", "high"]),
+    modelDef("claude-sonnet-5-5", "thought_level", ["medium", "high"]),
   ],
-  paceByModel: {
-    "gemini-4-hydrogen": pace(20, -20),
-    "gemini-4-neon": pace(20, -20),
-    "gemini-4-carbon": pace(20, -20),
-    "claude-sonnet-5-5": pace(20, -20),
-  },
+  paceByModel: uniformPace(AGY_SLUGS, pace(20, -20)),
   instancePaceDelta: -20,
   instanceWorstUsedPercent: 20,
   ...overrides,
@@ -134,25 +109,32 @@ const baseInput = (overrides: Partial<RoutingInput> = {}): RoutingInput => ({
 });
 
 describe("curated model catalog", () => {
-  it("has dated provenance on every row and locks the 7 Claude-only roles", () => {
+  it("has dated provenance on every row, includes gemini-helium, and locks only blind-mutator to Claude", () => {
     for (const entry of CURATED_MODEL_CATALOG) {
       expect(entry.sourceUrl).toMatch(/^https:\/\//);
       expect(entry.verifiedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(entry.profiles.length).toBeGreaterThan(0);
     }
-    const claudeOnly = [
+    const helium = CURATED_MODEL_CATALOG.find((entry) => entry.slug === "gemini-helium");
+    expect(helium).toMatchObject({
+      slug: "gemini-helium",
+      openRouterId: null,
+      drivers: ["antigravity"],
+      hardOnly: false,
+      verifiedAt: "2026-12-21",
+    });
+    expect(roleRoutingPolicy("blind-mutator").needsPlugin).toBe(true);
+    for (const role of [
       "task",
       "poteto-agent",
       "designer",
       "egm-bootstrap-orchestrator",
-      "blind-mutator",
       "verifier",
       "security-reviewer",
-    ];
-    for (const role of claudeOnly) {
-      expect(roleRoutingPolicy(role).needsPlugin).toBe(true);
+      "reviewer",
+    ]) {
+      expect(roleRoutingPolicy(role).needsPlugin).toBe(false);
     }
-    expect(roleRoutingPolicy("reviewer").needsPlugin).toBe(false);
     expect(roleRoutingPolicy("sonic").maxTier).toBe("fast");
   });
 });
@@ -296,9 +278,7 @@ describe("pickRoleTarget precedence (q-T-243-design)", () => {
       expect(decision.layer.kind).toBe("ticket-override");
       expect(decision.target.providerInstanceId).toBe("missing-provider");
       expect(decision.suggestedFallback).not.toBeNull();
-      expect(decision.suggestedFallback?.target.providerInstanceId).toBe(
-        "board-agents-claudeAgent",
-      );
+      expect(decision.suggestedFallback?.target.providerInstanceId).toBe("antigravity");
     }
   });
 });
@@ -335,7 +315,7 @@ describe("automatic routing rules (AC1-AC5)", () => {
       baseInput({
         complexity: "hard",
         role: { name: "designer", model: { slug: "claude-opus-5-5", effort: "high" } },
-        instances: [hotOpusClaude, antigravityInstance()],
+        instances: [hotOpusClaude],
       }),
     );
     expect(hardDesigner.status).toBe("ok");
@@ -343,23 +323,25 @@ describe("automatic routing rules (AC1-AC5)", () => {
     expect(hardDesigner.target.providerInstanceId).toBe("board-agents-claudeAgent");
   });
 
-  it("never spills Claude-only roles cross-provider even when Claude is over pace or exhausted", () => {
+  it("keeps blind-mutator on Claude even when Claude is over pace and lets other roles compete cross-provider", () => {
     const hotClaude = claudeInstance({
-      paceByModel: {
-        "claude-haiku-5-5": pace(90, 40),
-        "claude-sonnet-5-5": pace(90, 40),
-        "claude-opus-5-5": pace(90, 40),
-        "claude-fable-5-2": pace(90, 40),
-      },
+      paceByModel: uniformPace(CLAUDE_SLUGS, pace(90, 40)),
       instancePaceDelta: 40,
       instanceWorstUsedPercent: 90,
     });
+    const blindDecision = pickRoleTarget(
+      baseInput({
+        role: { name: "blind-mutator", model: { slug: "claude-sonnet-5-5", effort: "medium" } },
+        instances: [hotClaude, antigravityInstance()],
+      }),
+    );
+    expect(blindDecision.target.providerInstanceId).toBe("board-agents-claudeAgent");
+
     for (const roleName of [
       "task",
       "poteto-agent",
       "designer",
       "egm-bootstrap-orchestrator",
-      "blind-mutator",
       "verifier",
       "security-reviewer",
     ]) {
@@ -369,53 +351,42 @@ describe("automatic routing rules (AC1-AC5)", () => {
           instances: [hotClaude, antigravityInstance()],
         }),
       );
-      expect(decision.target.providerInstanceId).toBe("board-agents-claudeAgent");
+      expect(decision.target.providerInstanceId, roleName).toBe("antigravity");
     }
   });
 
-  it("spills non-pstack roles when Claude is over pace or >=95%, but NOT when usage is merely unknown", () => {
+  it("lets gemini-helium and other providers compete directly even when Claude is under pace or unknown", () => {
+    const heliumAgy = antigravityInstance({
+      offered: ["gemini-helium", "gemini-4-neon"],
+      models: [
+        modelDef("gemini-helium", "thought_level", ["low", "medium"]),
+        modelDef("gemini-4-neon", "thought_level", ["medium", "high"]),
+      ],
+      paceByModel: uniformPace(["gemini-helium", "gemini-4-neon"], pace(20, -20)),
+    });
+    const underPaceTask = pickRoleTarget(
+      baseInput({
+        role: { name: "task", model: { slug: "claude-sonnet-5-5", effort: "medium" } },
+        instances: [claudeInstance(), heliumAgy],
+      }),
+    );
+    expect(underPaceTask.status).toBe("ok");
+    expect(underPaceTask.target).toEqual({
+      providerInstanceId: "antigravity",
+      model: "gemini-helium",
+      options: { thought_level: "medium" },
+    });
+
     const unknownClaude = claudeInstance({
-      paceByModel: {
-        "claude-haiku-5-5": pace(null, null),
-        "claude-sonnet-5-5": pace(null, null),
-        "claude-opus-5-5": pace(null, null),
-        "claude-fable-5-2": pace(null, null),
-      },
+      paceByModel: uniformPace(CLAUDE_SLUGS, pace(null, null)),
       instancePaceDelta: null,
       instanceWorstUsedPercent: null,
     });
-    const stay = pickRoleTarget(baseInput({ instances: [unknownClaude, antigravityInstance()] }));
-    expect(stay.target.providerInstanceId).toBe("board-agents-claudeAgent");
-
-    const overPaceClaude = claudeInstance({
-      paceByModel: {
-        "claude-haiku-5-5": pace(70, 20),
-        "claude-sonnet-5-5": pace(70, 20),
-        "claude-opus-5-5": pace(70, 20),
-        "claude-fable-5-2": pace(70, 20),
-      },
-      instancePaceDelta: 20,
-      instanceWorstUsedPercent: 70,
-    });
-    const spill = pickRoleTarget(baseInput({ instances: [overPaceClaude, antigravityInstance()] }));
-    expect(spill.status).toBe("ok");
-    expect(spill.target.providerInstanceId).toBe("antigravity");
-
-    const nearLimitClaude = claudeInstance({
-      paceByModel: {
-        "claude-haiku-5-5": pace(96, -2, true),
-        "claude-sonnet-5-5": pace(96, -2, true),
-        "claude-opus-5-5": pace(96, -2, true),
-        "claude-fable-5-2": pace(96, -2, true),
-      },
-      instancePaceDelta: -2,
-      instanceWorstUsedPercent: 96,
-    });
-    const spillNearLimit = pickRoleTarget(
-      baseInput({ instances: [nearLimitClaude, antigravityInstance()] }),
-    );
-    expect(spillNearLimit.status).toBe("ok");
-    expect(spillNearLimit.target.providerInstanceId).toBe("antigravity");
+    const unknownReviewer = pickRoleTarget(baseInput({ instances: [unknownClaude, heliumAgy] }));
+    expect(unknownReviewer.status).toBe("ok");
+    expect(unknownReviewer.target.providerInstanceId).toBe("antigravity");
+    expect(unknownReviewer.target.model).toBe("gemini-helium");
+    expect(unknownReviewer.reason).not.toContain("spillover");
   });
 
   it("ignores expired usageOut windows during automatic routing (AC9)", () => {
@@ -460,32 +431,39 @@ describe("automatic routing rules (AC1-AC5)", () => {
     expect(decision.stalenessNote).toContain("stale-catalog:");
   });
 
-  it("keeps all 7 Claude-only roles on Claude or blocked when board orchestrator is non-Claude", () => {
-    const claudeOnly = [
+  it("blocks blind-mutator without Claude while allowing other roles on Antigravity", () => {
+    const agyOnly = baseInput({
+      boardInstanceId: "antigravity",
+      instances: [antigravityInstance()],
+      drivers: { antigravity: "antigravity" },
+    });
+    expect(
+      pickRoleTarget({
+        ...agyOnly,
+        role: { name: "blind-mutator", model: { slug: "claude-sonnet-5-5", effort: "medium" } },
+      }).status,
+    ).toBe("blocked");
+    expect(
+      pickRoleTarget({
+        ...baseInput({ boardInstanceId: "antigravity" }),
+        role: { name: "blind-mutator", model: { slug: "claude-sonnet-5-5", effort: "medium" } },
+      }).driver,
+    ).toBe("claudeAgent");
+
+    for (const name of [
       "task",
       "poteto-agent",
       "designer",
       "egm-bootstrap-orchestrator",
-      "blind-mutator",
       "verifier",
       "security-reviewer",
-    ];
-    for (const name of claudeOnly) {
-      const base = {
-        ...baseInput({ boardInstanceId: "antigravity" }),
+    ]) {
+      const decision = pickRoleTarget({
+        ...agyOnly,
         role: { name, model: { slug: "claude-opus-5-5", effort: "high" } },
-      };
-      expect(
-        pickRoleTarget({
-          ...base,
-          instances: [antigravityInstance()],
-          drivers: { antigravity: "antigravity" },
-        }).status,
-        name,
-      ).toBe("blocked");
-      const withClaude = pickRoleTarget(base);
-      expect(withClaude.status, `${name} with Claude`).toBe("ok");
-      expect(withClaude.driver, `${name} driver`).toBe("claudeAgent");
+      });
+      expect(decision.status, name).toBe("ok");
+      expect(decision.driver, name).toBe("antigravity");
     }
   });
 });

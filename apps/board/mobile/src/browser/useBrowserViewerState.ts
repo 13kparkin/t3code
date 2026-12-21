@@ -44,8 +44,9 @@ export function useBrowserViewerState(choice: ShownBoard | null, active: boolean
     (watched !== null &&
       watched.threadId === selected.threadId &&
       watched.tabId === selected.tabId);
-  const missingSelected = loaded && liveTab === null && watched !== null && matchesWatched;
-  const activeTab = liveTab ?? (missingSelected ? watched : (tabs[0] ?? null));
+  const keepingWatched = liveTab === null && watched !== null && matchesWatched;
+  const missingSelected = loaded && keepingWatched;
+  const activeTab = liveTab ?? (keepingWatched ? watched : (tabs[0] ?? null));
   const externalUrl = activeTab === null ? null : safeExternalUrl(activeTab.url);
   const nextTab = tabs.find(
     (tab) =>
