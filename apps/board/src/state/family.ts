@@ -47,7 +47,6 @@ export function useThreadFamily(
   );
 }
 
-/** The driver behind a provider instance, which picks an agent's glyph. */
 export function useDriverOf(): (instanceId: string) => string | null {
   const providers = useAtomValue(engineProvidersAtom);
   return useMemo(() => createDriverLookup(providers), [providers]);

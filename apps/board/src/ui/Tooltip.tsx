@@ -18,15 +18,17 @@ export function Tooltip({
   text,
   side = "top",
   align = "start",
+  className = "",
   children,
 }: {
   text: string;
   side?: keyof typeof SIDE;
   align?: keyof typeof ALIGN;
+  className?: string;
   children: ReactNode;
 }) {
   return (
-    <span className="group/tip relative inline-flex">
+    <span className={`group/tip relative inline-flex ${className}`}>
       {children}
       <span
         role="tooltip"

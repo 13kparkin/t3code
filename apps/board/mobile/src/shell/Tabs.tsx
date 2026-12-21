@@ -1,11 +1,11 @@
 import { type BottomTabBarProps, createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { COLORS } from "@agent-board/app/theme/tokens";
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { type ComponentProps, useState } from "react";
+import { type ComponentProps, useContext, useLayoutEffect, useState } from "react";
 import { View } from "react-native";
 
-import { BrowserSheet } from "../browser";
+import { BrowserSheet, closeBrowserSheet } from "../browser";
 import { forYouOpenCountAtom, startTabAtom } from "../foryou/forYouAtoms";
 import { pushSyncAtom } from "../notifications/register";
 import { ROUTE_TAB } from "../notifications/routes";
@@ -41,6 +41,7 @@ const tabIcon =
 
 /** Opens once on the tab `startTabAtom` picks, then stops reading it, so its file poll ends. */
 export function Tabs() {
+  const registry = useContext(RegistryContext);
   const [initial, setInitial] = useState<PhoneTab["name"] | null>(null);
   const start = useAtomValue(initial === null ? startTabAtom : STARTED);
   const openCount = useAtomValue(forYouOpenCountAtom);
@@ -48,6 +49,9 @@ export function Tabs() {
   useAtomValue(routedBoardAtom);
   useAtomValue(pushSyncAtom);
   const wide = useWide();
+  useLayoutEffect(() => {
+    if (wide) closeBrowserSheet(registry);
+  }, [registry, wide]);
   if (initial === null && start !== null)
     setInitial(route === null ? start : ROUTE_TAB[route.kind]);
   if (initial === null) return <LoadingScreen text="Reading your boards" />;

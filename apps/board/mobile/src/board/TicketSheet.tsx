@@ -68,7 +68,6 @@ export function TicketSheet({
   const { builder, running, rest } = groupAgents(agents);
   const showRest = shownFor === ticket.key || rest.some((entry) => entry.id === agent?.id);
   const under = [...running, ...(showRest ? rest : [])];
-  // The phone shows a cloud run read-only, with its status and a link to the live session.
   const card = (entry: AgentView) => {
     const tag = resolveAgentModelTag({ model: entry.model, driver: entry.driver, providers });
     if (entry.source === "thread") {
@@ -262,6 +261,14 @@ export function TicketSheet({
           threadId={ThreadId.make(agent.threadId)}
           title={agent.title}
           onClose={() => setAgent(null)}
+          onOpenBrowser={
+            presentation === "sheet"
+              ? () => {
+                  setAgent(null);
+                  onClose();
+                }
+              : undefined
+          }
         />
       )}
     </>

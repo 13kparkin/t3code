@@ -1,9 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { PREVIEW_STREAM_BASE_PATH } from "@t3tools/client-runtime/preview/server-browser-stream";
-import {
-  type DeviceHubAccess,
-  resolveDeviceHubAccess,
-} from "@t3tools/client-runtime/state/deviceHubAccess";
+import { resolveDeviceHubAccess } from "@t3tools/client-runtime/state/deviceHubAccess";
 import { EnvironmentId, type PreviewSessionSnapshot, ThreadId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -28,7 +25,6 @@ const NO_SESSIONS_ATOM = Atom.make(NO_SESSIONS).pipe(
   Atom.withLabel("board-mobile-preview-sessions:none"),
 );
 
-/** Shared across BrowserScreen (wide) and BrowserSheet (phone) so fold/unfold keeps the tab. */
 export const selectedBrowserTabAtom = Atom.make<AgentTabRef | null>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("board-mobile-selected-browser-tab"),
@@ -62,7 +58,6 @@ export function retryPreviewStreamAccess(
   delayMs: number,
 ): void {
   registry.set(previewStreamNotBeforeAtom(environmentId), Date.now() + Math.max(0, delayMs));
-  registry.refresh(previewStreamAccessAtom(environmentId));
 }
 
 export const previewStreamAccessAtom = Atom.family((environmentId: EnvironmentId) =>
@@ -85,9 +80,12 @@ export const previewStreamAccessAtom = Atom.family((environmentId: EnvironmentId
     ),
 );
 
-export function usePreviewStreamAccess(environmentId: EnvironmentId): DeviceHubAccess | null {
+export function usePreviewStreamAccess(environmentId: EnvironmentId) {
   const result = useAtomValue(previewStreamAccessAtom(environmentId));
-  return AsyncResult.isSuccess(result) ? result.value : null;
+  return {
+    access: AsyncResult.isSuccess(result) ? result.value : null,
+    failed: AsyncResult.isFailure(result),
+  };
 }
 
 const threadPreviewSessionsAtom = Atom.family((key: string) =>
@@ -109,7 +107,6 @@ const threadPreviewSessionsAtom = Atom.family((key: string) =>
   }).pipe(Atom.setIdleTTL(30_000), Atom.withLabel(`board-mobile-preview-sessions:${key}`)),
 );
 
-/** Single-thread tab lookup for ThreadActivity while its modal is open. */
 export function useThreadPreviewTabCount(
   environmentId: EnvironmentId,
   threadId: string,
@@ -121,19 +118,20 @@ export function useThreadPreviewTabCount(
   return { count: sessions.length, firstTabId: sessions[0]?.tabId ?? null };
 }
 
-/** Board-wide session discovery, mounted only while BrowserScreen or BrowserSheet is active. */
 export function useBoardPreviewTabs(
   choice: ShownBoard | null,
   active: boolean,
 ): ReadonlyArray<BoardBrowserTab> {
   const environmentId = choice?.project.environmentId ?? null;
+  const choiceKey = choice?.key ?? null;
   const board = choice?.listed.board ?? null;
   const rootId = board?.orchestratorThreadId ?? null;
-  const enabled = active && choice !== null && environmentId !== null && board !== null;
+  const freeAgents = board?.freeAgents ?? null;
+  const enabled = active && choiceKey !== null && environmentId !== null && board !== null;
   useFamilyMount(enabled ? rootId : null);
   const threadsAtom = useMemo(
     () =>
-      !enabled || choice === null || environmentId === null || board === null
+      !enabled || choiceKey === null || environmentId === null
         ? NO_TABS_ATOM
         : Atom.make((get): ReadonlyArray<BoardBrowserTab> => {
             const family =
@@ -146,7 +144,7 @@ export function useBoardPreviewTabs(
             const targets = collectBoardPreviewThreads({
               orchestratorThreadId: rootId,
               family,
-              freeAgents: board.freeAgents ?? [],
+              freeAgents: freeAgents ?? [],
               snapshotThreads,
             });
             return targets.flatMap((target) =>
@@ -154,8 +152,8 @@ export function useBoardPreviewTabs(
                 (session) => boardBrowserTabFromSession(target.title, session),
               ),
             );
-          }).pipe(Atom.withLabel(`board-mobile-preview-tabs:${choice.key}`)),
-    [board, choice, enabled, environmentId, rootId],
+          }).pipe(Atom.withLabel(`board-mobile-preview-tabs:${choiceKey}`)),
+    [choiceKey, enabled, environmentId, freeAgents, rootId],
   );
   return useAtomValue(threadsAtom);
 }

@@ -27,12 +27,14 @@ export function ThreadActivity({
   threadId,
   title,
   onClose,
+  onOpenBrowser,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   /** A tapped notification knows only the thread, so the title then comes from the thread. */
   title?: string | undefined;
   onClose: () => void;
+  onOpenBrowser?: (() => void) | undefined;
 }) {
   const registry = useContext(RegistryContext);
   const wide = useWide();
@@ -78,8 +80,14 @@ export function ThreadActivity({
                   const firstTabId = previewTabs.firstTabId;
                   if (firstTabId === null) return;
                   openBrowserTab(registry, { threadId, tabId: firstTabId }, wide);
-                  onClose();
-                  if (wide) navigation.navigate("Browser");
+                  if (wide) {
+                    onClose();
+                    navigation.navigate("Browser");
+                  } else if (onOpenBrowser !== undefined) {
+                    onOpenBrowser();
+                  } else {
+                    onClose();
+                  }
                 }}
               >
                 <AppText style={styles.link}>

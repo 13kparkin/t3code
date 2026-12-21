@@ -11,7 +11,6 @@ export interface StreamCapLimits {
 }
 
 export const RESIZE_THROTTLE_MS = 150;
-// Shrink hysteresis avoids thrashing the stream frame cap on small layout jitter.
 export const CAP_SHRINK_HYSTERESIS = 0.85;
 // The engine halves screencast dimensions during motion; 2x headroom keeps motion frames native resolution (capped below at 3840x2160).
 export const MOTION_HEADROOM_SCALE = 2;
@@ -39,7 +38,6 @@ export function computeStreamCap(
   };
 }
 
-/** Updates immediately on growth and only on shrink beyond hysteresis to prevent jumping. */
 export function shouldUpdateStreamCap(previous: StreamCap | null, next: StreamCap): boolean {
   if (previous === null) return true;
   if (next.width > previous.width || next.height > previous.height) return true;

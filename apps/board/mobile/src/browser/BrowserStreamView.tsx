@@ -7,7 +7,7 @@ import {
 import { COLORS } from "@agent-board/app/theme/tokens";
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentId, PreviewStreamHostSetup } from "@t3tools/contracts";
-import { useContext, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { WebView } from "react-native-webview";
 
@@ -29,6 +29,7 @@ export function BrowserStreamView({
   target,
   active,
   paused,
+  tabGone = false,
   onControl,
   onViewport,
   onNextTab,
@@ -37,21 +38,26 @@ export function BrowserStreamView({
   target: AgentTabRef;
   active: boolean;
   paused: boolean;
+  tabGone?: boolean;
   onControl?: (control: PreviewStreamControl | null) => void;
   onViewport?: (viewport: PreviewStreamViewport | null) => void;
   onNextTab?: (() => void) | undefined;
 }) {
   const registry = useContext(RegistryContext);
-  const access = usePreviewStreamAccess(environmentId);
+  const { access, failed: accessFailed } = usePreviewStreamAccess(environmentId);
   const webViewRef = useRef<WebView | null>(null);
   const bootstrapTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const refusalsRef = useRef(0);
   const recoveredRef = useRef(false);
+  const pausedRef = useRef(paused);
   const [painted, setPainted] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [gone, setGone] = useState(false);
   const [setup, setSetup] = useState<PreviewStreamHostSetup | null>(null);
   const [remountKey, setRemountKey] = useState(0);
+
+  const isGone = gone || tabGone;
+  const baseUrl = Platform.OS === "android" ? "https://localhost/" : "file:///";
 
   const clearBootstrapTimer = () => {
     if (bootstrapTimerRef.current !== null) {
@@ -61,10 +67,21 @@ export function BrowserStreamView({
   };
 
   useLayoutEffect(() => {
-    if (!active || access === null) return;
+    pausedRef.current = paused;
+    if (!active || access === null || isGone) return;
+    webViewRef.current?.injectJavaScript(
+      `window.BoardPreviewStream?.setPaused(${paused ? "true" : "false"}); true;`,
+    );
+  }, [access, active, isGone, paused]);
+
+  useLayoutEffect(() => {
+    if (!active || access === null || isGone) return;
     const view = webViewRef.current;
+    const generation = remountKey;
     bootstrapTimerRef.current = setTimeout(() => {
-      setProblem("Browser viewer took too long to start. Reconnect to try again.");
+      if (generation === remountKey) {
+        setProblem("Browser viewer took too long to start. Reconnect to try again.");
+      }
     }, BOOTSTRAP_TIMEOUT_MS);
     return () => {
       if (bootstrapTimerRef.current !== null) {
@@ -75,17 +92,29 @@ export function BrowserStreamView({
       onControl?.(null);
       onViewport?.(null);
     };
-  }, [access, active, onControl, onViewport]);
+  }, [access, active, isGone, onControl, onViewport, remountKey]);
 
-  useLayoutEffect(() => {
-    if (!active || access === null) return;
-    webViewRef.current?.injectJavaScript(
-      `window.BoardPreviewStream?.setPaused(${paused ? "true" : "false"}); true;`,
-    );
-  }, [access, active, paused]);
+  const source = useMemo(
+    () =>
+      access === null
+        ? null
+        : {
+            html: buildPreviewStreamDocument(
+              {
+                access,
+                threadId: target.threadId,
+                tabId: target.tabId,
+                background: COLORS.bg,
+              },
+              previewStreamScript,
+              "Browser viewer stopped unexpectedly.",
+            ),
+            baseUrl,
+          },
+    [access, baseUrl, target.tabId, target.threadId],
+  );
 
   const retry = () => {
-    clearBootstrapTimer();
     refusalsRef.current = 0;
     recoveredRef.current = false;
     setPainted(false);
@@ -94,9 +123,6 @@ export function BrowserStreamView({
     setSetup(null);
     registry.refresh(previewStreamAccessAtom(environmentId));
     setRemountKey((key) => key + 1);
-    bootstrapTimerRef.current = setTimeout(() => {
-      setProblem("Browser viewer took too long to start. Reconnect to try again.");
-    }, BOOTSTRAP_TIMEOUT_MS);
   };
 
   const processTerminated = () => {
@@ -111,30 +137,41 @@ export function BrowserStreamView({
   };
 
   if (!active) return <View style={styles.browserStreamFrame} />;
-  if (access === null) {
+  if (isGone) {
     return (
       <View style={styles.browserStreamFrame}>
         <View style={styles.browserOverlay}>
-          <AppText style={styles.muted}>Connecting to engine...</AppText>
+          <AppText style={styles.bold}>Tab closed</AppText>
+          <AppText style={[styles.small, styles.muted]}>The agent closed this browser tab.</AppText>
+          {onNextTab !== undefined && (
+            <Pressable accessibilityRole="button" onPress={onNextTab} style={styles.quietButton}>
+              <AppText style={styles.bold}>Next tab</AppText>
+            </Pressable>
+          )}
         </View>
       </View>
     );
   }
-
-  const baseUrl = Platform.OS === "android" ? "https://localhost/" : "file:///";
-  const source = {
-    html: buildPreviewStreamDocument(
-      {
-        access,
-        threadId: target.threadId,
-        tabId: target.tabId,
-        background: COLORS.bg,
-      },
-      previewStreamScript,
-      "Browser viewer stopped unexpectedly.",
-    ),
-    baseUrl,
-  };
+  if (access === null || source === null) {
+    return (
+      <View style={styles.browserStreamFrame}>
+        <View style={styles.browserOverlay}>
+          {accessFailed ? (
+            <>
+              <AppText style={styles.error}>
+                Could not authorize browser preview. Reconnect to try again.
+              </AppText>
+              <Pressable accessibilityRole="button" onPress={retry} style={styles.quietButton}>
+                <AppText style={styles.bold}>Retry</AppText>
+              </Pressable>
+            </>
+          ) : (
+            <AppText style={styles.muted}>Connecting to engine...</AppText>
+          )}
+        </View>
+      </View>
+    );
+  }
 
   return (
     <View style={styles.browserStreamFrame}>
@@ -171,10 +208,18 @@ export function BrowserStreamView({
         onMessage={(event) => {
           const message = parsePreviewStreamMessage(event.nativeEvent.data);
           if (message === null) return;
-          clearBootstrapTimer();
+          if (message.type !== "status" || message.status !== "connecting") {
+            clearBootstrapTimer();
+          }
           switch (message.type) {
             case "status":
-              if (message.status === "streaming") {
+              if (message.status === "connecting") {
+                if (pausedRef.current) {
+                  webViewRef.current?.injectJavaScript(
+                    "window.BoardPreviewStream?.setPaused(true); true;",
+                  );
+                }
+              } else if (message.status === "streaming") {
                 refusalsRef.current = 0;
                 recoveredRef.current = false;
                 setPainted(true);
@@ -219,28 +264,17 @@ export function BrowserStreamView({
           }
         }}
       />
-      {paused && painted && !gone && problem === null && setup === null && (
+      {paused && painted && problem === null && setup === null && (
         <View style={styles.browserPausedPill}>
           <AppText style={[styles.small, styles.muted]}>Paused</AppText>
         </View>
       )}
-      {!painted && !gone && problem === null && setup === null && (
+      {!painted && problem === null && setup === null && (
         <View style={styles.browserOverlay} pointerEvents="none">
           <AppText style={styles.muted}>Connecting to tab...</AppText>
         </View>
       )}
-      {gone && (
-        <View style={styles.browserOverlay}>
-          <AppText style={styles.bold}>Tab closed</AppText>
-          <AppText style={[styles.small, styles.muted]}>The agent closed this browser tab.</AppText>
-          {onNextTab !== undefined && (
-            <Pressable accessibilityRole="button" onPress={onNextTab} style={styles.quietButton}>
-              <AppText style={styles.bold}>Next tab</AppText>
-            </Pressable>
-          )}
-        </View>
-      )}
-      {problem !== null && !gone && setup === null && (
+      {problem !== null && setup === null && (
         <View style={styles.browserOverlay}>
           <AppText style={styles.error}>{problem}</AppText>
           <Pressable accessibilityRole="button" onPress={retry} style={styles.quietButton}>

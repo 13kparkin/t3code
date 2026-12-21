@@ -11,7 +11,6 @@ import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { BuilderControls } from "./BuilderControls";
 
-/** The orchestrator card's builder controls on a narrow phone: one line that opens to Prefer cloud and both caps. */
 export function OrchestratorStrip({
   choice,
   builders,

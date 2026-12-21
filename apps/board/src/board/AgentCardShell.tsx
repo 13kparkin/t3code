@@ -73,18 +73,22 @@ export function AgentCardShell({
               {agent.role}
             </span>
           ) : (
-            <Tooltip text={`${agent.role} is not a role in the registry`} side="bottom">
-              <span className="max-w-[45%] shrink-0 truncate rounded border border-amber-400/50 px-1.5 text-[11px] leading-[16px] font-semibold text-amber-300">
+            <Tooltip
+              text={`${agent.role} is not a role in the registry`}
+              side="bottom"
+              className="max-w-[45%] shrink-0"
+            >
+              <span className="min-w-0 truncate rounded border border-amber-400/50 px-1.5 text-[11px] leading-[16px] font-semibold text-amber-300">
                 {agent.role}
               </span>
             </Tooltip>
           )}
           {tag !== null && modelTooltip !== null && (
-            <Tooltip text={modelTooltip} side="bottom">
+            <Tooltip text={modelTooltip} side="bottom" className="min-w-0 max-w-[112px]">
               <span
                 data-testid="agent-model-tag"
                 data-model={tag.slug}
-                className="min-w-0 max-w-[112px] truncate rounded border border-line/70 bg-panel px-1 text-[10px] leading-4 font-medium text-muted"
+                className="min-w-0 truncate rounded border border-line/70 bg-panel px-1 text-[10px] leading-4 font-medium text-muted"
               >
                 {tag.short}
               </span>

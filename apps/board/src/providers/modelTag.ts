@@ -16,7 +16,6 @@ export function canonicalInstanceId(instanceId: string): string {
   return baseInstanceId(agentsBaseId(instanceId));
 }
 
-/** Matches base, `board-orchestrator-*`, and `board-agents-*` instance IDs against engine providers. */
 export function createDriverLookup(
   providers: ReadonlyArray<Pick<ServerProvider, "instanceId" | "driver">>,
 ): (instanceId: string) => string | null {

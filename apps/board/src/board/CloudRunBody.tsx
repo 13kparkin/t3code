@@ -15,7 +15,6 @@ import { FileNoteBody } from "./FileNoteBody";
 
 const NOTES = ["brief.md", "progress.md", "report.md"];
 
-/** A cloud run's thread details: the files the orchestrator copies back, each with its age, and the link to the live session. */
 export function CloudRunBody({ agent }: { agent: CloudAgentView }) {
   const now = useAtomValue(clockAtom);
   const providers = useAtomValue(engineProvidersAtom);
