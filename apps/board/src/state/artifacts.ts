@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
 import {
   assetUrlStateFromResult,
   type AssetUrlState,
@@ -126,7 +127,7 @@ export async function readArtifact(
   const result = await runAtomCommand(
     registry,
     readFile,
-    { environmentId, input: { cwd, relativePath: path, allowMissing: true } },
+    { environmentId, input: { cwd, relativePath: projectPanelPath(path), allowMissing: true } },
     { reportFailure: false },
   );
   if (result._tag === "Success") {

@@ -502,11 +502,93 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/mobile-nitro/src/features/thread/ComposerCommandMenu.tsx",
+        "name": "apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/HandoffRequestCard.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/LinkRequestCard.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
         "name": "apps/mobile-nitro/src/features/settings/EnvironmentRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx",
+    "to": "apps/mobile-nitro/src/features/thread/LinkRequestCard.tsx",
+    "unresolvedTo": "./LinkRequestCard.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/thread/LinkRequestCard.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/EnvironmentRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/T3ConnectProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/connectOnboarding.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/prompt-links/newTaskPromptLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx",
+    "to": "apps/mobile-nitro/src/features/thread/RequestCards.tsx",
+    "unresolvedTo": "./RequestCards.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/thread/RequestCards.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/state/threadRequests.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx",
         "dependencyTypes": ["local", "import"]
       }
     ]
@@ -524,6 +606,59 @@
     "cycle": [
       {
         "name": "apps/mobile-nitro/src/features/thread/ComposerCommandMenu.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/prompt-links/newTaskPromptLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+    "to": "apps/mobile-nitro/src/features/thread/ComposerSecretSheet.tsx",
+    "unresolvedTo": "./ComposerSecretSheet.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/thread/ComposerSecretSheet.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/HandoffRequestCard.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/LinkRequestCard.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/EnvironmentRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/T3ConnectProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/connectOnboarding.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -582,6 +717,142 @@
       },
       {
         "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/thread/ComposerCommandMenu.tsx",
+    "to": "apps/mobile-nitro/src/features/settings/EnvironmentRows.tsx",
+    "unresolvedTo": "../settings/EnvironmentRows.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/settings/EnvironmentRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/T3ConnectProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/settings/connectOnboarding.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/navigation/rootNavigation.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/prompt-links/newTaskPromptLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/ComposerCommandMenu.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/thread/ComposerSecretSheet.tsx",
+    "to": "apps/mobile-nitro/src/features/thread/RequestCards.tsx",
+    "unresolvedTo": "./RequestCards.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/thread/RequestCards.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/state/threadRequests.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/ComposerSecretSheet.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/thread/HandoffRequestCard.tsx",
+    "to": "apps/mobile-nitro/src/features/thread/RequestCards.tsx",
+    "unresolvedTo": "./RequestCards.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/thread/RequestCards.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/state/threadRequests.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/HandoffRequestCard.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/mobile-nitro/src/features/thread/LinkRequestCard.tsx",
+    "to": "apps/mobile-nitro/src/features/thread/RequestCards.tsx",
+    "unresolvedTo": "./RequestCards.tsx",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/mobile-nitro/src/features/thread/RequestCards.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/state/threadRequests.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/Composer.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/AgentRequestCards.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/mobile-nitro/src/features/thread/LinkRequestCard.tsx",
         "dependencyTypes": ["local", "import"]
       }
     ]
@@ -1318,6 +1589,27 @@
   },
   {
     "type": "cycle",
+    "from": "apps/server/src/cloud/bootService.ts",
+    "to": "apps/server/src/cloud/servicePreflight.ts",
+    "unresolvedTo": "./servicePreflight.ts",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/server/src/cloud/servicePreflight.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/server/src/cloud/bootService.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
     "from": "apps/server/src/environment/DirectEndpoints.ts",
     "to": "apps/server/src/startupAccess.ts",
     "unresolvedTo": "../startupAccess.ts",
@@ -1905,6 +2197,71 @@
       },
       {
         "name": "apps/web/src/closedViewStore.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/cloud/managedRelayState.ts",
+    "to": "apps/web/src/threadPopoutStore.ts",
+    "unresolvedTo": "../threadPopoutStore",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/ConnectOnboardingDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectAccountPages.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/cloud/managedRelayState.ts",
         "dependencyTypes": ["local", "import"]
       }
     ]
@@ -2908,31 +3265,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -2985,31 +3318,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -7583,31 +7892,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -7628,6 +7913,34 @@
       },
       {
         "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -10100,31 +10413,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -10357,31 +10646,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -13163,6 +13428,39 @@
   {
     "type": "cycle",
     "from": "apps/web/src/components/chat/useComposerSend.ts",
+    "to": "apps/web/src/components/chat/useSideChat.ts",
+    "unresolvedTo": "./useSideChat",
+    "dependencyTypes": ["local", "type-only", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/chat/useSideChat.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/confirmDialog.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useComposerSend.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/useComposerSend.ts",
     "to": "apps/web/src/components/chat/useTimelineFollow.ts",
     "unresolvedTo": "./useTimelineFollow",
     "dependencyTypes": ["local", "type-only", "import"],
@@ -14458,31 +14756,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -14557,6 +14831,35 @@
       {
         "name": "apps/web/src/components/chat/UserMessageReviewCommentCard.tsx",
         "dependencyTypes": ["local", "dynamic-import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/chat/useSideChat.ts",
+    "to": "apps/web/src/confirmDialog.ts",
+    "unresolvedTo": "../../confirmDialog",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/confirmDialog.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/useSideChat.ts",
+        "dependencyTypes": ["local", "import"]
       }
     ]
   },
@@ -16344,31 +16647,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -16694,19 +16973,11 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
+        "name": "apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/clerk/useT3ChatLink.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/localApi.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/confirmDialog.ts",
+        "name": "apps/web/src/cloud/managedRelayState.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -16758,6 +17029,71 @@
   {
     "type": "cycle",
     "from": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
+    "to": "apps/web/src/cloud/managedRelayState.ts",
+    "unresolvedTo": "../../cloud/managedRelayState",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/cloud/managedRelayState.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/ConnectOnboardingDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectAccountPages.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
     "to": "apps/web/src/components/clerk/useT3ChatLink.ts",
     "unresolvedTo": "./useT3ChatLink",
     "dependencyTypes": ["local", "import"],
@@ -16771,12 +17107,77 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/localApi.ts",
+        "name": "apps/web/src/cloud/managedRelayState.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/confirmDialog.ts",
+        "name": "apps/web/src/threadPopoutStore.ts",
         "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/ConnectOnboardingDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectAccountPages.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
+    "to": "apps/web/src/components/cloud/TunnelUsage.tsx",
+    "unresolvedTo": "../cloud/TunnelUsage",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/cloud/TunnelUsage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/cloud/managedRelayState.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
       },
       {
         "name": "apps/web/src/threadPopoutStore.ts",
@@ -16844,15 +17245,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/clerk/useT3ChatLink.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/localApi.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/confirmDialog.ts",
+        "name": "apps/web/src/cloud/managedRelayState.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -16917,19 +17310,11 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
+        "name": "apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/clerk/useT3ChatLink.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/localApi.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/confirmDialog.ts",
+        "name": "apps/web/src/cloud/managedRelayState.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -16975,6 +17360,461 @@
       {
         "name": "apps/web/src/components/clerk/T3ConnectSidebarSignIn.tsx",
         "dependencyTypes": ["local", "dynamic-import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/clerk/T3ConnectUserProfilePage.tsx",
+    "to": "apps/web/src/components/clerk/useT3ChatLink.ts",
+    "unresolvedTo": "./useT3ChatLink",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/clerk/useT3ChatLink.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/cloud/managedRelayState.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/ConnectOnboardingDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectAccountPages.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectUserProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/clerk/T3ConnectUserProfilePage.tsx",
+    "to": "apps/web/src/components/cloud/HostRequests.tsx",
+    "unresolvedTo": "../cloud/HostRequests",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/cloud/HostRequests.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/cloud/managedRelayState.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/ConnectOnboardingDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectAccountPages.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectUserProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/clerk/T3ConnectUserProfilePage.tsx",
+    "to": "apps/web/src/components/cloud/TunnelUsage.tsx",
+    "unresolvedTo": "../cloud/TunnelUsage",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/cloud/TunnelUsage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/cloud/managedRelayState.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/ConnectOnboardingDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectAccountPages.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectUserProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/clerk/useT3ChatLink.ts",
+    "to": "apps/web/src/localApi.ts",
+    "unresolvedTo": "../../localApi",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/localApi.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/confirmDialog.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/ConnectOnboardingDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ConnectAccountPages.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/clerk/useT3ChatLink.ts",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/cloud/ConnectOnboardingDialog.tsx",
+    "to": "apps/web/src/components/cloud/TunnelUsage.tsx",
+    "unresolvedTo": "./TunnelUsage",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/cloud/TunnelUsage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/cloud/managedRelayState.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/ConnectOnboardingDialog.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/cloud/HostRequests.tsx",
+    "to": "apps/web/src/cloud/managedRelayState.ts",
+    "unresolvedTo": "../../cloud/managedRelayState",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/cloud/managedRelayState.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/HostRequests.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/cloud/HostRequests.tsx",
+    "to": "apps/web/src/components/DialogWindow.tsx",
+    "unresolvedTo": "../DialogWindow",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/DialogWindow.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/__root.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/cloud/HostRequests.tsx",
+        "dependencyTypes": ["local", "import"]
       }
     ]
   },
@@ -18857,31 +19697,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -19166,31 +19982,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -24265,31 +25057,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -27458,20 +28226,77 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
+        "name": "apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/clerk/useT3ChatLink.ts",
+        "name": "apps/web/src/cloud/managedRelayState.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/localApi.ts",
+        "name": "apps/web/src/threadPopoutStore.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/confirmDialog.ts",
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/RightPanelSurfaceContent.tsx",
         "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/LinkedThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/SideThreadPane.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadPopoutHost.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/router.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/routeTree.gen.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/routes/_chat.settings.access.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/settings/ConnectionsSettings.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/settings/SavedEnvironmentRows.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/settings/SavedEnvironmentRows.tsx",
+    "to": "apps/web/src/components/cloud/TunnelUsage.tsx",
+    "unresolvedTo": "../cloud/TunnelUsage",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
+      {
+        "name": "apps/web/src/components/cloud/TunnelUsage.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/cloud/managedRelayState.ts",
+        "dependencyTypes": ["local", "type-only", "import"]
       },
       {
         "name": "apps/web/src/threadPopoutStore.ts",
@@ -28299,31 +29124,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -29208,31 +30009,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -29305,31 +30082,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -29402,31 +30155,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -29495,31 +30224,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -30502,31 +31207,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -30680,31 +31361,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -30781,31 +31438,7 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
-        "dependencyTypes": ["local", "dynamic-import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/chat/ChatMarkdownMedia.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/components/media/MediaActions.tsx",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/hooks/useCopyToClipboard.ts",
+        "name": "apps/web/src/lib/revealThreadTerminal.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -31635,6 +32268,87 @@
         "name": "apps/web/src/contextMenuFallback.ts",
         "dependencyTypes": ["local", "import"]
       },
+      {
+        "name": "apps/web/src/threadPopoutStore.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatView.tsx",
+        "dependencyTypes": ["local", "type-import"]
+      },
+      {
+        "name": "apps/web/src/composerHandleContext.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ChatComposer.tsx",
+        "dependencyTypes": ["local", "type-only", "import"]
+      },
+      {
+        "name": "apps/web/src/components/composerContextPresentation.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/ComposerPendingTerminalContexts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/TerminalContextInlineChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/contextChipParts.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/rightPanelSurfacePreload.ts",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/issue/IssueDetailPanel.tsx",
+        "dependencyTypes": ["local", "dynamic-import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestCommentBody.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/pullRequest/PullRequestMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ChatMarkdown.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/chat/MarkdownThreadLink.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadContextChip.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadChipHoverCard.tsx",
+        "dependencyTypes": ["local", "import"]
+      },
+      {
+        "name": "apps/web/src/components/ThreadStatusIndicators.tsx",
+        "dependencyTypes": ["local", "import"]
+      }
+    ]
+  },
+  {
+    "type": "cycle",
+    "from": "apps/web/src/components/ThreadStatusIndicators.tsx",
+    "to": "apps/web/src/threadPopoutStore.ts",
+    "unresolvedTo": "../threadPopoutStore",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-circular"
+    },
+    "cycle": [
       {
         "name": "apps/web/src/threadPopoutStore.ts",
         "dependencyTypes": ["local", "import"]
@@ -34555,19 +35269,11 @@
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/clerk/T3ChatUserProfilePage.tsx",
+        "name": "apps/web/src/components/clerk/MobileClientsUserProfilePage.tsx",
         "dependencyTypes": ["local", "import"]
       },
       {
-        "name": "apps/web/src/components/clerk/useT3ChatLink.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/localApi.ts",
-        "dependencyTypes": ["local", "import"]
-      },
-      {
-        "name": "apps/web/src/confirmDialog.ts",
+        "name": "apps/web/src/cloud/managedRelayState.ts",
         "dependencyTypes": ["local", "import"]
       },
       {
@@ -36776,6 +37482,17 @@
     "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
     "to": "apps/mobile/assets/context-chip-icons/image.png",
     "unresolvedTo": "../../../../mobile/assets/context-chip-icons/image.png",
+    "dependencyTypes": ["local", "import"],
+    "rule": {
+      "severity": "error",
+      "name": "no-cross-app-imports"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "apps/mobile-nitro/src/ui/icons/chipIcons.ts",
+    "to": "apps/mobile/assets/context-chip-icons/lock.png",
+    "unresolvedTo": "../../../../mobile/assets/context-chip-icons/lock.png",
     "dependencyTypes": ["local", "import"],
     "rule": {
       "severity": "error",
