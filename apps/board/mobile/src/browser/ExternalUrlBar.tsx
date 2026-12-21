@@ -1,17 +1,17 @@
-import { normalizeUrl } from "@agent-board/app/browser/tabs";
 import { useState } from "react";
 import { Linking, Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { AppTextInput } from "../AppTextInput";
 import { styles } from "../styles";
+import { safeTypedExternalUrl } from "./externalUrl";
 
 export function ExternalUrlBar() {
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   const open = () => {
-    const safeUrl = normalizeUrl(draft);
+    const safeUrl = safeTypedExternalUrl(draft);
     if (safeUrl === null) {
       setError("Enter an http or https URL.");
       return;

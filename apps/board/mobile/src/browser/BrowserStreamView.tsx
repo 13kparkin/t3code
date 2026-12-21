@@ -182,7 +182,11 @@ export function BrowserStreamView({
         originWhitelist={["*"]}
         scrollEnabled={false}
         bounces={false}
-        mixedContentMode="always"
+        mixedContentMode={access.wsBase.startsWith("ws://") ? "always" : "never"}
+        cacheEnabled={false}
+        domStorageEnabled={false}
+        thirdPartyCookiesEnabled={false}
+        saveFormDataDisabled
         allowFileAccess={false}
         allowFileAccessFromFileURLs={false}
         allowUniversalAccessFromFileURLs={Platform.OS === "ios"}
@@ -224,6 +228,7 @@ export function BrowserStreamView({
                 recoveredRef.current = false;
                 setPainted(true);
                 setProblem(null);
+                setSetup(null);
               } else if (message.status === "error") {
                 setProblem(message.detail ?? "Browser viewer stopped. Reconnect to try again.");
               }

@@ -1,7 +1,7 @@
-import { normalizeUrl } from "@agent-board/app/browser/tabs";
 import { describe, expect, it } from "vite-plus/test";
 
 import { collectBoardPreviewThreads } from "./boardPreviewThreads";
+import { safeExternalUrl, safeTypedExternalUrl } from "./externalUrl";
 import {
   buildPreviewStreamDocument,
   parsePreviewStreamMessage,
@@ -9,13 +9,18 @@ import {
 } from "./previewStreamDocument";
 
 describe("wsOriginFromBase", () => {
-  it("accepts ws and wss origins and rejects non-WebSocket schemes", () => {
+  it("accepts safe ws and wss origins and rejects CSP injection or non-WebSocket schemes", () => {
     expect(wsOriginFromBase("ws://192.168.1.10:3773/api/preview-stream")).toBe(
       "ws://192.168.1.10:3773",
     );
+    expect(wsOriginFromBase("ws://[::1]:3773/api/preview-stream")).toBe("ws://[::1]:3773");
     expect(wsOriginFromBase("wss://relay.t3.codes/api/preview-stream")).toBe(
       "wss://relay.t3.codes",
     );
+    expect(wsOriginFromBase("wss://host.example.com")).toBe("wss://host.example.com");
+    expect(wsOriginFromBase('ws://a"b.com')).toBeNull();
+    expect(wsOriginFromBase("ws://a;b.com")).toBeNull();
+    expect(wsOriginFromBase("ws://a%22b.com")).toBeNull();
     expect(wsOriginFromBase("https://example.com/api/preview-stream")).toBeNull();
     expect(wsOriginFromBase("javascript:alert(1)")).toBeNull();
     expect(wsOriginFromBase("not a url")).toBeNull();
@@ -116,11 +121,36 @@ describe("collectBoardPreviewThreads", () => {
 });
 
 describe("external URL validation", () => {
-  it("accepts http and https URLs and rejects unsafe schemes", () => {
-    expect(normalizeUrl("https://example.com/path")).toBe("https://example.com/path");
-    expect(normalizeUrl("localhost:5190")).toBe("http://localhost:5190/");
-    expect(normalizeUrl("javascript:alert(1)")).toBeNull();
-    expect(normalizeUrl("file:///etc/passwd")).toBeNull();
-    expect(normalizeUrl("intent://foo")).toBeNull();
+  it("accepts only explicit http and https URLs without credentials or control characters for untrusted tab URLs", () => {
+    expect(safeExternalUrl("https://example.com/path")).toBe("https://example.com/path");
+    expect(safeExternalUrl("http://192.168.1.10:3773/")).toBe("http://192.168.1.10:3773/");
+    expect(safeExternalUrl("example.com/path")).toBeNull();
+    expect(safeExternalUrl("localhost:5190")).toBeNull();
+    expect(safeExternalUrl("javascript:alert(1)@evil.com")).toBeNull();
+    expect(safeExternalUrl("mailto:user@example.com")).toBeNull();
+    expect(safeExternalUrl("intent:foo@evil.com")).toBeNull();
+    expect(safeExternalUrl("tel:12345")).toBeNull();
+    expect(safeExternalUrl("file:/etc/passwd")).toBeNull();
+    expect(safeExternalUrl("https://github.com@evil.com/path")).toBeNull();
+    expect(safeExternalUrl("https://example.com\r\n/foo")).toBeNull();
+  });
+
+  it("allows bare hosts and host:port while rejecting non-http schemes, credentials, and control characters", () => {
+    expect(safeTypedExternalUrl("https://example.com/path")).toBe("https://example.com/path");
+    expect(safeTypedExternalUrl("localhost:5190")).toBe("http://localhost:5190/");
+    expect(safeTypedExternalUrl("example.com:8080")).toBe("https://example.com:8080/");
+    expect(safeTypedExternalUrl("example.com/path")).toBe("https://example.com/path");
+    expect(safeTypedExternalUrl("[::1]:5190/test")).toBe("http://[::1]:5190/test");
+    expect(safeTypedExternalUrl("javascript:alert(1)")).toBeNull();
+    expect(safeTypedExternalUrl("javascript:alert(1)@evil.com")).toBeNull();
+    expect(safeTypedExternalUrl("mailto:user@example.com")).toBeNull();
+    expect(safeTypedExternalUrl("intent:foo@evil.com")).toBeNull();
+    expect(safeTypedExternalUrl("tel:12345")).toBeNull();
+    expect(safeTypedExternalUrl("file:/etc/passwd")).toBeNull();
+    expect(safeTypedExternalUrl("file:///etc/passwd")).toBeNull();
+    expect(safeTypedExternalUrl("data:text/html,hi")).toBeNull();
+    expect(safeTypedExternalUrl("content://media/1")).toBeNull();
+    expect(safeTypedExternalUrl("https://github.com@evil.com/path")).toBeNull();
+    expect(safeTypedExternalUrl("https://example.com\r\n/foo")).toBeNull();
   });
 });

@@ -6,6 +6,9 @@ import { build } from "vite-plus";
 
 const mobileRoot = NodePath.resolve(NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)), "..");
 const workspaceRoot = NodePath.resolve(mobileRoot, "../../..");
+const previewStreamEntry = NodeURL.fileURLToPath(
+  new URL("../src/browser/previewStream.browser.ts", import.meta.url),
+);
 
 const WATCH_TARGETS: ReadonlyArray<readonly [string, ReadonlyArray<string>]> = [
   ["apps/board/mobile/src/browser", ["previewStream.browser.ts"]],
@@ -22,7 +25,7 @@ export async function generatePreviewStreamScript(): Promise<void> {
       target: "es2022",
       minify: true,
       lib: {
-        entry: NodePath.join(mobileRoot, "src/browser/previewStream.browser.ts"),
+        entry: previewStreamEntry,
         name: "BoardPreviewStream",
         formats: ["iife"],
       },

@@ -57,10 +57,13 @@ export function parsePreviewStreamMessage(data: string): PreviewStreamMessage | 
   return Option.getOrNull(decodeMessage(data));
 }
 
+const SAFE_WS_ORIGIN = /^wss?:\/\/(?:\[[0-9a-fA-F:]+\]|[A-Za-z0-9.-]+)(?::\d{1,5})?$/;
+
 export function wsOriginFromBase(wsBase: string): string | null {
   try {
     const parsed = new URL(wsBase);
-    return parsed.protocol === "ws:" || parsed.protocol === "wss:" ? parsed.origin : null;
+    if (parsed.protocol !== "ws:" && parsed.protocol !== "wss:") return null;
+    return SAFE_WS_ORIGIN.test(parsed.origin) ? parsed.origin : null;
   } catch {
     return null;
   }

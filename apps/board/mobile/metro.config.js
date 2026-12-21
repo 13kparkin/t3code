@@ -1,5 +1,4 @@
 const path = require("node:path");
-const { pathToFileURL } = require("node:url");
 const { getDefaultConfig } = require("expo/metro-config");
 
 /** @type {import("expo/metro-config").MetroConfig} */
@@ -26,9 +25,7 @@ config.resolver = {
 };
 
 async function loadPreviewStream() {
-  const { preparePreviewStream } = await import(
-    pathToFileURL(path.join(__dirname, "scripts", "generate-preview-stream.mts")).href
-  );
+  const { preparePreviewStream } = await import("./scripts/generate-preview-stream.mts");
   await preparePreviewStream();
   return config;
 }
