@@ -19,7 +19,7 @@
     "t3": [
       "apps/web/src/components/ChatMarkdown.tsx",
       "apps/web/src/components/chat/MarkdownCodeBlock.tsx",
-      "apps/web/src/components/chat/markdownStreamBlocks.ts",
+      "packages/shared/src/markdownStreamBlocks.ts",
       "apps/web/src/components/chat/WorkLog.tsx",
       "apps/web/src/components/chat/MessageCopyButton.tsx"
     ]
