@@ -2,12 +2,14 @@ import { newestAgent, ticketStatus } from "@agent-board/app/board/ticketStatus";
 import { type CloudRun, parseCloudRuns } from "@agent-board/app/domain/cloudRun";
 import { parseTickets, type Ticket } from "@agent-board/app/domain/ticket";
 import { countBuilders, countCloud, joinBoard } from "@agent-board/app/state/boardModel";
+import { createDriverLookup } from "@agent-board/app/providers/modelTag";
 import { splitCards } from "@agent-board/app/state/cardStates";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import * as Result from "effect/Result";
 import { useMemo, useState } from "react";
 
+import { engineProvidersAtom } from "../connection/engine";
 import { familyThreadsAtom, inFamily, useFamilyMount } from "./family";
 import { type BoardChoice, useBoardFiles } from "./files";
 
@@ -45,6 +47,8 @@ export function useBoardModel(choice: BoardChoice) {
   const rootId = board?.orchestratorThreadId ?? null;
   useFamilyMount(rootId);
   const threads = useAtomValue(familyThreadsAtom(choice.project.environmentId));
+  const providers = useAtomValue(engineProvidersAtom);
+  const driverOf = useMemo(() => createDriverLookup(providers), [providers]);
   const now = useAtomValue(clockAtom);
   // The unsplit model: the builder cap counts live agents on archived cards too, as the desktop's does.
   const model = useMemo(
@@ -57,9 +61,9 @@ export function useBoardModel(choice: BoardChoice) {
               rootId === null ? [] : (threads ?? []).filter((thread) => inFamily(thread, rootId)),
             cloudRuns,
             orchestratorThreadId: rootId ?? "",
-            driverOf: () => null,
+            driverOf,
           }),
-    [tickets, threads, cloudRuns, rootId],
+    [tickets, threads, cloudRuns, rootId, driverOf],
   );
   const split = useMemo(
     () =>

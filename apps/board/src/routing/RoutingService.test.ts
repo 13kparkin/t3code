@@ -271,7 +271,7 @@ describe("RoutingService", () => {
     expect(result.registryMarkdown).toContain("not-offered-model");
   });
 
-  it("keeps Antigravity spillover in cloud and annotates runs=local only for non-cloud drivers", () => {
+  it("keeps Antigravity targets in cloud and annotates runs=local only for non-cloud drivers", () => {
     const routingService = new RoutingService();
     const nowMs = Date.parse("2026-12-19T12:00:00Z");
     const result = routingService.resolveBoard({
@@ -364,5 +364,49 @@ describe("RoutingService", () => {
       '| `{"providerInstanceId":"antigravity","model":"gemini-4-hydrogen","options":{"thought_level":"low"}}` |',
     );
     expect(reviewerOn).toContain('`{"providerInstanceId":"codex","model":"gpt-5.5"}` (runs=local)');
+  });
+
+  it("does not list gemini-helium under Unlisted offered models when antigravity offers it", () => {
+    const routingService = new RoutingService();
+    const result = routingService.resolveBoard({
+      board: {
+        roleTargets: {},
+        roleDefaults: {},
+        preferCloud: false,
+        autoRouting: true,
+        autoRoutingDefault: false,
+      },
+      roles,
+      context: {
+        ...context,
+        instances: [
+          ...context.instances,
+          {
+            instanceId: "antigravity",
+            name: "Antigravity",
+            signIn: "signed-in",
+            unavailable: null,
+            offered: ["gemini-helium"],
+            models: [
+              {
+                slug: "gemini-helium",
+                effort: {
+                  id: "thought_level",
+                  choices: [{ id: "low" }, { id: "medium" }, { id: "high" }, { id: "xhigh" }],
+                },
+                usageOut: null,
+              },
+            ],
+          },
+        ],
+        drivers: { claudeAgent: "claudeAgent", antigravity: "antigravity" },
+      },
+      providers: [],
+      tickets: [],
+      preferencesMd: null,
+      livePricing: null,
+    });
+    expect(result.registryMarkdown).not.toContain("Unlisted offered models:");
+    expect(result.registryMarkdown).toContain("gemini-helium");
   });
 });

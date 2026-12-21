@@ -139,6 +139,21 @@ export const CURATED_MODEL_CATALOG: ReadonlyArray<CatalogEntry> = [
     verifiedAt: "2026-12-14",
   },
   {
+    slug: "gemini-helium",
+    openRouterId: null,
+    drivers: ["antigravity"],
+    profiles: [
+      { effort: "low", tier: "fast", costPerTaskUsd: 0.03 },
+      { effort: "medium", tier: "balanced", costPerTaskUsd: 0.07 },
+    ],
+    inputPerMTok: 1.0,
+    outputPerMTok: 5.0,
+    aaIntelligenceIndex: null,
+    hardOnly: false,
+    sourceUrl: OPENROUTER_MODELS_SOURCE,
+    verifiedAt: "2026-12-21",
+  },
+  {
     slug: "gemini-4-hydrogen",
     openRouterId: "google/gemini-4-hydrogen",
     drivers: ["antigravity"],
@@ -201,19 +216,19 @@ export const CURATED_MODEL_CATALOG: ReadonlyArray<CatalogEntry> = [
 ];
 
 export const ROLE_ROUTING_POLICIES = {
-  task: { name: "task", minTier: "balanced", maxTier: "frontier", needsPlugin: true },
+  task: { name: "task", minTier: "balanced", maxTier: "frontier", needsPlugin: false },
   "poteto-agent": {
     name: "poteto-agent",
     minTier: "balanced",
     maxTier: "frontier",
-    needsPlugin: true,
+    needsPlugin: false,
   },
-  designer: { name: "designer", minTier: "strong", maxTier: "frontier", needsPlugin: true },
+  designer: { name: "designer", minTier: "strong", maxTier: "frontier", needsPlugin: false },
   "egm-bootstrap-orchestrator": {
     name: "egm-bootstrap-orchestrator",
     minTier: "balanced",
     maxTier: "strong",
-    needsPlugin: true,
+    needsPlugin: false,
   },
   "blind-mutator": {
     name: "blind-mutator",
@@ -221,12 +236,12 @@ export const ROLE_ROUTING_POLICIES = {
     maxTier: "balanced",
     needsPlugin: true,
   },
-  verifier: { name: "verifier", minTier: "balanced", maxTier: "strong", needsPlugin: true },
+  verifier: { name: "verifier", minTier: "balanced", maxTier: "strong", needsPlugin: false },
   "security-reviewer": {
     name: "security-reviewer",
     minTier: "strong",
     maxTier: "frontier",
-    needsPlugin: true,
+    needsPlugin: false,
   },
   sonic: { name: "sonic", minTier: "fast", maxTier: "fast", needsPlugin: false },
   "call-notes": { name: "call-notes", minTier: "fast", maxTier: "fast", needsPlugin: false },

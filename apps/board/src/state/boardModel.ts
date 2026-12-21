@@ -14,6 +14,7 @@ export type FamilyRow = Pick<
   | "id"
   | "title"
   | "providerInstanceId"
+  | "modelSelection"
   | "status"
   | "branch"
   | "lineage"
@@ -50,6 +51,7 @@ interface AgentBase {
   readonly outsideRegistry: boolean;
   readonly ticketKey: string | null;
   readonly driver: string | null;
+  readonly model: string | null;
   readonly runState: RunState;
   /** The agent waits on a question or an approval from the user. */
   readonly pendingRequest: boolean;
@@ -138,6 +140,7 @@ export function agentOf(
     outsideRegistry: isProviderNativeSubagentThread(row),
     ticketKey: parts?.[1] ?? null,
     driver: driverOf(row.providerInstanceId),
+    model: row.modelSelection.model.trim() || null,
     runState: runStateOf(row),
     pendingRequest: row.pendingRuntimeRequest !== null,
     waitingOnChildren: row.blockedOnThreadWait === true,
@@ -169,6 +172,7 @@ function cloudAgentOf(run: CloudRun, orchestratorDown: boolean): CloudAgentView 
     outsideRegistry: false,
     ticketKey: run.ticket,
     driver: cloudRunDriver(run),
+    model: run.model?.trim() || null,
     runState: CLOUD_RUN_STATE[run.state],
     pendingRequest: false,
     waitingOnChildren: false,

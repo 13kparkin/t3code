@@ -18,6 +18,7 @@ const row = (
     id,
     title,
     providerInstanceId: "claudeAgent",
+    modelSelection: { instanceId: "claudeAgent", model: "claude-sonnet-4-6" },
     status: "idle",
     branch: null,
     lineage: {
@@ -163,10 +164,28 @@ describe("joining tickets with the thread family", () => {
       round: 2,
       branch: "feat/login",
       driver: "claudeAgent",
+      model: "claude-sonnet-4-6",
       pendingRequest: false,
       registered: true,
     });
     expect(model.lanes.building[1]?.agents[0]?.pendingRequest).toBe(true);
+  });
+
+  it("Given cloud runs with and without model, when joined, then model is propagated or null", () => {
+    const joined = joinBoard({
+      tickets: [{ key: "T-1", title: "Models", stage: "building" }],
+      family: [],
+      cloudRuns: [
+        { ...cloudRun("T-1-task-1", "T-1"), model: "claude-opus-5-5" },
+        cloudRun("T-1-task-2", "T-1"),
+      ],
+      orchestratorThreadId: ORCHESTRATOR,
+      driverOf,
+    });
+    expect(joined.lanes.building[0]?.agents.map((agent) => agent.model)).toEqual([
+      "claude-opus-5-5",
+      null,
+    ]);
   });
 
   it("Given Claude and Antigravity cloud runs, when joined, then driver matches each run and both count toward one cap", () => {

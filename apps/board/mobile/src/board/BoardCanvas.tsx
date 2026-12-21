@@ -19,6 +19,7 @@ import {
 } from "@agent-board/app/domain/forYou";
 import { SYSTEM_TEMPLATE } from "@agent-board/app/domain/reviewTemplate";
 import { TICKET_STAGES } from "@agent-board/app/domain/ticket";
+import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import { RUN_STATE_LABEL, type ThreadAgentView } from "@agent-board/app/state/boardModel";
 import { agentRowCounts } from "@agent-board/app/state/cardStates";
 import { toneStyle } from "@agent-board/app/theme/tokens";
@@ -28,6 +29,7 @@ import { useContext, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
+import { engineProvidersAtom } from "../connection/engine";
 import { CardSheet } from "../foryou/CardSheet";
 import { useForYouViews } from "../foryou/useForYouViews";
 import { clearRoute, useRoutedId } from "../notifications/routing";
@@ -57,6 +59,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   const { views, target } = useForYouViews(choice);
   const flips = useAtomValue(canvasFlipsAtom(choice.key));
   const entries = useAtomValue(boardEntriesAtom(choice.key));
+  const providers = useAtomValue(engineProvidersAtom);
   const [ticketKey, setTicketKey] = useState<string | null>(null);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [card, setCard] = useState<ForYouCard | null>(null);
@@ -275,24 +278,39 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
                   if (frame.key !== agentsKey(stage)) return null;
                   return (
                     <View key={frame.key} style={[styles.frameCard, place]}>
-                      {split.agents[stage].map((entry) => (
-                        <Pressable
-                          key={entry.threadId}
-                          accessibilityRole="button"
-                          onPress={() => setAgent(entry)}
-                          onLongPress={() =>
-                            offerArchive(registry, choice, entry.threadId, entry.title)
-                          }
-                          style={styles.cardRow}
-                        >
-                          <AppText style={[styles.small, styles.fill]} numberOfLines={1}>
-                            {entry.title}
-                          </AppText>
-                          <AppText style={styles.cardStatus}>
-                            {RUN_STATE_LABEL[entry.runState]}
-                          </AppText>
-                        </Pressable>
-                      ))}
+                      {split.agents[stage].map((entry) => {
+                        const tag = resolveAgentModelTag({
+                          model: entry.model,
+                          driver: entry.driver,
+                          providers,
+                        });
+                        return (
+                          <Pressable
+                            key={entry.threadId}
+                            accessibilityRole="button"
+                            onPress={() => setAgent(entry)}
+                            onLongPress={() =>
+                              offerArchive(registry, choice, entry.threadId, entry.title)
+                            }
+                            style={styles.cardRow}
+                          >
+                            <AppText style={[styles.small, styles.fill]} numberOfLines={1}>
+                              {entry.title}
+                            </AppText>
+                            {tag !== null && (
+                              <AppText
+                                style={[styles.tag, styles.muted, styles.shrink]}
+                                numberOfLines={1}
+                              >
+                                {tag.short}
+                              </AppText>
+                            )}
+                            <AppText style={[styles.cardStatus, styles.noShrink]}>
+                              {RUN_STATE_LABEL[entry.runState]}
+                            </AppText>
+                          </Pressable>
+                        );
+                      })}
                     </View>
                   );
                 })}

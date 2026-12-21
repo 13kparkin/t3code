@@ -13,7 +13,6 @@ import {
 } from "./routingCatalog";
 import {
   childInstanceId,
-  claudeCanSpill,
   computeWindowPace,
   effectiveCostPerTask,
   HARD_LIMIT_PERCENT,
@@ -96,16 +95,6 @@ function pickAutomatic(
   const maxRank = TIER_RANK[policy.maxTier];
   const requiredRank = Math.min(maxRank, Math.max(minRank, COMPLEXITY_BASE[input.complexity]));
   const allowFrontier = input.complexity === "hard" && policy.maxTier === "frontier";
-  const boardInstance = input.instances.find((entry) => entry.instanceId === input.boardInstanceId);
-  const boardIsClaude =
-    input.boardInstanceId !== null && input.drivers[input.boardInstanceId] === "claudeAgent";
-  const claudeInstance = boardIsClaude
-    ? boardInstance
-    : input.instances.find((entry) => entry.driver === "claudeAgent");
-  const claudeInstanceId = claudeInstance?.instanceId ?? null;
-  const allowSpillover =
-    !policy.needsPlugin &&
-    claudeCanSpill(claudeInstance, input.drivers, claudeInstanceId, input.nowMs);
 
   const matchingDenies = input.standingRules.filter(
     (rule) =>
@@ -119,10 +108,6 @@ function pickAutomatic(
   for (const instance of input.instances) {
     if (policy.needsPlugin && instance.driver !== "claudeAgent") {
       excluded.push(`${instance.instanceId} (claude-only role)`);
-      continue;
-    }
-    if (claudeInstance !== undefined && instance.driver !== "claudeAgent" && !allowSpillover) {
-      excluded.push(`${instance.instanceId} (Claude under pace or unknown)`);
       continue;
     }
     const deniedByProvider = matchingDenies.find(
@@ -229,11 +214,6 @@ function pickAutomatic(
       ),
     ...excluded.slice(0, 3),
   ];
-  const claudeDelta = claudeInstance?.instancePaceDelta;
-  const spillNote =
-    claudeInstance !== undefined && best.instance.driver !== "claudeAgent"
-      ? `spillover from Claude (${claudeDelta != null ? `pace ${claudeDelta > 0 ? "+" : ""}${claudeDelta}%` : "unavailable/limit"}), `
-      : "";
   const downgradeNote = downgraded ? "downgraded: no candidate met target tier, " : "";
   return {
     decision: {
@@ -241,7 +221,7 @@ function pickAutomatic(
       layer: { layer: 3, kind: "automatic" },
       target: best.target,
       driver: best.instance.driver,
-      reason: `${downgradeNote}${spillNote}${best.profile.tier} tier, ${best.pace.summary}, est $${best.costUsd.toFixed(3)}/task`,
+      reason: `${downgradeNote}${best.profile.tier} tier, ${best.pace.summary}, est $${best.costUsd.toFixed(3)}/task`,
       alternatives,
       freshness,
       stalenessNote,

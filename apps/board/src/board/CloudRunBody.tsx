@@ -6,18 +6,21 @@ import { openInBrowser } from "../browser/browserTabs";
 import { CopyButton } from "../chat/CopyButton";
 import { ago } from "../domain/ago";
 import { cloudRunDriver, cloudRunLink, cloudStatus } from "../domain/cloudRun";
+import { resolveAgentModelTag } from "../providers/modelTag";
 import type { CloudAgentView } from "../state/boardModel";
 import { clockAtom } from "../state/prStatus";
+import { engineProvidersAtom } from "../state/server";
 import { ArtifactCards } from "./ArtifactCards";
 import { FileNoteBody } from "./FileNoteBody";
 
 const NOTES = ["brief.md", "progress.md", "report.md"];
 
-/** A cloud run's thread details: the files the orchestrator copies back, each with its age, and the link to the live session. */
 export function CloudRunBody({ agent }: { agent: CloudAgentView }) {
   const now = useAtomValue(clockAtom);
+  const providers = useAtomValue(engineProvidersAtom);
   const { groups } = useArtifacts();
   const { run } = agent;
+  const tag = resolveAgentModelTag({ model: agent.model, driver: agent.driver, providers });
   const status = cloudStatus(run, now, agent.orchestratorDown);
   const dir = `artifacts/${run.ticket}/cloud/${run.id}`;
   const files = (groups.byTicket.get(run.ticket) ?? []).filter(
@@ -55,6 +58,12 @@ export function CloudRunBody({ agent }: { agent: CloudAgentView }) {
       >
         {status.word} · {status.line}
       </p>
+      {tag !== null && (
+        <p data-testid="cloud-model" className="truncate font-mono text-[10px] text-faint">
+          Model {tag.full}
+          {tag.slug !== tag.full ? ` (${tag.slug})` : ""}
+        </p>
+      )}
       {run.branch !== undefined && (
         <p className="truncate font-mono text-[10px] text-faint">{run.branch}</p>
       )}

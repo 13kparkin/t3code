@@ -28,6 +28,18 @@ describe("streamCap", () => {
     expect(shouldUpdateStreamCap(prev, { width: 840, height: 750 })).toBe(true);
     expect(shouldUpdateStreamCap(null, prev)).toBe(true);
   });
+
+  it("applies optional mobile limits while preserving motion headroom", () => {
+    const mobileLimits = {
+      maxDpr: 2,
+      motionHeadroomScale: 2,
+      maxWidth: 1920,
+      maxHeight: 1920,
+    };
+    expect(computeStreamCap(360, 560, 3, mobileLimits)).toEqual({ width: 1440, height: 1920 });
+    expect(computeStreamCap(320, 400, 1.5, mobileLimits)).toEqual({ width: 960, height: 1200 });
+    expect(computeStreamCap(800, 900, 2, mobileLimits)).toEqual({ width: 1920, height: 1920 });
+  });
 });
 
 describe("createStreamCapController", () => {

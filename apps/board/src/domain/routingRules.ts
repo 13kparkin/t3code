@@ -298,32 +298,6 @@ export function runProblem(
   return instance.offered.includes(model) ? null : `${instanceId} does not offer ${model}.`;
 }
 
-export function claudeCanSpill(
-  boardInstance: RoutingCandidateInstance | undefined,
-  drivers: Readonly<Record<string, string>>,
-  boardInstanceId: string | null,
-  nowMs: number,
-): boolean {
-  if (boardInstanceId === null || drivers[boardInstanceId] !== "claudeAgent") return true;
-  if (boardInstance === undefined) return true;
-  if (boardInstance.unavailable !== null || boardInstance.signIn === "signed-out") return true;
-  if (
-    boardInstance.instanceWorstUsedPercent !== null &&
-    boardInstance.instanceWorstUsedPercent >= HARD_LIMIT_PERCENT
-  ) {
-    return true;
-  }
-  if (
-    boardInstance.models.some(
-      (model) => isActiveUsageOut(model.usageOut, nowMs) && model.slug.includes("opus"),
-    )
-  ) {
-    return true;
-  }
-  if (boardInstance.instancePaceDelta === null) return false;
-  return boardInstance.instancePaceDelta > 0;
-}
-
 export function effectiveCostPerTask(
   entry: CatalogEntry,
   profile: EffortProfile,
