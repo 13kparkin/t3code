@@ -16,6 +16,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { BOARDS_DIR } from "../domain/board";
 import { CLOUD_RUNS_FILE } from "../domain/cloudRun";
 import { pickTemplate } from "../domain/reviewTemplate";
+import { sameOversize, settleStoreFile } from "../domain/storeRead";
 import { parseTickets } from "../domain/ticket";
 import { renderRules, type StoreFiles } from "../orchestrator/brief";
 import {
@@ -236,7 +237,8 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
   left.details === right.details &&
   left.docs === right.docs &&
   left.cloudRuns === right.cloudRuns &&
-  left.preferences === right.preferences;
+  left.preferences === right.preferences &&
+  sameOversize(left.oversize, right.oversize);
 
 /**
  * The orchestrator's store files for one board, by `<projectId>/<folder>`. The orchestrator writes
@@ -253,7 +255,7 @@ export const boardStoreAtom = Atom.family((key: string) =>
       const read = (name: string) =>
         files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/${name}`);
       const refresh = () =>
-        Promise.all([
+        Promise.allSettled([
           read("tickets.json"),
           read("foryou.jsonl"),
           read("decisions.tsv"),
@@ -264,23 +266,42 @@ export const boardStoreAtom = Atom.family((key: string) =>
           read("preferences.md"),
         ]).then(
           ([tickets, forYou, decisions, additions, details, docs, cloudRuns, preferences]) => {
-            const next = {
-              tickets,
-              forYou,
-              decisions,
-              additions,
-              details,
-              docs,
-              cloudRuns,
-              preferences,
-            };
             const last = Option.getOrNull(get.self<StoreFiles | null>()) ?? null;
+            const settle = (
+              name: string,
+              result: PromiseSettledResult<string | null>,
+              before: string | null | undefined,
+            ) => settleStoreFile(name, result, before, last?.oversize);
+            const reads = {
+              tickets: settle("tickets.json", tickets, last?.tickets),
+              forYou: settle("foryou.jsonl", forYou, last?.forYou),
+              decisions: settle("decisions.tsv", decisions, last?.decisions),
+              additions: settle("additions.json", additions, last?.additions),
+              details: settle("ticket-details.json", details, last?.details),
+              docs: settle("docs.json", docs, last?.docs),
+              cloudRuns: settle(CLOUD_RUNS_FILE, cloudRuns, last?.cloudRuns),
+              preferences: settle("preferences.md", preferences, last?.preferences),
+            };
+            const settled = Object.values(reads);
+            if (settled.every((file) => file.unreadable)) return;
+            const next = {
+              tickets: reads.tickets.text,
+              forYou: reads.forYou.text,
+              decisions: reads.decisions.text,
+              additions: reads.additions.text,
+              details: reads.details.text,
+              docs: reads.docs.text,
+              cloudRuns: reads.cloudRuns.text,
+              preferences: reads.preferences.text,
+              oversize: settled.flatMap((file) => (file.oversize === null ? [] : [file.oversize])),
+            };
+            const freshForYou = reads.forYou.fresh ? next.forYou : null;
             // Every read, not only on a change, so an item that waited on the provider list resolves once it loads.
-            if (forYou?.includes('"role_target"')) {
-              runRoleTargetRequests(get.registry, project, key, folder, forYou);
+            if (freshForYou?.includes('"role_target"')) {
+              runRoleTargetRequests(get.registry, project, key, folder, freshForYou);
             }
-            if (forYou?.includes('"setting_change"')) {
-              runSettingChangeRequests(get.registry, project, key, folder, forYou);
+            if (freshForYou?.includes('"setting_change"')) {
+              runSettingChangeRequests(get.registry, project, key, folder, freshForYou);
             }
             if (
               last !== null &&
@@ -292,14 +313,14 @@ export const boardStoreAtom = Atom.family((key: string) =>
                   ? boards.boards.find((entry) => entry.ok && entry.folder === folder)
                   : undefined;
               if (listed?.ok && (listed.board.autoRouting ?? listed.board.autoRoutingDefault)) {
-                void writeBoardRegistry(get.registry, project, folder);
+                void writeBoardRegistry(get.registry, project, folder).catch(() => undefined);
               }
             }
             if (!sameFiles(last, next)) {
               if (last !== null && last.tickets !== next.tickets) {
                 markReviews(last.tickets, next.tickets);
               }
-              if (last?.tickets !== next.tickets) {
+              if (reads.tickets.fresh && last?.tickets !== next.tickets) {
                 runMergeCleanup(get.registry, project, key, folder, next.tickets);
               }
               if (last !== null && last.forYou !== next.forYou) {
@@ -308,8 +329,6 @@ export const boardStoreAtom = Atom.family((key: string) =>
               get.setSelf(next);
             }
           },
-          // The last files stay up until the next read answers.
-          () => undefined,
         );
       void refresh();
       const timer = setInterval(() => void refresh(), STORE_POLL_MS);

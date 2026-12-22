@@ -43,6 +43,7 @@ import { boardEntriesAtom } from "./files";
 import { offerArchive } from "./archiveCard";
 import { PanZoom } from "./PanZoom";
 import { RunningTicket } from "./RunningTicket";
+import { StoreSizeBanner } from "./StoreSizeBanner";
 import { ThreadActivity } from "./ThreadActivity";
 import { TicketSheet } from "./TicketSheet";
 import { useBoardModel } from "./useBoardModel";
@@ -126,228 +127,233 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   });
 
   return (
-    <View style={styles.canvasRow}>
-      <PanZoom viewKey={choice.key} content={content}>
-        <CanvasOrchestratorCard
-          choice={choice}
-          builders={builders}
-          cloud={cloud}
-          name={board.name}
-          started={board.orchestratorThreadId !== null}
-          stages={stages}
-          todoAgents={rows.todo}
-          doneCount={rows.done + stages.merged + stages.off_path}
-          forYouOpen={shownViews.length}
-          hidden={hidden}
-          onToggle={toggle}
-        />
-        {sections.map((id, index) => {
-          const place = {
-            left: SECTION_LEFT + index * (LANE_WIDTH + LANE_GAP),
-            top: SECTION_TOP,
-            width: LANE_WIDTH,
-            height: SECTION_HEIGHT,
-          };
-          if (id === "artifacts") {
-            return (
-              <CanvasSection
-                key={id}
-                title="Artifacts"
-                note={String(artifactNames.length)}
-                {...place}
-              >
-                {artifactNames.map(({ name, hint }) => (
-                  <View key={name} style={styles.tile}>
-                    <AppText style={[styles.small, styles.fill]} numberOfLines={1}>
-                      {name}
-                    </AppText>
-                    <AppText style={[styles.tag, styles.muted]}>{hint}</AppText>
-                  </View>
-                ))}
-              </CanvasSection>
-            );
-          }
-          if (id === "archived") {
-            return (
-              <CanvasSection
-                key={id}
-                title="Archived"
-                note={String(split.archived.length)}
-                {...place}
-              >
-                {split.archived.length === 0 ? (
-                  <AppText style={[styles.small, styles.faint]}>Nothing is archived.</AppText>
-                ) : (
-                  split.archived.map((entry) => (
-                    <View key={entry.key} style={styles.tile}>
+    <>
+      <StoreSizeBanner files={files} />
+      <View style={styles.canvasRow}>
+        <PanZoom viewKey={choice.key} content={content}>
+          <CanvasOrchestratorCard
+            choice={choice}
+            builders={builders}
+            cloud={cloud}
+            name={board.name}
+            started={board.orchestratorThreadId !== null}
+            stages={stages}
+            todoAgents={rows.todo}
+            doneCount={rows.done + stages.merged + stages.off_path}
+            forYouOpen={shownViews.length}
+            hidden={hidden}
+            onToggle={toggle}
+          />
+          {sections.map((id, index) => {
+            const place = {
+              left: SECTION_LEFT + index * (LANE_WIDTH + LANE_GAP),
+              top: SECTION_TOP,
+              width: LANE_WIDTH,
+              height: SECTION_HEIGHT,
+            };
+            if (id === "artifacts") {
+              return (
+                <CanvasSection
+                  key={id}
+                  title="Artifacts"
+                  note={String(artifactNames.length)}
+                  {...place}
+                >
+                  {artifactNames.map(({ name, hint }) => (
+                    <View key={name} style={styles.tile}>
                       <AppText style={[styles.small, styles.fill]} numberOfLines={1}>
-                        {entry.label}
+                        {name}
                       </AppText>
+                      <AppText style={[styles.tag, styles.muted]}>{hint}</AppText>
                     </View>
-                  ))
-                )}
-              </CanvasSection>
-            );
-          }
-          return (
-            <CanvasSection
-              key={id}
-              title="Review"
-              note={board.reviewTemplate ?? SYSTEM_TEMPLATE.name}
-              {...place}
-            >
-              <AppText style={[styles.small, styles.faint]}>
-                The board's review template. Change it on the desktop.
-              </AppText>
-            </CanvasSection>
-          );
-        })}
-        {layout.lanes.map((lane) => {
-          const stage = lane.id;
-          if (stage === "for_you") {
-            return (
-              <CanvasLane key={lane.id} lane={lane} count={shownViews.length}>
-                <View style={styles.laneCards}>
-                  {shownViews.length === 0 && (
-                    <AppText style={[styles.small, styles.faint]}>Nothing needs you</AppText>
-                  )}
-                  {shownViews.map((view) => (
-                    <Pressable
-                      key={view.card.id}
-                      accessibilityRole="button"
-                      onPress={() => setCard(view.card)}
-                      style={styles.frameCard}
-                    >
-                      <View style={styles.cardRow}>
-                        <AppText style={[styles.tag, styles.muted, styles.bold]}>
-                          {cardKindLabel(view.card)}
-                        </AppText>
-                        <View style={styles.fill} />
-                        <AppText style={[styles.tag, toneStyle(CARD_STATE[view.state].chip)]}>
-                          {CARD_STATE[view.state].label}
+                  ))}
+                </CanvasSection>
+              );
+            }
+            if (id === "archived") {
+              return (
+                <CanvasSection
+                  key={id}
+                  title="Archived"
+                  note={String(split.archived.length)}
+                  {...place}
+                >
+                  {split.archived.length === 0 ? (
+                    <AppText style={[styles.small, styles.faint]}>Nothing is archived.</AppText>
+                  ) : (
+                    split.archived.map((entry) => (
+                      <View key={entry.key} style={styles.tile}>
+                        <AppText style={[styles.small, styles.fill]} numberOfLines={1}>
+                          {entry.label}
                         </AppText>
                       </View>
-                      <AppText style={[styles.bold, styles.cardTitle]} numberOfLines={2}>
-                        {cardTitle(view.card)}
-                      </AppText>
-                    </Pressable>
-                  ))}
+                    ))
+                  )}
+                </CanvasSection>
+              );
+            }
+            return (
+              <CanvasSection
+                key={id}
+                title="Review"
+                note={board.reviewTemplate ?? SYSTEM_TEMPLATE.name}
+                {...place}
+              >
+                <AppText style={[styles.small, styles.faint]}>
+                  The board's review template. Change it on the desktop.
+                </AppText>
+              </CanvasSection>
+            );
+          })}
+          {layout.lanes.map((lane) => {
+            const stage = lane.id;
+            if (stage === "for_you") {
+              return (
+                <CanvasLane key={lane.id} lane={lane} count={shownViews.length}>
+                  <View style={styles.laneCards}>
+                    {shownViews.length === 0 && (
+                      <AppText style={[styles.small, styles.faint]}>Nothing needs you</AppText>
+                    )}
+                    {shownViews.map((view) => (
+                      <Pressable
+                        key={view.card.id}
+                        accessibilityRole="button"
+                        onPress={() => setCard(view.card)}
+                        style={styles.frameCard}
+                      >
+                        <View style={styles.cardRow}>
+                          <AppText style={[styles.tag, styles.muted, styles.bold]}>
+                            {cardKindLabel(view.card)}
+                          </AppText>
+                          <View style={styles.fill} />
+                          <AppText style={[styles.tag, toneStyle(CARD_STATE[view.state].chip)]}>
+                            {CARD_STATE[view.state].label}
+                          </AppText>
+                        </View>
+                        <AppText style={[styles.bold, styles.cardTitle]} numberOfLines={2}>
+                          {cardTitle(view.card)}
+                        </AppText>
+                      </Pressable>
+                    ))}
+                  </View>
+                </CanvasLane>
+              );
+            }
+            return (
+              <CanvasLane
+                key={lane.id}
+                lane={lane}
+                count={
+                  lane.frames.filter((frame) => ticketViews.has(frame.key)).length + rows[stage]
+                }
+              >
+                <View
+                  style={{
+                    height: Math.max(
+                      0,
+                      ...lane.frames.map((frame) => frame.y + frame.height - lane.y - LANE_HEAD),
+                    ),
+                  }}
+                >
+                  {lane.frames.map((frame) => {
+                    const place = {
+                      position: "absolute" as const,
+                      left: LANE_PAD,
+                      top: frame.y - lane.y - LANE_HEAD,
+                      width: frame.width,
+                      height: frame.height,
+                    };
+                    const view = ticketViews.get(frame.key);
+                    if (view !== undefined) {
+                      return (
+                        <Pressable
+                          key={frame.key}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${view.ticket.key} ${view.ticket.title}`}
+                          onPress={() => setTicketKey(view.ticket.key)}
+                          onLongPress={() =>
+                            offerArchive(registry, choice, view.ticket.key, view.ticket.key)
+                          }
+                          style={[styles.frameCard, place]}
+                        >
+                          <RunningTicket view={view} tickets={tickets} now={now} />
+                        </Pressable>
+                      );
+                    }
+                    if (frame.key !== agentsKey(stage)) return null;
+                    return (
+                      <View key={frame.key} style={[styles.frameCard, place]}>
+                        {split.agents[stage].map((entry) => {
+                          const tag = resolveAgentModelTag({
+                            model: entry.model,
+                            driver: entry.driver,
+                            providers,
+                          });
+                          return (
+                            <Pressable
+                              key={entry.threadId}
+                              accessibilityRole="button"
+                              onPress={() => setAgent(entry)}
+                              onLongPress={() =>
+                                offerArchive(registry, choice, entry.threadId, entry.title)
+                              }
+                              style={styles.cardRow}
+                            >
+                              <AppText style={[styles.small, styles.fill]} numberOfLines={1}>
+                                {entry.title}
+                              </AppText>
+                              {tag !== null && (
+                                <AppText
+                                  style={[styles.tag, styles.muted, styles.shrink]}
+                                  numberOfLines={1}
+                                >
+                                  {tag.short}
+                                </AppText>
+                              )}
+                              <AppText style={[styles.cardStatus, styles.noShrink]}>
+                                {RUN_STATE_LABEL[entry.runState]}
+                              </AppText>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    );
+                  })}
                 </View>
               </CanvasLane>
             );
-          }
-          return (
-            <CanvasLane
-              key={lane.id}
-              lane={lane}
-              count={lane.frames.filter((frame) => ticketViews.has(frame.key)).length + rows[stage]}
-            >
-              <View
-                style={{
-                  height: Math.max(
-                    0,
-                    ...lane.frames.map((frame) => frame.y + frame.height - lane.y - LANE_HEAD),
-                  ),
-                }}
-              >
-                {lane.frames.map((frame) => {
-                  const place = {
-                    position: "absolute" as const,
-                    left: LANE_PAD,
-                    top: frame.y - lane.y - LANE_HEAD,
-                    width: frame.width,
-                    height: frame.height,
-                  };
-                  const view = ticketViews.get(frame.key);
-                  if (view !== undefined) {
-                    return (
-                      <Pressable
-                        key={frame.key}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${view.ticket.key} ${view.ticket.title}`}
-                        onPress={() => setTicketKey(view.ticket.key)}
-                        onLongPress={() =>
-                          offerArchive(registry, choice, view.ticket.key, view.ticket.key)
-                        }
-                        style={[styles.frameCard, place]}
-                      >
-                        <RunningTicket view={view} tickets={tickets} now={now} />
-                      </Pressable>
-                    );
-                  }
-                  if (frame.key !== agentsKey(stage)) return null;
-                  return (
-                    <View key={frame.key} style={[styles.frameCard, place]}>
-                      {split.agents[stage].map((entry) => {
-                        const tag = resolveAgentModelTag({
-                          model: entry.model,
-                          driver: entry.driver,
-                          providers,
-                        });
-                        return (
-                          <Pressable
-                            key={entry.threadId}
-                            accessibilityRole="button"
-                            onPress={() => setAgent(entry)}
-                            onLongPress={() =>
-                              offerArchive(registry, choice, entry.threadId, entry.title)
-                            }
-                            style={styles.cardRow}
-                          >
-                            <AppText style={[styles.small, styles.fill]} numberOfLines={1}>
-                              {entry.title}
-                            </AppText>
-                            {tag !== null && (
-                              <AppText
-                                style={[styles.tag, styles.muted, styles.shrink]}
-                                numberOfLines={1}
-                              >
-                                {tag.short}
-                              </AppText>
-                            )}
-                            <AppText style={[styles.cardStatus, styles.noShrink]}>
-                              {RUN_STATE_LABEL[entry.runState]}
-                            </AppText>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  );
-                })}
-              </View>
-            </CanvasLane>
-          );
-        })}
-      </PanZoom>
-      {openTicket !== undefined && (
-        <TicketSheet
-          presentation="panel"
-          ticket={openTicket.ticket}
-          tickets={tickets}
-          decisions={files.decisions ?? null}
-          agents={openTicket.agents}
-          now={now}
-          environmentId={choice.project.environmentId}
-          onClose={() => {
-            setTicketKey(null);
-            clearRoute(registry);
-          }}
-        />
-      )}
-      {shownAgent !== null && (
-        <ThreadActivity
-          environmentId={choice.project.environmentId}
-          threadId={ThreadId.make(shownAgent.threadId)}
-          title={shownAgent.title}
-          onClose={() => {
-            setAgent(null);
-            clearRoute(registry);
-          }}
-        />
-      )}
-      {card !== null && openCard !== null && (
-        <CardSheet view={openCard} shown={card} target={target} onClose={() => setCard(null)} />
-      )}
-    </View>
+          })}
+        </PanZoom>
+        {openTicket !== undefined && (
+          <TicketSheet
+            presentation="panel"
+            ticket={openTicket.ticket}
+            tickets={tickets}
+            decisions={files.decisions ?? null}
+            agents={openTicket.agents}
+            now={now}
+            environmentId={choice.project.environmentId}
+            onClose={() => {
+              setTicketKey(null);
+              clearRoute(registry);
+            }}
+          />
+        )}
+        {shownAgent !== null && (
+          <ThreadActivity
+            environmentId={choice.project.environmentId}
+            threadId={ThreadId.make(shownAgent.threadId)}
+            title={shownAgent.title}
+            onClose={() => {
+              setAgent(null);
+              clearRoute(registry);
+            }}
+          />
+        )}
+        {card !== null && openCard !== null && (
+          <CardSheet view={openCard} shown={card} target={target} onClose={() => setCard(null)} />
+        )}
+      </View>
+    </>
   );
 }

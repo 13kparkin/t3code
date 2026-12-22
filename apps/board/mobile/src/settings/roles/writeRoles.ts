@@ -22,6 +22,7 @@ import {
   settingTrustTier,
   validateSettingChange,
 } from "@agent-board/app/domain/settingChange";
+import { nullIfTooLarge } from "@agent-board/app/domain/storeRead";
 import { parseTickets } from "@agent-board/app/domain/ticket";
 import {
   boardRegistryText,
@@ -104,7 +105,7 @@ async function renderAndWriteRegistry(
     nextRegistry = boardRegistryText(updatedBoard, context, roles);
   } else {
     const [ticketsText, preferencesMd] = await Promise.all([
-      files.read(workspaceRoot, `${BOARDS_DIR}/${boardRef.folder}/tickets.json`),
+      nullIfTooLarge(files.read(workspaceRoot, `${BOARDS_DIR}/${boardRef.folder}/tickets.json`)),
       files.read(workspaceRoot, `${BOARDS_DIR}/${boardRef.folder}/preferences.md`),
     ]);
     const parsedTickets = ticketsText === null ? null : parseTickets(ticketsText);

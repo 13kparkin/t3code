@@ -15,6 +15,7 @@ import { OrchestratorStrip } from "./OrchestratorStrip";
 import { RunningTicket } from "./RunningTicket";
 import { ThreadActivity } from "./ThreadActivity";
 import { TicketSheet } from "./TicketSheet";
+import { StoreSizeBanner } from "./StoreSizeBanner";
 import { TicketsBanner } from "./TicketsBanner";
 import { useBoardModel } from "./useBoardModel";
 
@@ -49,6 +50,7 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
     <>
       {strip}
       <TicketsBanner failure={failure} />
+      <StoreSizeBanner files={files} />
       <ScrollView style={styles.readable} contentContainerStyle={styles.body}>
         {items.length === 0 && (
           <AppText style={styles.muted}>

@@ -5,6 +5,11 @@ import {
   parseBoard,
 } from "@agent-board/app/domain/board";
 import { CLOUD_RUNS_FILE } from "@agent-board/app/domain/cloudRun";
+import {
+  type OversizeFile,
+  sameOversize,
+  settleStoreFile,
+} from "@agent-board/app/domain/storeRead";
 import * as Result from "effect/Result";
 import { Atom } from "effect/reactivity";
 
@@ -25,6 +30,7 @@ export interface StoreFiles {
   readonly decisions: string | null;
   readonly forYou: string | null;
   readonly cloudRuns: string | null;
+  readonly oversize: ReadonlyArray<OversizeFile>;
 }
 
 export const boardKey = (cwd: string, folder: string) => `${cwd}/${BOARDS_DIR}/${folder}`;
@@ -55,7 +61,8 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
   left.tickets === right.tickets &&
   left.decisions === right.decisions &&
   left.forYou === right.forYou &&
-  left.cloudRuns === right.cloudRuns;
+  left.cloudRuns === right.cloudRuns &&
+  sameOversize(left.oversize, right.oversize);
 
 /**
  * `poll(key)` reads the board's files every few seconds while mounted and the app is active.
@@ -83,21 +90,36 @@ export function createBoardStore(
       let timer: ReturnType<typeof setTimeout> | undefined;
       // The next round waits for this one, so a slow link never stacks reads.
       const refresh = () =>
-        Promise.all([
+        Promise.allSettled([
           read("tickets.json"),
           read("decisions.tsv"),
           read("foryou.jsonl"),
           read(CLOUD_RUNS_FILE),
         ])
-          .then(
-            ([tickets, decisions, forYou, cloudRuns]) => {
-              const next = { tickets, decisions, forYou, cloudRuns };
-              if (current && !sameFiles(get.registry.get(files(key)), next)) {
-                get.registry.set(files(key), next);
-              }
-            },
-            () => undefined,
-          )
+          .then(([tickets, decisions, forYou, cloudRuns]) => {
+            const last = get.registry.get(files(key));
+            const settle = (
+              name: string,
+              result: PromiseSettledResult<string | null>,
+              before: string | null | undefined,
+            ) => settleStoreFile(name, result, before, last?.oversize);
+            const reads = {
+              tickets: settle("tickets.json", tickets, last?.tickets),
+              decisions: settle("decisions.tsv", decisions, last?.decisions),
+              forYou: settle("foryou.jsonl", forYou, last?.forYou),
+              cloudRuns: settle(CLOUD_RUNS_FILE, cloudRuns, last?.cloudRuns),
+            };
+            const settled = Object.values(reads);
+            if (!current || settled.every((file) => file.unreadable)) return;
+            const next = {
+              tickets: reads.tickets.text,
+              decisions: reads.decisions.text,
+              forYou: reads.forYou.text,
+              cloudRuns: reads.cloudRuns.text,
+              oversize: settled.flatMap((file) => (file.oversize === null ? [] : [file.oversize])),
+            };
+            if (!sameFiles(last, next)) get.registry.set(files(key), next);
+          })
           .then(() => {
             if (current) timer = setTimeout(refresh, STORE_POLL_MS);
           });

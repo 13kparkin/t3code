@@ -13,6 +13,7 @@ import {
   parseCloudRuns,
 } from "../domain/cloudRun";
 import { withMoves } from "../domain/cloudWatch";
+import { type OversizeFile, oversizeNotices } from "../domain/storeRead";
 import { parseTickets, type Ticket, type TicketsIssue } from "../domain/ticket";
 import { type OrchestratorStats, orchestratorStats } from "../orchestrator/brief";
 import type { ValidBoard } from "../store/boardFiles";
@@ -30,6 +31,7 @@ const NO_FILES = {
   docs: null,
   cloudRuns: null,
   preferences: null,
+  oversize: [],
 };
 const NO_OVERLAY: Overlay = {};
 const NO_TICKETS: ReadonlyArray<Ticket> = [];
@@ -51,6 +53,7 @@ export interface BoardView {
   readonly overlay: Overlay;
   /** The orchestrator's `docs.json`, or `board.json` docs while it is missing. A file that stops parsing keeps the last docs. */
   readonly docs: ReadonlyArray<Doc>;
+  readonly oversize: ReadonlyArray<OversizeFile & { readonly notice: string }>;
 }
 
 /** The board's tickets joined with its orchestrator's agents. */
@@ -152,5 +155,6 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
     additions: parsedAdditions.items ?? lastAdditions,
     overlay,
     docs: Result.isSuccess(parsedDocs) ? parsedDocs.success : lastDocs,
+    oversize: oversizeNotices(files),
   };
 }
