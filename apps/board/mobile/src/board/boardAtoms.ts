@@ -8,12 +8,19 @@ import { CLOUD_RUNS_FILE } from "@agent-board/app/domain/cloudRun";
 import {
   type OversizeFile,
   sameOversize,
-  settleStoreFile,
+  settleStoreFiles,
 } from "@agent-board/app/domain/storeRead";
 import * as Result from "effect/Result";
 import { Atom } from "effect/reactivity";
 
 export const STORE_POLL_MS = 3_000;
+
+const STORE_FILE_NAMES = {
+  tickets: "tickets.json",
+  decisions: "decisions.tsv",
+  forYou: "foryou.jsonl",
+  cloudRuns: CLOUD_RUNS_FILE,
+};
 
 export interface ProjectFiles {
   /** Entries under a project-relative directory, or null when it does not exist. */
@@ -90,35 +97,12 @@ export function createBoardStore(
       let timer: ReturnType<typeof setTimeout> | undefined;
       // The next round waits for this one, so a slow link never stacks reads.
       const refresh = () =>
-        Promise.allSettled([
-          read("tickets.json"),
-          read("decisions.tsv"),
-          read("foryou.jsonl"),
-          read(CLOUD_RUNS_FILE),
-        ])
-          .then(([tickets, decisions, forYou, cloudRuns]) => {
-            const last = get.registry.get(files(key));
-            const settle = (
-              name: string,
-              result: PromiseSettledResult<string | null>,
-              before: string | null | undefined,
-            ) => settleStoreFile(name, result, before, last?.oversize);
-            const reads = {
-              tickets: settle("tickets.json", tickets, last?.tickets),
-              decisions: settle("decisions.tsv", decisions, last?.decisions),
-              forYou: settle("foryou.jsonl", forYou, last?.forYou),
-              cloudRuns: settle(CLOUD_RUNS_FILE, cloudRuns, last?.cloudRuns),
-            };
-            const settled = Object.values(reads);
-            if (!current || settled.every((file) => file.unreadable)) return;
-            const next = {
-              tickets: reads.tickets.text,
-              decisions: reads.decisions.text,
-              forYou: reads.forYou.text,
-              cloudRuns: reads.cloudRuns.text,
-              oversize: settled.flatMap((file) => (file.oversize === null ? [] : [file.oversize])),
-            };
-            if (!sameFiles(last, next)) get.registry.set(files(key), next);
+        settleStoreFiles(STORE_FILE_NAMES, read, get.registry.get(files(key)))
+          .then((settled) => {
+            if (!current || settled === null) return;
+            if (!sameFiles(get.registry.get(files(key)), settled.files)) {
+              get.registry.set(files(key), settled.files);
+            }
           })
           .then(() => {
             if (current) timer = setTimeout(refresh, STORE_POLL_MS);

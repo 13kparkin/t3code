@@ -16,7 +16,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { BOARDS_DIR } from "../domain/board";
 import { CLOUD_RUNS_FILE } from "../domain/cloudRun";
 import { pickTemplate } from "../domain/reviewTemplate";
-import { sameOversize, settleStoreFile } from "../domain/storeRead";
+import { sameOversize, settleStoreFiles } from "../domain/storeRead";
 import { parseTickets } from "../domain/ticket";
 import { renderRules, type StoreFiles } from "../orchestrator/brief";
 import {
@@ -228,6 +228,17 @@ function markReviews(before: string | null, after: string | null) {
 
 const STORE_POLL_MS = 3_000;
 
+const STORE_FILE_NAMES = {
+  tickets: "tickets.json",
+  forYou: "foryou.jsonl",
+  decisions: "decisions.tsv",
+  additions: "additions.json",
+  details: "ticket-details.json",
+  docs: "docs.json",
+  cloudRuns: CLOUD_RUNS_FILE,
+  preferences: "preferences.md",
+};
+
 const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
   left !== null &&
   left.tickets === right.tickets &&
@@ -254,82 +265,46 @@ export const boardStoreAtom = Atom.family((key: string) =>
       const { files } = boardEngine(get.registry, project.environmentId);
       const read = (name: string) =>
         files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/${name}`);
+      const lastFiles = () => Option.getOrNull(get.self<StoreFiles | null>()) ?? null;
       const refresh = () =>
-        Promise.allSettled([
-          read("tickets.json"),
-          read("foryou.jsonl"),
-          read("decisions.tsv"),
-          read("additions.json"),
-          read("ticket-details.json"),
-          read("docs.json"),
-          read(CLOUD_RUNS_FILE),
-          read("preferences.md"),
-        ]).then(
-          ([tickets, forYou, decisions, additions, details, docs, cloudRuns, preferences]) => {
-            const last = Option.getOrNull(get.self<StoreFiles | null>()) ?? null;
-            const settle = (
-              name: string,
-              result: PromiseSettledResult<string | null>,
-              before: string | null | undefined,
-            ) => settleStoreFile(name, result, before, last?.oversize);
-            const reads = {
-              tickets: settle("tickets.json", tickets, last?.tickets),
-              forYou: settle("foryou.jsonl", forYou, last?.forYou),
-              decisions: settle("decisions.tsv", decisions, last?.decisions),
-              additions: settle("additions.json", additions, last?.additions),
-              details: settle("ticket-details.json", details, last?.details),
-              docs: settle("docs.json", docs, last?.docs),
-              cloudRuns: settle(CLOUD_RUNS_FILE, cloudRuns, last?.cloudRuns),
-              preferences: settle("preferences.md", preferences, last?.preferences),
-            };
-            const settled = Object.values(reads);
-            if (settled.every((file) => file.unreadable)) return;
-            const next = {
-              tickets: reads.tickets.text,
-              forYou: reads.forYou.text,
-              decisions: reads.decisions.text,
-              additions: reads.additions.text,
-              details: reads.details.text,
-              docs: reads.docs.text,
-              cloudRuns: reads.cloudRuns.text,
-              preferences: reads.preferences.text,
-              oversize: settled.flatMap((file) => (file.oversize === null ? [] : [file.oversize])),
-            };
-            const freshForYou = reads.forYou.fresh ? next.forYou : null;
-            // Every read, not only on a change, so an item that waited on the provider list resolves once it loads.
-            if (freshForYou?.includes('"role_target"')) {
-              runRoleTargetRequests(get.registry, project, key, folder, freshForYou);
+        settleStoreFiles(STORE_FILE_NAMES, read, lastFiles()).then((settled) => {
+          if (settled === null) return;
+          const { files: next, fresh } = settled;
+          const last = lastFiles();
+          const freshForYou = fresh.has("forYou") ? next.forYou : null;
+          // Every read, not only on a change, so an item that waited on the provider list resolves once it loads.
+          if (freshForYou?.includes('"role_target"')) {
+            runRoleTargetRequests(get.registry, project, key, folder, freshForYou);
+          }
+          if (freshForYou?.includes('"setting_change"')) {
+            runSettingChangeRequests(get.registry, project, key, folder, freshForYou);
+          }
+          if (
+            last !== null &&
+            (last.tickets !== next.tickets || last.preferences !== next.preferences)
+          ) {
+            const boards = get.registry.get(projectBoardsAtom(project.id));
+            const listed =
+              boards.status === "ready"
+                ? boards.boards.find((entry) => entry.ok && entry.folder === folder)
+                : undefined;
+            if (listed?.ok && (listed.board.autoRouting ?? listed.board.autoRoutingDefault)) {
+              void writeBoardRegistry(get.registry, project, folder).catch(() => undefined);
             }
-            if (freshForYou?.includes('"setting_change"')) {
-              runSettingChangeRequests(get.registry, project, key, folder, freshForYou);
+          }
+          if (!sameFiles(last, next)) {
+            if (last !== null && last.tickets !== next.tickets) {
+              markReviews(last.tickets, next.tickets);
             }
-            if (
-              last !== null &&
-              (last.tickets !== next.tickets || last.preferences !== next.preferences)
-            ) {
-              const boards = get.registry.get(projectBoardsAtom(project.id));
-              const listed =
-                boards.status === "ready"
-                  ? boards.boards.find((entry) => entry.ok && entry.folder === folder)
-                  : undefined;
-              if (listed?.ok && (listed.board.autoRouting ?? listed.board.autoRoutingDefault)) {
-                void writeBoardRegistry(get.registry, project, folder).catch(() => undefined);
-              }
+            if (fresh.has("tickets") && last?.tickets !== next.tickets) {
+              runMergeCleanup(get.registry, project, key, folder, next.tickets);
             }
-            if (!sameFiles(last, next)) {
-              if (last !== null && last.tickets !== next.tickets) {
-                markReviews(last.tickets, next.tickets);
-              }
-              if (reads.tickets.fresh && last?.tickets !== next.tickets) {
-                runMergeCleanup(get.registry, project, key, folder, next.tickets);
-              }
-              if (last !== null && last.forYou !== next.forYou) {
-                performance.mark("board:foryou-file-change", { detail: { key } });
-              }
-              get.setSelf(next);
+            if (last !== null && last.forYou !== next.forYou) {
+              performance.mark("board:foryou-file-change", { detail: { key } });
             }
-          },
-        );
+            get.setSelf(next);
+          }
+        });
       void refresh();
       const timer = setInterval(() => void refresh(), STORE_POLL_MS);
       get.addFinalizer(() => clearInterval(timer));

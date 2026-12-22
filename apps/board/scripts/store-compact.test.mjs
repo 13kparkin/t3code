@@ -165,6 +165,38 @@ NodeTest.describe("store-compact", () => {
   );
 
   NodeTest.it(
+    "Given identical decision rows, when compacted after a crash before the hot rename, then every copy is archived once",
+    () => {
+      const twin = decisionRow("11-03", 0, "same decision");
+      const rows = [
+        twin,
+        twin,
+        twin,
+        ...Array.from({ length: 60 }, (_, i) => decisionRow("12-05", i + 1)),
+      ];
+      const dir = board({ "decisions.tsv": decisionsText(rows) });
+      let failed = false;
+      NodeAssert.throws(() =>
+        withRename(
+          (rename, from, to) => {
+            if (!failed && to.endsWith("decisions.tsv")) {
+              failed = true;
+              throw Object.assign(new Error("crash"), { code: "EIO" });
+            }
+            return rename(from, to);
+          },
+          () => compact(dir, LIMITS),
+        ),
+      );
+      NodeAssert.equal(compact(dir, LIMITS).code, 0);
+      const copies = [...archived(dir, "decisions-"), NodePath.join(dir, "decisions.tsv")]
+        .flatMap(lines)
+        .filter((line) => line === twin).length;
+      NodeAssert.equal(copies, 3);
+    },
+  );
+
+  NodeTest.it(
     "Given the hot rename fails once after the archive writes, when run again, then the bytes equal a clean single run",
     () => {
       const crashed = fullBoard();

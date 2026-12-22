@@ -23,7 +23,10 @@ const RETRY_CODES = new Set(["EPERM", "EBUSY", "EACCES"]);
 const bytes = (text) => Buffer.byteLength(text);
 const asText = (value) => (value === String(value) ? value : undefined);
 const isRecord = (value) => value instanceof Object && !Array.isArray(value);
-const trimSlashes = (path) => path.replace(/\/+$/, "");
+const samePathKey = (path) => {
+  const resolved = NodePath.resolve(path).replace(/\\/g, "/");
+  return NodePath.sep === "\\" ? resolved.toLowerCase() : resolved;
+};
 const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const namesKey = (text, key) => new RegExp(`(^|[^\\w-])${escapeRegExp(key)}($|[^\\w-])`).test(text);
 const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -33,7 +36,8 @@ let tmpSeq = 0;
 export function writeAtomic(file, text, guard = () => {}) {
   const tmp = `${file}.tmp-${process.pid}-${tmpSeq++}`;
   try {
-    const fd = NodeFS.openSync(tmp, "w");
+    const mode = (NodeFS.statSync(file, { throwIfNoEntry: false })?.mode ?? 0o666) & 0o777;
+    const fd = NodeFS.openSync(tmp, "wx", mode);
     try {
       NodeFS.writeFileSync(fd, text);
       NodeFS.fsyncSync(fd);
@@ -102,7 +106,7 @@ function listWorktrees(board) {
     const lines = out.split("\n");
     return {
       paths: new Set(
-        lines.filter((l) => l.startsWith("worktree ")).map((l) => trimSlashes(l.slice(9))),
+        lines.filter((l) => l.startsWith("worktree ")).map((l) => samePathKey(l.slice(9))),
       ),
       branches: new Set(lines.filter((l) => l.startsWith("branch ")).map((l) => l.slice(7))),
     };
@@ -119,7 +123,7 @@ function planTickets(text, tickets, board) {
   // shortcut: thread worktrees match by branch only, since thread ids map to paths only in the engine; read the engine's thread list if one is missed.
   const live = (ticket) =>
     (asText(ticket.worktreePath) !== undefined &&
-      worktrees.paths.has(trimSlashes(ticket.worktreePath))) ||
+      worktrees.paths.has(samePathKey(ticket.worktreePath))) ||
     (asText(ticket.branch) !== undefined && worktrees.branches.has(`refs/heads/${ticket.branch}`));
   const month = new Date().toISOString().slice(0, 7);
   const cold = [];
@@ -236,12 +240,12 @@ function writeArchive(archive, kind, ext, header, cold, segmentBytes) {
   NodeFS.mkdirSync(archive, { recursive: true });
   const name = new RegExp(`^${kind}-(\\d{4}-\\d{2})(?:-(\\d+))?\\${ext}$`);
   const segments = new Map();
-  const seen = new Set();
+  const archived = new Map();
   for (const file of NodeFS.readdirSync(archive)) {
     const match = name.exec(file);
     if (match === null) continue;
     const text = NodeFS.readFileSync(NodePath.join(archive, file), "utf8");
-    for (const line of text.split("\n")) seen.add(line);
+    for (const line of text.split("\n")) archived.set(line, (archived.get(line) ?? 0) + 1);
     const number = Number(match[2] ?? 1);
     const last = segments.get(match[1]);
     if (last === undefined || number > last.number) segments.set(match[1], { number, text });
@@ -258,8 +262,12 @@ function writeArchive(archive, kind, ext, header, cold, segmentBytes) {
       writeAtomic(NodePath.join(archive, `${kind}-${month}${suffix}${ext}`), text);
     };
     for (const { line } of cold.filter((record) => record.month === month)) {
-      if (seen.has(line)) continue;
-      seen.add(line);
+      const copies = archived.get(line) ?? 0;
+      // An archived copy is a pinned row or one a crashed run wrote before its hot rename.
+      if (copies > 0) {
+        archived.set(line, copies - 1);
+        continue;
+      }
       if (text !== base && bytes(text) + bytes(line) + 1 > segmentBytes) {
         flush();
         number++;

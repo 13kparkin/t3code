@@ -5,7 +5,7 @@ import {
   fileText,
   nullIfTooLarge,
   oversizeNotice,
-  settleStoreFile,
+  settleStoreFiles,
 } from "./storeRead";
 
 const read = { truncated: false, byteLength: 3, contents: "abc" };
@@ -37,19 +37,46 @@ describe("oversizeNotice", () => {
   });
 });
 
-describe("settleStoreFile", () => {
-  it("flags a whole read past the warning line and keeps the flag while the text is unchanged", () => {
-    const text = "x".repeat(800_000);
-    const first = settleStoreFile("decisions.tsv", { status: "fulfilled", value: text }, null, []);
-    expect(first.oversize).toEqual({ name: "decisions.tsv", byteLength: 800_000 });
-    const again = settleStoreFile("decisions.tsv", { status: "fulfilled", value: text }, text, [
-      { name: "decisions.tsv", byteLength: 800_000 },
-    ]);
-    expect(again.oversize).toEqual({ name: "decisions.tsv", byteLength: 800_000 });
-    const shrunk = settleStoreFile("decisions.tsv", { status: "fulfilled", value: "x" }, text, [
-      { name: "decisions.tsv", byteLength: 800_000 },
-    ]);
-    expect(shrunk.oversize).toBeNull();
+describe("settleStoreFiles", () => {
+  const names = { decisions: "decisions.tsv", tickets: "tickets.json" };
+  const big = "x".repeat(800_000);
+  const tooLarge = new FileTooLargeError("decisions.tsv", 1_100_000);
+
+  it("warns past 768 KiB, keeps the last text of a file past the cap, and gives up when every read fails", async () => {
+    const first = await settleStoreFiles(
+      names,
+      async (name) => (name === "decisions.tsv" ? big : "[]"),
+      null,
+    );
+    expect(first?.files.oversize).toEqual([{ name: "decisions.tsv", byteLength: 800_000 }]);
+    const again = await settleStoreFiles(
+      names,
+      async (name) => (name === "decisions.tsv" ? big : "[]"),
+      first?.files ?? null,
+    );
+    expect(again?.files.oversize).toEqual([{ name: "decisions.tsv", byteLength: 800_000 }]);
+    const cut = await settleStoreFiles(
+      names,
+      async (name) => {
+        if (name === "decisions.tsv") throw tooLarge;
+        return "[1]";
+      },
+      first?.files ?? null,
+    );
+    expect(cut?.files).toEqual({
+      decisions: big,
+      tickets: "[1]",
+      oversize: [{ name: "decisions.tsv", byteLength: 1_100_000 }],
+    });
+    expect(cut?.fresh).toEqual(new Set(["tickets"]));
+    const offline = await settleStoreFiles(
+      names,
+      async () => {
+        throw new Error("Connection lost.");
+      },
+      cut?.files ?? null,
+    );
+    expect(offline).toBeNull();
   });
 });
 

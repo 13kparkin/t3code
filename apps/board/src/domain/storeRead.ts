@@ -2,8 +2,6 @@ import { CLOUD_RUNS_FILE } from "./cloudRun";
 
 export const STORE_FILE_CAP_BYTES = 1024 * 1024;
 export const STORE_FILE_WARN_BYTES = 768 * 1024;
-export const STORE_FILE_COMPACT_BYTES = 512 * 1024;
-export const STORE_FILE_HOT_TARGET_BYTES = 256 * 1024;
 
 const bytes = (count: number) => `${count.toLocaleString("en-US")} bytes`;
 const LIMIT = `the engine's ${STORE_FILE_CAP_BYTES.toLocaleString("en-US")}-byte read limit`;
@@ -87,7 +85,7 @@ export const sameOversize = (
       file.name === right[index]?.name && file.byteLength === right[index]?.byteLength,
   );
 
-export function settleStoreFile(
+function settleStoreFile(
   name: string,
   result: PromiseSettledResult<string | null>,
   before: string | null | undefined,
@@ -116,6 +114,44 @@ export function settleStoreFile(
     fresh: true,
     unreadable: false,
     oversize: size >= STORE_FILE_WARN_BYTES ? { name, byteLength: size } : null,
+  };
+}
+
+/** Reads each store file on its own. Null when every read failed for a reason other than size. */
+export async function settleStoreFiles<K extends string>(
+  names: Readonly<Record<K, string>>,
+  read: (name: string) => Promise<string | null>,
+  last:
+    | ({ readonly oversize: ReadonlyArray<OversizeFile> } & Partial<
+        Record<NoInfer<K>, string | null>
+      >)
+    | null,
+) {
+  const pending = Object.entries<string>(names).map(([key, name]) => ({
+    key,
+    name,
+    result: Promise.allSettled([read(name)]),
+  }));
+  const settled = [];
+  for (const file of pending) {
+    const [result] = await file.result;
+    // SAFETY: Object.entries of a Record<K, string> yields only K keys.
+    settled.push({
+      key: file.key,
+      ...settleStoreFile(file.name, result, last?.[file.key as K], last?.oversize),
+    });
+  }
+  if (settled.every((file) => file.unreadable)) return null;
+  return {
+    files: {
+      // SAFETY: settled holds exactly one entry per key of names.
+      ...(Object.fromEntries(settled.map((file) => [file.key, file.text])) as Record<
+        K,
+        string | null
+      >),
+      oversize: settled.flatMap((file) => (file.oversize === null ? [] : [file.oversize])),
+    },
+    fresh: new Set(settled.flatMap((file) => (file.fresh ? [file.key] : []))),
   };
 }
 
