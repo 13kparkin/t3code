@@ -22,6 +22,7 @@ import {
 } from "../domain/projectCalls";
 import { messageOrchestrator } from "../foryou/actions";
 import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
+import { nullIfTooLarge } from "../domain/storeRead";
 import { parseTickets } from "../domain/ticket";
 import {
   changeProject,
@@ -212,7 +213,7 @@ export const routeCall = (
     return outcome(null);
   });
 
-/** Each board's ticket keys, for Send to…. A board whose `tickets.json` is missing or broken has none. */
+/** Each board's ticket keys, for Send to…. A board whose `tickets.json` is missing, broken, or past the read cap has none. */
 export async function readTicketKeys(
   registry: AtomRegistry.AtomRegistry,
   project: CallProject,
@@ -221,7 +222,9 @@ export async function readTicketKeys(
   const { files } = boardEngine(registry, project.environmentId);
   const keyed = [];
   for (const folder of folders) {
-    const text = await files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/tickets.json`);
+    const text = await nullIfTooLarge(
+      files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/tickets.json`),
+    );
     const parsed = text === null ? null : parseTickets(text);
     const keys =
       parsed !== null && Result.isSuccess(parsed) ? parsed.success.map((ticket) => ticket.key) : [];

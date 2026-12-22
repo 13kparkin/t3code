@@ -5,10 +5,22 @@ import {
   parseBoard,
 } from "@agent-board/app/domain/board";
 import { CLOUD_RUNS_FILE } from "@agent-board/app/domain/cloudRun";
+import {
+  type OversizeFile,
+  sameOversize,
+  settleStoreFiles,
+} from "@agent-board/app/domain/storeRead";
 import * as Result from "effect/Result";
 import { Atom } from "effect/reactivity";
 
 export const STORE_POLL_MS = 3_000;
+
+const STORE_FILE_NAMES = {
+  tickets: "tickets.json",
+  decisions: "decisions.tsv",
+  forYou: "foryou.jsonl",
+  cloudRuns: CLOUD_RUNS_FILE,
+};
 
 export interface ProjectFiles {
   /** Entries under a project-relative directory, or null when it does not exist. */
@@ -25,6 +37,7 @@ export interface StoreFiles {
   readonly decisions: string | null;
   readonly forYou: string | null;
   readonly cloudRuns: string | null;
+  readonly oversize: ReadonlyArray<OversizeFile>;
 }
 
 export const boardKey = (cwd: string, folder: string) => `${cwd}/${BOARDS_DIR}/${folder}`;
@@ -55,7 +68,8 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
   left.tickets === right.tickets &&
   left.decisions === right.decisions &&
   left.forYou === right.forYou &&
-  left.cloudRuns === right.cloudRuns;
+  left.cloudRuns === right.cloudRuns &&
+  sameOversize(left.oversize, right.oversize);
 
 /**
  * `poll(key)` reads the board's files every few seconds while mounted and the app is active.
@@ -83,21 +97,13 @@ export function createBoardStore(
       let timer: ReturnType<typeof setTimeout> | undefined;
       // The next round waits for this one, so a slow link never stacks reads.
       const refresh = () =>
-        Promise.all([
-          read("tickets.json"),
-          read("decisions.tsv"),
-          read("foryou.jsonl"),
-          read(CLOUD_RUNS_FILE),
-        ])
-          .then(
-            ([tickets, decisions, forYou, cloudRuns]) => {
-              const next = { tickets, decisions, forYou, cloudRuns };
-              if (current && !sameFiles(get.registry.get(files(key)), next)) {
-                get.registry.set(files(key), next);
-              }
-            },
-            () => undefined,
-          )
+        settleStoreFiles(STORE_FILE_NAMES, read, get.registry.get(files(key)))
+          .then((settled) => {
+            if (!current || settled === null) return;
+            if (!sameFiles(get.registry.get(files(key)), settled.files)) {
+              get.registry.set(files(key), settled.files);
+            }
+          })
           .then(() => {
             if (current) timer = setTimeout(refresh, STORE_POLL_MS);
           });

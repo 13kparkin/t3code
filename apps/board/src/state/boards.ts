@@ -33,6 +33,7 @@ import { closeAgentPanel } from "../board/agentPanel";
 import { pushRecentBoard } from "../navigation/recentBoards";
 import { closePage, showBoard } from "./filesView";
 import type { ListedBoard } from "../domain/board";
+import { fileText } from "../domain/storeRead";
 import {
   EMPTY_PROJECT,
   parseProjectStore,
@@ -132,7 +133,7 @@ export function boardEngine(registry: AtomRegistry.AtomRegistry, environmentId: 
           { reportFailure: false },
         ),
       );
-      return result.exists === false ? null : result.contents;
+      return fileText(relativePath, result);
     },
     write: (cwd, relativePath, contents) =>
       run(

@@ -1,5 +1,6 @@
 import { BOARDS_DIR } from "@agent-board/app/domain/board";
 import { isBoardInstance } from "@agent-board/app/domain/orchestratorInstanceId";
+import { fileText } from "@agent-board/app/domain/storeRead";
 import { createReadTunnelHostname } from "@agent-board/app/settings/phonePairing";
 import {
   AVAILABLE_CONNECTION_STATE,
@@ -151,7 +152,7 @@ export function engineFiles(registry: AtomRegistry.AtomRegistry, environmentId: 
         { reportFailure: false },
       );
       if (result._tag === "Failure") throw commandError(result);
-      return result.value.exists === false ? null : result.value.contents;
+      return fileText(relativePath, result.value);
     },
   } satisfies ProjectFiles;
 }

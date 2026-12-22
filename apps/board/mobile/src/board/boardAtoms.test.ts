@@ -1,9 +1,12 @@
+import { FileTooLargeError } from "@agent-board/app/domain/storeRead";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { boardKey, createBoardStore, type ProjectFiles, STORE_POLL_MS } from "./boardAtoms";
 
-function setup() {
+const firstFiles = async (path: string) => (path.endsWith("/tickets.json") ? "[]" : null);
+
+function setup(answer: (path: string) => Promise<string | null> = firstFiles) {
   vi.useFakeTimers();
   const reads: Array<string> = [];
   let fail = false;
@@ -12,7 +15,7 @@ function setup() {
     read: async (_cwd, path) => {
       reads.push(path);
       if (fail) throw new Error("Connection lost.");
-      return path.endsWith("/tickets.json") ? "[]" : null;
+      return answer(path);
     },
   };
   const active = Atom.make(true);
@@ -63,7 +66,7 @@ describe("createBoardStore", () => {
   it("keeps the last files when a read fails and after polling stops", async () => {
     using board = setup();
     await vi.advanceTimersByTimeAsync(0);
-    const loaded = { tickets: "[]", decisions: null, forYou: null, cloudRuns: null };
+    const loaded = { tickets: "[]", decisions: null, forYou: null, cloudRuns: null, oversize: [] };
     expect(board.registry.get(board.store)).toEqual(loaded);
     board.failReads();
     await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
@@ -71,5 +74,26 @@ describe("createBoardStore", () => {
     expect(board.registry.get(board.store)).toEqual(loaded);
     board.unmount();
     expect(board.registry.get(board.store)).toEqual(loaded);
+  });
+
+  it("keeps updating the other files while decisions.tsv is past the read limit", async () => {
+    let round = 1;
+    using board = setup(async (path) => {
+      if (path.endsWith("/decisions.tsv") && round > 1) {
+        throw new FileTooLargeError("decisions.tsv", 1_100_000);
+      }
+      if (path.endsWith("/decisions.tsv")) return "time\tdecision\n";
+      return path.endsWith("/cloud-runs.json") ? null : `round ${round}`;
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    round = 2;
+    await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
+    expect(board.registry.get(board.store)).toEqual({
+      tickets: "round 2",
+      decisions: "time\tdecision\n",
+      forYou: "round 2",
+      cloudRuns: null,
+      oversize: [{ name: "decisions.tsv", byteLength: 1_100_000 }],
+    });
   });
 });

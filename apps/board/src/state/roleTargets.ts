@@ -12,6 +12,7 @@ import {
 } from "../domain/board";
 import { agentsInstanceId } from "../domain/orchestratorInstanceId";
 import type { LivePricingSnapshot } from "../domain/routingCatalog";
+import { nullIfTooLarge } from "../domain/storeRead";
 import { parseTickets } from "../domain/ticket";
 import { roleContext } from "../orchestrator/boardRoles";
 import { planAgentsInstance } from "../orchestrator/orchestratorInstance";
@@ -145,7 +146,7 @@ export async function writeBoardRegistry(
     markdown = registryText(resolved, cloudSettings(board).preferCloud);
   } else {
     const [ticketsText, preferencesMd, cachedPricing] = await Promise.all([
-      files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/tickets.json`),
+      nullIfTooLarge(files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/tickets.json`)),
       files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/preferences.md`),
       livePricing === null
         ? engineBridge.openRouterCache.refresh(false).catch(() => null)

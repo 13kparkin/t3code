@@ -319,7 +319,7 @@ describe("orchestrator stats", () => {
     "time\tdecision\talternatives\treason\tevidence\n2026-11-20\tSplit into five tickets\t-\tindependent\ttickets.json\n2026-11-21\tResearch T-1 first\t-\tunknown area\t-\n";
 
   it("Given a fixed store, when the stats are counted, then each number matches", () => {
-    const stats = orchestratorStats({ tickets, forYou, decisions }, 2);
+    const stats = orchestratorStats({ tickets, forYou, decisions, oversize: [] }, 2);
     expect(stats).toEqual({
       stages: {
         todo: 1,
@@ -341,7 +341,10 @@ describe("orchestrator stats", () => {
   });
 
   it("Given no store files yet, when the stats are counted, then everything is zero and nothing is a problem", () => {
-    const stats = orchestratorStats({ tickets: null, forYou: null, decisions: null }, 2);
+    const stats = orchestratorStats(
+      { tickets: null, forYou: null, decisions: null, oversize: [] },
+      2,
+    );
     expect(stats.ticketTotal).toBe(0);
     expect(stats.forYouOpen).toBe(0);
     expect(stats.latestDecision).toBeNull();
@@ -351,7 +354,8 @@ describe("orchestrator stats", () => {
   it("Given only the decisions header, when the stats are counted, then there is no latest decision", () => {
     const header = "time\tdecision\talternatives\treason\tevidence\n";
     expect(
-      orchestratorStats({ tickets: null, forYou: null, decisions: header }, 2).latestDecision,
+      orchestratorStats({ tickets: null, forYou: null, decisions: header, oversize: [] }, 2)
+        .latestDecision,
     ).toBeNull();
   });
 
@@ -361,6 +365,7 @@ describe("orchestrator stats", () => {
         tickets: '[{"key":"T-1","title":"a","stage":"done"}]',
         forYou: `${item("a", "question", "open")}\n\nnot json\n`,
         decisions: null,
+        oversize: [],
       },
       2,
     );

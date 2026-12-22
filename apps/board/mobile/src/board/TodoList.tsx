@@ -8,6 +8,7 @@ import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { RunningTicket } from "./RunningTicket";
 import { TicketSheet } from "./TicketSheet";
+import { StoreSizeBanner } from "./StoreSizeBanner";
 import { TicketsBanner } from "./TicketsBanner";
 import { useBoardModel } from "./useBoardModel";
 
@@ -20,6 +21,7 @@ export function TodoList({ choice }: { choice: ShownBoard }) {
   return (
     <>
       <TicketsBanner failure={failure} />
+      <StoreSizeBanner files={files} />
       <ScrollView style={styles.readable} contentContainerStyle={styles.body}>
         {views.length === 0 && (
           <AppText style={styles.muted}>

@@ -3,6 +3,7 @@ import * as Result from "effect/Result";
 import { LAB_REPO } from "../domain/board";
 import { mergeForYou, openCards } from "../domain/forYou";
 import { type ReviewTemplate, templateFacts } from "../domain/reviewTemplate";
+import { type OversizeFile, oversizeNotices } from "../domain/storeRead";
 import { parseTickets, type TicketStage } from "../domain/ticket";
 import { type UsageReading, usageFacts } from "../usage/usageNotice";
 import template from "./brief.md?raw";
@@ -55,6 +56,7 @@ export interface StoreFiles {
   readonly docs: string | null;
   readonly cloudRuns: string | null;
   readonly preferences?: string | null;
+  readonly oversize: ReadonlyArray<OversizeFile>;
 }
 
 export interface OrchestratorStats {
@@ -64,7 +66,7 @@ export interface OrchestratorStats {
   readonly builderCap: number;
   /** The newest line of `decisions.tsv`: its time and its decision. */
   readonly latestDecision: { readonly time: string; readonly decision: string } | null;
-  /** Why `tickets.json` or an `additions.json` item could not be read. A bad `foryou.jsonl` line shows in the board's banner. */
+  /** Unreadable `tickets.json` and `additions.json` items, and oversize store files. A bad `foryou.jsonl` line shows in the board's banner. */
   readonly problems: ReadonlyArray<string>;
 }
 
@@ -73,7 +75,7 @@ export interface OrchestratorStats {
  * open while its latest line says so, because the orchestrator resolves an item by appending a line.
  */
 export function orchestratorStats(
-  files: Pick<StoreFiles, "tickets" | "forYou" | "decisions">,
+  files: Pick<StoreFiles, "tickets" | "forYou" | "decisions" | "oversize"> & Partial<StoreFiles>,
   builderCap: number,
 ): OrchestratorStats {
   const problems: string[] = [];
@@ -94,6 +96,8 @@ export function orchestratorStats(
     if (Result.isFailure(tickets)) problems.push(tickets.failure.message);
     else for (const ticket of tickets.success) stages[ticket.stage] += 1;
   }
+
+  for (const file of oversizeNotices(files)) problems.push(file.notice);
 
   const forYou = mergeForYou(files.forYou, []);
 

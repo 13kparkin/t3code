@@ -37,6 +37,7 @@ import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
 import CLOUD_COPY_SCRIPT from "../../scripts/cloud-copy.mjs?raw";
 import CLAUDE_CLOUD_SCRIPT from "../../scripts/claude-cloud.mjs?raw";
 import AGY_CLOUD_SCRIPT from "../../scripts/agy-cloud.mjs?raw";
+import STORE_COMPACT_SCRIPT from "../../scripts/store-compact.mjs?raw";
 
 /**
  * The engine's project file calls. Every path is relative to the project, because
@@ -132,6 +133,7 @@ const APP_FILES = [
   { key: "bin/cloud-copy.mjs", path: "bin/cloud-copy.mjs", text: CLOUD_COPY_SCRIPT },
   { key: "bin/claude-cloud.mjs", path: "bin/claude-cloud.mjs", text: CLAUDE_CLOUD_SCRIPT },
   { key: "bin/agy-cloud.mjs", path: "bin/agy-cloud.mjs", text: AGY_CLOUD_SCRIPT },
+  { key: "bin/store-compact.mjs", path: "bin/store-compact.mjs", text: STORE_COMPACT_SCRIPT },
 ];
 
 /**
