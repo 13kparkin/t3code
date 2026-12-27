@@ -126,7 +126,6 @@ export interface RoutingWatch {
   readonly staleReset: boolean;
 }
 
-// Minutes after a reset at which a still-unread window asks the engine again, doubling the gap each time.
 const STALE_RESET_STEPS_MIN = [0, 5, 15, 35, 75, 155, 315];
 
 export function routingWatch(

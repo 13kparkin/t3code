@@ -317,7 +317,6 @@ export const liveCatalogAtom = Atom.make<LivePricingSnapshot | null>((get) => {
   return Option.getOrElse(get.self<LivePricingSnapshot | null>(), () => null);
 }).pipe(Atom.keepAlive, Atom.withLabel("live-routing-catalog"));
 
-// Drawn once per app process, so clients that share a reset do not all wake at once.
 const WAKE_JITTER_MS = 5_000 + Math.floor(Math.random() * 25_000);
 const MAX_WAKE_DELAY_MS = 60 * 60_000;
 

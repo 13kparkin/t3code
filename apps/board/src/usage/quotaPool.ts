@@ -15,7 +15,6 @@ export function quotaPool(driver: string, slug: string): QuotaPool {
 export const poolsShare = (left: QuotaPool, right: QuotaPool) =>
   left === "account" || right === "account" || left === right;
 
-// Mirrors exhaustedUsageWindow in @t3tools/shared/usageLimits, which does not export its per-model filter.
 export function windowsForModel(
   driver: string,
   windows: ReadonlyArray<ServerProviderUsageWindow>,
