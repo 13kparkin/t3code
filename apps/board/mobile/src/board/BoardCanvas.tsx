@@ -17,7 +17,15 @@ import {
   cardTitle,
   type ForYouCard,
 } from "@agent-board/app/domain/forYou";
-import { SYSTEM_TEMPLATE } from "@agent-board/app/domain/reviewTemplate";
+import {
+  isReviewTemplateOff,
+  pickTemplate,
+  REVIEW_TEMPLATE_OFF,
+  REVIEW_TEMPLATE_OFF_LABEL,
+  reviewTemplateLabel,
+  SHIPPED_TEMPLATES,
+  SYSTEM_TEMPLATE,
+} from "@agent-board/app/domain/reviewTemplate";
 import { TICKET_STAGES } from "@agent-board/app/domain/ticket";
 import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import { RUN_STATE_LABEL, type ThreadAgentView } from "@agent-board/app/state/boardModel";
@@ -33,13 +41,14 @@ import { engineProvidersAtom } from "../connection/engine";
 import { CardSheet } from "../foryou/CardSheet";
 import { useForYouViews } from "../foryou/useForYouViews";
 import { clearRoute, useRoutedId } from "../notifications/routing";
+import { saveBoardReviewTemplate } from "../settings/roles/writeRoles";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { canvasFlipsAtom } from "./canvasFilters";
 import { CanvasLane } from "./CanvasLane";
 import { CanvasOrchestratorCard } from "./CanvasOrchestratorCard";
 import { CanvasSection } from "./CanvasSection";
-import { boardEntriesAtom } from "./files";
+import { boardEntriesAtom, projectReviewTemplatesAtom } from "./files";
 import { offerArchive } from "./archiveCard";
 import { PanZoom } from "./PanZoom";
 import { RunningTicket } from "./RunningTicket";
@@ -60,10 +69,13 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   const { views, target } = useForYouViews(choice);
   const flips = useAtomValue(canvasFlipsAtom(choice.key));
   const entries = useAtomValue(boardEntriesAtom(choice.key));
+  const customTemplates = useAtomValue(projectReviewTemplatesAtom(choice.project.workspaceRoot));
   const providers = useAtomValue(engineProvidersAtom);
   const [ticketKey, setTicketKey] = useState<string | null>(null);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [card, setCard] = useState<ForYouCard | null>(null);
+  const [reviewError, setReviewError] = useState<string | null>(null);
+  const [savingReview, setSavingReview] = useState(false);
   const routedTicket = useRoutedId(choice, "ticket");
   const routedAgent = useRoutedId(choice, "agent");
   const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
@@ -192,16 +204,66 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
                 </CanvasSection>
               );
             }
+            const off = isReviewTemplateOff(board.reviewTemplate);
+            const picked = pickTemplate(board.reviewTemplate, customTemplates);
+            const reviewNote = reviewTemplateLabel(board.reviewTemplate, customTemplates);
+            const selectReview = (nextName: string | undefined) => {
+              if (savingReview) return;
+              setSavingReview(true);
+              setReviewError(null);
+              void saveBoardReviewTemplate(
+                registry,
+                { project: choice.project, folder: choice.listed.folder },
+                nextName,
+                customTemplates,
+              ).then((failure) => {
+                setReviewError(failure);
+                setSavingReview(false);
+              });
+            };
             return (
-              <CanvasSection
-                key={id}
-                title="Review"
-                note={board.reviewTemplate ?? SYSTEM_TEMPLATE.name}
-                {...place}
-              >
-                <AppText style={[styles.small, styles.faint]}>
-                  The board's review template. Change it on the desktop.
-                </AppText>
+              <CanvasSection key={id} title="Review" note={reviewNote} {...place}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: off }}
+                  disabled={savingReview}
+                  onPress={() => selectReview(REVIEW_TEMPLATE_OFF)}
+                  style={styles.tile}
+                >
+                  <AppText style={[styles.small, styles.fill]} numberOfLines={1}>
+                    {REVIEW_TEMPLATE_OFF_LABEL}
+                  </AppText>
+                  <AppText style={[styles.tag, styles.muted]}>
+                    {off ? "Current" : "Turn off"}
+                  </AppText>
+                </Pressable>
+                {[...SHIPPED_TEMPLATES, ...customTemplates].map((template) => {
+                  const current = picked !== null && template.name === picked.name;
+                  return (
+                    <Pressable
+                      key={template.name}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: current }}
+                      disabled={savingReview}
+                      onPress={() =>
+                        selectReview(template === SYSTEM_TEMPLATE ? undefined : template.name)
+                      }
+                      style={styles.tile}
+                    >
+                      <AppText style={[styles.small, styles.fill]} numberOfLines={1}>
+                        {template.name}
+                      </AppText>
+                      <AppText style={[styles.tag, styles.muted]}>
+                        {current ? "Current" : "Use"}
+                      </AppText>
+                    </Pressable>
+                  );
+                })}
+                {reviewError !== null && (
+                  <AppText accessibilityRole="alert" style={[styles.small, styles.error]}>
+                    {reviewError}
+                  </AppText>
+                )}
               </CanvasSection>
             );
           })}

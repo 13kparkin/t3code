@@ -11,7 +11,15 @@ import {
   withAntigravityProject,
   withRoleTarget,
 } from "@agent-board/app/domain/board";
-import { SHIPPED_TEMPLATES } from "@agent-board/app/domain/reviewTemplate";
+import {
+  isReviewTemplateOff,
+  pickTemplate,
+  REVIEW_TEMPLATE_OFF,
+  type ReviewTemplate,
+  SHIPPED_TEMPLATES,
+  SYSTEM_TEMPLATE,
+  templateChangeMessage,
+} from "@agent-board/app/domain/reviewTemplate";
 import { REGISTRY_FILE } from "@agent-board/app/domain/roleRegistry";
 import {
   type AnySettingChangeWrite,
@@ -195,6 +203,51 @@ export function saveBoardAntigravityProject(
         environmentId,
         updatedBoard.orchestratorThreadId,
       ).message(async () => buildersMessage(updatedBoard));
+      return told === null ? null : `Saved, but the orchestrator was not told: ${told}`;
+    } catch (failure) {
+      return `Saved, but the orchestrator was not told: ${failure instanceof Error ? failure.message : String(failure)}`;
+    }
+  });
+}
+
+export function saveBoardReviewTemplate(
+  registry: AtomRegistry.AtomRegistry,
+  boardRef: { readonly project: EnvironmentProject; readonly folder: string },
+  nextName: string | undefined,
+  customTemplates: ReadonlyArray<ReviewTemplate> = [],
+): Promise<string | null> {
+  const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
+  return serializePerBoard(boardKey, async () => {
+    const { environmentId, workspaceRoot } = boardRef.project;
+    const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
+    const files = engineFiles(registry, environmentId);
+    const rawBoard = await files.read(workspaceRoot, boardPath);
+    if (rawBoard === null) return "Could not read board.json.";
+    const parsed = parseBoard(rawBoard);
+    if (Result.isFailure(parsed)) return parsed.failure.message;
+    const canonical =
+      nextName === undefined || nextName === SYSTEM_TEMPLATE.name
+        ? undefined
+        : isReviewTemplateOff(nextName)
+          ? REVIEW_TEMPLATE_OFF
+          : nextName;
+    const { reviewTemplate: _prev, ...rest } = parsed.success;
+    const updatedBoard: Board =
+      canonical === undefined ? rest : { ...rest, reviewTemplate: canonical };
+    await writeEngineFile(registry, environmentId, {
+      cwd: workspaceRoot,
+      relativePath: boardPath,
+      contents: serializeBoard(updatedBoard),
+    });
+    registry.refresh(boardListAtom);
+    if (updatedBoard.orchestratorThreadId === null) return null;
+    const picked = pickTemplate(updatedBoard.reviewTemplate, customTemplates);
+    try {
+      const told = await forYouEngine(
+        registry,
+        environmentId,
+        updatedBoard.orchestratorThreadId,
+      ).message(async () => templateChangeMessage(picked));
       return told === null ? null : `Saved, but the orchestrator was not told: ${told}`;
     } catch (failure) {
       return `Saved, but the orchestrator was not told: ${failure instanceof Error ? failure.message : String(failure)}`;

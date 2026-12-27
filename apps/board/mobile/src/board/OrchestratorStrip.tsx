@@ -1,4 +1,5 @@
 import { cloudSettings } from "@agent-board/app/domain/board";
+import { isReviewTemplateOff } from "@agent-board/app/domain/reviewTemplate";
 import { COLORS } from "@agent-board/app/theme/tokens";
 import { RegistryContext } from "@effect/atom-react";
 import { useContext, useState } from "react";
@@ -39,6 +40,7 @@ export function OrchestratorStrip({
           <AppText style={[styles.small, styles.muted, styles.fill]} numberOfLines={1}>
             Local {builders}/{board.builderCap} · Cloud {cloud.live}/{settings.cloudBuilderCap}
             {settings.preferCloud && " · Prefer cloud"}
+            {isReviewTemplateOff(board.reviewTemplate) && " · Review: Off"}
           </AppText>
           <Chevron size={18} color={COLORS.muted} />
         </Pressable>

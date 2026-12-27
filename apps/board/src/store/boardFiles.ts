@@ -29,6 +29,7 @@ import {
   serializeProjectStore,
 } from "../domain/projectCalls";
 import { callNotesPath } from "../domain/callNotes";
+import type { ReviewTemplate } from "../domain/reviewTemplate";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
 import { REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
@@ -299,12 +300,12 @@ export const updateBoard = (
     };
   });
 
-/** Moves every board in the project that picked template `from` to `to`, and resolves to those boards as saved. */
+/** Moves every board in the project that picked template `from` to `to` (undefined resets to default), and resolves to those boards as saved. */
 export async function retargetReviewTemplate(
   files: ProjectFiles,
   cwd: string,
   from: string,
-  to: string,
+  to: string | undefined,
 ): Promise<ReadonlyArray<ValidBoard>> {
   const picked = (await listBoards(files, cwd, false)).filter(
     (listed): listed is ValidBoard => listed.ok && listed.board.reviewTemplate === from,
@@ -363,6 +364,31 @@ export function changeProject(
   });
   changing = run.catch(() => undefined);
   return run;
+}
+
+/**
+ * Mirrors desktop custom review templates read-only into `.agentboard/_project/project.json` so
+ * mobile can pick them. Never creates `.agentboard/` in non-board projects, ensures `.gitignore`
+ * exists before writing, and skips writing when the serialized list is unchanged.
+ */
+export async function syncProjectReviewTemplates(
+  files: ProjectFiles,
+  cwd: string,
+  templates: ReadonlyArray<ReviewTemplate>,
+): Promise<void> {
+  const entries = await files.list(cwd, BOARDS_DIR);
+  if (entries === null) return;
+  const parsed = parseProjectStore(await files.read(cwd, PROJECT_FILE));
+  if (Result.isFailure(parsed)) return;
+  const current = parsed.success.reviewTemplates ?? [];
+  if (JSON.stringify(current) === JSON.stringify(templates)) return;
+  if (!entries.some((entry) => entry.path === IGNORE_FILE)) {
+    await files.write(cwd, IGNORE_FILE, "*\n");
+  }
+  await changeProject(files, cwd, (store) => {
+    const { reviewTemplates: _prev, ...rest } = store;
+    return templates.length === 0 ? rest : { ...rest, reviewTemplates: [...templates] };
+  });
 }
 
 type CallList = Pick<ProjectStore, "cardStates"> & { readonly calls?: ProjectStore["calls"] };

@@ -6,7 +6,7 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { engineBridge } from "../connection/bridge";
 import { buildersMessage, effectiveAutoRouting } from "../domain/board";
-import { pickTemplate, SHIPPED_TEMPLATES, templateFacts } from "../domain/reviewTemplate";
+import { pickTemplate, SHIPPED_TEMPLATES, templateChangeMessage } from "../domain/reviewTemplate";
 import type { LivePricingSnapshot } from "../domain/routingCatalog";
 import {
   type AnySettingChangeWrite,
@@ -259,7 +259,7 @@ export async function applyApprovedSettingChange(params: {
         updated.reviewTemplate,
         (await localState.read()).reviewTemplates,
       );
-      followUpNote = `Review template changed to \`${template.name}\`. It applies from the next ticket.\n${templateFacts(template)}`;
+      followUpNote = templateChangeMessage(template);
     }
     return { summary, ...(followUpNote === undefined ? {} : { followUpNote }) };
   }

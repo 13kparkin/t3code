@@ -147,6 +147,8 @@ export interface ReadinessInput {
   readonly ciLocal: CiLocal | null | undefined;
   /** The ticket's `smoke.txt`. Null when there is none, undefined until read. */
   readonly smoke: Smoke | null | undefined;
+  /** False when the board's review template is Off, omitting review and quality merge conditions. Defaults to true. */
+  readonly reviewEnabled?: boolean;
   /** The quality checks and blind lane the board's review template turns on. None leaves `quality_passes` out. */
   readonly checks?: ReadonlyArray<QualityGate>;
   /** The ticket's `quality.txt`. Null when there is none, undefined until read. */
@@ -295,6 +297,7 @@ function qualityVerdict(input: ReadinessInput) {
 
 /** The merge-ready conditions, in a card's order, each with what is missing. */
 export function evaluateReadiness(input: ReadinessInput): ReadonlyArray<ConditionState> {
+  const reviewEnabled = input.reviewEnabled ?? true;
   const checks = input.checks ?? [];
   const quality = qualityVerdict(input);
   const missing = {
@@ -307,21 +310,23 @@ export function evaluateReadiness(input: ReadinessInput): ReadonlyArray<Conditio
       input.evidence === null || input.smoke === undefined ? undefined : smokeState(input.smoke),
     quality_passes: quality?.missing,
   } satisfies Record<ConditionKey, Verdict>;
-  return MERGE_CONDITIONS.filter(({ key }) => key !== "quality_passes" || checks.length > 0).map(
-    ({ key, label }) => ({
-      key,
-      label,
-      met: missing[key] === null,
-      checking: missing[key] === undefined,
-      missing: missing[key] ?? null,
-      notes:
-        key === "smoke_named" && input.smoke?.kind === "read"
-          ? input.smoke.flagged
-          : key === "quality_passes"
-            ? (quality?.notes ?? [])
-            : [],
-    }),
-  );
+  return MERGE_CONDITIONS.filter(({ key }) => {
+    if (key === "quality_passes") return reviewEnabled && checks.length > 0;
+    if (key === "reviews_fixed" || key === "delta_rereviewed") return reviewEnabled;
+    return true;
+  }).map(({ key, label }) => ({
+    key,
+    label,
+    met: missing[key] === null,
+    checking: missing[key] === undefined,
+    missing: missing[key] ?? null,
+    notes:
+      key === "smoke_named" && input.smoke?.kind === "read"
+        ? input.smoke.flagged
+        : key === "quality_passes"
+          ? (quality?.notes ?? [])
+          : [],
+  }));
 }
 
 /** The keys of the conditions that do not hold, in a card's order. */

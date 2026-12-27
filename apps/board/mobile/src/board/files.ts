@@ -1,6 +1,9 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { BOARDS_DIR, isArchivedBoard, type ListedBoard } from "@agent-board/app/domain/board";
+import { parseProjectStore, PROJECT_FILE } from "@agent-board/app/domain/projectCalls";
+import type { ReviewTemplate } from "@agent-board/app/domain/reviewTemplate";
 import * as Option from "effect/Option";
+import * as Result from "effect/Result";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import { useAtomValue } from "@effect/atom-react";
 import { useIsFocused } from "@react-navigation/native";
@@ -46,6 +49,36 @@ export const boardEntriesAtom = Atom.family((key: string) =>
     }
     return Option.getOrNull(get.self<BoardEntries | null>());
   }).pipe(Atom.withLabel(`phone-board-entries:${key}`)),
+);
+
+const NO_TEMPLATES: ReadonlyArray<ReviewTemplate> = [];
+
+/** Desktop custom review templates projected read-only into `.agentboard/_project/project.json`. */
+export const projectReviewTemplatesAtom = Atom.family((cwd: string) =>
+  Atom.make((get): ReadonlyArray<ReviewTemplate> => {
+    const files = get(engineFilesAtom);
+    if (files !== null) {
+      let current = true;
+      get.addFinalizer(() => {
+        current = false;
+      });
+      void files.read(cwd, PROJECT_FILE).then(
+        (text) => {
+          if (!current) return;
+          const parsed = parseProjectStore(text);
+          get.setSelf(
+            Result.isSuccess(parsed)
+              ? (parsed.success.reviewTemplates ?? NO_TEMPLATES)
+              : NO_TEMPLATES,
+          );
+        },
+        () => {
+          if (current) get.setSelf(NO_TEMPLATES);
+        },
+      );
+    }
+    return Option.getOrElse(get.self<ReadonlyArray<ReviewTemplate>>(), () => NO_TEMPLATES);
+  }).pipe(Atom.withLabel(`phone-project-review-templates:${cwd}`)),
 );
 
 const NOT_POLLING = Atom.make<void>(undefined).pipe(Atom.withLabel("phone-board-poll:none"));

@@ -182,6 +182,8 @@ export interface PrContextValue {
   /** The `additions.json` items the user has not hidden, then the files the user pinned to the canvas. */
   readonly additions: ReadonlyArray<Addition>;
   readonly overlay: Overlay;
+  /** False when the board's review template is turned off. */
+  readonly reviewEnabled: boolean;
   /** The quality checks and blind lane the board's review template turns on. */
   readonly checks: ReadonlyArray<QualityGate>;
 }
@@ -292,7 +294,7 @@ export const useTicketNotes = (view: TicketView) => ({
  * checks. A null view has none.
  */
 export function useTicketReadiness(view: TicketView | null): ReadonlyArray<ConditionState> | null {
-  const { tickets, mergeOrderNotes, checks } = usePrContext();
+  const { tickets, mergeOrderNotes, reviewEnabled, checks } = usePrContext();
   const { groups, loaded } = useArtifacts();
   const { live, now } = useTicketPr(view);
   const evidence = view === null ? undefined : groups.byTicket.get(view.ticket.key);
@@ -319,6 +321,7 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
             live,
             ciLocal,
             smoke,
+            reviewEnabled,
             checks,
             quality,
             blind,
@@ -334,6 +337,7 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
       live,
       ciLocal,
       smoke,
+      reviewEnabled,
       checks,
       quality,
       blind,

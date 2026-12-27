@@ -11,6 +11,7 @@ import {
   TicketNote,
   transcriptPath,
 } from "./callNotes";
+import { ReviewTemplate } from "./reviewTemplate";
 
 /** The project's folder under `.agentboard`. Board slugs are [a-z0-9-] and listBoards skips folders with no board.json, so no board can take it. */
 export const PROJECT_DIR = "_project";
@@ -41,6 +42,7 @@ export type ProjectCall = typeof ProjectCall.Type;
 const ProjectStore = Schema.Struct({
   calls: Schema.Array(ProjectCall),
   cardStates: Schema.optionalKey(Schema.Record(Text, CardState)),
+  reviewTemplates: Schema.optionalKey(Schema.Array(ReviewTemplate)),
 });
 export type ProjectStore = typeof ProjectStore.Type;
 

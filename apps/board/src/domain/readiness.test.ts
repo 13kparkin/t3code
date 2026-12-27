@@ -442,4 +442,30 @@ describe("smoke evidence", () => {
       "NOT SAVED AC2: a visual check",
     ]);
   });
+
+  it("Given reviewEnabled: false, when readiness is evaluated with no verdicts or quality files, then reviews_fixed, delta_rereviewed, and quality_passes are omitted and zero conditions block merge", () => {
+    const ticket = ticketOf({ key: "T-2", pr: 12, headSha: "abc1234", fixRounds: 1 });
+    const conditions = evaluateReadiness({
+      ticket,
+      tickets: [ticket],
+      evidence,
+      live: green,
+      ciLocal: null,
+      smoke: smoked,
+      reviewEnabled: false,
+      checks: ["coverage", "blind"],
+      quality: null,
+      blind: null,
+      mergeOrderNote: null,
+      reviewRoles: REVIEW_ROLES,
+      now: NOW,
+    });
+    expect(conditions.map((condition) => condition.key)).toEqual([
+      "ci_green",
+      "readmes_pass",
+      "parent_ready",
+      "smoke_named",
+    ]);
+    expect(missingKeys(conditions)).toEqual([]);
+  });
 });
