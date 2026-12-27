@@ -119,6 +119,10 @@ const writeFile = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "phone:board:write-file",
   tag: WS_METHODS.projectsWriteFile,
 });
+const browseDirectory = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "phone:board:browse-directory",
+  tag: WS_METHODS.filesystemBrowse,
+});
 const isProjectListEntriesError = Schema.is(ProjectListEntriesError);
 
 type FailedCommand = Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>;
@@ -155,6 +159,21 @@ export function engineFiles(registry: AtomRegistry.AtomRegistry, environmentId: 
       return fileText(relativePath, result.value);
     },
   } satisfies ProjectFiles;
+}
+
+/** Lists directory children at an absolute or `~/` host path; missing or unreadable folders return `[]`. */
+export async function browseEngineDirectory(
+  registry: AtomRegistry.AtomRegistry,
+  environmentId: EnvironmentId,
+  partialPath: string,
+): Promise<ReadonlyArray<{ readonly name: string; readonly fullPath: string }>> {
+  const result = await runAtomCommand(
+    registry,
+    browseDirectory,
+    { environmentId, input: { partialPath } },
+    { reportFailure: false },
+  );
+  return result._tag === "Success" ? result.value.entries : [];
 }
 
 /** Writes one project file through the engine: a card's Archive, or this phone's row in `phones.json`. */

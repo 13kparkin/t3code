@@ -1,3 +1,4 @@
+import { mergeSkills } from "@agent-board/app/chat/agentSkills";
 import {
   type ActiveQueuedEdit,
   cancelTarget,
@@ -57,6 +58,7 @@ import {
   resolveComposerModelChange,
   shownComposerPick,
 } from "./composerModel";
+import { triggerMobileAgentSkills, useMobileAgentSkills } from "./agentSkills";
 import { useTriggerLookup, useWorkspaceSnapshot } from "./composerSources";
 import { threadLive } from "./chat";
 import { QueueStrip } from "./QueueStrip";
@@ -170,6 +172,7 @@ export function Composer({
       ? undefined
       : providersForCwd.find((entry) => entry.instanceId === shownPick.instanceId);
   const { refresh } = useWorkspaceSnapshot(environmentId, provider?.instanceId, cwd);
+  const agentSkills = useMobileAgentSkills(environmentId, cwd, config?.providers);
   const canFresh =
     config?.environment.capabilities.freshContext === true &&
     (projection?.messages.length ?? 0) > 0;
@@ -183,7 +186,7 @@ export function Composer({
           trigger,
           restIsBlank: draft.slice(cursor).trim() === "",
           commands: resolveProviderSlashCommandsForCwd(provider, cwd),
-          skills: resolveProviderSkillsForCwd(provider, cwd),
+          skills: mergeSkills(resolveProviderSkillsForCwd(provider, cwd), agentSkills),
           canClear: canFresh,
           driver: provider.driver,
           files: found.files,
@@ -210,7 +213,10 @@ export function Composer({
 
   const edit = (value: string) => {
     const next = detectSlashTrigger(value, cursor + value.length - draft.length);
-    if (trigger === null && (next?.kind === "command" || next?.kind === "skill")) refresh();
+    if (trigger === null && (next?.kind === "command" || next?.kind === "skill")) {
+      triggerMobileAgentSkills(registry);
+      refresh();
+    }
     setDraft(value);
   };
 
