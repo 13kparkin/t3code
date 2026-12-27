@@ -1,4 +1,4 @@
-import { RegistryContext, useAtomValue } from "@effect/atom-react";
+import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
@@ -12,7 +12,6 @@ import { STAGE_LABEL, TICKET_STAGES } from "../domain/ticket";
 import type { OrchestratorStats } from "../orchestrator/brief";
 import { baseInstanceId } from "../domain/orchestratorInstanceId";
 import { laneKey, toggleFolded } from "./boardUi";
-import { usageNoticeAtom } from "../state/reviews";
 import { useDriverOf } from "../state/family";
 import { usePrContext } from "../state/prStatus";
 import { useEnvironmentThread } from "../state/threads";
@@ -36,12 +35,6 @@ const SECTION_ICON = {
   archived: Archive,
   review: ListChecks,
 } as const satisfies Record<BoardSectionId, LucideIcon>;
-
-/** Mounts the board's usage watch, which messages the orchestrator when a usage window passes a level. */
-function UsageWatch({ instanceId, threadId }: { instanceId: string; threadId: string }) {
-  useAtomValue(usageNoticeAtom(`${baseInstanceId(instanceId)}/${threadId}`));
-  return null;
-}
 
 const ACTION =
   "inline-flex shrink-0 items-center gap-1 rounded border border-line px-1.5 text-[11px] leading-5 text-muted hover:bg-hover hover:text-fg";
@@ -239,12 +232,6 @@ export function OrchestratorCard({
           {problem}
         </p>
       ))}
-      {board.orchestratorThreadId !== null && projection !== null && (
-        <UsageWatch
-          instanceId={projection.thread.modelSelection.instanceId}
-          threadId={board.orchestratorThreadId}
-        />
-      )}
     </section>
   );
 }

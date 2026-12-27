@@ -296,7 +296,7 @@ Every ticket runs the board's review template with the `review-loop` skill's mec
 
 **Settings, Reviews** also picks the ticket skill, saved in `local-state.json` under `ticketSkill`. The orchestrator writes every new ticket's `description` in that skill's outline, and posts the same text as a `tracker_write` item for a ticket linked to a tracker issue, or as a Linear comment when the orchestrator has [Linear's MCP server](#linears-mcp-server). No pick means `create-ticket`. The app copies the pick into every board's `board.json` as `ticketSkill`. The launch facts do not name the skill. The brief tells the orchestrator to read `board.json` again before each ticket, and a change also sends each running orchestrator a one-line `Ticket skill:` message.
 
-The launch facts carry one line per usage window of the orchestrator's provider, such as `Claude weekly 82%, resets in 5d 22h`. While the card is on screen, a window that passes 50, 80, or 95 percent sends the orchestrator one `Usage notice:` message with that line. For you card bodies render as markdown, with images shown as their alt text.
+The launch facts carry one line per usage window of the orchestrator's provider, such as `Claude weekly 82%, resets in 5d 22h`. For you card bodies render as markdown, with images shown as their alt text.
 
 ### Sign-in
 

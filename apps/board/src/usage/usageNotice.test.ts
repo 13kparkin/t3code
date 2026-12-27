@@ -1,6 +1,7 @@
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { usageCrossings, usageReadings } from "./usageNotice";
+import { readingsFor, usageFacts, usageReadings } from "./usageNotice";
 
 const NOW = Date.parse("2026-11-21T00:00:00Z");
 const claude = (weekly: number, session: number) => [
@@ -20,23 +21,33 @@ const claude = (weekly: number, session: number) => [
   },
 ];
 
-describe("usage notices", () => {
-  it("Given weekly usage that rises from 78 to 82 percent, when the readings are compared, then one message names the window and the 80 percent level", () => {
-    const messages = usageCrossings(
-      usageReadings("Claude", claude(78, 10), NOW),
-      usageReadings("Claude", claude(82, 12), NOW),
-    );
-    expect(messages).toEqual([
-      "Usage notice: Claude weekly 82%, resets in 5d 22h. It passed 80 percent.",
+describe("usage facts", () => {
+  it("Given provider usage windows, when readings and facts are built, then each window renders with rounded percent and reset time", () => {
+    const readings = usageReadings("Claude", claude(81.6, 12.2), NOW);
+    expect(readings).toEqual([
+      { id: "weekly", percent: 82, line: "Claude weekly 82%, resets in 5d 22h" },
+      { id: "session", percent: 12, line: "Claude session 12%, resets in 3h 12m" },
     ]);
+    expect(usageFacts(readings)).toBe(
+      [
+        "- Usage, one line for each window of your provider:",
+        "  - Claude weekly 82%, resets in 5d 22h",
+        "  - Claude session 12%, resets in 3h 12m",
+      ].join("\n"),
+    );
   });
 
-  it("Given usage that moves without crossing a level, when the readings are compared, then there is no message", () => {
-    expect(
-      usageCrossings(
-        usageReadings("Claude", claude(51, 10), NOW),
-        usageReadings("Claude", claude(79, 49), NOW),
-      ),
-    ).toEqual([]);
+  it("Given an unknown provider or empty windows, when readingsFor and usageFacts run, then no windows are reported", () => {
+    const providers = [
+      {
+        instanceId: ProviderInstanceId.make("claude-1"),
+        displayName: "Claude",
+        driver: ProviderDriverKind.make("claudeAgent"),
+        usageLimits: { checkedAt: "2026-11-21T00:00:00Z", windows: claude(50, 10) },
+      },
+    ];
+    expect(readingsFor(providers, "missing", NOW)).toEqual([]);
+    expect(readingsFor(providers, "claude-1", NOW)).toHaveLength(2);
+    expect(usageFacts([])).toBe("- Your provider reports no usage windows.");
   });
 });

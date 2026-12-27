@@ -24,11 +24,10 @@ import {
   updateBoard,
   type ValidBoard,
 } from "../store/boardFiles";
-import { readingsFor, type UsageReading, usageCrossings } from "../usage/usageNotice";
 import { localState, localStateField } from "../store/localState";
 import { boardEngine, projectBoardsAtom } from "./boards";
 import { engineEnvironmentIdAtom, environmentProjects } from "./projects";
-import { engineProvidersAtom, serverEnvironment } from "./server";
+import { serverEnvironment } from "./server";
 
 const reviewTemplates = localStateField("reviewTemplates");
 /** The templates the user built on the Reviews page. The saved list replaces the empty one on launch. */
@@ -226,27 +225,3 @@ export async function setTicketSkill(
   if (failures.length === 0) return null;
   return [...failures, "To write and send it again, pick the ticket skill again."].join("\n");
 }
-
-/**
- * The usage windows of one orchestrator's provider, by `<instance id>/<thread id>`. While a card
- * shows it, each window that passes 50, 80, or 95 percent sends the orchestrator one message.
- */
-export const usageNoticeAtom = Atom.family((key: string) =>
-  Atom.make<ReadonlyArray<UsageReading>>((get) => {
-    const split = key.indexOf("/");
-    const environmentId = get(engineEnvironmentIdAtom);
-    const readings = readingsFor(get(engineProvidersAtom), key.slice(0, split), Date.now());
-    const before = Option.getOrNull(get.self<ReadonlyArray<UsageReading>>());
-    if (before !== null && environmentId !== null) {
-      for (const message of usageCrossings(before, readings)) {
-        void messageOrchestrator(
-          get.registry,
-          environmentId,
-          key.slice(split + 1),
-          async () => message,
-        );
-      }
-    }
-    return readings;
-  }).pipe(Atom.withLabel(`usage-notice:${key}`)),
-);
