@@ -88,7 +88,6 @@ export async function launchOrchestrator(
     readonly board: Board;
     /** The project's title. */
     readonly project: string;
-    /** The board's review template, or null when review templates are off. */
     readonly reviewTemplate: ReviewTemplate | null;
     readonly ticketSkill: TicketSkill | null;
     readonly usage: ReadonlyArray<UsageReading>;

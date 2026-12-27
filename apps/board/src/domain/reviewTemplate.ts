@@ -36,7 +36,7 @@ export type QualityGate = QualityCheck | "blind";
 export const REVIEW_TEMPLATE_OFF = "off" as const;
 export const REVIEW_TEMPLATE_OFF_LABEL = "Off" as const;
 
-export const SKILL_NAME_PATTERN = /^[\w-]{1,64}$/;
+export const SKILL_NAME_PATTERN = /^(?=.{1,64}$)(?:[\w-]+:)?[\w-]+$/;
 export const MAX_TEMPLATE_NAME_LENGTH = 64;
 export const MAX_LANE_RUNS_WHEN_LENGTH = 200;
 export const MAX_LANE_MODE_LENGTH = 48;

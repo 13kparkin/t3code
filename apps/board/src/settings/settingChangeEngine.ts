@@ -27,7 +27,6 @@ import {
   type SettingsInput,
 } from "./settingsModel";
 
-// Compile-time checks ensuring pure domain unions stay aligned with @t3tools/contracts.
 const _branchNamingModes = ["static", "semantic", "custom"] as const satisfies ReadonlyArray<
   BranchNamingMode & BranchNamingModeValue
 >;
@@ -98,7 +97,6 @@ function textModelSelectionProblem(
   return selectionWarning(providers, selection);
 }
 
-/** Supplies engine-backed validation callbacks shared by desktop and mobile `setting_change` flows. */
 export function buildEngineValidationContext(
   settings: ServerSettings | null,
   providers: ReadonlyArray<ServerProvider>,
@@ -114,7 +112,6 @@ export function buildEngineValidationContext(
   };
 }
 
-/** Converts an engine-owned `SettingChangeWrite` into the exact `server.updateSettings` patch used by Settings UI. */
 export function enginePatchForSetting(
   write: EngineSettingWrite,
   settings: ServerSettings,

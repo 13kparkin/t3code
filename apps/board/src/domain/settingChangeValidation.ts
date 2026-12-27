@@ -287,10 +287,6 @@ export type SettingPolicyKey = SettingChangeWrite extends infer W
     : never
   : never;
 
-/**
- * Validates `app.worktreesDirectory` against traversal, hidden/dot segments (`~/.ssh`, `~/.t3`),
- * shell metacharacters, UNC/relative/Windows drive paths, bare `/` or `~`, and OS system roots.
- */
 export function validateWorktreesDirectory(raw: string): string | null {
   const path = raw.trim();
   if (path === "") return null;

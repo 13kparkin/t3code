@@ -32,7 +32,6 @@ type InstanceEnvMap = Readonly<
   >
 >;
 
-/** Resolves the pstack-t3 directory from a configured `board-*` Claude instance, else the default home path. */
 export function resolveEnginePstackDir(providerInstances: InstanceEnvMap | undefined): string {
   if (providerInstances !== undefined) {
     for (const [instanceId, instance] of Object.entries(providerInstances)) {
@@ -92,7 +91,6 @@ export async function scanEngineSkillRoot(
   return results.filter((skill): skill is ServerProviderSkill => skill !== null);
 }
 
-/** Combines multiple skill roots in precedence order (first root wins on normalized name). */
 export function combineSkillRoots(
   roots: ReadonlyArray<ReadonlyArray<ServerProviderSkill>>,
 ): ReadonlyArray<ServerProviderSkill> {
@@ -106,10 +104,6 @@ export function combineSkillRoots(
   return [...byName.values()];
 }
 
-/**
- * Zero-RPC instant fallback: harvests `pstack-t3:*` skills already reported in memory by any
- * Claude instance so the mobile slash menu populates immediately while the live host scan runs.
- */
 export function fallbackPstackSkillsFromProviders(
   providers: ReadonlyArray<Pick<ServerProvider, "driver" | "skills">> | undefined,
 ): ReadonlyArray<ServerProviderSkill> {

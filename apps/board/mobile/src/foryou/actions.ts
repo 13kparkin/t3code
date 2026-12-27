@@ -28,7 +28,6 @@ export interface ForYouEngine {
   ) => Promise<string | null>;
   /** Makes the tracker change and resolves to its outcome, or rejects with the failure. */
   readonly trackerCall: (call: TrackerCall) => Promise<string>;
-  /** Applies an approved board- or engine-owned setting change on mobile and resolves to its outcome. */
   readonly applyBoardSetting?: (
     itemId: string,
     write: AnySettingChangeWrite,

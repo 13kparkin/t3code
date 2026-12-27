@@ -217,7 +217,6 @@ export function saveBranchNaming(
   return project === null ? { patch: trimmed } : overridePatch(settings, project.id, trimmed);
 }
 
-/** Applies an atomic project branch-naming patch that can set and null-reset fields in one write. */
 export function patchProjectBranchNaming(
   settings: ServerSettings,
   projectId: ProjectId,

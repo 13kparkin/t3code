@@ -6,6 +6,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
+import { parseAgentSkills } from "../chat/agentSkills";
 import { engineBridge } from "../connection/bridge";
 import { buildersMessage, effectiveAutoRouting } from "../domain/board";
 import {
@@ -83,17 +84,24 @@ async function knownTemplatesAndSkills(
     ...local.reviewTemplates.map((template) => template.name),
   ];
   const providers = registry.get(serverEnvironment.configValueAtom(environmentId))?.providers ?? [];
-  const machineSkills = getProviderSkillsForSlashMenu(
+  const claudeSkills = getProviderSkillsForSlashMenu(
     providers
       .filter((provider) => provider.driver === "claudeAgent")
       .flatMap((provider) => provider.skills),
     true,
+  ).flatMap((skill) =>
+    skill.name.startsWith("pstack-t3:")
+      ? [skill.name, skill.name.slice("pstack-t3:".length)]
+      : [skill.name],
+  );
+  const listedAgents = parseAgentSkills(
+    await engineBridge.listAgentSkills(workspaceRoot).catch(() => ""),
   ).map((skill) => skill.name);
   const projectSkills = await projectSkillNames(
     boardEngine(registry, environmentId).files,
     workspaceRoot,
   ).catch(() => []);
-  const knownTemplateSkills = [...new Set([...machineSkills, ...projectSkills])];
+  const knownTemplateSkills = [...new Set([...claudeSkills, ...listedAgents, ...projectSkills])];
   const knownTicketSkills = [...new Set([DEFAULT_TICKET_SKILL, ...knownTemplateSkills])];
   return {
     knownReviewTemplates,

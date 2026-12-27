@@ -138,10 +138,6 @@ export function settingTrustTier(write: AnySettingChangeWrite): SettingTrustTier
   return SETTING_META[settingPolicyKey(write)].tier;
 }
 
-/**
- * Mobile approves all `board` and `engine` Tier 2 items directly. Desktop-local items (`local-state.json`)
- * and unsynced custom `board.reviewTemplate` names must be approved on desktop.
- */
 export function isApprovableOnMobile(
   write: AnySettingChangeWrite,
   knownCustomTemplates: ReadonlyArray<string> = [],

@@ -96,8 +96,11 @@ async function syncAllProjectsReviewTemplates(
         project.workspaceRoot,
         templates,
       );
-    } catch {
-      // Isolate per-project sync failures so one bad checkout never blocks saving templates.
+    } catch (failure) {
+      console.warn(
+        `Could not mirror review templates into ${project.title}:`,
+        failure instanceof Error ? failure.message : String(failure),
+      );
     }
   }
 }
@@ -110,7 +113,6 @@ async function saveReviewTemplates(
   await syncAllProjectsReviewTemplates(registry, templates);
 }
 
-/** Syncs existing desktop custom templates into a project's `project.json` for mobile read-only display. */
 export const projectReviewTemplatesSyncAtom = Atom.family((projectId: string) =>
   Atom.make((get) => {
     const custom = get(reviewTemplatesAtom);
@@ -220,9 +222,6 @@ async function editReviewTemplate(
   return [...failures, "To resend to one board, pick its template again on that board."].join("\n");
 }
 
-/**
- * Shared create/edit/rename entry point for both ReviewsPage UI and `app.reviewTemplateSave`.
- */
 export async function saveReviewTemplateMutation(
   registry: AtomRegistry.AtomRegistry,
   input: ReviewTemplateSaveInput,
@@ -252,10 +251,6 @@ export async function saveReviewTemplateMutation(
   return editReviewTemplate(registry, replaces, template);
 }
 
-/**
- * Deletes a custom review template, retargets every board using it back to the default template
- * (`Review loop`), and notifies every non-archived running orchestrator that used it.
- */
 export async function deleteReviewTemplate(
   registry: AtomRegistry.AtomRegistry,
   name: string,

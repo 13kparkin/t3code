@@ -45,7 +45,6 @@ function mobileSkillPort(
 const startedHostScans = new Set<string>();
 const startedProjectScans = new Set<string>();
 
-/** Scans `~/.agents/skills/` and `<pstackDir>/skills/` once per environment after `/` or `$` is first opened. */
 const hostAgentSkillsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.make((get): ReadonlyArray<ServerProviderSkill> | null => {
     if (!get(skillsTriggeredAtom)) return null;
@@ -63,20 +62,14 @@ const hostAgentSkillsAtom = Atom.family((environmentId: EnvironmentId) =>
       void Promise.all([
         scanEngineSkillRoot(port, project.workspaceRoot, "~/.agents/skills/"),
         scanEngineSkillRoot(port, project.workspaceRoot, `${pstackDir}/skills/`),
-      ]).then(
-        ([home, pstack]) => {
-          get.setSelf(combineSkillRoots([home, pstack]));
-        },
-        () => {
-          startedHostScans.delete(scanKey);
-        },
-      );
+      ]).then(([home, pstack]) => {
+        get.setSelf(combineSkillRoots([home, pstack]));
+      });
     }
     return Option.getOrElse(get.self<ReadonlyArray<ServerProviderSkill> | null>(), () => null);
   }).pipe(Atom.keepAlive, Atom.withLabel(`mobile-host-skills:${environmentId}`)),
 );
 
-/** Scans `<cwd>/.agents/skills/` once per project after `/` or `$` is first opened. */
 const projectAgentSkillsAtom = Atom.family((key: string) =>
   Atom.make((get): ReadonlyArray<ServerProviderSkill> | null => {
     if (!get(skillsTriggeredAtom)) return null;
@@ -91,9 +84,6 @@ const projectAgentSkillsAtom = Atom.family((key: string) =>
       const port = mobileSkillPort(get.registry, environmentId);
       void scanEngineSkillRoot(port, cwd, `${normalizeSkillPath(cwd)}/.agents/skills/`).then(
         (skills) => get.setSelf(skills),
-        () => {
-          startedProjectScans.delete(key);
-        },
       );
     }
     return Option.getOrElse(get.self<ReadonlyArray<ServerProviderSkill> | null>(), () => null);
@@ -102,10 +92,6 @@ const projectAgentSkillsAtom = Atom.family((key: string) =>
 
 const EMPTY_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
 
-/**
- * Returns live host + project `.agents`/`pstack-t3` skills once scanned, falling back immediately
- * to any in-memory Claude `pstack-t3:*` skills while the first scan is in flight.
- */
 export function useMobileAgentSkills(
   environmentId: EnvironmentId,
   cwd: string,

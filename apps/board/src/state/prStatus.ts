@@ -182,7 +182,6 @@ export interface PrContextValue {
   /** The `additions.json` items the user has not hidden, then the files the user pinned to the canvas. */
   readonly additions: ReadonlyArray<Addition>;
   readonly overlay: Overlay;
-  /** False when the board's review template is turned off. */
   readonly reviewEnabled: boolean;
   /** The quality checks and blind lane the board's review template turns on. */
   readonly checks: ReadonlyArray<QualityGate>;

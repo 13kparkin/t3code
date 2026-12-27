@@ -53,7 +53,6 @@ export const boardEntriesAtom = Atom.family((key: string) =>
 
 const NO_TEMPLATES: ReadonlyArray<ReviewTemplate> = [];
 
-/** Desktop custom review templates projected read-only into `.agentboard/_project/project.json`. */
 export const projectReviewTemplatesAtom = Atom.family((cwd: string) =>
   Atom.make((get): ReadonlyArray<ReviewTemplate> => {
     if (cwd === "") return NO_TEMPLATES;

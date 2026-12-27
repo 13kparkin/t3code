@@ -24,7 +24,6 @@ export const markPstackReady = (registry: AtomRegistry.AtomRegistry) => {
   registry.set(pstackReadyVersionAtom, registry.get(pstackReadyVersionAtom) + 1);
 };
 
-/** A project's `.agents` skills, the WSL home's, and `pstack-t3`, refreshed once `ensurePstack` completes. */
 export const agentSkillsAtom = Atom.family((projectRoot: string) =>
   Atom.make((get): ReadonlyArray<ServerProviderSkill> => {
     get(pstackReadyVersionAtom);

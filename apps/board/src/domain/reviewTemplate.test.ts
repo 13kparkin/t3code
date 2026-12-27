@@ -248,6 +248,34 @@ describe("review templates", () => {
       { custom, knownSkills: ["simplify"] },
     );
     expect(Result.isSuccess(valid)).toBe(true);
+    expect(
+      Result.isSuccess(
+        validateReviewTemplateSave(
+          {
+            template: {
+              name: "PluginAware",
+              authorChecks: ["pstack-t3:no-comments"],
+              lanes: [{ skill: "pstack-t3:ponytail-review", runsWhen: "always" }],
+            },
+          },
+          { custom, knownSkills: ["pstack-t3:no-comments", "pstack-t3:ponytail-review"] },
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      Result.isFailure(
+        validateReviewTemplateSave(
+          {
+            template: {
+              name: "DoubleColon",
+              authorChecks: ["a:b:c"],
+              lanes: [],
+            },
+          },
+          { custom, knownSkills: ["a:b:c"] },
+        ),
+      ),
+    ).toBe(true);
     expect(Result.isFailure(validateReviewTemplateDelete("Review loop", custom))).toBe(true);
     expect(Result.isFailure(validateReviewTemplateDelete("Missing", custom))).toBe(true);
     expect(Result.isSuccess(validateReviewTemplateDelete("Lean", custom))).toBe(true);

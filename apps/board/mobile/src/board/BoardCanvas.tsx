@@ -395,6 +395,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
             agents={openTicket.agents}
             now={now}
             environmentId={choice.project.environmentId}
+            reviewEnabled={!isReviewTemplateOff(board.reviewTemplate)}
             onClose={() => {
               setTicketKey(null);
               clearRoute(registry);

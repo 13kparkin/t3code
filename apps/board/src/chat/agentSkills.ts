@@ -1,6 +1,5 @@
 import type { ServerProviderSkill } from "@t3tools/contracts";
 
-/** The scope the board gives a skill from an `.agents/skills` or `pstack-t3/skills` folder, which the provider never lists. */
 export const AGENTS_SCOPE = ".agents";
 
 const RECORD = "\u001e";
@@ -56,7 +55,6 @@ function field(head: string, name: string): string | undefined {
   return block.length === 0 ? undefined : block.join(" ");
 }
 
-/** Parses one `SKILL.md` document into a composer skill, or null when the path or name is unusable. */
 export function parseSkillDocument(path: string, content: string): ServerProviderSkill | null {
   const trimmedPath = path.trim();
   if (!isSafeSkillPath(trimmedPath)) return null;
@@ -77,7 +75,6 @@ export function parseSkillDocument(path: string, content: string): ServerProvide
   };
 }
 
-/** Reads the main process's listing into skills. The first folder to name a skill wins, so project beats home beats pstack-t3. */
 export function parseAgentSkills(listing: string): ReadonlyArray<ServerProviderSkill> {
   const byName = new Map<string, ServerProviderSkill>();
   for (const record of listing.split(RECORD).slice(1)) {
@@ -94,10 +91,6 @@ export function parseAgentSkills(listing: string): ReadonlyArray<ServerProviderS
 
 const isAgentsDirSkill = (path: string) => normalizeSkillPath(path).includes("/.agents/skills/");
 
-/**
- * The provider's own skills, then each `.agents` or `pstack-t3` skill not already listed by name,
- * normalized path, or Claude's `pstack-t3:<name>` plugin prefix (preserving `.agents/skills` overrides).
- */
 export function mergeSkills(
   provider: ReadonlyArray<ServerProviderSkill>,
   agents: ReadonlyArray<ServerProviderSkill>,

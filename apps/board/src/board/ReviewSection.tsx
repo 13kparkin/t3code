@@ -20,7 +20,6 @@ import { Tile } from "./Tile";
 
 const HOME = { x: 0, y: 0 };
 
-/** The review templates the board can use, plus Off, with the current one marked. A press picks one. */
 export function ReviewSection({
   project,
   listed,

@@ -28,7 +28,6 @@ import { TicketSkillSection } from "./TicketSkillSection";
 const summary = (template: ReviewTemplate) =>
   `Author checks: ${template.authorChecks.join(", ") || "none"}. Lanes: ${template.lanes.map((lane) => lane.skill).join(", ") || "none"}. Quality checks: ${templateChecks(template).join(", ") || "none"}.`;
 
-/** The review templates: the system ones, custom ones, and per-board picks (including Off). */
 export function ReviewsPage() {
   const registry = useContext(RegistryContext);
   const custom = useAtomValue(reviewTemplatesAtom);
