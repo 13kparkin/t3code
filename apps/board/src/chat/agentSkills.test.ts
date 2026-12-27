@@ -7,6 +7,7 @@ import {
   agentSkillPrompt,
   isSafeSkillPath,
   mergeSkills,
+  parseAgentSkillRecords,
   parseAgentSkills,
   parseSkillDocument,
 } from "./agentSkills";
@@ -215,5 +216,21 @@ describe("merging .agents and pstack-t3 skills into the provider's", () => {
       "---\nname: invalid name with spaces\n---\n",
     );
     expect(invalidBoth).toBeNull();
+  });
+
+  it("Given duplicate skill names across project and machine roots, then parseAgentSkillRecords preserves both while parseAgentSkills dedupes", () => {
+    const listing =
+      file("/repo/.agents/skills/simplify/SKILL.md", "---\nname: simplify\n---\n") +
+      file("/h/.agents/skills/simplify/SKILL.md", "---\nname: simplify\n---\n") +
+      file("/h/.agent-board/pstack-t3/skills/reframe/SKILL.md", "---\nname: reframe\n---\n");
+    expect(parseAgentSkillRecords(listing).map((skill) => [skill.name, skill.path])).toEqual([
+      ["simplify", "/repo/.agents/skills/simplify/SKILL.md"],
+      ["simplify", "/h/.agents/skills/simplify/SKILL.md"],
+      ["reframe", "/h/.agent-board/pstack-t3/skills/reframe/SKILL.md"],
+    ]);
+    expect(parseAgentSkills(listing).map((skill) => [skill.name, skill.path])).toEqual([
+      ["simplify", "/repo/.agents/skills/simplify/SKILL.md"],
+      ["reframe", "/h/.agent-board/pstack-t3/skills/reframe/SKILL.md"],
+    ]);
   });
 });

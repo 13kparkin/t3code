@@ -6,7 +6,7 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
-import { normalizeSkillPath, parseAgentSkills } from "../chat/agentSkills";
+import { normalizeSkillPath, parseAgentSkillRecords } from "../chat/agentSkills";
 import { engineBridge } from "../connection/bridge";
 import { buildersMessage, effectiveAutoRouting } from "../domain/board";
 import {
@@ -90,7 +90,7 @@ async function knownTemplatesAndSkills(
       ? [skill.name, skill.name.slice("pstack-t3:".length)]
       : [skill.name],
   );
-  const parsedAgents = parseAgentSkills(
+  const parsedAgents = parseAgentSkillRecords(
     await engineBridge.listAgentSkills(workspaceRoot).catch(() => ""),
   );
   const projectAgentsPrefix = `${normalizeSkillPath(workspaceRoot)}/.agents/skills/`;

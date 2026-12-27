@@ -1,9 +1,18 @@
 import type { EngineSkillPort } from "@agent-board/app/chat/engineSkills";
-import { EnvironmentId, ProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectReadFileError,
+  ProviderDriverKind,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 
-import { combineMobileAgentSkills, createMobileAgentSkillsStore } from "./agentSkillsStore";
+import {
+  combineMobileAgentSkills,
+  createMobileAgentSkillsStore,
+  readOptionalSkillFile,
+} from "./agentSkillsStore";
 
 type Status =
   | { readonly kind: "connected"; readonly environmentId: EnvironmentId }
@@ -159,5 +168,57 @@ describe("mobile agentSkills", () => {
     ]);
 
     unmountHost();
+  });
+
+  it("skips per-file ProjectReadFileError without dropping sibling skills, while rethrowing transport errors", async () => {
+    const skipFixture = makeFixture({
+      browse: async (root) =>
+        root === "~/.agents/skills/"
+          ? [
+              { name: "broken", fullPath: "/home/.agents/skills/broken" },
+              { name: "good", fullPath: "/home/.agents/skills/good" },
+            ]
+          : [],
+      readFile: readOptionalSkillFile(async (_cwd, path) => {
+        if (path.endsWith("/broken/SKILL.md")) {
+          throw new ProjectReadFileError({
+            cwd: "/repo",
+            relativePath: path,
+            failure: "operation_failed",
+          });
+        }
+        if (path.endsWith("/good/SKILL.md")) return "---\nname: good\n---\n";
+        return null;
+      }),
+    });
+    const unmountSkip = skipFixture.registry.mount(skipFixture.store.hostSkillsAtom(ENV));
+    skipFixture.store.trigger(skipFixture.registry);
+    await flushAsync();
+    expect(
+      skipFixture.registry.get(skipFixture.store.hostSkillsAtom(ENV))?.map((skill) => skill.name),
+    ).toEqual(["good"]);
+    unmountSkip();
+
+    const failFixture = makeFixture({
+      browse: async (root) =>
+        root === "~/.agents/skills/"
+          ? [{ name: "good", fullPath: "/home/.agents/skills/good" }]
+          : [],
+      readFile: readOptionalSkillFile(async () => {
+        throw new Error("WebSocket disconnected");
+      }),
+    });
+    const unmountFail = failFixture.registry.mount(failFixture.store.hostSkillsAtom(ENV));
+    failFixture.store.trigger(failFixture.registry);
+    await flushAsync();
+    expect(failFixture.registry.get(failFixture.store.hostSkillsAtom(ENV))).toBeNull();
+    expect(
+      combineMobileAgentSkills(
+        null,
+        failFixture.registry.get(failFixture.store.hostSkillsAtom(ENV)),
+        claudeFallbackProviders,
+      ).map((skill) => skill.name),
+    ).toEqual(["reframe"]);
+    unmountFail();
   });
 });

@@ -11,7 +11,11 @@ import {
   engineStatusAtom,
   environmentProjects,
 } from "../connection/engine";
-import { combineMobileAgentSkills, createMobileAgentSkillsStore } from "./agentSkillsStore";
+import {
+  combineMobileAgentSkills,
+  createMobileAgentSkillsStore,
+  readOptionalSkillFile,
+} from "./agentSkillsStore";
 
 function mobileSkillPort(
   registry: AtomRegistry.AtomRegistry,
@@ -20,7 +24,7 @@ function mobileSkillPort(
   const files = engineFiles(registry, environmentId);
   return {
     browse: (partialPath) => browseEngineDirectory(registry, environmentId, partialPath),
-    readFile: (cwd, absolutePath) => files.read(cwd, absolutePath),
+    readFile: readOptionalSkillFile((cwd, absolutePath) => files.read(cwd, absolutePath)),
   };
 }
 

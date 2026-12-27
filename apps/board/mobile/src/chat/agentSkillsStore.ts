@@ -8,12 +8,24 @@ import {
 } from "@agent-board/app/chat/engineSkills";
 import {
   EnvironmentId,
+  ProjectReadFileError,
   type ServerProvider,
   type ServerProviderSkill,
   type ServerSettings,
 } from "@t3tools/contracts";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import { Atom, type AtomRegistry } from "effect/reactivity";
+
+const isReadFileError = Schema.is(ProjectReadFileError);
+
+export const readOptionalSkillFile =
+  (read: EngineSkillPort["readFile"]): EngineSkillPort["readFile"] =>
+  (cwd, absolutePath) =>
+    read(cwd, absolutePath).catch((failure) => {
+      if (isReadFileError(failure)) return null;
+      throw failure;
+    });
 
 interface HostScanState {
   readonly scanKey: string;

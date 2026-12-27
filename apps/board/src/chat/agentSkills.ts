@@ -93,14 +93,21 @@ export function parseSkillDocument(path: string, content: string): ServerProvide
   };
 }
 
-export function parseAgentSkills(listing: string): ReadonlyArray<ServerProviderSkill> {
-  const byName = new Map<string, ServerProviderSkill>();
+export function parseAgentSkillRecords(listing: string): ReadonlyArray<ServerProviderSkill> {
+  const skills: ServerProviderSkill[] = [];
   for (const record of listing.split(RECORD).slice(1)) {
     const newline = record.indexOf("\n");
     const path = (newline === -1 ? record : record.slice(0, newline)).trim();
     const head = newline === -1 ? "" : record.slice(newline + 1);
     const skill = parseSkillDocument(path, head);
-    if (skill === null) continue;
+    if (skill !== null) skills.push(skill);
+  }
+  return skills;
+}
+
+export function parseAgentSkills(listing: string): ReadonlyArray<ServerProviderSkill> {
+  const byName = new Map<string, ServerProviderSkill>();
+  for (const skill of parseAgentSkillRecords(listing)) {
     const key = normalizeSkillName(skill.name);
     if (!byName.has(key)) byName.set(key, skill);
   }

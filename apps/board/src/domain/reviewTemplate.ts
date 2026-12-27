@@ -294,7 +294,9 @@ export function validateReviewTemplateSave(
   }
 
   const usedSkills = new Set([...seenAuthor, ...seenLane]);
-  const machineSkills = new Set(context.machineSkills ?? []);
+  const machineSkills = new Set(
+    (context.machineSkills ?? []).map((skill) => skill.trim().toLowerCase()),
+  );
   const rawProjectSkills = input.template.projectSkills ?? [];
   const projectSkills: string[] = [];
   const seenProject = new Set<string>();
@@ -303,7 +305,7 @@ export function validateReviewTemplateSave(
     if (!usedSkills.has(skill)) {
       return Result.fail(`Project skill "${skill}" is not used by this template.`);
     }
-    if (skill.toLowerCase() === BLIND_LANE || machineSkills.has(skill)) {
+    if (skill.toLowerCase() === BLIND_LANE || machineSkills.has(skill.toLowerCase())) {
       return Result.fail(
         `Skill "${skill}" is a machine skill and cannot be marked as a project skill.`,
       );

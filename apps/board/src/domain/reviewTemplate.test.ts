@@ -336,6 +336,21 @@ describe("review templates", () => {
         validateReviewTemplateSave(
           {
             template: {
+              name: "MachineCaseVariant",
+              authorChecks: ["Simplify"],
+              lanes: [],
+              projectSkills: ["Simplify"],
+            },
+          },
+          { custom, knownSkills: ["simplify", "Simplify"], machineSkills: ["simplify"] },
+        ),
+      ),
+    ).toBe(true);
+    expect(
+      Result.isFailure(
+        validateReviewTemplateSave(
+          {
+            template: {
               name: "BlindAsProject",
               authorChecks: [],
               lanes: [{ skill: "blind-mutation", runsWhen: "always" }],
