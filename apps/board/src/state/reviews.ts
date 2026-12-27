@@ -21,7 +21,6 @@ import {
   withTemplate,
 } from "../domain/reviewTemplate";
 import { DEFAULT_TICKET_SKILL, type TicketSkill } from "../domain/ticketSkill";
-import { messageOrchestrator } from "../foryou/actions";
 import {
   listBoards,
   projectSkillNames,
@@ -32,6 +31,7 @@ import {
 import { syncProjectReviewTemplates } from "../store/projectReviewTemplates";
 import { localState, localStateField } from "../store/localState";
 import { boardEngine, projectBoardsAtom } from "./boards";
+import { messageOrchestrator } from "./orchestratorMessage";
 import { engineEnvironmentIdAtom, environmentProjects } from "./projects";
 import { serverEnvironment } from "./server";
 
@@ -227,6 +227,7 @@ export async function saveReviewTemplateMutation(
   input: ReviewTemplateSaveInput,
   options?: {
     readonly knownSkills?: ReadonlyArray<string>;
+    readonly machineSkills?: ReadonlyArray<string>;
     readonly allowUnknownChecks?: boolean;
   },
 ): Promise<string | null> {
@@ -234,6 +235,7 @@ export async function saveReviewTemplateMutation(
   const checked = validateReviewTemplateSave(input, {
     custom: current,
     ...(options?.knownSkills === undefined ? {} : { knownSkills: options.knownSkills }),
+    ...(options?.machineSkills === undefined ? {} : { machineSkills: options.machineSkills }),
     ...(options?.allowUnknownChecks === undefined
       ? {}
       : { allowUnknownChecks: options.allowUnknownChecks }),

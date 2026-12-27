@@ -20,8 +20,8 @@ import {
   type Share,
   shareNotes,
 } from "../domain/projectCalls";
-import { messageOrchestrator } from "../foryou/actions";
 import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
+import { messageOrchestrator } from "../state/orchestratorMessage";
 import { nullIfTooLarge } from "../domain/storeRead";
 import { parseTickets } from "../domain/ticket";
 import {

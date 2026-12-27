@@ -27,9 +27,9 @@ import {
   updateBoard,
   type ValidBoard,
 } from "../store/boardFiles";
-import { messageOrchestrator } from "../foryou/actions";
 import { boardEngine, newId, projectBoardsAtom } from "./boards";
 import { launchThread } from "./orchestrator";
+import { messageOrchestrator } from "./orchestratorMessage";
 import { writeBoardRegistry } from "./roleTargets";
 import { engineProvidersAtom } from "./server";
 

@@ -17,7 +17,7 @@ import type { AtomRegistry } from "effect/reactivity";
 
 import { attachmentInputs, sentAttachment } from "./attachments";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { messageOrchestrator } from "../foryou/actions";
+import { messageOrchestrator } from "../state/orchestratorMessage";
 import type { ValidBoard } from "../store/boardFiles";
 import { environmentSession } from "../state/server";
 

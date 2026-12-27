@@ -5,8 +5,8 @@ import { Atom } from "effect/reactivity";
 import { useContext, useEffect } from "react";
 
 import { isRunLive } from "../chat/timeline";
-import { messageOrchestrator } from "../foryou/actions";
 import { storeErrorMessage, storeErrorsToSend } from "../orchestrator/storeErrors";
+import { messageOrchestrator } from "../state/orchestratorMessage";
 import { useEnvironmentThread } from "../state/threads";
 
 const NO_SENT: ReadonlySet<string> = new Set();

@@ -46,7 +46,8 @@ describe("engineSkills", () => {
     ]);
     const port: EngineSkillPort = {
       browse: async (root) => {
-        if (root === "/missing/") throw new Error("ENOENT");
+        if (root === "/missing/") return [];
+        if (root === "/offline/") throw new Error("WebSocket disconnected");
         return [
           { name: "reframe", fullPath: "/pstack/skills/reframe" },
           { name: "hidden", fullPath: "/pstack/skills/hidden" },
@@ -65,6 +66,9 @@ describe("engineSkills", () => {
     };
 
     expect(await scanEngineSkillRoot(port, "/repo", "/missing/", 2)).toEqual([]);
+    await expect(scanEngineSkillRoot(port, "/repo", "/offline/", 2)).rejects.toThrow(
+      "WebSocket disconnected",
+    );
     const skills = await scanEngineSkillRoot(port, "/repo", "/pstack/skills/", 2);
     expect(peak).toBeLessThanOrEqual(2);
     expect(skills.map((skill) => skill.name)).toEqual(["reframe", "hidden", "sharpen", "no-prose"]);

@@ -14,7 +14,6 @@ import {
 import { describeSettingChange, settingTrustTier } from "../domain/settingChange";
 import { describeTrackerWrite } from "../issues/issueLinks";
 import { answerItem, type ForYouTarget } from "../foryou/actions";
-import { deleteReviewTemplate, saveReviewTemplateMutation, setTicketSkill } from "../state/reviews";
 import { Tooltip } from "../ui/Tooltip";
 import { ApprovalBody } from "./ApprovalBody";
 import { ItemActions } from "./ItemActions";
@@ -176,27 +175,7 @@ export function ForYouCard({
               sent={sent}
               send={(answer) => {
                 setError(null);
-                const enrichedTarget: ForYouTarget = {
-                  ...target,
-                  ...(target.onTicketSkill === undefined
-                    ? {
-                        onTicketSkill: (next) => setTicketSkill(target.registry, next),
-                      }
-                    : {}),
-                  ...(target.onReviewTemplateSave === undefined
-                    ? {
-                        onReviewTemplateSave: (input, knownSkills) =>
-                          saveReviewTemplateMutation(target.registry, input, { knownSkills }),
-                      }
-                    : {}),
-                  ...(target.onReviewTemplateDelete === undefined
-                    ? {
-                        onReviewTemplateDelete: (name) =>
-                          deleteReviewTemplate(target.registry, name),
-                      }
-                    : {}),
-                };
-                void answerItem(enrichedTarget, orchestratorThreadId, card, answer).then(setError);
+                void answerItem(target, orchestratorThreadId, card, answer).then(setError);
               }}
             />
           )}

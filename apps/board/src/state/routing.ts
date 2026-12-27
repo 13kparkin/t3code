@@ -6,16 +6,14 @@ import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
-import { parseAgentSkills } from "../chat/agentSkills";
+import { normalizeSkillPath, parseAgentSkills } from "../chat/agentSkills";
 import { engineBridge } from "../connection/bridge";
 import { buildersMessage, effectiveAutoRouting } from "../domain/board";
 import {
   pickTemplate,
   type ReviewTemplate,
-  type ReviewTemplateSaveInput,
   SHIPPED_TEMPLATES,
   templateChangeMessage,
-  withTemplate,
 } from "../domain/reviewTemplate";
 import type { LivePricingSnapshot } from "../domain/routingCatalog";
 import {
@@ -34,14 +32,10 @@ import {
 } from "../settings/settingChangeEngine";
 import {
   changeAutoRouting,
-  listBoards,
   projectSkillNames,
   readBoard,
   resolveSettingRequest,
-  retargetReviewTemplate,
-  updateBoard,
 } from "../store/boardFiles";
-import { syncProjectReviewTemplates } from "../store/projectReviewTemplates";
 import { localState } from "../store/localState";
 import {
   applySettingChangeRequests,
@@ -57,6 +51,7 @@ import { runOnePerKey } from "../worktrees/mergeCleanup";
 import { boardEngine, projectBoardsAtom } from "./boards";
 import { saveDefaultOrchestrator } from "./defaultOrchestrator";
 import { engineEnvironmentIdAtom, environmentProjects, environmentSnapshotAtom } from "./projects";
+import { deleteReviewTemplate, saveReviewTemplateMutation, setTicketSkill } from "./reviews";
 import {
   activeBoardsAtom,
   autoRoutingDefault,
@@ -76,6 +71,7 @@ async function knownTemplatesAndSkills(
   readonly knownReviewTemplates: ReadonlyArray<string>;
   readonly existingCustomTemplates: ReadonlyArray<ReviewTemplate>;
   readonly knownTemplateSkills: ReadonlyArray<string>;
+  readonly machineTemplateSkills: ReadonlyArray<string>;
   readonly knownTicketSkills: ReadonlyArray<string>;
 }> {
   const local = await localState.read();
@@ -94,19 +90,26 @@ async function knownTemplatesAndSkills(
       ? [skill.name, skill.name.slice("pstack-t3:".length)]
       : [skill.name],
   );
-  const listedAgents = parseAgentSkills(
+  const parsedAgents = parseAgentSkills(
     await engineBridge.listAgentSkills(workspaceRoot).catch(() => ""),
-  ).map((skill) => skill.name);
+  );
+  const projectAgentsPrefix = `${normalizeSkillPath(workspaceRoot)}/.agents/skills/`;
+  const machineAgents = parsedAgents
+    .filter((skill) => !normalizeSkillPath(skill.path).startsWith(projectAgentsPrefix))
+    .map((skill) => skill.name);
+  const listedAgents = parsedAgents.map((skill) => skill.name);
   const projectSkills = await projectSkillNames(
     boardEngine(registry, environmentId).files,
     workspaceRoot,
   ).catch(() => []);
+  const machineTemplateSkills = [...new Set([...claudeSkills, ...machineAgents])];
   const knownTemplateSkills = [...new Set([...claudeSkills, ...listedAgents, ...projectSkills])];
   const knownTicketSkills = [...new Set([DEFAULT_TICKET_SKILL, ...knownTemplateSkills])];
   return {
     knownReviewTemplates,
     existingCustomTemplates: local.reviewTemplates,
     knownTemplateSkills,
+    machineTemplateSkills,
     knownTicketSkills,
   };
 }
@@ -181,6 +184,7 @@ export function runSettingChangeRequests(
       knownReviewTemplates,
       existingCustomTemplates,
       knownTemplateSkills,
+      machineTemplateSkills,
       knownTicketSkills,
     } = await knownTemplatesAndSkills(registry, project.environmentId, project.workspaceRoot);
     const providers = registry.get(engineProvidersAtom);
@@ -202,6 +206,7 @@ export function runSettingChangeRequests(
       knownReviewTemplates,
       existingCustomTemplates,
       knownTemplateSkills,
+      machineTemplateSkills,
       knownTicketSkills,
       ...engineContext,
       forYou,
@@ -231,14 +236,6 @@ export async function applyApprovedSettingChange(params: {
   readonly itemId: string;
   readonly write: AnySettingChangeWrite;
   readonly livePricing?: LivePricingSnapshot | null;
-  readonly onTicketSkill?: (
-    next: { readonly name: string; readonly projectSkill: boolean } | null,
-  ) => Promise<string | null>;
-  readonly onReviewTemplateSave?: (
-    input: ReviewTemplateSaveInput,
-    knownSkills: ReadonlyArray<string>,
-  ) => Promise<string | null>;
-  readonly onReviewTemplateDelete?: (name: string) => Promise<string | null>;
 }): Promise<ApprovedSettingOutcome> {
   const { registry, environmentId, projectId, folder, itemId, write } = params;
   const livePricing = params.livePricing ?? null;
@@ -260,8 +257,13 @@ export async function applyApprovedSettingChange(params: {
     registry.get(environmentSnapshotAtom(environmentId))?.threads,
     board.orchestratorThreadId,
   );
-  const { knownReviewTemplates, existingCustomTemplates, knownTemplateSkills, knownTicketSkills } =
-    await knownTemplatesAndSkills(registry, environmentId, project.workspaceRoot);
+  const {
+    knownReviewTemplates,
+    existingCustomTemplates,
+    knownTemplateSkills,
+    machineTemplateSkills,
+    knownTicketSkills,
+  } = await knownTemplatesAndSkills(registry, environmentId, project.workspaceRoot);
   const engineContext = buildEngineValidationContext(settings, providers, project.id);
   const validation = validateSettingChange(
     write,
@@ -270,6 +272,7 @@ export async function applyApprovedSettingChange(params: {
       knownReviewTemplates,
       existingCustomTemplates,
       knownTemplateSkills,
+      machineTemplateSkills,
       knownTicketSkills,
       ...engineContext,
     }),
@@ -363,70 +366,14 @@ export async function applyApprovedSettingChange(params: {
   } else if (validated.key === "defaultOrchestrator") {
     await saveDefaultOrchestrator(registry, validated.value);
   } else if (validated.key === "ticketSkill") {
-    if (params.onTicketSkill !== undefined) {
-      failure = await params.onTicketSkill(validated.value);
-    } else {
-      await localState.update((state) => ({ ...state, ticketSkill: validated.value }));
-      for (const entry of registry.get(environmentProjects.projectsAtom)) {
-        const entryFiles = boardEngine(registry, entry.environmentId).files;
-        for (const listed of await listBoards(entryFiles, entry.workspaceRoot, false)) {
-          if (!listed.ok) continue;
-          await updateBoard(entryFiles, entry.workspaceRoot, listed.folder, {
-            ticketSkill: validated.value ?? undefined,
-          });
-        }
-        registry.refresh(projectBoardsAtom(entry.id));
-      }
-    }
+    failure = await setTicketSkill(registry, validated.value);
   } else if (validated.key === "reviewTemplateSave") {
-    if (params.onReviewTemplateSave !== undefined) {
-      failure = await params.onReviewTemplateSave(validated.value, knownTemplateSkills);
-    } else {
-      const replaces = validated.value.replaces ?? null;
-      const updatedTemplates = withTemplate(
-        existingCustomTemplates,
-        replaces,
-        validated.value.template,
-      );
-      await localState.update((state) => ({ ...state, reviewTemplates: updatedTemplates }));
-      for (const entry of registry.get(environmentProjects.projectsAtom)) {
-        const entryFiles = boardEngine(registry, entry.environmentId).files;
-        await syncProjectReviewTemplates(entryFiles, entry.workspaceRoot, updatedTemplates).catch(
-          () => undefined,
-        );
-        if (replaces !== null) {
-          await retargetReviewTemplate(
-            entryFiles,
-            entry.workspaceRoot,
-            replaces,
-            validated.value.template.name,
-          );
-        }
-        registry.refresh(projectBoardsAtom(entry.id));
-      }
-    }
+    failure = await saveReviewTemplateMutation(registry, validated.value, {
+      knownSkills: knownTemplateSkills,
+      machineSkills: machineTemplateSkills,
+    });
   } else if (validated.key === "reviewTemplateDelete") {
-    if (params.onReviewTemplateDelete !== undefined) {
-      failure = await params.onReviewTemplateDelete(validated.value.name);
-    } else {
-      const updatedTemplates = existingCustomTemplates.filter(
-        (entry) => entry.name !== validated.value.name,
-      );
-      await localState.update((state) => ({ ...state, reviewTemplates: updatedTemplates }));
-      for (const entry of registry.get(environmentProjects.projectsAtom)) {
-        const entryFiles = boardEngine(registry, entry.environmentId).files;
-        await syncProjectReviewTemplates(entryFiles, entry.workspaceRoot, updatedTemplates).catch(
-          () => undefined,
-        );
-        await retargetReviewTemplate(
-          entryFiles,
-          entry.workspaceRoot,
-          validated.value.name,
-          undefined,
-        );
-        registry.refresh(projectBoardsAtom(entry.id));
-      }
-    }
+    failure = await deleteReviewTemplate(registry, validated.value.name);
   } else if (validated.key === "autoUpdate") {
     await changeUpdatePrefs(registry, (prefs) => ({
       ...prefs,

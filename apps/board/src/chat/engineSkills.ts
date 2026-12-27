@@ -50,19 +50,14 @@ export function resolveEnginePstackDir(providerInstances: InstanceEnvMap | undef
   return DEFAULT_PSTACK_DIR;
 }
 
-/** Lists and parses each child folder's `SKILL.md` under one root directory with bounded concurrency. Missing roots return `[]`. */
+/** Lists and parses each child folder's `SKILL.md` under one root directory with bounded concurrency. Missing roots return `[]`; transport errors reject. */
 export async function scanEngineSkillRoot(
   port: EngineSkillPort,
   cwd: string,
   rootWithTrailingSlash: string,
   concurrency = DEFAULT_SCAN_CONCURRENCY,
 ): Promise<ReadonlyArray<ServerProviderSkill>> {
-  let entries: ReadonlyArray<{ readonly name: string; readonly fullPath: string }>;
-  try {
-    entries = await port.browse(rootWithTrailingSlash);
-  } catch {
-    return [];
-  }
+  const entries = await port.browse(rootWithTrailingSlash);
   if (entries.length === 0) return [];
   const results = new Array<ServerProviderSkill | null>(entries.length).fill(null);
   let cursor = 0;
@@ -76,12 +71,7 @@ export async function scanEngineSkillRoot(
       if (entry === undefined) continue;
       const skillPath = `${normalizeSkillPath(entry.fullPath)}/SKILL.md`;
       if (!isSafeSkillPath(skillPath)) continue;
-      let content: string | null;
-      try {
-        content = await port.readFile(cwd, skillPath);
-      } catch {
-        content = null;
-      }
+      const content = await port.readFile(cwd, skillPath);
       if (content !== null) {
         results[index] = parseSkillDocument(skillPath, content);
       }

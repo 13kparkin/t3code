@@ -9,8 +9,8 @@ import {
   parseHeads,
   unknownMessage,
 } from "../domain/cloudWatch";
-import { messageOrchestrator } from "../foryou/actions";
 import { boardStoreAtom } from "./orchestrator";
+import { messageOrchestrator } from "./orchestratorMessage";
 import { activeBoardsAtom } from "./roleTargets";
 
 const WATCH_MS = 60_000;

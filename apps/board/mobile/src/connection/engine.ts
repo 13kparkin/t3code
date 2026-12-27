@@ -30,7 +30,12 @@ import {
   createEnvironmentSnapshotAtom,
 } from "@t3tools/client-runtime/state/shell";
 import { createVcsEnvironmentAtoms } from "@t3tools/client-runtime/state/vcs";
-import { type EnvironmentId, ProjectListEntriesError, WS_METHODS } from "@t3tools/contracts";
+import {
+  type EnvironmentId,
+  FilesystemBrowseError,
+  ProjectListEntriesError,
+  WS_METHODS,
+} from "@t3tools/contracts";
 import { parseUrl } from "@t3tools/shared/url";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
@@ -124,6 +129,7 @@ const browseDirectory = createEnvironmentRpcCommand(connectionAtomRuntime, {
   tag: WS_METHODS.filesystemBrowse,
 });
 const isProjectListEntriesError = Schema.is(ProjectListEntriesError);
+const isFilesystemBrowseError = Schema.is(FilesystemBrowseError);
 
 type FailedCommand = Extract<AtomCommandResult<unknown, unknown>, { readonly _tag: "Failure" }>;
 
@@ -161,7 +167,7 @@ export function engineFiles(registry: AtomRegistry.AtomRegistry, environmentId: 
   } satisfies ProjectFiles;
 }
 
-/** Lists directory children at an absolute or `~/` host path; missing or unreadable folders return `[]`. */
+/** Lists directory children at an absolute or `~/` host path; missing or unreadable folders return `[]`, while transport errors throw. */
 export async function browseEngineDirectory(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
@@ -173,7 +179,15 @@ export async function browseEngineDirectory(
     { environmentId, input: { partialPath } },
     { reportFailure: false },
   );
-  return result._tag === "Success" ? result.value.entries : [];
+  if (result._tag === "Success") return result.value.entries;
+  const failure = squashAtomCommandFailure(result);
+  if (
+    isFilesystemBrowseError(failure) &&
+    (failure.pathMissing === true || failure.failure === "read_directory_failed")
+  ) {
+    return [];
+  }
+  throw commandError(result);
 }
 
 /** Writes one project file through the engine: a card's Archive, or this phone's row in `phones.json`. */

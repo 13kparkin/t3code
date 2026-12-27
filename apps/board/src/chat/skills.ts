@@ -27,9 +27,16 @@ export const markPstackReady = (registry: AtomRegistry.AtomRegistry) => {
 export const agentSkillsAtom = Atom.family((projectRoot: string) =>
   Atom.make((get): ReadonlyArray<ServerProviderSkill> => {
     get(pstackReadyVersionAtom);
-    void engineBridge
-      .listAgentSkills(projectRoot)
-      .then((listing) => get.setSelf(parseAgentSkills(listing)));
+    let current = true;
+    get.addFinalizer(() => {
+      current = false;
+    });
+    void engineBridge.listAgentSkills(projectRoot).then(
+      (listing) => {
+        if (current) get.setSelf(parseAgentSkills(listing));
+      },
+      () => undefined,
+    );
     return Option.getOrElse(get.self<ReadonlyArray<ServerProviderSkill>>(), () => NO_SKILLS);
   }).pipe(Atom.keepAlive, Atom.withLabel(`agent-skills:${projectRoot}`)),
 );

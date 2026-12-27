@@ -3,9 +3,9 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import type { CallEvent, CardState } from "../domain/board";
 import { transcriptPath } from "../domain/callNotes";
-import { messageOrchestrator } from "../foryou/actions";
 import { boardArtifactsAtom, boardArtifactsKey } from "../state/artifacts";
 import { deleteCall } from "../state/boardCards";
+import { messageOrchestrator } from "../state/orchestratorMessage";
 import { boardEngine, newId, projectBoardsAtom } from "../state/boards";
 import type { ValidBoard } from "../store/boardFiles";
 import type { PopMenuItem } from "../ui/MenuList";
