@@ -14,7 +14,7 @@ import {
   validateSettingChange,
 } from "../domain/settingChange";
 import { DEFAULT_TICKET_SKILL } from "../domain/ticketSkill";
-import { providerPaceFingerprint } from "../routing";
+import { routingWatch } from "../routing";
 import {
   changeAutoRouting,
   listBoards,
@@ -31,6 +31,8 @@ import {
   changeAutoRoutingDefaults,
   roleTargetFromSetting,
 } from "../store/settingRequests";
+import { limitsCommand } from "../usage/limitsCommand";
+import { refreshLimits } from "../usage/refreshLimits";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
 import { boardEngine, projectBoardsAtom } from "./boards";
 import { saveDefaultOrchestrator } from "./defaultOrchestrator";
@@ -315,25 +317,50 @@ export const liveCatalogAtom = Atom.make<LivePricingSnapshot | null>((get) => {
   return Option.getOrElse(get.self<LivePricingSnapshot | null>(), () => null);
 }).pipe(Atom.keepAlive, Atom.withLabel("live-routing-catalog"));
 
+// Drawn once per app process, so clients that share a reset do not all wake at once.
+const WAKE_JITTER_MS = 5_000 + Math.floor(Math.random() * 25_000);
+const MAX_WAKE_DELAY_MS = 60 * 60_000;
+
 /**
- * Board-level watcher across all enabled providers. Rewrites `roles/registry.md`
- * for active boards with automatic routing on when any active window bucket,
- * availability, sign-in, or cached pricing timestamp changes.
+ * Rewrites `roles/registry.md` for active boards with automatic routing on when
+ * a window bucket, availability, sign-in, held model, or pricing timestamp changes.
+ * While such a board is open, it also wakes when a used-up window resets or a hold ends.
  */
 export const routingPaceWatcherAtom = Atom.make((get) => {
   const providers = get(engineProvidersAtom);
   const environmentId = get(engineEnvironmentIdAtom);
   const boards = get(activeBoardsAtom);
   const livePricing = get(liveCatalogAtom);
-  const fingerprint = `${providerPaceFingerprint(providers, Date.now())}#${livePricing?.fetchedAt ?? ""}`;
+  const autoBoards = boards.filter(({ listed }) => effectiveAutoRouting(listed.board));
+  const threads =
+    environmentId === null || autoBoards.length === 0
+      ? []
+      : (get(environmentSnapshotAtom(environmentId))?.threads ?? []);
+  const nowMs = Date.now();
+  const watch = routingWatch(providers, threads, nowMs);
+  const fingerprint = `${watch.fingerprint}#${livePricing?.fetchedAt ?? ""}`;
   const previous = Option.getOrNull(get.self<string>());
   if (previous !== null && previous !== fingerprint && environmentId !== null) {
-    for (const { project, listed } of boards) {
-      if (!effectiveAutoRouting(listed.board)) continue;
+    for (const { project, listed } of autoBoards) {
       runOnePerKey(`routing-pace:${project.id}/${listed.folder}`, () =>
         writeBoardRegistry(get.registry, project, listed.folder, undefined, livePricing),
       );
     }
   }
+  if (environmentId === null || autoBoards.length === 0 || watch.wakeAtMs === null) {
+    return fingerprint;
+  }
+  const registry = get.registry;
+  const delayMs = watch.wakeAtMs + WAKE_JITTER_MS - nowMs;
+  const timer = setTimeout(
+    () => {
+      if (watch.staleReset && delayMs <= MAX_WAKE_DELAY_MS) {
+        void refreshLimits(environmentId, limitsCommand(registry, true), true);
+      }
+      get.refreshSelf();
+    },
+    Math.min(Math.max(delayMs, 1_000), MAX_WAKE_DELAY_MS),
+  );
+  get.addFinalizer(() => clearTimeout(timer));
   return fingerprint;
 }).pipe(Atom.withLabel("routing-pace-watcher"));

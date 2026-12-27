@@ -4,12 +4,14 @@ import type { AtomRegistry } from "effect/reactivity";
 
 import { serverEnvironment } from "../state/server";
 
-/** Asks the engine to probe every enabled provider's usage limits again, not to serve its cache. */
+/** Asks the engine to probe every enabled provider's usage limits again; an automatic ask lets providers reuse a recent read. */
 export const limitsCommand =
-  (registry: AtomRegistry.AtomRegistry) => (environmentId: EnvironmentId) =>
+  (registry: AtomRegistry.AtomRegistry, automatic = false) =>
+  (environmentId: EnvironmentId) =>
     runAtomCommand(
       registry,
       serverEnvironment.refreshProviders,
-      { environmentId, input: { limitsOnly: true, fresh: true } },
+      // packages/contracts/src/rpc.ts: set `fresh` only for a user's refresh.
+      { environmentId, input: { limitsOnly: true, fresh: !automatic } },
       { reportFailure: false },
     );

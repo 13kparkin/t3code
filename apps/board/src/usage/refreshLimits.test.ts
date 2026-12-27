@@ -45,4 +45,17 @@ describe("refreshLimits", () => {
     expect(calls).toBe(1);
     expect(a).toEqual(b);
   });
+
+  it("skips an automatic refresh inside the cooldown of the last one", async () => {
+    const environmentId = EnvironmentId.make("env-automatic");
+    let calls = 0;
+    const run = async () => {
+      calls += 1;
+      return success;
+    };
+    await refreshLimits(environmentId, run, true);
+    const second = await refreshLimits(environmentId, run, true);
+    expect(calls).toBe(1);
+    expect(second).toEqual({ phase: "idle" });
+  });
 });
