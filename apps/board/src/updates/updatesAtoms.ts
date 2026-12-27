@@ -32,7 +32,7 @@ import {
   type UpdateToastText,
 } from "./updates";
 
-const appUpdateHost = window.board?.appUpdate;
+const appUpdateHost = globalThis.window?.board?.appUpdate;
 
 export interface UpdatePrefs {
   readonly autoUpdate: { readonly engine: boolean; readonly providers: boolean };
@@ -92,24 +92,30 @@ export const checkOnOpenAtom = Atom.make((get) => {
   queueMicrotask(() => checkForUpdates(registry));
 }).pipe(Atom.withLabel("check-on-open"));
 
-export function changeUpdatePrefs(
+export async function changeUpdatePrefs(
   registry: AtomRegistry.AtomRegistry,
   change: (prefs: UpdatePrefs) => UpdatePrefs,
 ) {
-  const current = registry.get(updatePrefsAtom);
-  if (current === null) return Promise.resolve();
+  let current = registry.get(updatePrefsAtom);
+  if (current === null) {
+    const state = await localState.read();
+    current = {
+      autoUpdate: state.autoUpdate,
+      appPrereleases: state.appPrereleases,
+      announced: state.announcedUpdates,
+      automatic: state.automaticUpdates,
+    };
+  }
   const next = change(current);
   registry.set(updatePrefsAtom, next);
   appUpdateHost?.setPrereleases(next.appPrereleases);
-  return localState
-    .update((state) => ({
-      ...state,
-      autoUpdate: next.autoUpdate,
-      appPrereleases: next.appPrereleases,
-      announcedUpdates: next.announced,
-      automaticUpdates: next.automatic,
-    }))
-    .then(() => undefined);
+  await localState.update((state) => ({
+    ...state,
+    autoUpdate: next.autoUpdate,
+    appPrereleases: next.appPrereleases,
+    announcedUpdates: next.announced,
+    automaticUpdates: next.automatic,
+  }));
 }
 
 const NO_THREADS: ReadonlyArray<never> = [];

@@ -3,7 +3,11 @@ import {
   normalizeAntigravityProject,
   withAntigravityProject,
 } from "@agent-board/app/domain/board";
-import { applyBoardSettingChange } from "@agent-board/app/domain/settingChange";
+import {
+  applyBoardSettingChange,
+  isApprovableOnMobile,
+  parseRawSettingWrite,
+} from "@agent-board/app/domain/settingChange";
 import {
   resolveRoles,
   roleContext,
@@ -179,5 +183,40 @@ describe("mobile antigravityProject save and Tier 2 mutation rules", () => {
     expect(saved.antigravityProject).toBe("13kparkin/t3code");
     const cleared = withAntigravityProject(saved, null);
     expect("antigravityProject" in cleared).toBe(false);
+  });
+
+  it("normalizes Off reviewTemplate and distinguishes mobile-approvable board/engine keys from desktop-local keys", () => {
+    const afterOff = applyBoardSettingChange(baseBoard, {
+      scope: "board",
+      key: "reviewTemplate",
+      value: "Off",
+    });
+    expect(afterOff.reviewTemplate).toBe("off");
+    expect(
+      isApprovableOnMobile(
+        parseRawSettingWrite({ scope: "project", key: "storageCleanup", value: { mode: "off" } }),
+      ),
+    ).toBe(true);
+    expect(
+      isApprovableOnMobile(
+        parseRawSettingWrite({
+          scope: "app",
+          key: "reviewTemplateDelete",
+          value: { name: "Lean" },
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      isApprovableOnMobile(
+        parseRawSettingWrite({ scope: "board", key: "reviewTemplate", value: "TeamCustom" }),
+        ["TeamCustom"],
+      ),
+    ).toBe(true);
+    expect(
+      isApprovableOnMobile(
+        parseRawSettingWrite({ scope: "board", key: "reviewTemplate", value: "UnsyncedCustom" }),
+        ["TeamCustom"],
+      ),
+    ).toBe(false);
   });
 });

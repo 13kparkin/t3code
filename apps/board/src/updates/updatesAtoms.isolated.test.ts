@@ -7,12 +7,25 @@ import { serverEnvironment } from "../state/server";
 
 import { latestEngineReleaseAtom } from "./engineUpdateAtoms";
 import { settingsPageAtom } from "../settings/settingsPage";
-import { checkOnOpenAtom } from "./updatesAtoms";
+import { EMPTY_LOCAL_STATE, type LocalState, localState } from "../store/localState";
+import { changeUpdatePrefs, checkOnOpenAtom, updatePrefsAtom } from "./updatesAtoms";
 
 const counts = vi.hoisted(() => {
-  const counts = { appChecks: 0, lookups: new Map<string, number>() };
+  const prereleases: boolean[] = [];
+  const counts = {
+    appChecks: 0,
+    lookups: new Map<string, number>(),
+    prereleases,
+  };
   Object.assign(globalThis, {
-    window: { board: { appUpdate: { check: () => void (counts.appChecks += 1) } } },
+    window: {
+      board: {
+        appUpdate: {
+          check: () => void (counts.appChecks += 1),
+          setPrereleases: (value: boolean) => void prereleases.push(value),
+        },
+      },
+    },
   });
   return counts;
 });
@@ -55,5 +68,31 @@ describe("checking for updates when Settings > Updates opens", () => {
     await settle();
     expect(checks()).toEqual([2, 3]);
     expect([...counts.lookups.keys()]).toEqual(["engine latest"]);
+  });
+
+  it("Given unhydrated updatePrefsAtom (null), when changeUpdatePrefs runs, then it hydrates from localState.read() and persists the update", async () => {
+    let written: LocalState | null = null;
+    using _read = vi.spyOn(localState, "read").mockResolvedValue(EMPTY_LOCAL_STATE);
+    using _update = vi.spyOn(localState, "update").mockImplementation(async (fn) => {
+      written = fn(EMPTY_LOCAL_STATE);
+      return written;
+    });
+    const registry = AtomRegistry.make({ initialValues: [[updatePrefsAtom, null]] });
+    await changeUpdatePrefs(registry, (prefs) => ({
+      ...prefs,
+      autoUpdate: { ...prefs.autoUpdate, engine: true },
+      appPrereleases: true,
+    }));
+    expect(registry.get(updatePrefsAtom)).toEqual({
+      autoUpdate: { engine: true, providers: false },
+      appPrereleases: true,
+      announced: {},
+      automatic: {},
+    });
+    expect(written).toMatchObject({
+      autoUpdate: { engine: true, providers: false },
+      appPrereleases: true,
+    });
+    expect(counts.prereleases).toContain(true);
   });
 });

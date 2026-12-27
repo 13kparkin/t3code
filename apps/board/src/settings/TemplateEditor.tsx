@@ -1,4 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
+import * as Result from "effect/Result";
 import { type FormEvent, useState } from "react";
 
 import {
@@ -8,6 +9,7 @@ import {
   QUALITY_CHECK_LABELS,
   QUALITY_CHECKS,
   type ReviewTemplate,
+  validateReviewTemplateSave,
 } from "../domain/reviewTemplate";
 import { templateSkillsAtom } from "../state/reviews";
 import { buttonClass } from "./controls/buttonClass";
@@ -32,14 +34,14 @@ const marksOf = (template: ReviewTemplate) =>
 export function TemplateEditor({
   start,
   inPlace,
-  taken,
+  custom,
   onSave,
   onCancel,
 }: {
   start: ReviewTemplate | null;
   /** True when saving replaces `start`, so the name starts as its own. */
   inPlace: boolean;
-  taken: ReadonlyArray<string>;
+  custom: ReadonlyArray<ReviewTemplate>;
   onSave: (template: ReviewTemplate) => void;
   onCancel: () => void;
 }) {
@@ -60,26 +62,31 @@ export function TemplateEditor({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const trimmed = name.trim();
     const picked = (mark: Mark) =>
       [...marks].filter(([, used]) => used === mark).map(([skill]) => skill);
-    if (trimmed === "") setError("Name the template.");
-    else if (taken.includes(trimmed)) setError(`A template named ${trimmed} already exists.`);
-    else if (picked("check").length + picked("lane").length + checks.length === 0) {
-      setError("Pick a skill or a check.");
-    } else {
-      const projectSkills = projectSkillsOf([...picked("check"), ...picked("lane")], skills, start);
-      onSave({
-        name: trimmed,
-        authorChecks: picked("check"),
-        lanes: picked("lane").map(
-          (skill) =>
-            start?.lanes.find((lane) => lane.skill === skill) ?? { skill, runsWhen: EVERY_TICKET },
-        ),
-        ...(projectSkills.length > 0 ? { projectSkills } : {}),
-        ...(checks.length > 0 ? { checks } : {}),
-      });
+    const authorChecks = picked("check");
+    const laneSkills = picked("lane");
+    const projectSkills = projectSkillsOf([...authorChecks, ...laneSkills], skills, start);
+    const candidate: ReviewTemplate = {
+      name: name.trim(),
+      authorChecks,
+      lanes: laneSkills.map(
+        (skill) =>
+          start?.lanes.find((lane) => lane.skill === skill) ?? { skill, runsWhen: EVERY_TICKET },
+      ),
+      ...(projectSkills.length > 0 ? { projectSkills } : {}),
+      ...(checks.length > 0 ? { checks } : {}),
+    };
+    const checked = validateReviewTemplateSave(
+      { replaces: inPlace ? (start?.name ?? null) : null, template: candidate },
+      { custom, allowUnknownChecks: true },
+    );
+    if (Result.isFailure(checked)) {
+      setError(checked.failure);
+      return;
     }
+    setError(null);
+    onSave(checked.success.template);
   };
 
   return (

@@ -24,7 +24,7 @@ import { styles } from "../styles";
 import { ProviderGlyph } from "./ProviderGlyph";
 import { ThreadActivity } from "./ThreadActivity";
 
-function fileReadiness(ticket: Ticket, tickets: ReadonlyArray<Ticket>) {
+function fileReadiness(ticket: Ticket, tickets: ReadonlyArray<Ticket>, reviewEnabled: boolean) {
   return evaluateReadiness({
     ticket,
     tickets,
@@ -32,6 +32,7 @@ function fileReadiness(ticket: Ticket, tickets: ReadonlyArray<Ticket>) {
     live: null,
     ciLocal: undefined,
     smoke: undefined,
+    reviewEnabled,
     mergeOrderNote: null,
     reviewRoles: new Set(
       (ticket.verdicts ?? []).map((verdict) => verdict.role).filter((role) => role !== "verify"),
@@ -47,6 +48,7 @@ export function TicketSheet({
   agents,
   environmentId,
   now,
+  reviewEnabled = true,
   presentation = "sheet",
   onClose,
 }: {
@@ -56,6 +58,7 @@ export function TicketSheet({
   agents: ReadonlyArray<AgentView>;
   environmentId: EnvironmentId;
   now: number;
+  reviewEnabled?: boolean;
   /** A page sheet over the screen, or the right panel beside the wide canvas, like the desktop's Ticket tab. */
   presentation?: "sheet" | "panel";
   onClose: () => void;
@@ -196,7 +199,7 @@ export function TicketSheet({
         )}
         <View>
           <AppText style={styles.bold}>Readiness</AppText>
-          {fileReadiness(ticket, tickets).map((condition) => (
+          {fileReadiness(ticket, tickets, reviewEnabled).map((condition) => (
             <AppText key={condition.key} style={condition.met ? undefined : styles.error}>
               {condition.met ? "✓" : "✗"} {condition.label}
               {condition.missing === null ? "" : `. ${condition.missing}`}

@@ -3,8 +3,8 @@ import { roleContext } from "@agent-board/app/orchestrator/boardRoles";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext, useMemo } from "react";
 
-import type { BoardChoice } from "../board/files";
-import { engineProvidersAtom, environmentSnapshot } from "../connection/engine";
+import { type BoardChoice, projectReviewTemplatesAtom } from "../board/files";
+import { engineProvidersAtom, engineSettingsAtom, environmentSnapshot } from "../connection/engine";
 import { applyBoardSettingFromPhone } from "../settings/roles/writeRoles";
 import { forYouEngine } from "../state/threads";
 import { boardSent, type ForYouTarget, forYouSentAtom, sentWritesAtom } from "./actions";
@@ -17,6 +17,8 @@ export function useForYouViews(choice: BoardChoice) {
   const sent = useAtomValue(forYouSentAtom);
   const writes = useAtomValue(sentWritesAtom);
   const providers = useAtomValue(engineProvidersAtom);
+  const settings = useAtomValue(engineSettingsAtom);
+  const customTemplates = useAtomValue(projectReviewTemplatesAtom(choice.project.workspaceRoot));
   const threads = useAtomValue(environmentSnapshot(choice.project.environmentId))?.threads;
   const views = useMemo(
     () =>
@@ -39,12 +41,15 @@ export function useForYouViews(choice: BoardChoice) {
             write,
             context,
             providers,
+            settings,
+            customTemplates,
           ),
       },
       environmentId: choice.project.environmentId,
       boardKey: choice.key,
       projectId: choice.project.id,
+      customReviewTemplates: customTemplates.map((template) => template.name),
     };
-  }, [registry, choice, orchestratorThreadId, providers, threads]);
+  }, [registry, choice, orchestratorThreadId, providers, settings, customTemplates, threads]);
   return { views, target, problems: list?.problems.length ?? 0 };
 }

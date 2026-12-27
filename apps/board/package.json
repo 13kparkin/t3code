@@ -25,6 +25,7 @@
     "./settings/saveStatus": "./src/settings/saveStatus.ts",
     "./settings/phonePairing": "./src/settings/phonePairing.ts",
     "./settings/settingsModel": "./src/settings/settingsModel.ts",
+    "./settings/settingChangeEngine": "./src/settings/settingChangeEngine.ts",
     "./settings/defaultSetupScript": "./src/settings/defaultSetupScript.ts",
     "./calls/speechAtoms": "./src/calls/speechAtoms.ts",
     "./updates/updates": "./src/updates/updates.ts",

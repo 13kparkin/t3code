@@ -299,12 +299,12 @@ export const updateBoard = (
     };
   });
 
-/** Moves every board in the project that picked template `from` to `to`, and resolves to those boards as saved. */
+/** Moves every board in the project that picked template `from` to `to` (undefined resets to default), and resolves to those boards as saved. */
 export async function retargetReviewTemplate(
   files: ProjectFiles,
   cwd: string,
   from: string,
-  to: string,
+  to: string | undefined,
 ): Promise<ReadonlyArray<ValidBoard>> {
   const picked = (await listBoards(files, cwd, false)).filter(
     (listed): listed is ValidBoard => listed.ok && listed.board.reviewTemplate === from,

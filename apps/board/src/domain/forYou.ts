@@ -46,8 +46,8 @@ export type MergeCondition = typeof Condition.Type;
 
 const Conditions = Schema.Struct({
   ci_green: Condition,
-  reviews_fixed: Condition,
-  delta_rereviewed: Condition,
+  reviews_fixed: Schema.optionalKey(Condition),
+  delta_rereviewed: Schema.optionalKey(Condition),
   readmes_pass: Condition,
   parent_ready: Condition,
   smoke_named: Condition,

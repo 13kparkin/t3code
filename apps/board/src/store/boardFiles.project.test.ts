@@ -11,6 +11,7 @@ import {
   putCall,
   removeCall,
 } from "./boardFiles";
+import { syncProjectReviewTemplates } from "./projectReviewTemplates";
 
 const CWD = "/work/project";
 const SYNC = {
@@ -81,5 +82,37 @@ describe("project calls", () => {
       /project\.json is invalid/,
     );
     expect(store.get(PROJECT_FILE)).toBe('{"calls":[{"id":""}]}');
+  });
+
+  it("Given syncProjectReviewTemplates, then non-board projects are untouched, .gitignore is ensured, unchanged writes skip, and corrupt project.json is isolated", async () => {
+    const nonBoard = fakeFiles();
+    const custom = [{ name: "Lean", authorChecks: ["simplify"], lanes: [] }];
+    await syncProjectReviewTemplates(nonBoard.files, CWD, custom);
+    expect(nonBoard.store.size).toBe(0);
+
+    const boardWithoutIgnore = fakeFiles({ ".agentboard/alpha/board.json": "{}" });
+    await syncProjectReviewTemplates(boardWithoutIgnore.files, CWD, custom);
+    expect(boardWithoutIgnore.store.get(".agentboard/.gitignore")).toBe("*\n");
+    expect(JSON.parse(boardWithoutIgnore.store.get(PROJECT_FILE) ?? "")).toEqual({
+      calls: [],
+      reviewTemplates: custom,
+    });
+
+    const beforeWrite = boardWithoutIgnore.store.get(PROJECT_FILE);
+    let writeCount = 0;
+    const countingFiles: ProjectFiles = {
+      ...boardWithoutIgnore.files,
+      write: async (cwd, path, contents) => {
+        writeCount += 1;
+        await boardWithoutIgnore.files.write(cwd, path, contents);
+      },
+    };
+    await syncProjectReviewTemplates(countingFiles, CWD, custom);
+    expect(writeCount).toBe(0);
+    expect(boardWithoutIgnore.store.get(PROJECT_FILE)).toBe(beforeWrite);
+
+    const corrupt = fakeFiles({ [PROJECT_FILE]: '{"calls":[{"id":""}]}' });
+    await expect(syncProjectReviewTemplates(corrupt.files, CWD, custom)).resolves.toBeUndefined();
+    expect(corrupt.store.get(PROJECT_FILE)).toBe('{"calls":[{"id":""}]}');
   });
 });

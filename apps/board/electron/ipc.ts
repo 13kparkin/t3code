@@ -254,6 +254,7 @@ export function registerEngineIpc(options: {
     listAgentSkills(
       host,
       Option.getOrElse(decodeText(text), () => ""),
+      env["AGENT_BOARD_PSTACK_DIR"] || undefined,
     ),
   );
   ipcMain.handle("board:list-git-worktrees", (_event, text) =>

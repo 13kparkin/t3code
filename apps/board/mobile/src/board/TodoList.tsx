@@ -1,3 +1,4 @@
+import { isReviewTemplateOff } from "@agent-board/app/domain/reviewTemplate";
 import { laneTickets } from "@agent-board/app/board/layout";
 import { findTicketView } from "@agent-board/app/state/cardStates";
 import { useState } from "react";
@@ -48,6 +49,7 @@ export function TodoList({ choice }: { choice: ShownBoard }) {
           agents={openView.agents}
           now={now}
           environmentId={choice.project.environmentId}
+          reviewEnabled={!isReviewTemplateOff(choice.listed.board.reviewTemplate)}
           onClose={() => setOpen(null)}
         />
       )}

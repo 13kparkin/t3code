@@ -20,7 +20,7 @@ export interface BoardFacts {
   readonly project: string;
   /** The project's absolute path, which is the orchestrator's working folder. */
   readonly projectDir: string;
-  readonly reviewTemplate: ReviewTemplate;
+  readonly reviewTemplate: ReviewTemplate | null;
   /** The orchestrator's provider's usage windows when the board launched. */
   readonly usage: ReadonlyArray<UsageReading>;
 }

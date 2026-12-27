@@ -2,8 +2,6 @@ import type { ServerProvider, ServerProviderUsageWindow } from "@t3tools/contrac
 
 import { formatReset } from "./usage";
 
-const NOTICE_PERCENTS = [50, 80, 95];
-
 export interface UsageReading {
   readonly id: string;
   /** Whole percent, as the usage bar shows it. */
@@ -48,22 +46,6 @@ export function readingsFor(
         provider.usageLimits?.windows ?? [],
         nowMs,
       );
-}
-
-/** One message for each window that rose past 50, 80, or 95 percent between two readings, naming the highest level it passed. */
-export function usageCrossings(
-  before: ReadonlyArray<UsageReading>,
-  after: ReadonlyArray<UsageReading>,
-): ReadonlyArray<string> {
-  return after.flatMap((reading) => {
-    const earlier = before.find((entry) => entry.id === reading.id);
-    const passed = NOTICE_PERCENTS.findLast(
-      (level) => earlier !== undefined && earlier.percent < level && reading.percent >= level,
-    );
-    return passed === undefined
-      ? []
-      : [`Usage notice: ${reading.line}. It passed ${passed} percent.`];
-  });
 }
 
 export function usageFacts(readings: ReadonlyArray<UsageReading>): string {

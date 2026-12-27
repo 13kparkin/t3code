@@ -111,7 +111,7 @@ vi.mock("../state/boards", () => ({
 vi.mock("../state/projects", () => ({
   environmentProjects: { projectsAtom: Atom.make([fixture.PROJECT]) },
 }));
-vi.mock("../foryou/actions", () => ({
+vi.mock("../state/orchestratorMessage", () => ({
   messageOrchestrator: async (
     _registry: AtomRegistry.AtomRegistry,
     _env: string,

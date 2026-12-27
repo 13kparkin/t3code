@@ -28,8 +28,10 @@ export interface ForYouEngine {
   ) => Promise<string | null>;
   /** Makes the tracker change and resolves to its outcome, or rejects with the failure. */
   readonly trackerCall: (call: TrackerCall) => Promise<string>;
-  /** Applies an approved `board.*` setting change on mobile and resolves to its summary. */
-  readonly applyBoardSetting?: (itemId: string, write: AnySettingChangeWrite) => Promise<string>;
+  readonly applyBoardSetting?: (
+    itemId: string,
+    write: AnySettingChangeWrite,
+  ) => Promise<{ readonly summary: string; readonly followUpNote?: string }>;
 }
 
 export interface ForYouTarget {
@@ -38,6 +40,7 @@ export interface ForYouTarget {
   readonly environmentId: EnvironmentId;
   readonly boardKey: string;
   readonly projectId: string;
+  readonly customReviewTemplates?: ReadonlyArray<string>;
 }
 
 type SentByBoard = Readonly<Record<string, ReadonlyMap<string, SentCard>>>;
@@ -175,12 +178,17 @@ export async function answerItem(
         if (target.engine.applyBoardSetting === undefined) {
           throw new Error("Approve this setting on desktop.");
         }
-        result = await target.engine.applyBoardSetting(card.id, item.write);
+        const applied = await target.engine.applyBoardSetting(card.id, item.write);
+        result = applied.summary;
         target.registry.set(sentWritesAtom, [
           ...target.registry.get(sentWritesAtom),
           { board: target.boardKey, id: card.id, status: item.status, choice: answerLabel(answer) },
         ]);
-        return forYouMessage(card.id, { ...answer, result });
+        const note =
+          applied.followUpNote === undefined
+            ? applied.summary
+            : `${applied.summary}\n${applied.followUpNote}`;
+        return forYouMessage(card.id, { ...answer, result: note });
       }
       return forYouMessage(card.id, answer);
     });

@@ -217,6 +217,42 @@ export function saveBranchNaming(
   return project === null ? { patch: trimmed } : overridePatch(settings, project.id, trimmed);
 }
 
+export function patchProjectBranchNaming(
+  settings: ServerSettings,
+  projectId: ProjectId,
+  change: {
+    readonly branchNamingMode?: BranchNamingMode | null;
+    readonly branchNamePrefix?: string | null;
+    readonly branchNameInstructions?: string | null;
+  },
+): SettingsInput {
+  const cleared: Array<keyof ProjectSettingsOverrides> = [];
+  const updates: BranchNamingChange = {
+    ...(change.branchNamingMode !== undefined && change.branchNamingMode !== null
+      ? { branchNamingMode: change.branchNamingMode }
+      : {}),
+    ...(change.branchNamePrefix !== undefined && change.branchNamePrefix !== null
+      ? { branchNamePrefix: change.branchNamePrefix.trim() }
+      : {}),
+    ...(change.branchNameInstructions !== undefined && change.branchNameInstructions !== null
+      ? { branchNameInstructions: change.branchNameInstructions.trim() }
+      : {}),
+  };
+  if (change.branchNamingMode === null) cleared.push("branchNamingMode");
+  if (change.branchNamePrefix === null) cleared.push("branchNamePrefix");
+  if (change.branchNameInstructions === null) cleared.push("branchNameInstructions");
+  const entry = settings.projectSettingsOverrides[projectId];
+  const base = entry === undefined ? {} : withoutKeys(entry, cleared);
+  const merged = asPatchEntry({ ...base, ...updates });
+  return {
+    patch: {
+      projectSettingsOverrides: {
+        [projectId]: Object.keys(merged).length === 0 ? null : merged,
+      },
+    },
+  };
+}
+
 export function saveWorktreesDirectory(path: string): SettingsInput {
   return { patch: { worktreesDirectory: path.trim() } };
 }

@@ -33,7 +33,7 @@ vi.mock("../store/boardFiles", async (original) => ({
     return mocks.boards.find((listed) => listed.folder === folder)?.board;
   },
 }));
-vi.mock("../foryou/actions", () => ({
+vi.mock("./orchestratorMessage", () => ({
   messageOrchestrator: async (...[, , threadId, text]: Parameters<typeof messageOrchestrator>) => {
     const hold = mocks.holds.shift();
     if (hold) {
@@ -108,7 +108,7 @@ vi.mock("@t3tools/client-runtime/state/server", async (original) => {
   };
 });
 
-import type { messageOrchestrator } from "../foryou/actions";
+import type { messageOrchestrator } from "./orchestratorMessage";
 import type { updateBoard } from "../store/boardFiles";
 import { setTicketSkill, templateSkillsAtom } from "./reviews";
 

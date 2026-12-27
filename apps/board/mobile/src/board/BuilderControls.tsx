@@ -1,5 +1,13 @@
 import { BOARD_FILE, BOARDS_DIR, cloudSettings } from "@agent-board/app/domain/board";
 import {
+  isReviewTemplateOff,
+  pickTemplate,
+  REVIEW_TEMPLATE_OFF,
+  REVIEW_TEMPLATE_OFF_LABEL,
+  SHIPPED_TEMPLATES,
+  SYSTEM_TEMPLATE,
+} from "@agent-board/app/domain/reviewTemplate";
+import {
   cannotOrchestrateCloud,
   NEEDS_CLOUD_ORCHESTRATOR,
   REGISTRY_FILE,
@@ -16,12 +24,14 @@ import { Switch, View } from "react-native";
 
 import { AppText } from "../AppText";
 import { engineFiles, serverEnvironment, writeEngineFile } from "../connection/engine";
+import { saveBoardReviewTemplate } from "../settings/roles/writeRoles";
+import { SelectSheet } from "../settings/ui/SelectSheet";
 import { forYouEngine } from "../state/threads";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { type BuilderFields, updateBuilders } from "./builders";
 import { CapStepper } from "./CapStepper";
-import { boardListAtom } from "./files";
+import { boardListAtom, projectReviewTemplatesAtom } from "./files";
 import { useOrchestratorDriver } from "./useOrchestratorDriver";
 
 /** Where the board's agents run and the two caps, saved to `board.json` as the desktop's orchestrator card saves them. */
@@ -41,8 +51,39 @@ export function BuilderControls({
   const driver = useOrchestratorDriver(choice);
   const host = useAtomValue(serverEnvironment.hostResources({ environmentId, input: {} }));
   const providers = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.providers;
+  const customTemplates = useAtomValue(projectReviewTemplatesAtom(cwd));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const reviewValue = isReviewTemplateOff(board.reviewTemplate)
+    ? REVIEW_TEMPLATE_OFF
+    : (pickTemplate(board.reviewTemplate, customTemplates)?.name ?? SYSTEM_TEMPLATE.name);
+  const reviewOptions = [
+    {
+      value: REVIEW_TEMPLATE_OFF,
+      title: REVIEW_TEMPLATE_OFF_LABEL,
+      description: "Disable author checks, reviewer lanes, and quality gates",
+    },
+    ...SHIPPED_TEMPLATES.map((template) => ({ value: template.name, title: template.name })),
+    ...customTemplates.map((template) => ({ value: template.name, title: template.name })),
+  ];
+  const saveReview = async (value: string) => {
+    setSaving(true);
+    setError(null);
+    const nextName =
+      value === SYSTEM_TEMPLATE.name
+        ? undefined
+        : value === REVIEW_TEMPLATE_OFF
+          ? REVIEW_TEMPLATE_OFF
+          : value;
+    const failure = await saveBoardReviewTemplate(
+      registry,
+      { project: choice.project, folder },
+      nextName,
+      customTemplates,
+    );
+    setError(failure);
+    setSaving(false);
+  };
   const save = async (change: (current: typeof board) => BuilderFields) => {
     const relativePath = `${BOARDS_DIR}/${folder}/${BOARD_FILE}`;
     const registryPath = `${BOARDS_DIR}/${folder}/roles/${REGISTRY_FILE}`;
@@ -116,6 +157,16 @@ export function BuilderControls({
           max={MAX_BUILDER_CAP}
           disabled={saving}
           onStep={(by) => void save((current) => ({ builderCap: current.builderCap + by }))}
+        />
+      </View>
+      <View style={styles.builderRow}>
+        <AppText style={styles.fill}>Review template</AppText>
+        <SelectSheet
+          label="Review template"
+          value={reviewValue}
+          options={reviewOptions}
+          disabled={saving}
+          onChange={(value) => void saveReview(value)}
         />
       </View>
       {host._tag === "Success" && (

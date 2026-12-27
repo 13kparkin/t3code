@@ -82,6 +82,27 @@ describe("for-you list", () => {
     ).toEqual(conditions);
   });
 
+  it("Given a merge approval when review templates are off, when reviews_fixed and delta_rereviewed are omitted, then it still decodes cleanly", () => {
+    const offConditions = {
+      ci_green: condition(true, ["pr/ci.log"]),
+      readmes_pass: condition(true, ["readme-check.txt"]),
+      parent_ready: condition(true),
+      smoke_named: condition(true, ["smoke/lane-1.png"]),
+    };
+    const merged = mergeForYou(
+      item("mrg-off", "merge_approval", "open", "2026-11-20T10:05:00Z", {
+        conditions: offConditions,
+      }),
+      [],
+    );
+    expect(merged.problems).toEqual([]);
+    expect(merged.cards).toHaveLength(1);
+    const card = merged.cards[0];
+    expect(
+      card?.origin === "file" && card.item.kind === "merge_approval" ? card.item.conditions : null,
+    ).toEqual(offConditions);
+  });
+
   it("Given an id used twice, when the list is merged, then the latest file line wins and the engine request with that id is dropped", () => {
     const text = [
       item("a", "gate", "open", "2026-11-20T10:00:00Z"),

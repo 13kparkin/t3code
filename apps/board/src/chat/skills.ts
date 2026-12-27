@@ -5,24 +5,41 @@ import {
 } from "@t3tools/client-runtime/providerSkills";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { ServerProviderSkill } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import * as Option from "effect/Option";
+import { Atom, type AtomRegistry } from "effect/reactivity";
 import { createContext, useMemo } from "react";
 
 import { engineBridge } from "../connection/bridge";
 import { engineProvidersAtom } from "../state/server";
 import { mergeSkills, parseAgentSkills } from "./agentSkills";
 
-/** A project's `.agents` skills, then the WSL home's, read once per project root. */
-export const agentSkillsAtom = Atom.family((projectRoot: string) =>
-  Atom.make((get): ReadonlyArray<ServerProviderSkill> => {
-    void engineBridge
-      .listAgentSkills(projectRoot)
-      .then((listing) => get.setSelf(parseAgentSkills(listing)));
-    return [];
-  }).pipe(Atom.keepAlive, Atom.withLabel(`agent-skills:${projectRoot}`)),
+const NO_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
+
+const pstackReadyVersionAtom = Atom.make(0).pipe(
+  Atom.keepAlive,
+  Atom.withLabel("pstack-ready-version"),
 );
 
-const NO_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
+export const markPstackReady = (registry: AtomRegistry.AtomRegistry) => {
+  registry.set(pstackReadyVersionAtom, registry.get(pstackReadyVersionAtom) + 1);
+};
+
+export const agentSkillsAtom = Atom.family((projectRoot: string) =>
+  Atom.make((get): ReadonlyArray<ServerProviderSkill> => {
+    get(pstackReadyVersionAtom);
+    let current = true;
+    get.addFinalizer(() => {
+      current = false;
+    });
+    void engineBridge.listAgentSkills(projectRoot).then(
+      (listing) => {
+        if (current) get.setSelf(parseAgentSkills(listing));
+      },
+      () => undefined,
+    );
+    return Option.getOrElse(get.self<ReadonlyArray<ServerProviderSkill>>(), () => NO_SKILLS);
+  }).pipe(Atom.keepAlive, Atom.withLabel(`agent-skills:${projectRoot}`)),
+);
 
 export const SkillsContext = createContext<ReadonlyArray<ServerProviderSkill>>(NO_SKILLS);
 

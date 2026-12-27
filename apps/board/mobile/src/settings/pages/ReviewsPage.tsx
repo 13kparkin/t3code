@@ -7,11 +7,12 @@ import { useAtomValue } from "@effect/atom-react";
 import { StyleSheet, View } from "react-native";
 
 import { AppText } from "../../AppText";
-import { boardListAtom } from "../../board/files";
+import { boardListAtom, projectReviewTemplatesAtom } from "../../board/files";
 import { styles } from "../../styles";
 import { DesktopOnlyNotice } from "../ui/DesktopOnlyNotice";
 import { Row } from "../ui/Row";
 import { Section } from "../ui/Section";
+import { BoardReviewRow } from "./BoardReviewRow";
 
 const templateSummary = (template: ReviewTemplate) =>
   `Author checks: ${template.authorChecks.join(", ") || "none"}. Lanes: ${template.lanes.map((lane) => lane.skill).join(", ") || "none"}. Quality checks: ${templateChecks(template).join(", ") || "none"}.`;
@@ -22,16 +23,24 @@ export function ReviewsPage() {
     boardList !== null && !(boardList instanceof Error)
       ? boardList.boards.flatMap((entry) =>
           entry.listed.ok
-            ? [{ key: entry.key, project: entry.project, board: entry.listed.board }]
+            ? [
+                {
+                  key: entry.key,
+                  project: entry.project,
+                  folder: entry.listed.folder,
+                  board: entry.listed.board,
+                },
+              ]
             : [],
         )
       : [];
+  const custom = useAtomValue(projectReviewTemplatesAtom(boards[0]?.project.workspaceRoot ?? ""));
 
   return (
     <View style={pageStyles.container}>
       <Section
-        title="Shipped templates"
-        note="Custom review templates are stored on your PC and cannot be listed or edited from the phone."
+        title="Review templates"
+        note="Shipped and synced custom templates can be picked for any board below. Create, edit, or delete custom templates on desktop or by asking your orchestrator."
       >
         {SHIPPED_TEMPLATES.map((template, index) => (
           <Row
@@ -42,9 +51,17 @@ export function ReviewsPage() {
             control={<AppText style={styles.tag}>System</AppText>}
           />
         ))}
+        {custom.map((template) => (
+          <Row
+            key={template.name}
+            title={template.name}
+            description={templateSummary(template)}
+            control={<AppText style={styles.tag}>Custom</AppText>}
+          />
+        ))}
         <DesktopOnlyNotice
-          title="Custom templates"
-          detail="Create, edit, duplicate, or delete templates in Agent Board on your PC."
+          title="Custom template editing"
+          detail="Create, edit, duplicate, or delete custom templates on desktop or via orchestrator chat approval."
         />
       </Section>
 
@@ -57,10 +74,13 @@ export function ReviewsPage() {
           />
         ) : (
           boards.map((entry, index) => (
-            <Row
+            <BoardReviewRow
               key={entry.key}
-              title={`${entry.project.title} / ${entry.board.name}`}
-              description={`Template: ${entry.board.reviewTemplate ?? "Review loop"} · Ticket skill: ${entry.board.ticketSkill ?? "default"}`}
+              project={entry.project}
+              folder={entry.folder}
+              boardName={entry.board.name}
+              reviewTemplate={entry.board.reviewTemplate}
+              ticketSkill={entry.board.ticketSkill?.name}
               first={index === 0}
             />
           ))

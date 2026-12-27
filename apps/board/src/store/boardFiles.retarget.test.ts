@@ -63,6 +63,20 @@ describe("review template picks", () => {
     expect(picks).toEqual(["Lean v2", "Lean v2", "Strict", undefined]);
   });
 
+  it("Given a deleted template, when retargetReviewTemplate runs with undefined, then every referencing board resets to omitted (Review loop)", async () => {
+    const { files } = await boardsPicking([
+      ["A", "Lean"],
+      ["B", "Lean"],
+      ["C", "Strict"],
+    ]);
+    const moved = await retargetReviewTemplate(files, CWD, "Lean", undefined);
+    expect(moved.map((listed) => listed.folder)).toEqual(["a", "b"]);
+    const picks = (await listBoards(files, CWD, false)).map(
+      (listed) => listed.ok && listed.board.reviewTemplate,
+    );
+    expect(picks).toEqual([undefined, undefined, "Strict"]);
+  });
+
   it("Given an edit that keeps the name, when the picks are retargeted, then nothing is written and the boards to tell are the ones that use it, with their orchestrators", async () => {
     const { files, writes } = await boardsPicking([
       ["A", "Lean"],

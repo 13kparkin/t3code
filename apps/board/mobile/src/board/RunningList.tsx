@@ -1,3 +1,4 @@
+import { isReviewTemplateOff } from "@agent-board/app/domain/reviewTemplate";
 import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import type { ThreadAgentView } from "@agent-board/app/state/boardModel";
 import { findTicketView, type RunningItem, runningItems } from "@agent-board/app/state/cardStates";
@@ -108,6 +109,7 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
           agents={openView.agents}
           now={now}
           environmentId={choice.project.environmentId}
+          reviewEnabled={!isReviewTemplateOff(choice.listed.board.reviewTemplate)}
           onClose={() => {
             setOpen(null);
             clearRoute(registry);

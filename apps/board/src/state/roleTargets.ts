@@ -3,6 +3,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
+import { markPstackReady } from "../chat/skills";
 import { engineBridge } from "../connection/bridge";
 import {
   BOARDS_DIR,
@@ -81,6 +82,7 @@ async function createMissingAgentsInstances(
   if (missing.length === 0) return;
   const pstack = await engineBridge.ensurePstack();
   if (!pstack.ok) throw new Error(`pstack not loaded: ${pstack.reason}`);
+  markPstackReady(registry);
   const { run } = boardEngine(registry, environmentId);
   for (const base of missing) {
     const { mutation } = planAgentsInstance({

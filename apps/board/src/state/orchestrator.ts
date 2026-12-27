@@ -11,6 +11,7 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 
+import { markPstackReady } from "../chat/skills";
 import { engineBridge } from "../connection/bridge";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { BOARDS_DIR } from "../domain/board";
@@ -73,6 +74,7 @@ export async function ensureOrchestratorInstance(
 ): Promise<OrchestratorTarget> {
   const pstack = await engineBridge.ensurePstack();
   if (!pstack.ok) throw new Error(`pstack not loaded: ${pstack.reason}`);
+  markPstackReady(registry);
   const { files, run } = boardEngine(registry, environmentId);
   // The full path goes as the relative path because only that field expands `~/` on the engine.
   const text = await readPstack((path) => files.read(pstack.dir, path), pstack.dir);
