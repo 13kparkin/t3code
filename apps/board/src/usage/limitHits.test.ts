@@ -210,6 +210,60 @@ describe("limitHits", () => {
       ],
       expected: [],
     },
+    {
+      name: "keeps the hold after cancelled, interrupted, or rolled back runs",
+      providers: [provider("antigravity", AGY)],
+      threads: [
+        run("antigravity", "claude-opus-5-6", -10, "limit", { usageLimitResetAt: at(120) }),
+        run("antigravity", "claude-opus-5-6", -5, "ok", { status: "cancelled" }),
+        run("antigravity", "claude-opus-5-6", -4, "ok", { status: "interrupted" }),
+        run("antigravity", "claude-opus-5-6", -3, "ok", { status: "rolled_back" }),
+      ],
+      expected: ["antigravity/claude-opus-5-6 until 120m"],
+    },
+    {
+      name: "keeps a 5-day weekly hold older than 24h when the healthy read is 10s after failure",
+      providers: [
+        provider("antigravity", AGY, {
+          checkedMinutes: -25 * 60 + 10 / 60,
+          used: { "3p-5h": 20 },
+        }),
+      ],
+      threads: [
+        run("antigravity", "claude-opus-5-6", -25 * 60, "limit", {
+          usageLimitResetAt: at(4 * 24 * 60),
+        }),
+      ],
+      expected: [`antigravity/claude-opus-5-6 until ${4 * 24 * 60}m`],
+    },
+    {
+      name: "merges overlapping account and 3p holds keeping the later reset (account first)",
+      providers: [provider("antigravity", [...AGY, "unknown-model"])],
+      threads: [
+        run("antigravity", "unknown-model", -2, "limit"),
+        run("antigravity", "claude-opus-5-6", -2, "limit", { usageLimitResetAt: at(120) }),
+      ],
+      expected: [
+        "antigravity/claude-opus-5-6 until 120m",
+        "antigravity/gemini-4-neon until 3m",
+        "antigravity/gemini-helium until 3m",
+        "antigravity/unknown-model until 120m",
+      ],
+    },
+    {
+      name: "merges overlapping account and 3p holds keeping the later reset (3p first)",
+      providers: [provider("antigravity", [...AGY, "unknown-model"])],
+      threads: [
+        run("antigravity", "claude-opus-5-6", -2, "limit", { usageLimitResetAt: at(120) }),
+        run("antigravity", "unknown-model", -2, "limit"),
+      ],
+      expected: [
+        "antigravity/claude-opus-5-6 until 120m",
+        "antigravity/gemini-4-neon until 3m",
+        "antigravity/gemini-helium until 3m",
+        "antigravity/unknown-model until 120m",
+      ],
+    },
   ])("$name", ({ providers, threads, expected }) => {
     expect(held(providers, threads)).toEqual(expected);
   });

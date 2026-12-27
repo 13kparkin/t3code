@@ -336,7 +336,7 @@ export const routingPaceWatcherAtom = Atom.make((get) => {
       ? []
       : (get(environmentSnapshotAtom(environmentId))?.threads ?? []);
   const nowMs = Date.now();
-  const watch = routingWatch(providers, threads, nowMs);
+  const watch = routingWatch(providers, threads, nowMs, WAKE_JITTER_MS);
   const fingerprint = `${watch.fingerprint}#${livePricing?.fetchedAt ?? ""}`;
   const previous = Option.getOrNull(get.self<string>());
   if (previous !== null && previous !== fingerprint && environmentId !== null) {

@@ -8,7 +8,7 @@ import {
 } from "../domain/routing";
 import type { RoleInstance } from "../orchestrator/boardRoles";
 import { limitHits, type RunEvidence } from "../usage/limitHits";
-import { windowsForModel } from "../usage/quotaPool";
+import { activePlanWindows, windowsForModel } from "../usage/quotaPool";
 
 const UNKNOWN_PACE: PaceReading = {
   worstUsedPercent: null,
@@ -132,6 +132,7 @@ export function routingWatch(
   providers: ReadonlyArray<ServerProvider>,
   threads: ReadonlyArray<RunEvidence>,
   nowMs: number,
+  jitterMs = 0,
 ): RoutingWatch {
   const bucketFor = (pace: PaceReading) =>
     pace.nearLimit
@@ -163,10 +164,12 @@ export function routingWatch(
   let resetWakeMs = Number.POSITIVE_INFINITY;
   for (const provider of enabled) {
     const checkedMs = Date.parse(provider.usageLimits?.checkedAt ?? "");
-    for (const window of provider.usageLimits?.windows ?? []) {
+    for (const window of activePlanWindows(provider.driver, provider.usageLimits?.windows ?? [])) {
       const resetMs = Date.parse(window.resetsAt ?? "");
       if (Math.round(window.usedPercent) < HARD_LIMIT_PERCENT || !(checkedMs < resetMs)) continue;
-      const step = STALE_RESET_STEPS_MIN.find((minutes) => resetMs + minutes * 60_000 > nowMs);
+      const step = STALE_RESET_STEPS_MIN.find(
+        (minutes) => resetMs + minutes * 60_000 + jitterMs > nowMs,
+      );
       if (step !== undefined) resetWakeMs = Math.min(resetWakeMs, resetMs + step * 60_000);
     }
   }

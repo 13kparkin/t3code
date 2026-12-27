@@ -15,16 +15,23 @@ export function quotaPool(driver: string, slug: string): QuotaPool {
 export const poolsShare = (left: QuotaPool, right: QuotaPool) =>
   left === "account" || right === "account" || left === right;
 
+export function activePlanWindows(
+  driver: string,
+  windows: ReadonlyArray<ServerProviderUsageWindow>,
+): ReadonlyArray<ServerProviderUsageWindow> {
+  const planned = planUsageWindows(driver, windows);
+  const claudePlan =
+    driver === "claudeAgent" && planned.some(({ id }) => id === "five_hour" || id === "seven_day");
+  return claudePlan ? planned.filter(({ id }) => id !== "monthly_spend") : planned;
+}
+
 export function windowsForModel(
   driver: string,
   windows: ReadonlyArray<ServerProviderUsageWindow>,
   slug: string,
 ): ReadonlyArray<ServerProviderUsageWindow> {
-  const planned = planUsageWindows(driver, windows);
-  const claudePlan =
-    driver === "claudeAgent" && planned.some(({ id }) => id === "five_hour" || id === "seven_day");
   const pool = quotaPool(driver, slug);
-  return planned.filter((window) => {
+  return activePlanWindows(driver, windows).filter((window) => {
     const windowPool = window.id.startsWith("gemini-")
       ? "gemini"
       : window.id.startsWith("3p-")
@@ -33,7 +40,6 @@ export function windowsForModel(
     return (
       (window.modelIds === undefined || window.modelIds.includes(slug)) &&
       (window.providerIds === undefined || window.providerIds.includes(slug.split("/")[0] ?? "")) &&
-      !(claudePlan && window.id === "monthly_spend") &&
       (driver !== "claudeAgent" || windowLimitsModel(window, slug)) &&
       (driver !== "opencode" || !window.id.startsWith("go_") || slug.startsWith("opencode-go/")) &&
       (windowPool === undefined || poolsShare(pool, windowPool))

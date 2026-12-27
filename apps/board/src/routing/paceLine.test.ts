@@ -122,4 +122,75 @@ describe("routingWatch", () => {
       routingWatch([provider], [], NOW + 121 * MINUTE).fingerprint,
     );
   });
+
+  it("does not wake for non-gating Codex individual or Claude monthly_spend windows", () => {
+    const codex = decodeProvider({
+      instanceId: "codex",
+      driver: "codex",
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: at(-30),
+      models: [{ slug: "gpt-6-luna", name: "gpt-6-luna", isCustom: false, capabilities: {} }],
+      usageLimits: {
+        checkedAt: at(-30),
+        windows: [
+          { id: "primary", kind: "session", label: "Session", usedPercent: 20, resetsAt: at(120) },
+          {
+            id: "individual",
+            kind: "session",
+            label: "Individual",
+            usedPercent: 100,
+            resetsAt: at(30),
+          },
+        ],
+      },
+    });
+    const claude = decodeProvider({
+      instanceId: "claudeAgent",
+      driver: "claudeAgent",
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: at(-30),
+      models: [
+        { slug: "claude-opus-5-5", name: "claude-opus-5-5", isCustom: false, capabilities: {} },
+      ],
+      usageLimits: {
+        checkedAt: at(-30),
+        windows: [
+          {
+            id: "five_hour",
+            kind: "session",
+            label: "5h",
+            usedPercent: 20,
+            resetsAt: at(120),
+          },
+          {
+            id: "monthly_spend",
+            kind: "monthly",
+            label: "Monthly spend",
+            usedPercent: 100,
+            resetsAt: at(30),
+          },
+        ],
+      },
+    });
+    expect(wake(codex)).toEqual({ wakeMinutes: null, staleReset: false });
+    expect(wake(claude)).toEqual({ wakeMinutes: null, staleReset: false });
+  });
+
+  it("keeps step 0 active during the wake jitter window", () => {
+    const provider = antigravity([{ usedPercent: 100, resetMinutes: 0 }], -30);
+    const inJitter = routingWatch([provider], [], NOW + 10_000, 20_000);
+    expect(inJitter.wakeAtMs).toBe(NOW);
+    expect(inJitter.staleReset).toBe(true);
+    const pastJitter = routingWatch([provider], [], NOW + 20_000, 20_000);
+    expect(pastJitter.wakeAtMs).toBe(NOW + 5 * MINUTE);
+    expect(pastJitter.staleReset).toBe(true);
+  });
 });

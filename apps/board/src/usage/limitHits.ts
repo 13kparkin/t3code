@@ -38,7 +38,7 @@ const isLimitFailure = (thread: RunEvidence) =>
 
 const isSuccess = (thread: RunEvidence) =>
   thread.archivedAt === null &&
-  thread.status !== "failed" &&
+  thread.status === "completed" &&
   thread.lastErrorClass == null &&
   thread.latestRunCompletedAt != null;
 
@@ -98,25 +98,33 @@ export function limitHits(
     else entry.lastSuccessMs = Math.max(entry.lastSuccessMs, atMs);
   }
 
-  return [...byPool.values()].flatMap(({ provider, pool, lastSuccessMs, failures }) => {
+  const hitsByModel = new Map<string, LimitHit>();
+  for (const { provider, pool, lastSuccessMs, failures } of byPool.values()) {
     const open = failures.filter(({ atMs }) => atMs > lastSuccessMs);
     const latest = open.toSorted((left, right) => right.atMs - left.atMs)[0];
-    if (latest === undefined) return [];
-    const strikes = open.filter(({ atMs }) => atMs > nowMs - LOOKBACK_MS).length;
+    if (latest === undefined) continue;
+    const strikes = Math.max(1, open.filter(({ atMs }) => atMs > nowMs - LOOKBACK_MS).length);
     const minimumUntilMs = latest.atMs + Math.min(HOLD_STEP_MS * strikes, MAX_HOLD_MS);
     const resetMs = latest.resetAt === null ? Number.NaN : Date.parse(latest.resetAt);
     const trustedReset =
       resetMs > latest.atMs && resetMs <= latest.atMs + MAX_RESET_AHEAD_MS ? resetMs : 0;
     const untilMs = Math.max(trustedReset, minimumUntilMs);
-    if (untilMs <= nowMs) return [];
-    return provider.models
-      .filter(
-        (model) =>
-          poolsShare(pool, quotaPool(provider.driver, model.slug)) &&
-          !readHealthy(provider, model.slug, minimumUntilMs, nowMs),
-      )
-      .map((model) => ({ instanceId: provider.instanceId, model: model.slug, untilMs }));
-  });
+    if (untilMs <= nowMs) continue;
+    for (const model of provider.models) {
+      if (
+        !poolsShare(pool, quotaPool(provider.driver, model.slug)) ||
+        readHealthy(provider, model.slug, minimumUntilMs, nowMs)
+      ) {
+        continue;
+      }
+      const key = `${provider.instanceId}\0${model.slug}`;
+      const existing = hitsByModel.get(key);
+      if (existing === undefined || untilMs > existing.untilMs) {
+        hitsByModel.set(key, { instanceId: provider.instanceId, model: model.slug, untilMs });
+      }
+    }
+  }
+  return [...hitsByModel.values()];
 }
 
 interface HoldableModel {
