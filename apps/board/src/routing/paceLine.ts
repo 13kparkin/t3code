@@ -7,6 +7,8 @@ import {
   type RoutingCandidateInstance,
 } from "../domain/routing";
 import type { RoleInstance } from "../orchestrator/boardRoles";
+import { limitHits, type RunEvidence } from "../usage/limitHits";
+import { activePlanWindows, windowsForModel } from "../usage/quotaPool";
 
 const UNKNOWN_PACE: PaceReading = {
   worstUsedPercent: null,
@@ -91,10 +93,7 @@ export function buildCandidateInstances(
     const paceByModel: Record<string, PaceReading> = {};
     for (const slug of instance.offered) {
       const modelMeta = instance.models.find((model) => model.slug === slug);
-      const covering = windows.filter(
-        (window) => window.modelIds === undefined || window.modelIds.includes(slug),
-      );
-      const pace = summarizeWindows(covering, nowMs);
+      const pace = summarizeWindows(windowsForModel(provider?.driver ?? "", windows, slug), nowMs);
       const hasActiveUsageOut =
         modelMeta?.usageOut != null && !isExpiredWindow(modelMeta.usageOut.resetsAt, nowMs);
       paceByModel[slug] = hasActiveUsageOut
@@ -118,10 +117,23 @@ export function buildCandidateInstances(
   });
 }
 
-export function providerPaceFingerprint(
+export interface RoutingWatch {
+  /** Changes whenever routing could pick differently: window buckets, sign-in, availability, held models. */
+  readonly fingerprint: string;
+  /** The next moment routing could change with no new engine data, or null when none is pending. */
+  readonly wakeAtMs: number | null;
+  /** The wake is a used-up window's reset that the engine has not read usage since. */
+  readonly staleReset: boolean;
+}
+
+const STALE_RESET_STEPS_MIN = [0, 5, 15, 35, 75, 155, 315];
+
+export function routingWatch(
   providers: ReadonlyArray<ServerProvider>,
+  threads: ReadonlyArray<RunEvidence>,
   nowMs: number,
-): string {
+  jitterMs = 0,
+): RoutingWatch {
   const bucketFor = (pace: PaceReading) =>
     pace.nearLimit
       ? "limit"
@@ -130,17 +142,41 @@ export function providerPaceFingerprint(
         : pace.paceDelta > 0 || (pace.worstUsedPercent ?? 0) >= 80
           ? "over"
           : "under";
-  return providers
-    .filter((provider) => provider.enabled !== false)
+  const enabled = providers.filter((provider) => provider.enabled !== false);
+  const hits = limitHits(enabled, threads, nowMs);
+  const windowState = enabled
     .map((provider) => {
       const windows = provider.usageLimits?.windows ?? [];
-      const windowState = windows
+      const state = windows
         .filter((window) => !isExpiredWindow(window.resetsAt, nowMs))
         .map((window) => `${window.id}=${bucketFor(summarizeWindows([window], nowMs))}`)
         .toSorted()
         .join(",");
-      return `${provider.instanceId}:${provider.auth.status}:${provider.availability}:${windowState || "unknown"}`;
+      return `${provider.instanceId}:${provider.auth.status}:${provider.availability}:${state || "unknown"}`;
     })
     .toSorted()
     .join("|");
+  const held = hits
+    .map((hit) => `${hit.instanceId}/${hit.model}`)
+    .toSorted()
+    .join(",");
+
+  let resetWakeMs = Number.POSITIVE_INFINITY;
+  for (const provider of enabled) {
+    const checkedMs = Date.parse(provider.usageLimits?.checkedAt ?? "");
+    for (const window of activePlanWindows(provider.driver, provider.usageLimits?.windows ?? [])) {
+      const resetMs = Date.parse(window.resetsAt ?? "");
+      if (Math.round(window.usedPercent) < HARD_LIMIT_PERCENT || !(checkedMs < resetMs)) continue;
+      const step = STALE_RESET_STEPS_MIN.find(
+        (minutes) => resetMs + minutes * 60_000 + jitterMs > nowMs,
+      );
+      if (step !== undefined) resetWakeMs = Math.min(resetWakeMs, resetMs + step * 60_000);
+    }
+  }
+  const wakeMs = Math.min(resetWakeMs, ...hits.map((hit) => hit.untilMs));
+  return {
+    fingerprint: `${windowState}!held=${held}`,
+    wakeAtMs: Number.isFinite(wakeMs) ? wakeMs : null,
+    staleReset: Number.isFinite(resetWakeMs) && resetWakeMs === wakeMs,
+  };
 }

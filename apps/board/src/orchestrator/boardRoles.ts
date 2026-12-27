@@ -4,6 +4,7 @@ import { type Board, type RoleOverride } from "../domain/board";
 import { agentsInstanceId, baseInstanceId } from "../domain/orchestratorInstanceId";
 import { runsIn } from "../domain/roleRegistry";
 import { defaultPick, pickableInstances } from "../providers/providers";
+import { limitHits, type RunEvidence, withLimitHits } from "../usage/limitHits";
 import { formatReset } from "../usage/usage";
 import { ROLE_SPECS, type RoleSpec } from "./roleSpecs";
 
@@ -69,11 +70,14 @@ const NO_PROVIDER = "No provider is running to check the model against.";
 /** What a board's roles resolve against: its orchestrator's instance, or the default pick before it has one. */
 export function roleContext(
   providers: ReadonlyArray<ServerProvider>,
-  threads: ReadonlyArray<OrchestrationV2ThreadShell> | undefined,
+  threads: ReadonlyArray<RunEvidence & Pick<OrchestrationV2ThreadShell, "id">> | undefined,
   orchestratorThreadId: string | null,
 ) {
   const nowMs = Date.now();
-  const instances = pickableInstances(providers, nowMs);
+  const instances = withLimitHits(
+    pickableInstances(providers, nowMs),
+    limitHits(providers, threads ?? [], nowMs),
+  );
   const thread = threads?.find((shell) => shell.id === orchestratorThreadId);
   const id =
     thread === undefined

@@ -13,13 +13,14 @@ export type RefreshState =
 export const IDLE: RefreshState = { phase: "idle" };
 export const REFRESHING: RefreshState = { phase: "refreshing" };
 
-/** Runs one refresh and returns the state it ends in; concurrent calls share one engine request. */
+/** Runs one refresh and returns the state it ends in; concurrent calls share one engine request, and an automatic one waits out the cooldown. */
 export async function refreshLimits(
   environmentId: EnvironmentId | null,
   run: (environmentId: EnvironmentId) => Promise<AtomCommandResult<unknown, unknown>>,
+  automatic = false,
 ): Promise<RefreshState> {
   if (environmentId === null) return IDLE;
-  const result = await refreshUsageLimits(environmentId, () => run(environmentId));
+  const result = await refreshUsageLimits(environmentId, () => run(environmentId), automatic);
   return result === undefined || result._tag === "Success"
     ? IDLE
     : { phase: "failed", message: failureText(result) };

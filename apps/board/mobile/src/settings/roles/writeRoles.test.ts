@@ -4,9 +4,17 @@ import {
   withAntigravityProject,
 } from "@agent-board/app/domain/board";
 import { applyBoardSettingChange } from "@agent-board/app/domain/settingChange";
-import { roleTargetProblem } from "@agent-board/app/orchestrator/boardRoles";
+import {
+  resolveRoles,
+  roleContext,
+  roleTargetProblem,
+  rolesWithDescriptions,
+} from "@agent-board/app/orchestrator/boardRoles";
+import { ProviderInstanceId, ServerProvider, ThreadId } from "@t3tools/contracts";
+import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
-import { describe, expect, it } from "vite-plus/test";
+import * as Schema from "effect/Schema";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { missingRoleDefaultsWarning, serializePerBoard } from "./roleWriteRules";
 
@@ -69,6 +77,65 @@ describe("mobile roleTargetProblem with usageOut (AC9)", () => {
       },
     );
     expect(problem).toBeNull();
+  });
+});
+
+const decodeProvider = Schema.decodeUnknownSync(ServerProvider);
+
+describe("mobile roleContext with a run that hit its usage limit", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("shows the Antigravity Claude pool as out of usage and leaves Gemini runnable", () => {
+    const nowMs = Date.parse("2026-12-27T12:00:00.000Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(nowMs);
+    const antigravity = decodeProvider({
+      instanceId: "antigravity",
+      driver: "antigravity",
+      displayName: "Antigravity",
+      enabled: true,
+      installed: true,
+      version: null,
+      status: "ready",
+      auth: { status: "authenticated" },
+      checkedAt: new Date(nowMs).toISOString(),
+      models: ["claude-opus-5-6", "gemini-4-neon"].map((slug) => ({
+        slug,
+        name: slug,
+        isCustom: false,
+        capabilities: {},
+      })),
+    });
+    const failedAt = DateTime.makeUnsafe(nowMs - 60_000);
+    const context = roleContext(
+      [antigravity],
+      [
+        {
+          id: ThreadId.make("t-reviewer"),
+          modelSelection: {
+            instanceId: ProviderInstanceId.make("board-agents-antigravity"),
+            model: "claude-opus-5-6",
+          },
+          status: "failed",
+          lastErrorClass: "usage_limit",
+          usageLimitResetAt: new Date(nowMs + 2 * 60 * 60_000).toISOString(),
+          latestRunCompletedAt: failedAt,
+          updatedAt: failedAt,
+          archivedAt: null,
+        },
+      ],
+      null,
+    );
+    const noteFor = (model: string) =>
+      resolveRoles(
+        rolesWithDescriptions(new Map()),
+        { board: { reviewer: { instanceId: "antigravity", model } } },
+        context,
+      ).find((role) => role.name === "reviewer")?.note;
+    expect(noteFor("claude-opus-5-6")).toContain("Antigravity usage has run out, resets in");
+    expect(noteFor("gemini-4-neon")).toBeNull();
   });
 });
 
