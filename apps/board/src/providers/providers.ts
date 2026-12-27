@@ -12,6 +12,7 @@ import {
   type ProviderOptionSelection,
   type ServerProvider,
 } from "@t3tools/contracts";
+import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 
 import { isBoardInstance } from "../domain/orchestratorInstanceId";
 import type { PickerValue } from "../domain/picker";
@@ -87,23 +88,12 @@ const SIGN_IN = {
   unknown: "unknown",
 } as const satisfies Record<ServerProvider["auth"]["status"], SignInState>;
 
-function isWindowExpired(resetsAt: string | undefined, nowMs: number): boolean {
-  if (resetsAt === undefined) return false;
-  const parsed = Date.parse(resetsAt);
-  return !Number.isNaN(parsed) && parsed <= nowMs;
-}
-
 function usageOut(
   provider: ServerProvider,
   slug: string,
   nowMs: number,
 ): PickableModel["usageOut"] {
-  const window = provider.usageLimits?.windows.find(
-    (entry) =>
-      entry.usedPercent >= 100 &&
-      !isWindowExpired(entry.resetsAt, nowMs) &&
-      (entry.modelIds === undefined || entry.modelIds.includes(slug)),
-  );
+  const window = exhaustedUsageWindow(provider, nowMs, slug);
   return window === undefined ? null : { resetsAt: window.resetsAt ?? null };
 }
 

@@ -1,3 +1,5 @@
+import { ServerProvider } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import { withRuns } from "../domain/roleRegistry";
@@ -7,6 +9,7 @@ import {
   resolveRoles,
   rolesWithDescriptions,
 } from "../orchestrator/boardRoles";
+import { pickableInstances } from "../providers/providers";
 import { RoutingService } from "./index";
 
 const context = {
@@ -42,6 +45,93 @@ const context = {
 };
 
 const roles = rolesWithDescriptions(new Map());
+
+const NOW = Date.parse("2026-12-27T12:00:00.000Z");
+const decodeProvider = Schema.decodeUnknownSync(ServerProvider);
+
+const provider = (
+  instanceId: string,
+  slugs: ReadonlyArray<string>,
+  usedByWindow: Readonly<Record<string, number>> = {},
+) =>
+  decodeProvider({
+    instanceId,
+    driver: instanceId,
+    enabled: true,
+    installed: true,
+    version: null,
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt: "2026-12-27T11:00:00.000Z",
+    models: slugs.map((slug) => ({
+      slug,
+      name: slug,
+      isCustom: false,
+      capabilities: {
+        optionDescriptors: [
+          {
+            id: "effort",
+            label: "Effort",
+            type: "select",
+            options: ["low", "medium", "high"].map((id) => ({ id, label: id })),
+          },
+        ],
+      },
+    })),
+    usageLimits: {
+      checkedAt: "2026-12-27T11:00:00.000Z",
+      windows: Object.entries(usedByWindow).map(([id, usedPercent]) => ({
+        id,
+        kind: "session",
+        label: id,
+        usedPercent,
+        resetsAt: "2026-12-27T15:00:00.000Z",
+        windowDurationMins: 300,
+      })),
+    },
+  });
+
+const autoRegistry = (providers: ReadonlyArray<ServerProvider>) =>
+  new RoutingService().resolveBoard({
+    board: {
+      roleTargets: {},
+      roleDefaults: {},
+      preferCloud: false,
+      autoRouting: true,
+      autoRoutingDefault: false,
+    },
+    roles,
+    context: {
+      instances: pickableInstances(providers, NOW),
+      drivers: Object.fromEntries(providers.map((entry) => [entry.instanceId, entry.driver])),
+      boardInstanceId: providers[0]?.instanceId ?? null,
+      nowMs: NOW,
+    },
+    providers,
+    tickets: [],
+    preferencesMd: null,
+    livePricing: null,
+  }).registryMarkdown;
+
+const AGY_SLUGS = ["gemini-helium", "gemini-4-neon", "claude-sonnet-5-5", "claude-opus-5-5"];
+
+describe("Antigravity quota pools", () => {
+  it("keeps routing Gemini models on Antigravity while its Claude and GPT pool is used up", () => {
+    const registry = autoRegistry([
+      provider("antigravity", AGY_SLUGS, { "gemini-5h": 20, "3p-5h": 30, "3p-weekly": 100 }),
+    ]);
+    expect(registry).toContain('"providerInstanceId":"antigravity","model":"gemini-');
+    expect(registry).not.toContain('"providerInstanceId":"antigravity","model":"claude-');
+  });
+
+  it("keeps routing Claude models on Antigravity while its Gemini pool is used up", () => {
+    const registry = autoRegistry([
+      provider("antigravity", AGY_SLUGS, { "gemini-weekly": 100, "3p-5h": 20 }),
+    ]);
+    expect(registry).toContain('"providerInstanceId":"antigravity","model":"claude-');
+    expect(registry).not.toContain('"providerInstanceId":"antigravity","model":"gemini-');
+  });
+});
 
 describe("RoutingService", () => {
   it("produces byte-identical legacy registry when autoRouting is OFF even with ticket and standing overrides", () => {

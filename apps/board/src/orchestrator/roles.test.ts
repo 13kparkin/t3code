@@ -71,7 +71,7 @@ const PROVIDERS = [
       checkedAt: "2026-12-06T11:00:00.000Z",
       windows: [
         {
-          id: "weekly",
+          id: "totalPercentUsed",
           kind: "weekly",
           label: "Weekly",
           usedPercent: 100,

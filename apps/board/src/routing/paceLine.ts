@@ -7,6 +7,7 @@ import {
   type RoutingCandidateInstance,
 } from "../domain/routing";
 import type { RoleInstance } from "../orchestrator/boardRoles";
+import { windowsForModel } from "../usage/quotaPool";
 
 const UNKNOWN_PACE: PaceReading = {
   worstUsedPercent: null,
@@ -91,10 +92,7 @@ export function buildCandidateInstances(
     const paceByModel: Record<string, PaceReading> = {};
     for (const slug of instance.offered) {
       const modelMeta = instance.models.find((model) => model.slug === slug);
-      const covering = windows.filter(
-        (window) => window.modelIds === undefined || window.modelIds.includes(slug),
-      );
-      const pace = summarizeWindows(covering, nowMs);
+      const pace = summarizeWindows(windowsForModel(provider?.driver ?? "", windows, slug), nowMs);
       const hasActiveUsageOut =
         modelMeta?.usageOut != null && !isExpiredWindow(modelMeta.usageOut.resetsAt, nowMs);
       paceByModel[slug] = hasActiveUsageOut
