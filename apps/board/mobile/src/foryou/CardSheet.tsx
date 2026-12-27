@@ -8,10 +8,9 @@ import {
   MERGE_CONDITIONS,
   sentLine,
 } from "@agent-board/app/domain/forYou";
-import { SHIPPED_TEMPLATES } from "@agent-board/app/domain/reviewTemplate";
 import {
   describeSettingChange,
-  isRejectedSettingWrite,
+  isApprovableOnMobile,
   settingTrustTier,
 } from "@agent-board/app/domain/settingChange";
 import { describeTrackerWrite } from "@agent-board/app/issues/issueLinks";
@@ -103,11 +102,7 @@ export function CardSheet({
           <AppText>{describeRoleTarget(item.write)}</AppText>
         ) : item.kind === "setting_change" &&
           settingTrustTier(item.write) !== "approve" ? null : item.kind === "setting_change" &&
-          !isRejectedSettingWrite(item.write) &&
-          (item.write.scope === "app" ||
-            (item.write.key === "reviewTemplate" &&
-              item.write.value !== null &&
-              !SHIPPED_TEMPLATES.some((template) => template.name === item.write.value))) ? (
+          !isApprovableOnMobile(item.write, target.customReviewTemplates ?? []) ? (
           !done && <AppText>Approve on desktop (stored in PC settings).</AppText>
         ) : (
           !done && (

@@ -31,6 +31,7 @@ import {
   type ForYouCard,
   forYouMessage,
 } from "../domain/forYou";
+import type { ReviewTemplateSaveInput } from "../domain/reviewTemplate";
 import { trackerCall } from "../issues/issueLinks";
 import { failureText } from "../settings/failureText";
 import { newId } from "../state/boards";
@@ -59,6 +60,11 @@ export interface ForYouTarget {
       readonly projectSkill: boolean;
     } | null,
   ) => Promise<string | null>;
+  readonly onReviewTemplateSave?: (
+    input: ReviewTemplateSaveInput,
+    knownSkills: ReadonlyArray<string>,
+  ) => Promise<string | null>;
+  readonly onReviewTemplateDelete?: (name: string) => Promise<string | null>;
 }
 
 type FileCard = Extract<ForYouCard, { readonly origin: "file" }>;
@@ -214,6 +220,12 @@ export async function answerItem(
             itemId: card.id,
             write: item.write,
             ...(target.onTicketSkill === undefined ? {} : { onTicketSkill: target.onTicketSkill }),
+            ...(target.onReviewTemplateSave === undefined
+              ? {}
+              : { onReviewTemplateSave: target.onReviewTemplateSave }),
+            ...(target.onReviewTemplateDelete === undefined
+              ? {}
+              : { onReviewTemplateDelete: target.onReviewTemplateDelete }),
           });
           result ??= applied.summary;
           const note =

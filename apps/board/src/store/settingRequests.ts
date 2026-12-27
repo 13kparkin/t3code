@@ -1,5 +1,6 @@
 import { type Board } from "../domain/board";
 import { mergeForYou, type SettingChangeItem } from "../domain/forYou";
+import type { ReviewTemplate } from "../domain/reviewTemplate";
 import {
   applyBoardSettingChange,
   canApplyAutoChange,
@@ -8,6 +9,7 @@ import {
   roleTargetFromSetting,
   type SettingChangeWrite,
   type SettingValidationContext,
+  type TextModelSelectionValue,
   validateSettingChange,
 } from "../domain/settingChange";
 import {
@@ -53,14 +55,26 @@ export const openSettingChanges = (
 export function buildSettingValidationContext(params: {
   readonly roleContext: RoleContext;
   readonly knownReviewTemplates: ReadonlyArray<string>;
+  readonly existingCustomTemplates?: ReadonlyArray<ReviewTemplate>;
+  readonly knownTemplateSkills?: ReadonlyArray<string>;
   readonly knownTicketSkills: ReadonlyArray<string>;
+  readonly textModelProblem?: (target: TextModelSelectionValue) => string | null;
+  readonly cleanupEditable?: (scope: "project" | "app") => boolean;
 }): SettingValidationContext {
   return {
     roleProblem: (role, value) =>
       roleTargetProblem(role, roleTargetFromSetting(value), params.roleContext),
     orchestratorProblem: (target) =>
       instanceTargetProblem(target.instanceId, target.model, target.effort, params.roleContext),
+    ...(params.textModelProblem === undefined ? {} : { textModelProblem: params.textModelProblem }),
+    ...(params.cleanupEditable === undefined ? {} : { cleanupEditable: params.cleanupEditable }),
     knownReviewTemplates: params.knownReviewTemplates,
+    ...(params.existingCustomTemplates === undefined
+      ? {}
+      : { existingCustomTemplates: params.existingCustomTemplates }),
+    ...(params.knownTemplateSkills === undefined
+      ? {}
+      : { knownTemplateSkills: params.knownTemplateSkills }),
     knownTicketSkills: params.knownTicketSkills,
     instanceExists: (instanceId) =>
       params.roleContext.instances.some((instance) => instance.instanceId === instanceId),
@@ -86,8 +100,12 @@ export interface SettingApplyOutcome {
   readonly registryDirty: boolean;
 }
 
-function isLoadingRoleTarget(write: SettingChangeWrite, context: RoleContext): boolean {
-  if (write.key === "defaultOrchestrator") {
+function isLoadingProviderData(write: SettingChangeWrite, context: RoleContext): boolean {
+  if (
+    write.key === "defaultOrchestrator" ||
+    write.key === "textGenerationModelSelection" ||
+    write.key === "sourceControlWriterModelSelection"
+  ) {
     if (write.value === null) return false;
     const instanceId = write.value.instanceId;
     const instance = context.instances.find((entry) => entry.instanceId === instanceId);
@@ -121,7 +139,11 @@ export async function applySettingChangeRequests(params: {
   readonly boardKey: string;
   readonly roleContext: RoleContext;
   readonly knownReviewTemplates: ReadonlyArray<string>;
+  readonly existingCustomTemplates?: ReadonlyArray<ReviewTemplate>;
+  readonly knownTemplateSkills?: ReadonlyArray<string>;
   readonly knownTicketSkills: ReadonlyArray<string>;
+  readonly textModelProblem?: (target: TextModelSelectionValue) => string | null;
+  readonly cleanupEditable?: (scope: "project" | "app") => boolean;
   readonly forYou: string | null;
   readonly held: Board | null;
   readonly nowMs?: number;
@@ -140,7 +162,15 @@ export async function applySettingChangeRequests(params: {
   const validationContext = buildSettingValidationContext({
     roleContext,
     knownReviewTemplates: params.knownReviewTemplates,
+    ...(params.existingCustomTemplates === undefined
+      ? {}
+      : { existingCustomTemplates: params.existingCustomTemplates }),
+    ...(params.knownTemplateSkills === undefined
+      ? {}
+      : { knownTemplateSkills: params.knownTemplateSkills }),
     knownTicketSkills: params.knownTicketSkills,
+    ...(params.textModelProblem === undefined ? {} : { textModelProblem: params.textModelProblem }),
+    ...(params.cleanupEditable === undefined ? {} : { cleanupEditable: params.cleanupEditable }),
   });
 
   let changed = false;
@@ -154,11 +184,14 @@ export async function applySettingChangeRequests(params: {
         (item.write.key === "roleTarget" ||
           item.write.key === "roleDefault" ||
           item.write.key === "defaultOrchestrator" ||
-          item.write.key === "ticketSkill")
+          item.write.key === "ticketSkill" ||
+          item.write.key === "reviewTemplateSave" ||
+          item.write.key === "textGenerationModelSelection" ||
+          item.write.key === "sourceControlWriterModelSelection")
       ) {
         continue;
       }
-      if (isLoadingRoleTarget(item.write, roleContext)) continue;
+      if (isLoadingProviderData(item.write, roleContext)) continue;
     }
 
     const validation = validateSettingChange(item.write, validationContext);

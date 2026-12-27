@@ -25,11 +25,19 @@ import {
   type AnySettingChangeWrite,
   applyBoardSettingChange,
   decodeAllowedSettingWrite,
+  isApprovableOnMobile,
   isRejectedSettingWrite,
   roleTargetFromSetting,
+  settingOwner,
   settingTrustTier,
   validateSettingChange,
 } from "@agent-board/app/domain/settingChange";
+import { failureText } from "@agent-board/app/settings/failureText";
+import {
+  buildEngineValidationContext,
+  enginePatchForSetting,
+  isEngineSettingWrite,
+} from "@agent-board/app/settings/settingChangeEngine";
 import { nullIfTooLarge } from "@agent-board/app/domain/storeRead";
 import { parseTickets } from "@agent-board/app/domain/ticket";
 import {
@@ -42,12 +50,13 @@ import {
 } from "@agent-board/app/orchestrator/boardRoles";
 import { RoutingService } from "@agent-board/app/routing";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { ServerProvider, ServerSettings } from "@t3tools/contracts";
 import * as Result from "effect/Result";
 import type { AtomRegistry } from "effect/reactivity";
 
 import { boardListAtom } from "../../board/files";
-import { engineFiles, writeEngineFile } from "../../connection/engine";
+import { engineFiles, serverEnvironment, writeEngineFile } from "../../connection/engine";
 import { forYouEngine } from "../../state/threads";
 import {
   missingAgentsInstanceProblem,
@@ -257,6 +266,11 @@ export function saveBoardReviewTemplate(
 
 const SHIPPED_TEMPLATE_NAMES = SHIPPED_TEMPLATES.map((template) => template.name);
 
+export interface ApprovedPhoneSettingOutcome {
+  readonly summary: string;
+  readonly followUpNote?: string;
+}
+
 export function applyBoardSettingFromPhone(
   registry: AtomRegistry.AtomRegistry,
   boardRef: { readonly project: EnvironmentProject; readonly folder: string },
@@ -264,7 +278,9 @@ export function applyBoardSettingFromPhone(
   write: AnySettingChangeWrite,
   context: RoleContext,
   providers: ReadonlyArray<ServerProvider>,
-): Promise<string> {
+  settings: ServerSettings | null = null,
+  customTemplates: ReadonlyArray<ReviewTemplate> = [],
+): Promise<ApprovedPhoneSettingOutcome> {
   const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
   return serializePerBoard(boardKey, async () => {
     const { environmentId, workspaceRoot } = boardRef.project;
@@ -276,7 +292,7 @@ export function applyBoardSettingFromPhone(
     if (Result.isFailure(parsed)) throw new Error(parsed.failure.message);
     const existingRequests = parsed.success.settingRequests;
     if (existingRequests !== undefined && Object.hasOwn(existingRequests, itemId)) {
-      return existingRequests[itemId] ?? "";
+      return { summary: existingRequests[itemId] ?? "" };
     }
 
     const reject = async (reason: string): Promise<never> => {
@@ -297,49 +313,90 @@ export function applyBoardSettingFromPhone(
     const decoded = decodeAllowedSettingWrite(write);
     if (Result.isFailure(decoded)) return reject("invalid setting change payload");
     const allowed = decoded.success;
-    if (allowed.scope !== "board") throw new Error("Approve on desktop (stored in PC settings).");
-    if (
-      allowed.key === "roleTarget" ||
-      allowed.key === "autoRouting" ||
-      settingTrustTier(allowed) !== "approve"
-    ) {
+    if (settingTrustTier(allowed) !== "approve") {
       throw new Error("Automatic setting changes apply on desktop.");
     }
-    if (
-      allowed.key === "reviewTemplate" &&
-      allowed.value !== null &&
-      !SHIPPED_TEMPLATE_NAMES.includes(allowed.value)
-    ) {
-      throw new Error("Approve custom review templates on desktop.");
+    const customNames = customTemplates.map((template) => template.name);
+    if (!isApprovableOnMobile(allowed, customNames)) {
+      throw new Error("Approve on desktop (stored in PC settings).");
     }
 
+    const engineContext = buildEngineValidationContext(settings, providers, boardRef.project.id);
     const validation = validateSettingChange(allowed, {
       roleProblem: (role, value) => roleTargetProblem(role, roleTargetFromSetting(value), context),
       orchestratorProblem: (target) =>
         instanceTargetProblem(target.instanceId, target.model, target.effort, context),
-      knownReviewTemplates: SHIPPED_TEMPLATE_NAMES,
+      knownReviewTemplates: [...SHIPPED_TEMPLATE_NAMES, ...customNames],
       knownTicketSkills: [],
       instanceExists: (instanceId) =>
         context.instances.some((instance) => instance.instanceId === instanceId),
+      ...engineContext,
     });
     if (!validation.ok) return reject(validation.reason);
 
-    let updated = applyBoardSettingChange(parsed.success, allowed);
-
+    const validated = validation.write;
     const summary = `Applied: ${validation.summary}`;
-    updated = {
-      ...updated,
-      settingRequests: { ...updated.settingRequests, [itemId]: summary },
-    };
-    await writeEngineFile(registry, environmentId, {
-      cwd: workspaceRoot,
-      relativePath: boardPath,
-      contents: serializeBoard(updated),
-    });
-    if (allowed.key === "preferCloud") {
-      await renderAndWriteRegistry(registry, boardRef, updated, context, providers);
+    const owner = settingOwner(validated);
+
+    if (owner === "board" && validated.scope === "board") {
+      let updated = applyBoardSettingChange(parsed.success, validated);
+      updated = {
+        ...updated,
+        settingRequests: { ...updated.settingRequests, [itemId]: summary },
+      };
+      await writeEngineFile(registry, environmentId, {
+        cwd: workspaceRoot,
+        relativePath: boardPath,
+        contents: serializeBoard(updated),
+      });
+      if (validated.key === "preferCloud") {
+        await renderAndWriteRegistry(registry, boardRef, updated, context, providers);
+      }
+      registry.refresh(boardListAtom);
+      let followUpNote: string | undefined;
+      if (
+        validated.key === "builderCap" ||
+        validated.key === "preferCloud" ||
+        validated.key === "cloudBuilderCap" ||
+        validated.key === "antigravityProject"
+      ) {
+        followUpNote = buildersMessage(updated);
+      } else if (validated.key === "reviewTemplate") {
+        followUpNote = templateChangeMessage(pickTemplate(updated.reviewTemplate, customTemplates));
+      }
+      return { summary, ...(followUpNote === undefined ? {} : { followUpNote }) };
     }
-    registry.refresh(boardListAtom);
-    return summary;
+
+    if (owner === "engine" && isEngineSettingWrite(validated)) {
+      if (settings === null) {
+        throw new Error("Engine settings have not loaded yet.");
+      }
+      const patch = enginePatchForSetting(
+        validated,
+        settings,
+        { id: boardRef.project.id, scripts: boardRef.project.scripts },
+        providers,
+      );
+      if (Result.isFailure(patch)) return reject(patch.failure);
+      const updated = await runAtomCommand(
+        registry,
+        serverEnvironment.updateSettings,
+        { environmentId, input: patch.success },
+        { reportFailure: false },
+      );
+      if (updated._tag === "Failure") return reject(failureText(updated));
+      await writeEngineFile(registry, environmentId, {
+        cwd: workspaceRoot,
+        relativePath: boardPath,
+        contents: serializeBoard({
+          ...parsed.success,
+          settingRequests: { ...parsed.success.settingRequests, [itemId]: summary },
+        }),
+      });
+      registry.refresh(boardListAtom);
+      return { summary };
+    }
+
+    throw new Error("Approve on desktop (stored in PC settings).");
   });
 }

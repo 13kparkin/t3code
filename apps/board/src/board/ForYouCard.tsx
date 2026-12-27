@@ -14,7 +14,7 @@ import {
 import { describeSettingChange, settingTrustTier } from "../domain/settingChange";
 import { describeTrackerWrite } from "../issues/issueLinks";
 import { answerItem, type ForYouTarget } from "../foryou/actions";
-import { setTicketSkill } from "../state/reviews";
+import { deleteReviewTemplate, saveReviewTemplateMutation, setTicketSkill } from "../state/reviews";
 import { Tooltip } from "../ui/Tooltip";
 import { ApprovalBody } from "./ApprovalBody";
 import { ItemActions } from "./ItemActions";
@@ -176,15 +176,26 @@ export function ForYouCard({
               sent={sent}
               send={(answer) => {
                 setError(null);
-                const enrichedTarget =
-                  target.onTicketSkill !== undefined
-                    ? target
-                    : {
-                        ...target,
-                        onTicketSkill: (
-                          next: { readonly name: string; readonly projectSkill: boolean } | null,
-                        ) => setTicketSkill(target.registry, next),
-                      };
+                const enrichedTarget: ForYouTarget = {
+                  ...target,
+                  ...(target.onTicketSkill === undefined
+                    ? {
+                        onTicketSkill: (next) => setTicketSkill(target.registry, next),
+                      }
+                    : {}),
+                  ...(target.onReviewTemplateSave === undefined
+                    ? {
+                        onReviewTemplateSave: (input, knownSkills) =>
+                          saveReviewTemplateMutation(target.registry, input, { knownSkills }),
+                      }
+                    : {}),
+                  ...(target.onReviewTemplateDelete === undefined
+                    ? {
+                        onReviewTemplateDelete: (name) =>
+                          deleteReviewTemplate(target.registry, name),
+                      }
+                    : {}),
+                };
                 void answerItem(enrichedTarget, orchestratorThreadId, card, answer).then(setError);
               }}
             />
