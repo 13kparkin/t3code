@@ -189,13 +189,23 @@ describe("limitHits", () => {
       expected: ["claudeAgent/claude-opus-5-5 until 600m"],
     },
     {
-      name: "ignores archived threads, failures older than a day, and other failure classes",
+      name: "keeps a weekly reset reported more than a day ago",
+      providers: [provider("antigravity", AGY)],
+      threads: [
+        run("antigravity", "claude-opus-5-6", -2 * 24 * 60, "limit", {
+          usageLimitResetAt: at(3 * 24 * 60),
+        }),
+      ],
+      expected: [`antigravity/claude-opus-5-6 until ${3 * 24 * 60}m`],
+    },
+    {
+      name: "ignores archived threads, holds that have ended, and other failure classes",
       providers: [provider("antigravity", AGY)],
       threads: [
         run("antigravity", "claude-opus-5-6", -2, "limit", {
           archivedAt: DateTime.makeUnsafe(NOW),
         }),
-        run("antigravity", "claude-opus-5-6", -25 * 60, "limit", { usageLimitResetAt: at(60) }),
+        run("antigravity", "claude-opus-5-6", -25 * 60, "limit"),
         run("antigravity", "gemini-helium", -2, "error"),
       ],
       expected: [],

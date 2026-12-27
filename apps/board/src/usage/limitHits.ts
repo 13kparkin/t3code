@@ -42,7 +42,6 @@ const isSuccess = (thread: RunEvidence) =>
   thread.lastErrorClass == null &&
   thread.latestRunCompletedAt != null;
 
-/** A usage read taken after `afterMs` that shows `slug` can run again. */
 function readHealthy(provider: ServerProvider, slug: string, afterMs: number, nowMs: number) {
   const limits = provider.usageLimits;
   return (
@@ -55,8 +54,8 @@ function readHealthy(provider: ServerProvider, slug: string, afterMs: number, no
 }
 
 /**
- * Holds each quota a run used up: until the reset the run reported, and at least
- * 5 minutes per failure since the last success (capped at 30). A later success on
+ * Holds each quota a run used up: until the reset the run reported, and at least 5 minutes
+ * per failure in the last day since the last success (capped at 30). A later success on
  * that quota, or a usage read after the minimum hold that shows the model healthy, ends it.
  */
 export function limitHits(
@@ -100,11 +99,11 @@ export function limitHits(
   }
 
   return [...byPool.values()].flatMap(({ provider, pool, lastSuccessMs, failures }) => {
-    const open = failures.filter(({ atMs }) => atMs > lastSuccessMs && atMs > nowMs - LOOKBACK_MS);
+    const open = failures.filter(({ atMs }) => atMs > lastSuccessMs);
     const latest = open.toSorted((left, right) => right.atMs - left.atMs)[0];
     if (latest === undefined) return [];
-    const minimumUntilMs = latest.atMs + Math.min(HOLD_STEP_MS * open.length, MAX_HOLD_MS);
-    // A reset at or before the failure is stale, as the engine's own limit recovery treats it.
+    const strikes = open.filter(({ atMs }) => atMs > nowMs - LOOKBACK_MS).length;
+    const minimumUntilMs = latest.atMs + Math.min(HOLD_STEP_MS * strikes, MAX_HOLD_MS);
     const resetMs = latest.resetAt === null ? Number.NaN : Date.parse(latest.resetAt);
     const trustedReset =
       resetMs > latest.atMs && resetMs <= latest.atMs + MAX_RESET_AHEAD_MS ? resetMs : 0;
