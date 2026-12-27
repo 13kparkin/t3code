@@ -10,9 +10,9 @@ const MAX_BRANCH_INSTRUCTIONS_LENGTH = 500;
 const MAX_WORKTREES_DIR_LENGTH = 512;
 const MAX_CLEANUP_DAYS = 3650;
 
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
-const INSTRUCTIONS_CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
-const UNSAFE_PATH_CHARS = /[\u0000-\u001f\u007f`$;|&<>]/;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f\u2028\u2029]/;
+const INSTRUCTIONS_CONTROL_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u2028\u2029]/;
+const UNSAFE_PATH_CHARS = /[\u0000-\u001f\u007f\u2028\u2029`$;|&<>]/;
 const BRANCH_PREFIX_PATTERN = /^[A-Za-z0-9._/-]*$/;
 const WINDOWS_DRIVE_PREFIX = /^[A-Za-z]:/;
 
@@ -30,6 +30,9 @@ const FORBIDDEN_SYSTEM_ROOTS = new Set([
   "boot",
   "root",
   "run",
+  "private",
+  "system",
+  "library",
 ]);
 
 const NonEmptyText = Schema.String.check(Schema.isNonEmpty());
@@ -423,4 +426,26 @@ export function describeCleanupRules(rules: CleanupRulesPatchValue): string {
     parts.push(`unchanged=${rules.worktreeUnchanged ? "on" : "off"}`);
   }
   return parts.join(", ");
+}
+
+export function describeReviewTemplateSave(value: ReviewTemplateSaveValue): string {
+  const { replaces, template } = value;
+  const action = replaces === undefined ? "create" : `update "${replaces}" ->`;
+  const projectSkills = template.projectSkills ?? [];
+  const projectSet = new Set(projectSkills);
+  const tag = (name: string) => (projectSet.has(name) ? `${name} (project skill)` : name);
+  const checks = template.checks?.join(", ") || "none";
+  const authors = template.authorChecks.map(tag).join(", ") || "none";
+  const lanes =
+    template.lanes
+      .map(
+        (lane) =>
+          `${tag(lane.skill)}${lane.mode === undefined ? "" : ` (${lane.mode})`}: ${lane.runsWhen}`,
+      )
+      .join("; ") || "none";
+  const used = new Set([...template.authorChecks, ...template.lanes.map((lane) => lane.skill)]);
+  const unlistedProjectSkills = projectSkills.filter((name) => !used.has(name));
+  const extraProjectSkills =
+    unlistedProjectSkills.length > 0 ? `; project skills: ${unlistedProjectSkills.join(", ")}` : "";
+  return `app.reviewTemplateSave: ${action} "${template.name}" (author checks: ${authors}; lanes: ${lanes}; quality checks: ${checks}${extraProjectSkills})`;
 }

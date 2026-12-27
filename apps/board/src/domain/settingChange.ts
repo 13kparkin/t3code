@@ -18,6 +18,7 @@ import {
   type DefaultOrchestratorValue,
   describeBranchNamingPatch,
   describeCleanupRules,
+  describeReviewTemplateSave,
   SettingChangeWrite,
   type SettingPolicyKey,
   type SettingRoleTargetValue,
@@ -133,8 +134,25 @@ export function settingOwner(write: SettingChangeWrite): SettingOwner {
   return SETTING_META[settingPolicyKey(write)].owner;
 }
 
+function targetInstanceId(write: SettingChangeWrite): string | undefined {
+  if (write.key === "roleTarget" || write.key === "roleDefault") return write.value.instanceId;
+  if (
+    write.key === "defaultOrchestrator" ||
+    write.key === "textGenerationModelSelection" ||
+    write.key === "sourceControlWriterModelSelection"
+  ) {
+    return write.value?.instanceId;
+  }
+  return undefined;
+}
+
 export function settingTrustTier(write: AnySettingChangeWrite): SettingTrustTier {
   if (isRejectedSettingWrite(write)) return "forbidden";
+  if (write.key === "worktreesDirectory" && validateWorktreesDirectory(write.value) !== null) {
+    return "forbidden";
+  }
+  const instanceId = targetInstanceId(write);
+  if (instanceId !== undefined && isBoardInstance(instanceId)) return "forbidden";
   return SETTING_META[settingPolicyKey(write)].tier;
 }
 
@@ -143,8 +161,9 @@ export function isApprovableOnMobile(
   knownCustomTemplates: ReadonlyArray<string> = [],
 ): boolean {
   if (isRejectedSettingWrite(write)) return false;
+  if (settingTrustTier(write) !== "approve") return false;
   const meta = SETTING_META[settingPolicyKey(write)];
-  if (meta.tier !== "approve" || meta.owner === "desktop") return false;
+  if (meta.owner === "desktop") return false;
   if (write.scope === "board" && write.key === "reviewTemplate") {
     if (write.value === null || isReviewTemplateOff(write.value)) return true;
     return (
@@ -261,20 +280,8 @@ export function describeSettingChange(write: AnySettingChangeWrite): string {
       return write.value === null
         ? "app.ticketSkill -> create-ticket (default)"
         : `app.ticketSkill -> ${write.value.name}${write.value.projectSkill ? " (project skill)" : ""}`;
-    case "reviewTemplateSave": {
-      const { replaces, template } = write.value;
-      const action = replaces === undefined ? "create" : `update "${replaces}" ->`;
-      const checks = template.checks?.join(", ") || "none";
-      const authors = template.authorChecks.join(", ") || "none";
-      const lanes =
-        template.lanes
-          .map(
-            (lane) =>
-              `${lane.skill}${lane.mode === undefined ? "" : ` (${lane.mode})`}: ${lane.runsWhen}`,
-          )
-          .join("; ") || "none";
-      return `app.reviewTemplateSave: ${action} "${template.name}" (author checks: ${authors}; lanes: ${lanes}; quality checks: ${checks})`;
-    }
+    case "reviewTemplateSave":
+      return describeReviewTemplateSave(write.value);
     case "reviewTemplateDelete":
       return `app.reviewTemplateDelete -> delete "${write.value.name}"`;
     case "autoUpdate": {
@@ -315,6 +322,7 @@ export interface SettingValidationContext {
   readonly knownReviewTemplates: ReadonlyArray<string>;
   readonly existingCustomTemplates?: ReadonlyArray<ReviewTemplate>;
   readonly knownTemplateSkills?: ReadonlyArray<string>;
+  readonly machineTemplateSkills?: ReadonlyArray<string>;
   readonly knownTicketSkills: ReadonlyArray<string>;
   readonly instanceExists?: (instanceId: string) => boolean;
 }
@@ -425,6 +433,9 @@ export function validateSettingChange(
       ...(context.knownTemplateSkills === undefined
         ? {}
         : { knownSkills: context.knownTemplateSkills }),
+      ...(context.machineTemplateSkills === undefined
+        ? {}
+        : { machineSkills: context.machineTemplateSkills }),
     });
     if (Result.isFailure(checked)) return { ok: false, tier, reason: checked.failure };
   } else if (write.key === "reviewTemplateDelete") {

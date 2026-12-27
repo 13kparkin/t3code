@@ -96,12 +96,13 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
     expect(openCards(merged.cards)).toEqual([]);
   });
 
-  it("blocks board-managed instance spoofing on roleTarget and defaultOrchestrator", () => {
+  it("blocks board-managed instance spoofing on roleTarget and defaultOrchestrator before tap and during validation", () => {
     const spoofed = parseRawSettingWrite({
       scope: "board",
       key: "roleTarget",
       value: { role: "reviewer", instanceId: "board-agents-claudeAgent", model: "claude-opus-5-5" },
     });
+    expect(settingTrustTier(spoofed)).toBe("forbidden");
     const res = validateSettingChange(spoofed, ctx);
     expect(res.ok).toBe(false);
     if (!res.ok) expect(res.tier).toBe("forbidden");
@@ -115,6 +116,7 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
         effort: "medium",
       },
     });
+    expect(settingTrustTier(spoofedOrch)).toBe("forbidden");
     const resOrch = validateSettingChange(spoofedOrch, ctx);
     expect(resOrch.ok).toBe(false);
     if (!resOrch.ok) expect(resOrch.tier).toBe("forbidden");
@@ -280,6 +282,9 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
       "~/",
       "relative/path",
       "/etc/worktrees",
+      "/private/etc/worktrees",
+      "/System/Library/worktrees",
+      "/Library/worktrees",
       "/usr/local/wt",
       "~/.ssh/wt",
       "~/.t3/userdata",
@@ -288,6 +293,7 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
       "~/wt;rm -rf /",
       "~/wt$(whoami)",
       "~/wt`id`",
+      "~/wt\u2028bad",
       "\\\\server\\share",
       "//server/share",
       "C:\\worktrees",
@@ -295,6 +301,8 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
     for (const bad of unsafe) {
       expect(validateWorktreesDirectory(bad)).not.toBeNull();
       const parsed = parseRawSettingWrite({ scope: "app", key: "worktreesDirectory", value: bad });
+      expect(settingTrustTier(parsed)).toBe("forbidden");
+      expect(isApprovableOnMobile(parsed)).toBe(false);
       const res = validateSettingChange(parsed, ctx);
       expect(res.ok).toBe(false);
       if (!res.ok) expect(res.tier).toBe("forbidden");
@@ -305,7 +313,8 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
     const templateCtx = {
       ...ctx,
       existingCustomTemplates: [{ name: "Lean", authorChecks: ["simplify"], lanes: [] }],
-      knownTemplateSkills: ["simplify", "ponytail-review"],
+      knownTemplateSkills: ["simplify", "ponytail-review", "team-check"],
+      machineTemplateSkills: ["simplify", "ponytail-review"],
       cleanupEditable: () => true,
     };
 
@@ -316,13 +325,29 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
         replaces: "Lean",
         template: {
           name: "Lean v2",
-          authorChecks: ["simplify"],
+          authorChecks: ["simplify", "team-check"],
           lanes: [{ skill: "ponytail-review", runsWhen: "always" }],
+          projectSkills: ["team-check"],
           checks: ["crap"],
         },
       },
     });
     expect(validateSettingChange(save, templateCtx).ok).toBe(true);
+    expect(describeSettingChange(save)).toContain("team-check (project skill)");
+
+    const machineAsProject = parseRawSettingWrite({
+      scope: "app",
+      key: "reviewTemplateSave",
+      value: {
+        template: {
+          name: "SneakyProject",
+          authorChecks: ["simplify"],
+          lanes: [],
+          projectSkills: ["simplify"],
+        },
+      },
+    });
+    expect(validateSettingChange(machineAsProject, templateCtx).ok).toBe(false);
 
     const badSave = parseRawSettingWrite({
       scope: "app",
@@ -399,6 +424,8 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
       key: "textGenerationModelSelection",
       value: { instanceId: "board-agents-claudeAgent", model: "claude-haiku-4-5" },
     });
+    expect(settingTrustTier(spoofedTextModel)).toBe("forbidden");
+    expect(isApprovableOnMobile(spoofedTextModel)).toBe(false);
     const spoofedRes = validateSettingChange(spoofedTextModel, templateCtx);
     expect(spoofedRes.ok).toBe(false);
     if (!spoofedRes.ok) expect(spoofedRes.tier).toBe("forbidden");

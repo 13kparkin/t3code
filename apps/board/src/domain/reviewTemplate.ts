@@ -40,8 +40,11 @@ export const SKILL_NAME_PATTERN = /^(?=.{1,64}$)(?:[\w-]+:)?[\w-]+$/;
 export const MAX_TEMPLATE_NAME_LENGTH = 64;
 export const MAX_LANE_RUNS_WHEN_LENGTH = 200;
 export const MAX_LANE_MODE_LENGTH = 48;
+export const MAX_AUTHOR_CHECKS = 20;
+export const MAX_REVIEW_LANES = 20;
+const MAX_MIRRORED_REVIEW_TEMPLATES = 50;
 
-const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
+const CONTROL_CHARS = /[\u0000-\u001f\u007f\u2028\u2029]/;
 
 export const isReviewTemplateOff = (name: string | undefined | null): boolean =>
   name !== undefined && name !== null && name.trim().toLowerCase() === REVIEW_TEMPLATE_OFF;
@@ -103,7 +106,7 @@ export function pickTemplate(
 ): ReviewTemplate | null {
   if (isReviewTemplateOff(name)) return null;
   return (
-    [...custom, ...SHIPPED_TEMPLATES].find((template) => template.name === name) ?? SYSTEM_TEMPLATE
+    [...SHIPPED_TEMPLATES, ...custom].find((template) => template.name === name) ?? SYSTEM_TEMPLATE
   );
 }
 
@@ -141,6 +144,7 @@ export interface ReviewTemplateSaveInput {
 export interface ReviewTemplateValidationContext {
   readonly custom: ReadonlyArray<ReviewTemplate>;
   readonly knownSkills?: ReadonlyArray<string>;
+  readonly machineSkills?: ReadonlyArray<string>;
   readonly allowUnknownChecks?: boolean;
 }
 
@@ -153,8 +157,10 @@ export function validateReviewTemplateSave(
   if (name.length > MAX_TEMPLATE_NAME_LENGTH) {
     return Result.fail(`Template name must be at most ${MAX_TEMPLATE_NAME_LENGTH} characters.`);
   }
-  if (CONTROL_CHARS.test(name)) {
-    return Result.fail("Template name must be a single line without control characters.");
+  if (CONTROL_CHARS.test(name) || name.includes("`")) {
+    return Result.fail(
+      "Template name must be a single line without control characters or backticks.",
+    );
   }
   if (isReviewTemplateOff(name)) {
     return Result.fail('Template name "off" is reserved.');
@@ -178,6 +184,13 @@ export function validateReviewTemplateSave(
   const taken = takenNames(context.custom, replaces).map((entry) => entry.toLowerCase());
   if (taken.includes(name.toLowerCase())) {
     return Result.fail(`A template named ${name} already exists.`);
+  }
+
+  if (input.template.authorChecks.length > MAX_AUTHOR_CHECKS) {
+    return Result.fail(`Template can have at most ${MAX_AUTHOR_CHECKS} author checks.`);
+  }
+  if (input.template.lanes.length > MAX_REVIEW_LANES) {
+    return Result.fail(`Template can have at most ${MAX_REVIEW_LANES} reviewer lanes.`);
   }
 
   const known = context.knownSkills === undefined ? null : new Set(context.knownSkills);
@@ -251,9 +264,21 @@ export function validateReviewTemplateSave(
   }
 
   const rawChecks = input.template.checks ?? [];
+  if (rawChecks.length > MAX_AUTHOR_CHECKS) {
+    return Result.fail(`Template can have at most ${MAX_AUTHOR_CHECKS} quality checks.`);
+  }
   let checks: ReadonlyArray<string>;
   if (context.allowUnknownChecks === true) {
-    checks = [...new Set(rawChecks.map((entry) => entry.trim()).filter((entry) => entry !== ""))];
+    const cleanedChecks: string[] = [];
+    for (const entry of rawChecks) {
+      const trimmed = entry.trim();
+      if (trimmed === "") continue;
+      if (!SKILL_NAME_PATTERN.test(trimmed)) {
+        return Result.fail(`Invalid quality check "${entry}".`);
+      }
+      if (!cleanedChecks.includes(trimmed)) cleanedChecks.push(trimmed);
+    }
+    checks = cleanedChecks;
   } else {
     const allowedChecks = new Set<string>(QUALITY_CHECKS);
     for (const entry of rawChecks) {
@@ -269,6 +294,7 @@ export function validateReviewTemplateSave(
   }
 
   const usedSkills = new Set([...seenAuthor, ...seenLane]);
+  const machineSkills = new Set(context.machineSkills ?? []);
   const rawProjectSkills = input.template.projectSkills ?? [];
   const projectSkills: string[] = [];
   const seenProject = new Set<string>();
@@ -276,6 +302,11 @@ export function validateReviewTemplateSave(
     const skill = rawSkill.trim();
     if (!usedSkills.has(skill)) {
       return Result.fail(`Project skill "${skill}" is not used by this template.`);
+    }
+    if (skill.toLowerCase() === BLIND_LANE || machineSkills.has(skill)) {
+      return Result.fail(
+        `Skill "${skill}" is a machine skill and cannot be marked as a project skill.`,
+      );
     }
     if (!seenProject.has(skill)) {
       seenProject.add(skill);
@@ -293,6 +324,23 @@ export function validateReviewTemplateSave(
       ...(checks.length > 0 ? { checks } : {}),
     },
   });
+}
+
+export function sanitizeMirroredReviewTemplates(
+  templates: ReadonlyArray<ReviewTemplate>,
+): ReadonlyArray<ReviewTemplate> {
+  const accepted: ReviewTemplate[] = [];
+  for (const template of templates) {
+    if (accepted.length >= MAX_MIRRORED_REVIEW_TEMPLATES) break;
+    const checked = validateReviewTemplateSave(
+      { template },
+      { custom: accepted, allowUnknownChecks: true },
+    );
+    if (Result.isSuccess(checked)) {
+      accepted.push(checked.success.template);
+    }
+  }
+  return accepted;
 }
 
 export function validateReviewTemplateDelete(

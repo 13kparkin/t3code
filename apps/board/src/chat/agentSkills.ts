@@ -4,7 +4,8 @@ export const AGENTS_SCOPE = ".agents";
 
 const RECORD = "\u001e";
 const PSTACK_PREFIX = "pstack-t3:";
-const CONTROL_PATH_CHARS = /[\r\n\0]/;
+const CONTROL_PATH_CHARS = /[\u0000-\u001f\u007f]/;
+const VALID_SKILL_NAME = /^(?=.{1,64}$)(?:[\w.-]+:)?[\w.-]+$/;
 
 export const normalizeSkillName = (name: string) => name.trim().toLowerCase().normalize("NFC");
 
@@ -12,11 +13,22 @@ export const normalizeSkillPath = (path: string) => path.replaceAll("\\", "/").r
 
 export function isSafeSkillPath(path: string): boolean {
   if (path === "" || CONTROL_PATH_CHARS.test(path)) return false;
+  if (!path.startsWith("/") && !path.startsWith("~/")) return false;
+  if (!path.endsWith("/SKILL.md")) return false;
   return !path.split(/[/\\]/).includes("..");
 }
 
+function isValidSkillName(candidate: string | undefined): candidate is string {
+  return (
+    candidate !== undefined &&
+    candidate !== "." &&
+    candidate !== ".." &&
+    VALID_SKILL_NAME.test(candidate)
+  );
+}
+
 function extractFrontmatter(content: string): string {
-  const normalized = content.replace(/^\uFEFF/, "").replaceAll("\r\n", "\n");
+  const normalized = content.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   if (!normalized.startsWith("---\n")) return "";
   const lines = normalized.slice(4).split("\n");
   const closeAt = lines.findIndex((line) => /^(?:---|\.\.\.)[ \t]*$/.test(line));
@@ -59,8 +71,14 @@ export function parseSkillDocument(path: string, content: string): ServerProvide
   const trimmedPath = path.trim();
   if (!isSafeSkillPath(trimmedPath)) return null;
   const head = extractFrontmatter(content);
-  const name = field(head, "name") ?? normalizeSkillPath(trimmedPath).split("/").at(-2) ?? "";
-  if (name === "") return null;
+  const rawName = field(head, "name")?.trim();
+  const parentName = normalizeSkillPath(trimmedPath).split("/").at(-2)?.trim();
+  const name = isValidSkillName(rawName)
+    ? rawName
+    : isValidSkillName(parentName)
+      ? parentName
+      : null;
+  if (name === null) return null;
   const description = field(head, "description");
   const userInvocable = parseFrontmatterBool(field(head, "user-invocable"));
   const disableModelInvocation = parseFrontmatterBool(field(head, "disable-model-invocation"));

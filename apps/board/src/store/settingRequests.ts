@@ -57,6 +57,7 @@ export function buildSettingValidationContext(params: {
   readonly knownReviewTemplates: ReadonlyArray<string>;
   readonly existingCustomTemplates?: ReadonlyArray<ReviewTemplate>;
   readonly knownTemplateSkills?: ReadonlyArray<string>;
+  readonly machineTemplateSkills?: ReadonlyArray<string>;
   readonly knownTicketSkills: ReadonlyArray<string>;
   readonly textModelProblem?: (target: TextModelSelectionValue) => string | null;
   readonly cleanupEditable?: (scope: "project" | "app") => boolean;
@@ -75,6 +76,9 @@ export function buildSettingValidationContext(params: {
     ...(params.knownTemplateSkills === undefined
       ? {}
       : { knownTemplateSkills: params.knownTemplateSkills }),
+    ...(params.machineTemplateSkills === undefined
+      ? {}
+      : { machineTemplateSkills: params.machineTemplateSkills }),
     knownTicketSkills: params.knownTicketSkills,
     instanceExists: (instanceId) =>
       params.roleContext.instances.some((instance) => instance.instanceId === instanceId),
@@ -141,6 +145,7 @@ export async function applySettingChangeRequests(params: {
   readonly knownReviewTemplates: ReadonlyArray<string>;
   readonly existingCustomTemplates?: ReadonlyArray<ReviewTemplate>;
   readonly knownTemplateSkills?: ReadonlyArray<string>;
+  readonly machineTemplateSkills?: ReadonlyArray<string>;
   readonly knownTicketSkills: ReadonlyArray<string>;
   readonly textModelProblem?: (target: TextModelSelectionValue) => string | null;
   readonly cleanupEditable?: (scope: "project" | "app") => boolean;
@@ -168,6 +173,9 @@ export async function applySettingChangeRequests(params: {
     ...(params.knownTemplateSkills === undefined
       ? {}
       : { knownTemplateSkills: params.knownTemplateSkills }),
+    ...(params.machineTemplateSkills === undefined
+      ? {}
+      : { machineTemplateSkills: params.machineTemplateSkills }),
     knownTicketSkills: params.knownTicketSkills,
     ...(params.textModelProblem === undefined ? {} : { textModelProblem: params.textModelProblem }),
     ...(params.cleanupEditable === undefined ? {} : { cleanupEditable: params.cleanupEditable }),

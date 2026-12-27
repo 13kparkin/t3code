@@ -1,7 +1,10 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { BOARDS_DIR, isArchivedBoard, type ListedBoard } from "@agent-board/app/domain/board";
 import { parseProjectStore, PROJECT_FILE } from "@agent-board/app/domain/projectCalls";
-import type { ReviewTemplate } from "@agent-board/app/domain/reviewTemplate";
+import {
+  type ReviewTemplate,
+  sanitizeMirroredReviewTemplates,
+} from "@agent-board/app/domain/reviewTemplate";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { Atom, type AtomRegistry } from "effect/reactivity";
@@ -68,7 +71,7 @@ export const projectReviewTemplatesAtom = Atom.family((cwd: string) =>
           const parsed = parseProjectStore(text);
           get.setSelf(
             Result.isSuccess(parsed)
-              ? (parsed.success.reviewTemplates ?? NO_TEMPLATES)
+              ? sanitizeMirroredReviewTemplates(parsed.success.reviewTemplates ?? NO_TEMPLATES)
               : NO_TEMPLATES,
           );
         },
