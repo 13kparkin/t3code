@@ -7,21 +7,22 @@ import { serverEnvironment } from "../state/server";
 
 import { latestEngineReleaseAtom } from "./engineUpdateAtoms";
 import { settingsPageAtom } from "../settings/settingsPage";
-import { localState } from "../store/localState";
+import { EMPTY_LOCAL_STATE, type LocalState, localState } from "../store/localState";
 import { changeUpdatePrefs, checkOnOpenAtom, updatePrefsAtom } from "./updatesAtoms";
 
 const counts = vi.hoisted(() => {
+  const prereleases: boolean[] = [];
   const counts = {
     appChecks: 0,
     lookups: new Map<string, number>(),
-    prereleases: [] as boolean[],
+    prereleases,
   };
   Object.assign(globalThis, {
     window: {
       board: {
         appUpdate: {
           check: () => void (counts.appChecks += 1),
-          setPrereleases: (value: boolean) => void counts.prereleases.push(value),
+          setPrereleases: (value: boolean) => void prereleases.push(value),
         },
       },
     },
@@ -70,19 +71,11 @@ describe("checking for updates when Settings > Updates opens", () => {
   });
 
   it("Given unhydrated updatePrefsAtom (null), when changeUpdatePrefs runs, then it hydrates from localState.read() and persists the update", async () => {
-    const saved = {
-      autoUpdate: { engine: false, providers: false },
-      appPrereleases: false,
-      announcedUpdates: {},
-      automaticUpdates: {},
-    };
-    let written: typeof saved | null = null;
-    using _read = vi
-      .spyOn(localState, "read")
-      .mockResolvedValue(saved as unknown as Awaited<ReturnType<typeof localState.read>>);
+    let written: LocalState | null = null;
+    using _read = vi.spyOn(localState, "read").mockResolvedValue(EMPTY_LOCAL_STATE);
     using _update = vi.spyOn(localState, "update").mockImplementation(async (fn) => {
-      written = fn(saved as never) as unknown as typeof saved;
-      return written as never;
+      written = fn(EMPTY_LOCAL_STATE);
+      return written;
     });
     const registry = AtomRegistry.make({ initialValues: [[updatePrefsAtom, null]] });
     await changeUpdatePrefs(registry, (prefs) => ({

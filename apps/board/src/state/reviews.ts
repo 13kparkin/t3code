@@ -26,10 +26,10 @@ import {
   listBoards,
   projectSkillNames,
   retargetReviewTemplate,
-  syncProjectReviewTemplates,
   updateBoard,
   type ValidBoard,
 } from "../store/boardFiles";
+import { syncProjectReviewTemplates } from "../store/projectReviewTemplates";
 import { localState, localStateField } from "../store/localState";
 import { boardEngine, projectBoardsAtom } from "./boards";
 import { engineEnvironmentIdAtom, environmentProjects } from "./projects";

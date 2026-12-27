@@ -10,8 +10,8 @@ import {
   type ProjectFiles,
   putCall,
   removeCall,
-  syncProjectReviewTemplates,
 } from "./boardFiles";
+import { syncProjectReviewTemplates } from "./projectReviewTemplates";
 
 const CWD = "/work/project";
 const SYNC = {

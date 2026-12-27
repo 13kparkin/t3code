@@ -1,4 +1,5 @@
 import type { ServerProvider, ServerProviderSkill, ServerSettings } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
 
 import { isBoardInstance } from "../domain/orchestratorInstanceId";
 import {
@@ -13,6 +14,7 @@ export const DEFAULT_PSTACK_DIR = "~/.agent-board/pstack-t3";
 const PLUGIN_DIRS_ENV = "CLAUDE_CODE_PLUGIN_DIRS";
 const PSTACK_PREFIX = "pstack-t3:";
 const DEFAULT_SCAN_CONCURRENCY = 6;
+const isStringValue = Schema.is(Schema.String);
 
 export interface EngineSkillPort {
   readonly browse: (
@@ -21,21 +23,28 @@ export interface EngineSkillPort {
   readonly readFile: (cwd: string, absolutePath: string) => Promise<string | null>;
 }
 
+type InstanceEnvMap = Readonly<
+  Record<
+    string,
+    {
+      readonly environment?: ServerSettings["providerInstances"][keyof ServerSettings["providerInstances"]]["environment"];
+    }
+  >
+>;
+
 /** Resolves the pstack-t3 directory from a configured `board-*` Claude instance, else the default home path. */
-export function resolveEnginePstackDir(
-  providerInstances: ServerSettings["providerInstances"] | undefined,
-): string {
+export function resolveEnginePstackDir(providerInstances: InstanceEnvMap | undefined): string {
   if (providerInstances !== undefined) {
     for (const [instanceId, instance] of Object.entries(providerInstances)) {
       if (!isBoardInstance(instanceId)) continue;
-      const entry = instance.environment?.find(
-        (variable) =>
+      for (const variable of instance.environment ?? []) {
+        if (
           variable.name === PLUGIN_DIRS_ENV &&
-          typeof variable.value === "string" &&
-          variable.value.trim() !== "",
-      );
-      if (entry !== undefined && typeof entry.value === "string") {
-        return normalizeSkillPath(entry.value.trim());
+          isStringValue(variable.value) &&
+          variable.value.trim() !== ""
+        ) {
+          return normalizeSkillPath(variable.value.trim());
+        }
       }
     }
   }
@@ -102,7 +111,7 @@ export function combineSkillRoots(
  * Claude instance so the mobile slash menu populates immediately while the live host scan runs.
  */
 export function fallbackPstackSkillsFromProviders(
-  providers: ReadonlyArray<ServerProvider> | undefined,
+  providers: ReadonlyArray<Pick<ServerProvider, "driver" | "skills">> | undefined,
 ): ReadonlyArray<ServerProviderSkill> {
   if (providers === undefined || providers.length === 0) return [];
   const byName = new Map<string, ServerProviderSkill>();

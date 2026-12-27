@@ -44,7 +44,7 @@ export const MAX_LANE_MODE_LENGTH = 48;
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 export const isReviewTemplateOff = (name: string | undefined | null): boolean =>
-  typeof name === "string" && name.trim().toLowerCase() === REVIEW_TEMPLATE_OFF;
+  name !== undefined && name !== null && name.trim().toLowerCase() === REVIEW_TEMPLATE_OFF;
 
 /** The template's checks this app knows, in `QUALITY_CHECKS` order. */
 export const templateChecks = (template: ReviewTemplate): ReadonlyArray<QualityCheck> =>

@@ -1,11 +1,12 @@
 import {
+  DEFAULT_SERVER_SETTINGS,
   ProjectId,
-  ProviderDriverKind,
   ProviderInstanceId,
-  type ServerProvider,
+  ServerProvider,
   type ServerSettings,
 } from "@t3tools/contracts";
 import * as Result from "effect/Result";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildEngineValidationContext, enginePatchForSetting } from "./settingChangeEngine";
@@ -13,15 +14,15 @@ import { buildEngineValidationContext, enginePatchForSetting } from "./settingCh
 const PROJECT_ID = ProjectId.make("proj-1");
 const PROJECT = { id: PROJECT_ID, scripts: [] };
 
-const baseSettings = {
+const baseSettings: ServerSettings = {
+  ...DEFAULT_SERVER_SETTINGS,
   branchNamingMode: "static",
   branchNamePrefix: "t3",
   branchNameInstructions: "",
   worktreesDirectory: "",
   worktreeCleanup: null,
   storageCleanup: {
-    browserArtifactsAfterDays: null,
-    logsAfterDays: null,
+    ...DEFAULT_SERVER_SETTINGS.storageCleanup,
     worktreeKeepWhen: "uncommitted-changes",
     worktreeAfterDays: 14,
     worktreeSettledAfterDays: 3,
@@ -36,25 +37,25 @@ const baseSettings = {
       branchNamePrefix: "feat/",
     },
   },
-  defaultProjectScripts: [],
-  projectSettingsFolded: false,
-  projectScriptOverrides: {},
-} as unknown as ServerSettings;
+};
 
-const providers = [
-  {
-    instanceId: ProviderInstanceId.make("claudeAgent"),
-    driver: ProviderDriverKind.make("claudeAgent"),
+const providers: ReadonlyArray<ServerProvider> = [
+  Schema.decodeUnknownSync(ServerProvider)({
+    instanceId: "claudeAgent",
+    driver: "claudeAgent",
     displayName: "Claude Code",
     enabled: true,
     installed: true,
-    availability: "available",
+    version: null,
+    status: "ready",
     supportsTextGeneration: true,
     auth: { status: "authenticated" },
+    checkedAt: "2026-12-27T12:00:00.000Z",
     models: [
       {
         slug: "claude-haiku-4-5",
         name: "Claude Haiku",
+        isCustom: false,
         isDefault: true,
         capabilities: {
           optionDescriptors: [
@@ -62,6 +63,7 @@ const providers = [
               id: "effort",
               type: "select",
               controlKind: "reasoning",
+              label: "Effort",
               options: [
                 { id: "low", label: "Low", isDefault: true },
                 { id: "medium", label: "Medium" },
@@ -71,8 +73,8 @@ const providers = [
         },
       },
     ],
-  },
-] as unknown as ReadonlyArray<ServerProvider>;
+  }),
+];
 
 describe("settingChangeEngine", () => {
   it("builds atomic project.branchNaming patches supporting mixed updates, partial null resets, and full null reset", () => {
@@ -125,10 +127,10 @@ describe("settingChangeEngine", () => {
       });
     }
 
-    const lockedSettings = {
+    const lockedSettings: ServerSettings = {
       ...baseSettings,
       worktreeCleanup: { mode: "off" },
-    } as unknown as ServerSettings;
+    };
     const lockedCtx = buildEngineValidationContext(lockedSettings, providers, PROJECT_ID);
     expect(lockedCtx.cleanupEditable("app")).toBe(false);
     const blocked = enginePatchForSetting(

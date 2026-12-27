@@ -1,9 +1,4 @@
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { AGENTS_SCOPE } from "./agentSkills";
@@ -19,19 +14,17 @@ import {
 describe("engineSkills", () => {
   it("Given board-* providerInstances with CLAUDE_CODE_PLUGIN_DIRS, when resolving pstack dir, then the configured path wins over default", () => {
     const instances = {
-      [ProviderInstanceId.make("claude-1")]: {
-        driver: ProviderDriverKind.make("claudeAgent"),
+      "claude-1": {
         environment: [
           { name: "CLAUDE_CODE_PLUGIN_DIRS", value: "/ignored/non-board", sensitive: false },
         ],
       },
-      [ProviderInstanceId.make("board-orchestrator-claude-1")]: {
-        driver: ProviderDriverKind.make("claudeAgent"),
+      "board-orchestrator-claude-1": {
         environment: [
           { name: "CLAUDE_CODE_PLUGIN_DIRS", value: "/custom/pstack-t3/", sensitive: false },
         ],
       },
-    } as unknown as ServerSettings["providerInstances"];
+    };
     expect(resolveEnginePstackDir(instances)).toBe("/custom/pstack-t3");
     expect(resolveEnginePstackDir(undefined)).toBe(DEFAULT_PSTACK_DIR);
   });
@@ -39,13 +32,18 @@ describe("engineSkills", () => {
   it("Given a mocked EngineSkillPort with bounded concurrency, when scanning a root, then concurrency never exceeds the cap and missing files/roots fall back cleanly", async () => {
     let active = 0;
     let peak = 0;
-    const files: Record<string, string> = {
-      "/pstack/skills/reframe/SKILL.md":
+    const files = new Map<string, string>([
+      [
+        "/pstack/skills/reframe/SKILL.md",
         "---\nname: reframe\ndescription: Expert words\ndisable-model-invocation: true\n---\n",
-      "/pstack/skills/hidden/SKILL.md": "---\nname: hidden\nuser-invocable: false\n---\n",
-      "/pstack/skills/sharpen/SKILL.md": "---\nname: sharpen\ndescription: Stress test\n---\n",
-      "/pstack/skills/no-prose/SKILL.md": "---\nname: no-prose\ndescription: Concise output\n---\n",
-    };
+      ],
+      ["/pstack/skills/hidden/SKILL.md", "---\nname: hidden\nuser-invocable: false\n---\n"],
+      ["/pstack/skills/sharpen/SKILL.md", "---\nname: sharpen\ndescription: Stress test\n---\n"],
+      [
+        "/pstack/skills/no-prose/SKILL.md",
+        "---\nname: no-prose\ndescription: Concise output\n---\n",
+      ],
+    ]);
     const port: EngineSkillPort = {
       browse: async (root) => {
         if (root === "/missing/") throw new Error("ENOENT");
@@ -62,7 +60,7 @@ describe("engineSkills", () => {
         peak = Math.max(peak, active);
         await Promise.resolve();
         active -= 1;
-        return files[path] ?? null;
+        return files.get(path) ?? null;
       },
     };
 
@@ -123,7 +121,6 @@ describe("engineSkills", () => {
   it("Given Claude provider pstack-t3:* skills in memory, when building fallback skills, then bare names and invocation flags are preserved", () => {
     const providers = [
       {
-        instanceId: ProviderInstanceId.make("board-orchestrator-claude-1"),
         driver: ProviderDriverKind.make("claudeAgent"),
         skills: [
           {
@@ -146,7 +143,7 @@ describe("engineSkills", () => {
           },
         ],
       },
-    ] as unknown as ReadonlyArray<ServerProvider>;
+    ];
 
     const fallback = fallbackPstackSkillsFromProviders(providers);
     expect(fallback).toEqual([

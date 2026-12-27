@@ -38,9 +38,9 @@ import {
   readBoard,
   resolveSettingRequest,
   retargetReviewTemplate,
-  syncProjectReviewTemplates,
   updateBoard,
 } from "../store/boardFiles";
+import { syncProjectReviewTemplates } from "../store/projectReviewTemplates";
 import { localState } from "../store/localState";
 import {
   applySettingChangeRequests,

@@ -32,7 +32,7 @@ import {
   type UpdateToastText,
 } from "./updates";
 
-const appUpdateHost = typeof window === "undefined" ? undefined : window.board?.appUpdate;
+const appUpdateHost = globalThis.window?.board?.appUpdate;
 
 export interface UpdatePrefs {
   readonly autoUpdate: { readonly engine: boolean; readonly providers: boolean };

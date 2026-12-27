@@ -1,7 +1,6 @@
 import type {
   BranchNamingMode,
   ProjectId,
-  ProjectSettingsOverrides,
   ServerProvider,
   ServerSettings,
   WorktreeKeepWhen,
@@ -17,6 +16,7 @@ import type {
 import { modelSelectionOf, selectionWarning, textInstances } from "../providers/providers";
 import {
   cleanupValues,
+  patchProjectBranchNaming,
   type ProjectRef,
   resetOverride,
   saveBranchNaming,
@@ -132,30 +132,7 @@ export function enginePatchForSetting(
           ]),
         );
       }
-      const current = settings.projectSettingsOverrides[project.id] ?? {};
-      const next: Record<string, unknown> = { ...current };
-      if (write.value.branchNamingMode === null) delete next["branchNamingMode"];
-      else if (write.value.branchNamingMode !== undefined) {
-        next["branchNamingMode"] = write.value.branchNamingMode;
-      }
-      if (write.value.branchNamePrefix === null) delete next["branchNamePrefix"];
-      else if (write.value.branchNamePrefix !== undefined) {
-        next["branchNamePrefix"] = write.value.branchNamePrefix.trim();
-      }
-      if (write.value.branchNameInstructions === null) delete next["branchNameInstructions"];
-      else if (write.value.branchNameInstructions !== undefined) {
-        next["branchNameInstructions"] = write.value.branchNameInstructions.trim();
-      }
-      const patchEntry = Object.keys(next).length === 0 ? null : (next as ProjectSettingsOverrides);
-      return Result.succeed({
-        patch: {
-          projectSettingsOverrides: {
-            [project.id]: patchEntry as NonNullable<
-              NonNullable<SettingsInput["patch"]["projectSettingsOverrides"]>[ProjectId]
-            > | null,
-          },
-        },
-      });
+      return Result.succeed(patchProjectBranchNaming(settings, project.id, write.value));
     }
     if (write.value.mode === "custom" && write.value.rules !== undefined) {
       return Result.succeed(saveCleanupRules(settings, project.id, write.value.rules));
