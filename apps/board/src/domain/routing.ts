@@ -199,8 +199,11 @@ function pickAutomatic(
     const claudeA = a.instance.driver === "claudeAgent" ? 0 : 1;
     const claudeB = b.instance.driver === "claudeAgent" ? 0 : 1;
     if (claudeA !== claudeB) return claudeA - claudeB;
-    return `${a.instance.instanceId}/${a.entry.slug}/${a.profile.effort}`.localeCompare(
-      `${b.instance.instanceId}/${b.entry.slug}/${b.profile.effort}`,
+    // The catalog lists a newer model before its equally priced predecessor.
+    return (
+      a.instance.instanceId.localeCompare(b.instance.instanceId) ||
+      input.catalog.indexOf(a.entry) - input.catalog.indexOf(b.entry) ||
+      a.profile.effort.localeCompare(b.profile.effort)
     );
   });
 

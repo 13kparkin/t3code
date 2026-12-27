@@ -133,6 +133,16 @@ describe("Antigravity quota pools", () => {
   });
 });
 
+describe("catalog order", () => {
+  it("picks the newer of two equally priced models", () => {
+    const registry = autoRegistry([
+      provider("claudeAgent", ["claude-opus-5-5", "claude-opus-5-6", "claude-haiku-5-5"]),
+    ]);
+    expect(registry).toContain('"model":"claude-opus-5-6"');
+    expect(registry).not.toContain('"model":"claude-opus-5-5"');
+  });
+});
+
 describe("RoutingService", () => {
   it("produces byte-identical legacy registry when autoRouting is OFF even with ticket and standing overrides", () => {
     const routingService = new RoutingService();
