@@ -51,7 +51,8 @@ import {
 import { RoutingService } from "@agent-board/app/routing";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { ServerProvider, ServerSettings } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as Result from "effect/Result";
 import type { AtomRegistry } from "effect/reactivity";
 

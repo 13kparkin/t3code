@@ -7,7 +7,7 @@ import {
   type ScheduledTask,
   type ScheduledTaskSchedule,
   type ScheduledTaskUpsertSchedule,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/scheduledTask";
 
 /** The schedules the board edits. It lists webhook tasks and leaves editing them to T3. */
 export type ScheduleMode = "fixed" | "interval" | "once";

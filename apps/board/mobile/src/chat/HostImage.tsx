@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { assetUrlStateFromResult } from "@t3tools/client-runtime/state/assets";
-import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { AppText } from "../AppText";
 import { assetEnvironment, environmentSession } from "../connection/engine";

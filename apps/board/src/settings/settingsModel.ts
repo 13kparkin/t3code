@@ -1,17 +1,17 @@
 import type {
   BranchNamingMode,
   ClientServerSettingsPatch,
-  DeviceConfigureInput,
-  ProjectId,
-  ProjectScript,
-  ProviderInstanceMutation,
   ProjectSettingsOverrides,
   ServerSettings,
   StorageCleanupReport,
   StorageCleanupReportEntry,
   WorktreeCleanup,
   WorktreeCleanupRules,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import type { DeviceConfigureInput } from "@t3tools/contracts/device";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectScript } from "@t3tools/contracts/project";
+import type { ProviderInstanceMutation } from "@t3tools/contracts/providerInstance";
 
 import { DEFAULT_SETUP_SCRIPT } from "./defaultSetupScript";
 

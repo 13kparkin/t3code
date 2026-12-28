@@ -1,4 +1,4 @@
-import type { GitRunStackedActionResult } from "@t3tools/contracts";
+import type { GitRunStackedActionResult } from "@t3tools/contracts/git";
 import { describe, expect, it } from "vite-plus/test";
 
 import { commitSummary } from "./commitSummary";

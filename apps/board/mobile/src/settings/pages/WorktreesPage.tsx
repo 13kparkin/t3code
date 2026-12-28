@@ -7,7 +7,7 @@ import {
   worktreeValues,
 } from "@agent-board/app/settings/settingsModel";
 import { useAtomValue } from "@effect/atom-react";
-import type { BranchNamingMode } from "@t3tools/contracts";
+import type { BranchNamingMode } from "@t3tools/contracts/settings";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 

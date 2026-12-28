@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Camera, MessageSquarePlus, PictureInPicture2 } from "lucide-react";
 import { useContext, useRef, useState } from "react";
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { StorageCleanupReport } from "@t3tools/contracts";
+import type { StorageCleanupReport } from "@t3tools/contracts/settings";
 import { worktreeBytes, worktreeKeptReason } from "./worktreeRow";
 
 const entry = (path: string, bytes: number | null): StorageCleanupReport["entries"][number] => ({

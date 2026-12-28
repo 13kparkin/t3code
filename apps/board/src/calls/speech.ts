@@ -1,5 +1,5 @@
 import type { EnvironmentRegistry, PreparedConnection } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type * as Effect from "effect/Effect";
 import type { HttpClient } from "effect/http";
 import type { AtomRegistry } from "effect/reactivity";

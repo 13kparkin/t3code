@@ -3,13 +3,9 @@ import { resolveProvidersForCwd } from "@t3tools/client-runtime/providerSkills";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { threadSupportsProviderHandoff } from "@t3tools/client-runtime/state/thread-workflows";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import {
-  MessageId,
-  type OrchestrationV2ThreadProjection,
-  ProviderInstanceId,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { MessageId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   type Dispatch,
   type FormEvent,

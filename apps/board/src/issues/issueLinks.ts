@@ -4,8 +4,8 @@ import {
   type IssueRef,
   type IssueSetStateInput,
   IssueTrackerKind,
-  ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 
 import type { TrackerWrite } from "../domain/forYou";
 import type { Ticket, TicketIssue } from "../domain/ticket";

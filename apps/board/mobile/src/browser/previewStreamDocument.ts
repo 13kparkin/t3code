@@ -1,5 +1,5 @@
 import type { DeviceHubAccess } from "@t3tools/client-runtime/device/hub-access";
-import { PreviewStreamHostSetup } from "@t3tools/contracts";
+import { PreviewStreamHostSetup } from "@t3tools/contracts/preview";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

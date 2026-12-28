@@ -1,4 +1,6 @@
-import { EnvironmentId, MessageId, ProviderInstanceId, ServerProvider } from "@t3tools/contracts";
+import { EnvironmentId, MessageId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ServerProvider } from "@t3tools/contracts/server";
 import { AtomRegistry } from "effect/reactivity";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";

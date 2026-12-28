@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { createThreadFamilyAtoms } from "@t3tools/client-runtime/state/threads";
-import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useContext, useEffect, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";

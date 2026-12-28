@@ -1,6 +1,6 @@
-import type { ProjectEntry } from "@t3tools/contracts";
+import type { ProjectEntry } from "@t3tools/contracts/project";
 import { FileTree as PierreTree, useFileTree } from "@pierre/trees/react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { RefreshCw } from "lucide-react";
 import { type ReactNode, useCallback, useMemo, useRef, useState } from "react";
 

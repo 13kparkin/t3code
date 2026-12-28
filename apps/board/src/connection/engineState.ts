@@ -1,4 +1,4 @@
-import type { EditorId } from "@t3tools/contracts";
+import type { EditorId } from "@t3tools/contracts/editor";
 
 import type { MoveAnswer, MoveFilesInput } from "../domain/board";
 import type { PhoneKeyState, PhoneSendResult } from "../domain/phones";

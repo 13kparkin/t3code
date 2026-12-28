@@ -1,4 +1,5 @@
-import type { ServerProvider, ServerProviderSkill, ServerSettings } from "@t3tools/contracts";
+import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 
 import { isBoardInstance } from "../domain/orchestratorInstanceId";

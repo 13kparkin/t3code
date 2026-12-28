@@ -1,4 +1,5 @@
-import type { ProviderOptionSelection, RuntimeMode } from "@t3tools/contracts";
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 
 import { BOARDS_DIR, type Board, cloudSettings } from "../domain/board";
 import type { ReviewTemplate } from "../domain/reviewTemplate";

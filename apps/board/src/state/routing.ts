@@ -1,7 +1,7 @@
 import { getProviderSkillsForSlashMenu } from "@t3tools/client-runtime/providerSkills";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { Atom, type AtomRegistry } from "effect/reactivity";

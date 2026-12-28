@@ -1,5 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { EnvironmentId, ServerSettings, StorageCleanupReport } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings, StorageCleanupReport } from "@t3tools/contracts/settings";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { useContext, useState } from "react";
 

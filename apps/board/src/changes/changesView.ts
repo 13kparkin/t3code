@@ -1,5 +1,5 @@
 import { Atom, type AtomRegistry } from "effect/reactivity";
-import type { ReviewDiffPreviewInput } from "@t3tools/contracts";
+import type { ReviewDiffPreviewInput } from "@t3tools/contracts/review";
 
 import { chooseTicket, ticketChoiceAtom } from "../browser/panel";
 import { trimSlashes } from "../files/target";

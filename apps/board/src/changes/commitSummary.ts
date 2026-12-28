@@ -1,4 +1,4 @@
-import type { GitRunStackedActionResult } from "@t3tools/contracts";
+import type { GitRunStackedActionResult } from "@t3tools/contracts/git";
 
 /** What the user tells the orchestrator after a commit in one of its ticket worktrees. */
 export function commitSummary(worktree: string, result: GitRunStackedActionResult): string {

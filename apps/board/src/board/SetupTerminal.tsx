@@ -3,7 +3,7 @@ import {
   createTerminalEnvironmentAtoms,
   terminalOutputText,
 } from "@t3tools/client-runtime/state/terminal";
-import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { AsyncResult } from "effect/reactivity";
 import { createPortal } from "react-dom";
 

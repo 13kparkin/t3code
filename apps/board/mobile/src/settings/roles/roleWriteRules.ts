@@ -1,7 +1,7 @@
 import { type RoleOverride } from "@agent-board/app/domain/board";
 import { agentsInstanceId } from "@agent-board/app/domain/orchestratorInstanceId";
 import type { RoleContext } from "@agent-board/app/orchestrator/boardRoles";
-import type { ServerSettings } from "@t3tools/contracts";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 
 const boardQueues = new Map<string, Promise<unknown>>();
 

@@ -4,7 +4,7 @@ import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { WsRpcGroup } from "@t3tools/contracts";
+import { WsRpcGroup } from "@t3tools/contracts/rpc";
 import type { WsRpcProtocolClient } from "@t3tools/client-runtime/rpc";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";

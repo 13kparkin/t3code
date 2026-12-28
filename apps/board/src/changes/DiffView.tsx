@@ -3,7 +3,7 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 // oxlint-disable-next-line eslint/no-restricted-imports
 import { CodeView, type CodeViewHandle } from "@pierre/diffs/react";
 import type { CodeViewDiffItem } from "@pierre/diffs";
-import type { ReviewDiffPreviewSource } from "@t3tools/contracts";
+import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
 import { Columns2, Pilcrow, RefreshCw, Rows3 } from "lucide-react";
 import { useContext, useMemo, useRef, useState } from "react";
 

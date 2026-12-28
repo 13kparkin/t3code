@@ -2,11 +2,11 @@ import {
   type HostCredentialSettings,
   readHostCredentialSettings,
 } from "@t3tools/client-runtime/source-control-clients";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import type {
-  ServerSettings,
   SourceControlProviderAuth,
   SourceControlProviderDiscoveryItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 
 export const GITHUB_HOST_KEY = "github";
 

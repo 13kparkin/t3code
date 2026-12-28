@@ -1,6 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { type EnvironmentId, IssueTrackerKind } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { IssueTrackerKind } from "@t3tools/contracts/issue";
 import { ExternalLink, LoaderCircle, Lock } from "lucide-react";
 import { type FormEvent, useContext, useId, useState } from "react";
 

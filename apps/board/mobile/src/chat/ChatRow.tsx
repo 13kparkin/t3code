@@ -1,5 +1,5 @@
 import type { TimelineRow } from "@agent-board/app/chat/timeline";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useMemo } from "react";
 import { View } from "react-native";
 

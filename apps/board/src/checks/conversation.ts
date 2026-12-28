@@ -3,7 +3,7 @@ import {
   type PullRequestComment,
   type PullRequestConversationThread,
   pullRequestConversationThreads,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 
 export type ConversationItem =
   | { readonly kind: "comment"; readonly id: string; readonly comment: PullRequestComment }

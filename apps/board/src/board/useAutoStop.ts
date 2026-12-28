@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import { type EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
+import { type EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useContext, useEffect, useRef } from "react";
 
 import type { AgentView } from "../state/boardModel";

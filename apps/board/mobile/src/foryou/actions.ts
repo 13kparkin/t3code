@@ -8,7 +8,7 @@ import {
 } from "@agent-board/app/domain/forYou";
 import type { AnySettingChangeWrite } from "@agent-board/app/domain/settingChange";
 import { type TrackerCall, trackerCall } from "@agent-board/app/issues/issueLinks";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 import * as Schema from "effect/Schema";

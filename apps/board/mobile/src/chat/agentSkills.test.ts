@@ -1,10 +1,8 @@
 import type { EngineSkillPort } from "@agent-board/app/chat/engineSkills";
-import {
-  EnvironmentId,
-  ProjectReadFileError,
-  ProviderDriverKind,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProjectReadFileError } from "@t3tools/contracts/project";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it } from "vite-plus/test";
 

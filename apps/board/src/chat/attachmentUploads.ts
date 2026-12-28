@@ -6,11 +6,9 @@ import {
 import { attachmentUploadError } from "@t3tools/client-runtime/state/attachment-uploads";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import type {
-  AttachmentCreateUploadUrlInput,
-  ChatAttachment,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { AttachmentCreateUploadUrlInput } from "@t3tools/contracts/assets";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import type { AtomRegistry } from "effect/reactivity";

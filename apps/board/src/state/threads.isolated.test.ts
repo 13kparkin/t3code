@@ -1,4 +1,5 @@
-import { MessageId, type RuntimeMode, ThreadId } from "@t3tools/contracts";
+import { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { EnvironmentSupervisor } from "@t3tools/client-runtime/connection";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

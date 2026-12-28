@@ -249,6 +249,13 @@ NodeTest.test(
   },
 );
 
+NodeTest.test("the mirror list names existing T3 source paths", () => {
+  const root = NodePath.resolve(board, "../..");
+  for (const source of mirrors.flatMap((mirror) => mirror.t3)) {
+    NodeAssert.ok(NodeFS.existsSync(NodePath.join(root, source)), `${source} exists`);
+  }
+});
+
 NodeTest.test(
   "the conflicts list a conflicted path and a clean path fixed by hand, each with its note",
   () => {

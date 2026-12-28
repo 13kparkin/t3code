@@ -1,10 +1,10 @@
 import {
   DEFAULT_SERVER_SETTINGS,
-  ProjectId,
   type ServerSettings,
   type StorageCleanupReport,
   type StorageCleanupReportEntry,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 
 import { DEFAULT_SETUP_SCRIPT } from "./defaultSetupScript";

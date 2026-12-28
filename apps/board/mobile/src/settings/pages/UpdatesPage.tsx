@@ -5,7 +5,7 @@ import { providerItem } from "@agent-board/app/updates/updates";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { AsyncResult } from "effect/reactivity";
 import { useContext, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";

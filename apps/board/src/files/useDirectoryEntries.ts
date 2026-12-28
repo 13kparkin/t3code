@@ -1,5 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
-import type { EnvironmentId, ProjectEntry } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectEntry } from "@t3tools/contracts/project";
 import { useCallback, useContext, useMemo, useRef, useState } from "react";
 
 import { listFolder } from "../state/files";

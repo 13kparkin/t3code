@@ -1,7 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { FileDiffMetadata } from "@pierre/diffs";
 import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useContext, useEffect, useState } from "react";
 
 import { loadFilePatch } from "./changesAtoms";

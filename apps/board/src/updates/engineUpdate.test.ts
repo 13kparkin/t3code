@@ -1,4 +1,7 @@
-import type { ServerLifecycleStreamReadyEvent, ServerSelfUpdateOutcome } from "@t3tools/contracts";
+import type {
+  ServerLifecycleStreamReadyEvent,
+  ServerSelfUpdateOutcome,
+} from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

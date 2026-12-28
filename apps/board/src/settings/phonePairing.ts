@@ -1,7 +1,8 @@
 import type { EnvironmentRegistry } from "@t3tools/client-runtime/connection";
 import { executeConnectedEnvironmentHttpRequest } from "@t3tools/client-runtime/state/environmentHttpAuth";
 import { createEnvironmentCommand } from "@t3tools/client-runtime/state/runtime";
-import type { AuthClientSession, ServerDirectEndpoint } from "@t3tools/contracts";
+import type { AuthClientSession } from "@t3tools/contracts/auth";
+import type { ServerDirectEndpoint } from "@t3tools/contracts/server";
 import { setPairingTokenOnUrl } from "@t3tools/shared/remote";
 import * as Effect from "effect/Effect";
 import type { HttpClient } from "effect/http";

@@ -5,7 +5,7 @@ import {
   secretRequestValue,
   type SecretRequestItem,
 } from "@t3tools/client-runtime/secret-request";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { type FormEvent, useState } from "react";
 

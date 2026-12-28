@@ -1,12 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  clampManagedRuntimeMode,
-  type EnvironmentId,
-  type ProjectId,
-  type ScheduledTask,
-  type ScheduledTaskUpsertInput,
-} from "@t3tools/contracts";
+import { clampManagedRuntimeMode } from "@t3tools/contracts/managedPolicy";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import { useContext, useState } from "react";
 
 import { ModelPicker } from "../chat/ModelPicker";

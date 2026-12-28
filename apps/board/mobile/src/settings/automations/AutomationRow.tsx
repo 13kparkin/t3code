@@ -3,7 +3,7 @@ import {
   scheduleLabel,
   taskToDraft,
 } from "@agent-board/app/automations/automationDraft";
-import type { ScheduledTask } from "@t3tools/contracts";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { Alert, Pressable, StyleSheet, View } from "react-native";
 
 import { AppText } from "../../AppText";

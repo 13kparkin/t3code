@@ -1,13 +1,13 @@
 import { resolvePullRequestPreviewTarget } from "@t3tools/client-runtime/change-request-links";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   PullRequestChecks,
   PullRequestRef,
   PullRequestSummary,
-  RepositoryIdentity,
-  ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import type { RepositoryIdentity } from "@t3tools/contracts/environment";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 
 import { type CheckRun, type PrLive, rollupChecks } from "../domain/readiness";
 import type { Ticket } from "../domain/ticket";

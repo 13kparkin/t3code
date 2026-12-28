@@ -6,7 +6,8 @@ import {
 } from "@t3tools/client-runtime/preview/server-browser-stream";
 import { COLORS } from "@agent-board/app/theme/tokens";
 import { RegistryContext } from "@effect/atom-react";
-import type { EnvironmentId, PreviewStreamHostSetup } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PreviewStreamHostSetup } from "@t3tools/contracts/preview";
 import { useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { WebView } from "react-native-webview";

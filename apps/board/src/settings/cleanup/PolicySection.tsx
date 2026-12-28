@@ -1,4 +1,4 @@
-import type { ServerSettings, WorktreeKeepWhen } from "@t3tools/contracts";
+import type { ServerSettings, WorktreeKeepWhen } from "@t3tools/contracts/settings";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 
 import { DaysInput } from "../controls/DaysInput";

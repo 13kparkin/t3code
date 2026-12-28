@@ -1,7 +1,7 @@
 import {
   isProviderNativeSubagentThread,
   type OrchestrationV2ThreadShell,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import { cloudRunDriver, type CloudRun, isUnknown } from "../domain/cloudRun";

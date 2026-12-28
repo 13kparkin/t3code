@@ -1,6 +1,6 @@
 import { COLORS } from "@agent-board/app/theme/tokens";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
-import { isProviderDriverKind } from "@t3tools/contracts";
+import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import Svg, { Path } from "react-native-svg";
 
 import { AppText } from "../AppText";

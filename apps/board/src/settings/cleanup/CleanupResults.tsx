@@ -1,4 +1,4 @@
-import type { StorageCleanupReport } from "@t3tools/contracts";
+import type { StorageCleanupReport } from "@t3tools/contracts/settings";
 
 import { formatBytes, reportEntryName } from "../settingsModel";
 

@@ -4,7 +4,7 @@ import type {
   PullRequestMergeability,
   PullRequestState,
   PullRequestUpdateMethod,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 
 type PrActionKind = "ready" | "draft" | "update-branch";
 

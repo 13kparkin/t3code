@@ -14,7 +14,7 @@ import {
 import { worktreesByProject } from "@agent-board/app/worktrees/projectWorktrees";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { StorageCleanupReport, WorktreeKeepWhen } from "@t3tools/contracts";
+import type { StorageCleanupReport, WorktreeKeepWhen } from "@t3tools/contracts/settings";
 import { AsyncResult } from "effect/reactivity";
 import { useContext, useState } from "react";
 import { Alert, Pressable, StyleSheet, View } from "react-native";

@@ -1,6 +1,7 @@
 import { isRunLive } from "@agent-board/app/chat/timeline";
 import type { StartThreadTurnInput } from "@t3tools/client-runtime/operations";
-import type { MessageId, ModelSelection, ThreadId } from "@t3tools/contracts";
+import type { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { Atom } from "effect/reactivity";
 import type { Node, PhrasingContent, Root, Table, TableCell } from "mdast";
 import remarkGfm from "remark-gfm";

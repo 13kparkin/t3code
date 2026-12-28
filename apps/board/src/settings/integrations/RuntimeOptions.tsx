@@ -1,5 +1,6 @@
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
-import type { ServerProvider, ServerSettings } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { useState } from "react";
 
 import { Select } from "../controls/Select";

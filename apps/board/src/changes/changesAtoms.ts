@@ -1,14 +1,9 @@
 import { createReviewEnvironmentAtoms } from "@t3tools/client-runtime/state/review";
 import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { createVcsActionManager } from "@t3tools/client-runtime/state/vcs";
-import {
-  type EnvironmentId,
-  type GitRunStackedActionResult,
-  type GitStackedAction,
-  MessageId,
-  ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import { type EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GitRunStackedActionResult, GitStackedAction } from "@t3tools/contracts/git";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Option from "effect/Option";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 import { AsyncResult, type AtomRegistry } from "effect/reactivity";

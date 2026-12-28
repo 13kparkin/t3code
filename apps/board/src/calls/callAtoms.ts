@@ -1,10 +1,8 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { RemoteEnvironmentAuthUndeclaredStatusError } from "@t3tools/client-runtime/rpc";
 import { transcribeEnvironmentPcm } from "@t3tools/client-runtime/voice-input";
-import {
-  DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS,
-  EnvironmentRequestInvalidError,
-} from "@t3tools/contracts";
+import { DEFAULT_SPEECH_TRANSCRIPTION_OPTIONS } from "@t3tools/contracts/speech";
+import { EnvironmentRequestInvalidError } from "@t3tools/contracts/environmentHttp";
 import * as Schema from "effect/Schema";
 import { Atom, AtomRegistry } from "effect/reactivity";
 

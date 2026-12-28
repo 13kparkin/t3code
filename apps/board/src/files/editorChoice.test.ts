@@ -1,4 +1,4 @@
-import type { EditorId } from "@t3tools/contracts";
+import type { EditorId } from "@t3tools/contracts/editor";
 import { describe, expect, it } from "vite-plus/test";
 
 import { editorMenu } from "./editorChoice";

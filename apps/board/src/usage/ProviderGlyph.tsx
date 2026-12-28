@@ -1,5 +1,5 @@
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
-import { isProviderDriverKind } from "@t3tools/contracts";
+import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { Bot } from "lucide-react";
 
 /** Claude's mark, or the driver's own icon from T3's provider clients in the dark theme's colours. */

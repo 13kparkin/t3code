@@ -7,7 +7,7 @@ import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2UserMessageInputIntent,
   orchestrationV2RunWorkStartedAt,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import { fileBasename } from "@t3tools/shared/path";
 import {
   classifyToolActivity,
