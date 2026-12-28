@@ -1,6 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { DeviceConfigureInput, EnvironmentId, ServerSettings } from "@t3tools/contracts";
+import type { DeviceConfigureInput } from "@t3tools/contracts/device";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { useContext, useState } from "react";
 
 import { deviceEnvironment } from "../../state/device";

@@ -1,10 +1,10 @@
 import type {
   BranchNamingMode,
-  ProjectId,
-  ServerProvider,
   ServerSettings,
   WorktreeKeepWhen,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Result from "effect/Result";
 
 import type {

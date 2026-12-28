@@ -3,7 +3,7 @@ import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import type { ThreadAgentView } from "@agent-board/app/state/boardModel";
 import { findTicketView, type RunningItem, runningItems } from "@agent-board/app/state/cardStates";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useContext, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 

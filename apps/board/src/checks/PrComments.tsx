@@ -1,4 +1,4 @@
-import type { PullRequestActivity } from "@t3tools/contracts";
+import type { PullRequestActivity } from "@t3tools/contracts/pullRequest";
 import { MessageSquare } from "lucide-react";
 import { useMemo, useState } from "react";
 

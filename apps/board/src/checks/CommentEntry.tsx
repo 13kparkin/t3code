@@ -1,4 +1,7 @@
-import type { PullRequestComment, PullRequestReactionContent } from "@t3tools/contracts";
+import type {
+  PullRequestComment,
+  PullRequestReactionContent,
+} from "@t3tools/contracts/pullRequest";
 
 import { ChatMarkdown } from "../chat/Markdown";
 import { ago } from "../domain/ago";

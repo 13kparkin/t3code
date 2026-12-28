@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts";
+import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
 import { useCallback } from "react";
 
 import type { Ticket } from "../domain/ticket";

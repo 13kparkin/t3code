@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ChevronRight, Loader, Wrench } from "lucide-react";
 
 import type { ToolStep } from "./timeline";

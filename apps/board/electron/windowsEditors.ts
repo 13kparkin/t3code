@@ -1,7 +1,7 @@
 import * as NodeChildProcess from "node:child_process";
 import * as NodePath from "node:path";
 
-import { EDITORS, type EditorId } from "@t3tools/contracts";
+import { EDITORS, type EditorId } from "@t3tools/contracts/editor";
 
 import type { EngineState } from "../src/connection/engineState";
 

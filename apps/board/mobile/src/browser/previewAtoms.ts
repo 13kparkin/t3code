@@ -1,7 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { PREVIEW_STREAM_BASE_PATH } from "@t3tools/client-runtime/preview/server-browser-stream";
 import { resolveDeviceHubAccess } from "@t3tools/client-runtime/state/deviceHubAccess";
-import { EnvironmentId, type PreviewSessionSnapshot, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { PreviewSessionSnapshot } from "@t3tools/contracts/preview";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";

@@ -1,4 +1,4 @@
-import type { BranchNamingMode, ServerSettings } from "@t3tools/contracts";
+import type { BranchNamingMode, ServerSettings } from "@t3tools/contracts/settings";
 
 import { buttonClass } from "./controls/buttonClass";
 import { Select } from "./controls/Select";

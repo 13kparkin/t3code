@@ -1,8 +1,5 @@
-import {
-  ProviderDriverKind,
-  ServerProviderSkill,
-  ServerProviderSlashCommand,
-} from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ServerProviderSkill, ServerProviderSlashCommand } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

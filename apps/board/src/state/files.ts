@@ -1,10 +1,8 @@
 import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EditorId,
-  type EnvironmentId,
-  type ProjectEntry,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { EditorId } from "@t3tools/contracts/editor";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectEntry } from "@t3tools/contracts/project";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { engineBridge } from "../connection/bridge";

@@ -1,6 +1,7 @@
 import type { EngineSkillPort } from "@agent-board/app/chat/engineSkills";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ServerProvider, ServerProviderSkill } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts/server";
 import type { AtomRegistry } from "effect/reactivity";
 import { useMemo } from "react";
 

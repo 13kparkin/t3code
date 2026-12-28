@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import { type Board, effectiveAutoRouting } from "../domain/board";
 import { parseStandingRules, pickRoleTarget, type RoutingDecision } from "../domain/routing";

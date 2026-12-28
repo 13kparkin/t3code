@@ -1,11 +1,11 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type IssueTrackerConnection,
   type IssueTrackerConnectionList,
   IssueTrackerKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
 import { useContext, useState } from "react";
 
 import { issueTrackerEnvironment } from "../../issues/issueAtoms";

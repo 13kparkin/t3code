@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import type { AgentView, TicketView } from "../state/boardModel";
 import type { Artifact } from "../store/artifacts";

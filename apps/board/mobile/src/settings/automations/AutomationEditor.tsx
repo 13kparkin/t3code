@@ -20,12 +20,8 @@ import { COLORS } from "@agent-board/app/theme/tokens";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type ScheduledTask,
-  type ScheduledTaskUpsertInput,
-  ThreadId,
-} from "@t3tools/contracts";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask, ScheduledTaskUpsertInput } from "@t3tools/contracts/scheduledTask";
 import { useContext, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";

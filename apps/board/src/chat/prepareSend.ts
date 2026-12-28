@@ -1,10 +1,8 @@
-import {
-  type ChatAttachment,
-  type EnvironmentId,
-  type ModelSelection,
-  ProviderInstanceId,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import type { AtomRegistry } from "effect/reactivity";
 
 import { ORCHESTRATOR_MODE } from "../orchestrator/launch";

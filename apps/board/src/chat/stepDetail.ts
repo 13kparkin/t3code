@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { turnItemOutputText } from "@t3tools/client-runtime/work-log/item-detail";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 

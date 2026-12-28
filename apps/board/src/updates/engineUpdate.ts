@@ -1,7 +1,5 @@
-import type {
-  ServerLifecycleStreamReadyEvent,
-  ServerSelfUpdateCapability,
-} from "@t3tools/contracts";
+import type { ServerLifecycleStreamReadyEvent } from "@t3tools/contracts/server";
+import type { ServerSelfUpdateCapability } from "@t3tools/contracts/environment";
 import * as Schema from "effect/Schema";
 
 import type { UpdateNote } from "./updates";

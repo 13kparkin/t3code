@@ -1,12 +1,9 @@
 import { createIssueTrackerEnvironmentAtoms } from "@t3tools/client-runtime/state/issue-trackers";
 import { createIssueEnvironmentAtoms } from "@t3tools/client-runtime/state/issues";
 import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type IssueDetail,
-  type IssueRef,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { IssueDetail, IssueRef } from "@t3tools/contracts/issue";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import type { AtomRegistry } from "effect/reactivity";
 
 import { connectionAtomRuntime } from "../connection/runtime";

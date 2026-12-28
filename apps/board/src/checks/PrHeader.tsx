@@ -1,4 +1,4 @@
-import type { PullRequestDetail, PullRequestRef } from "@t3tools/contracts";
+import type { PullRequestDetail, PullRequestRef } from "@t3tools/contracts/pullRequest";
 import { GitCompareArrows, MoreHorizontal, RefreshCw } from "lucide-react";
 import type { ReactNode } from "react";
 

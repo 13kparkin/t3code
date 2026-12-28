@@ -1,5 +1,6 @@
 import { resolveModelShortName } from "@t3tools/client-runtime/provider-clients";
-import { isProviderDriverKind, type ServerProvider } from "@t3tools/contracts";
+import { isProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { formatModelSlugName, resolveSelectableModel } from "@t3tools/shared/model";
 
 import { agentsBaseId, baseInstanceId } from "../domain/orchestratorInstanceId";

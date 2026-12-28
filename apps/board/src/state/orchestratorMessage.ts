@@ -1,13 +1,8 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
-import {
-  type ChatAttachment,
-  CommandId,
-  type EnvironmentId,
-  MessageId,
-  type OrchestrationV2ThreadProjection,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import { CommandId, type EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import * as Option from "effect/Option";
 import { AsyncResult, type AtomRegistry } from "effect/reactivity";
 

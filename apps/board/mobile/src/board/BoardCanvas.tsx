@@ -32,7 +32,7 @@ import { RUN_STATE_LABEL, type ThreadAgentView } from "@agent-board/app/state/bo
 import { agentRowCounts } from "@agent-board/app/state/cardStates";
 import { toneStyle } from "@agent-board/app/theme/tokens";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useContext, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 

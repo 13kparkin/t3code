@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { View } from "react-native";
 
 import { BoardName } from "../board/BoardName";

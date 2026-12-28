@@ -4,7 +4,8 @@ import {
   isProviderWorkspaceSnapshotScanning,
   type ProviderWorkspaceSnapshotRefreshState,
 } from "@t3tools/client-runtime/providerSkills";
-import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { Atom } from "effect/reactivity";
 
 const idle = Atom.make<ProviderWorkspaceSnapshotRefreshState | undefined>(undefined).pipe(

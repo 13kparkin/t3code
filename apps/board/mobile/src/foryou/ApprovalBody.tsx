@@ -2,7 +2,7 @@ import type { ForYouCard } from "@agent-board/app/domain/forYou";
 import { useAtomValue } from "@effect/atom-react";
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
 import { useMemo } from "react";

@@ -1,7 +1,7 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { OrchestratorMcpThreadTimelineItem } from "@t3tools/contracts";
+import { OrchestratorMcpThreadTimelineItem } from "@t3tools/contracts/orchestratorMcp";
 import * as Schema from "effect/Schema";
 
 type Item = OrchestratorMcpThreadTimelineItem;

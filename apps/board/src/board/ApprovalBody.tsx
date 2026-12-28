@@ -1,5 +1,5 @@
 import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { useMemo } from "react";
 

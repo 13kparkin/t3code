@@ -18,7 +18,7 @@ import {
   type RunId,
   RuntimeRequestId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
 import type { AtomRegistry } from "effect/reactivity";
 import * as ExpoCrypto from "expo-crypto";
 

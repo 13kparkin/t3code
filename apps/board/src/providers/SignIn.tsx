@@ -1,10 +1,8 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { type AtomCommandResult, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type ProviderAuthResponse,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderAuthResponse } from "@t3tools/contracts/providerSetup";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { AsyncResult } from "effect/reactivity";
 import { type FormEvent, useContext, useState } from "react";
 

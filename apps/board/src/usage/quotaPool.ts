@@ -1,4 +1,4 @@
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import { planUsageWindows, windowLimitsModel } from "@t3tools/shared/usageLimits";
 
 /** The quota a model draws on within one instance. `agy usage` meters Gemini and Claude/GPT ("3p") apart; other drivers meter the whole account. */

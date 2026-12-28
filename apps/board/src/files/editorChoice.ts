@@ -1,4 +1,4 @@
-import { EDITORS, type EditorId } from "@t3tools/contracts";
+import { EDITORS, type EditorId } from "@t3tools/contracts/editor";
 
 /** An editor the menu offers, and whether the engine or the desktop app on this PC launches it. */
 export interface MenuEditor {

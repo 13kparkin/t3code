@@ -13,7 +13,9 @@ import { COLORS, PALETTE } from "@agent-board/app/theme/tokens";
 import { showsUsage } from "@agent-board/app/usage/usage";
 import { providerClients } from "@t3tools/client-runtime/provider-clients";
 import { usageAccessReadsLabel } from "@t3tools/client-runtime/state/usage-access";
-import type { EnvironmentId, ServerProvider, ServerSettings } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 import { useState } from "react";
 

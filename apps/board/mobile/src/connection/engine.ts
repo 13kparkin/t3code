@@ -30,12 +30,10 @@ import {
   createEnvironmentSnapshotAtom,
 } from "@t3tools/client-runtime/state/shell";
 import { createVcsEnvironmentAtoms } from "@t3tools/client-runtime/state/vcs";
-import {
-  type EnvironmentId,
-  FilesystemBrowseError,
-  ProjectListEntriesError,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { FilesystemBrowseError } from "@t3tools/contracts/filesystem";
+import { ProjectListEntriesError } from "@t3tools/contracts/project";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { parseUrl } from "@t3tools/shared/url";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

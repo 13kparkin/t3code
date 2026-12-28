@@ -8,12 +8,11 @@ import {
   ORCHESTRATION_V2_WS_METHODS,
   OrchestrationV2Command,
   OrchestrationV2ThreadLaunchInput,
-  ProjectMutation,
-  type RuntimeMode,
-  ThreadId,
-  TurnItemId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProjectMutation } from "@t3tools/contracts/project";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Schema from "effect/Schema";
 
 import { type ProbeContext, waitFor } from "./connection.ts";

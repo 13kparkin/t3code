@@ -2,13 +2,12 @@ import { isWebLink } from "@agent-board/app/browser/tabs";
 import { failureText } from "@agent-board/app/settings/failureText";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   type IssueTrackerConnection,
   type IssueTrackerConnectionList,
   IssueTrackerKind,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
 import { useContext, useState } from "react";
 import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";

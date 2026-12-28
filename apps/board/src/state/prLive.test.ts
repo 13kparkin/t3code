@@ -1,10 +1,7 @@
-import {
-  EnvironmentId,
-  ProjectId,
-  type PullRequestChecks,
-  SourceControlProviderKind,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestChecks } from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { CheckRun } from "../domain/readiness";

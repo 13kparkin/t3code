@@ -1,5 +1,5 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { MoreHorizontal } from "lucide-react";
 import { type MouseEvent, type PointerEvent, useRef, useState } from "react";

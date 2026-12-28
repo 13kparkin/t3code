@@ -1,4 +1,4 @@
-import { WorktreeSetupSnapshot } from "@t3tools/contracts";
+import { WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

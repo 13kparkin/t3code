@@ -1,4 +1,4 @@
-import { ServerProvider } from "@t3tools/contracts";
+import { ServerProvider } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

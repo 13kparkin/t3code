@@ -1,6 +1,6 @@
 import { parsePatchFiles } from "@pierre/diffs/utils/parsePatchFiles";
 import type { FileDiffMetadata } from "@pierre/diffs";
-import type { ReviewDiffChangeType, ReviewDiffPreviewSource } from "@t3tools/contracts";
+import type { ReviewDiffChangeType, ReviewDiffPreviewSource } from "@t3tools/contracts/review";
 
 export type Change = "added" | "modified" | "renamed" | "deleted";
 

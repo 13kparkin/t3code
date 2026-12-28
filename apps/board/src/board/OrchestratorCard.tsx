@@ -1,6 +1,6 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { Archive, ListChecks, type LucideIcon, Paperclip } from "lucide-react";
 import { useContext } from "react";

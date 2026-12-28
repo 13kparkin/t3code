@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type ComponentProps, createContext } from "react";
 
 import { useMediaFileUrl } from "../state/artifacts";

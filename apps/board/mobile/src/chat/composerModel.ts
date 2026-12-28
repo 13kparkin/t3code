@@ -9,7 +9,8 @@ import {
   type PickableInstance,
   pickOf,
 } from "@agent-board/app/providers/providers";
-import { type ModelSelection, ProviderInstanceId } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 export const SWITCH_PROVIDER_BLOCKED =
   "This thread does not support switching providers after it has started. Start a new thread to use this model.";

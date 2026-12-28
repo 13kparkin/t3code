@@ -1,6 +1,8 @@
 import { EnvironmentRegistry } from "@t3tools/client-runtime/connection";
 import { request } from "@t3tools/client-runtime/rpc";
-import { type ClientActivityReportInput, type EnvironmentId, WS_METHODS } from "@t3tools/contracts";
+import type { ClientActivityReportInput } from "@t3tools/contracts/background";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

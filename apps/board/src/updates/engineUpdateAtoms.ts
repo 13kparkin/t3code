@@ -9,12 +9,12 @@ import {
   resolveServerUpdateProgressResult,
   serverUpdateFailure,
 } from "@t3tools/client-runtime/state/server";
-import {
-  type EnvironmentId,
-  type ServerLifecycleStreamReadyEvent,
-  type ServerSelfUpdateResult,
-  WS_METHODS,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ServerLifecycleStreamReadyEvent,
+  ServerSelfUpdateResult,
+} from "@t3tools/contracts/server";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Duration from "effect/Duration";

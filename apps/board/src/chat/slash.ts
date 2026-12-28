@@ -3,13 +3,13 @@ import {
   getProviderSlashCommandsForSlashMenu,
 } from "@t3tools/client-runtime/providerSkills";
 import { detectComposerTrigger, serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+import type { ProjectEntry } from "@t3tools/contracts/project";
+import type { PullRequestListEntry } from "@t3tools/contracts/pullRequest";
 import type {
-  ProjectEntry,
-  PullRequestListEntry,
   ServerProvider,
   ServerProviderSkill,
   ServerProviderSlashCommand,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 
 import { AGENTS_SCOPE, agentSkillPrompt } from "./agentSkills";
 

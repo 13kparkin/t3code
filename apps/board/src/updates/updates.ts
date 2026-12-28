@@ -1,4 +1,5 @@
-import type { OrchestrationV2ThreadShell, ServerProvider } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 import type { AppUpdateState } from "../connection/engineState";
 

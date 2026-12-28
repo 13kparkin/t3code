@@ -1,4 +1,5 @@
-import type { ServerProvider, ServerSettings } from "@t3tools/contracts";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { createEnvironmentSessionAtoms } from "@t3tools/client-runtime/state/session";
 import { createServerEnvironmentAtoms } from "@t3tools/client-runtime/state/server";
 import { Atom } from "effect/reactivity";

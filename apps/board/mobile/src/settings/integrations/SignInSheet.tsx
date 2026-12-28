@@ -2,11 +2,9 @@ import { type PickableInstance, signInPageUrl } from "@agent-board/app/providers
 import { failureText } from "@agent-board/app/settings/failureText";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { type AtomCommandResult, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type ProviderAuthResponse,
-  ProviderInstanceId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderAuthResponse } from "@t3tools/contracts/providerSetup";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { AsyncResult } from "effect/reactivity";
 import { useContext, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from "react-native";

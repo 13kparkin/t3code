@@ -1,4 +1,5 @@
-import type { ServerSettings, SourceControlProviderDiscoveryItem } from "@t3tools/contracts";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { SourceControlProviderDiscoveryItem } from "@t3tools/contracts/sourceControl";
 import { type FormEvent, useState } from "react";
 
 import { buttonClass } from "../controls/buttonClass";

@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { IssueDetail } from "@t3tools/contracts";
+import type { IssueDetail } from "@t3tools/contracts/issue";
 import { AsyncResult, Atom } from "effect/reactivity";
 import { CircleCheck, CircleDot, CircleSlash, Link, MessageSquare, User } from "lucide-react";
 import { useMemo } from "react";

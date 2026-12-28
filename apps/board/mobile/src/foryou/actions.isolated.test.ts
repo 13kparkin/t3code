@@ -1,5 +1,5 @@
 import { cardViews, type ForYouAnswer, mergeForYou } from "@agent-board/app/domain/forYou";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 

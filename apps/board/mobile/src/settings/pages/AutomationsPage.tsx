@@ -2,7 +2,7 @@ import { failureText } from "@agent-board/app/settings/failureText";
 import { useUsageClock } from "@agent-board/app/usage/useUsageClock";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { ScheduledTask } from "@t3tools/contracts";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
 import { AsyncResult } from "effect/reactivity";
 import { useContext, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { CircleAlert } from "lucide-react";
 
 import { CodeBody } from "./CodeBody";

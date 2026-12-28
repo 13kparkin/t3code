@@ -6,12 +6,12 @@ import {
 } from "@t3tools/client-runtime/model-traits";
 import {
   defaultInstanceIdForDriver,
-  type ModelSelection,
-  type ProviderAuthState,
   ProviderInstanceId,
-  type ProviderOptionSelection,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderAuthState } from "@t3tools/contracts/providerSetup";
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 
 import { isBoardInstance } from "../domain/orchestratorInstanceId";

@@ -1,4 +1,4 @@
-import type { VcsStatusResult } from "@t3tools/contracts";
+import type { VcsStatusResult } from "@t3tools/contracts/git";
 import * as Result from "effect/Result";
 
 import { BOARDS_DIR } from "../domain/board";

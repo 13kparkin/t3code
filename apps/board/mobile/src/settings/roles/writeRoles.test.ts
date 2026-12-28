@@ -14,7 +14,9 @@ import {
   roleTargetProblem,
   rolesWithDescriptions,
 } from "@agent-board/app/orchestrator/boardRoles";
-import { ProviderInstanceId, ServerProvider, ThreadId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ServerProvider } from "@t3tools/contracts/server";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";

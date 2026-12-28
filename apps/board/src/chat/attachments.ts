@@ -1,11 +1,11 @@
+import type { AttachmentCreateUploadUrlInput } from "@t3tools/contracts/assets";
 import {
-  type AttachmentCreateUploadUrlInput,
   type ChatAttachment,
   getProviderAttachmentLimitError,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
 import { fileAttachmentTooLargeMessage } from "@t3tools/client-runtime/state/attachments";
 
 export type AttachmentInputs =

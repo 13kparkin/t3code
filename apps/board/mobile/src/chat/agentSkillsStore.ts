@@ -6,13 +6,10 @@ import {
   resolveEnginePstackDir,
   scanEngineSkillRoot,
 } from "@agent-board/app/chat/engineSkills";
-import {
-  EnvironmentId,
-  ProjectReadFileError,
-  type ServerProvider,
-  type ServerProviderSkill,
-  type ServerSettings,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProjectReadFileError } from "@t3tools/contracts/project";
+import type { ServerProvider, ServerProviderSkill } from "@t3tools/contracts/server";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom, type AtomRegistry } from "effect/reactivity";

@@ -3,7 +3,8 @@ import {
   setGithubDefaultAccount,
   setGithubRepoAccount,
 } from "@agent-board/app/settings/integrations/githubAccounts";
-import type { ServerSettings, SourceControlProviderDiscoveryItem } from "@t3tools/contracts";
+import type { ServerSettings } from "@t3tools/contracts/settings";
+import type { SourceControlProviderDiscoveryItem } from "@t3tools/contracts/sourceControl";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 

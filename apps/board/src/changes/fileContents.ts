@@ -1,6 +1,7 @@
 import type { FileDiffContentsLoader, FileDiffMetadata } from "@pierre/diffs";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ReviewDiffPreviewSource } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewDiffPreviewSource } from "@t3tools/contracts/review";
 import type { AtomRegistry } from "effect/reactivity";
 
 import { failureText } from "../settings/failureText";

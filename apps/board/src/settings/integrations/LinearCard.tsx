@@ -1,10 +1,7 @@
 import { RegistryContext } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import {
-  type EnvironmentId,
-  type IssueTrackerConnection,
-  type IssueTrackerConnectionList,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { IssueTrackerConnection, IssueTrackerConnectionList } from "@t3tools/contracts/issue";
 import { RefreshCw, Unlink } from "lucide-react";
 import { useContext, useState } from "react";
 

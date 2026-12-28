@@ -8,7 +8,7 @@ import {
 } from "@agent-board/app/settings/phonePairing";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
-import type { AuthSessionId, EnvironmentId } from "@t3tools/contracts";
+import type { AuthSessionId, EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import { AsyncResult } from "effect/reactivity";
 import { useContext, useState } from "react";

@@ -1,12 +1,10 @@
+import { CommandId, type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  type EnvironmentId,
   ORCHESTRATION_V2_WS_METHODS,
   type OrchestrationV2ThreadShell,
-  ProjectListEntriesError,
-  ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProjectListEntriesError } from "@t3tools/contracts/project";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   type AtomCommandResult,
   createEnvironmentRpcCommand,

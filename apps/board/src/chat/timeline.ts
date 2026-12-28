@@ -1,4 +1,4 @@
-import type { MessageId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import type { MessageId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 
 import type { PickerValue } from "../domain/picker";
 

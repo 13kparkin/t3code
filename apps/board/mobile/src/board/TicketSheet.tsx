@@ -11,7 +11,7 @@ import {
 } from "@agent-board/app/state/boardModel";
 import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";

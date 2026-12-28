@@ -1,5 +1,5 @@
 import { editTarget, type QueueRow } from "@agent-board/app/chat/queue";
-import type { RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
