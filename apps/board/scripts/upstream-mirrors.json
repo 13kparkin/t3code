@@ -74,7 +74,9 @@
   {
     "board": ["src/settings/UpdatesPage.tsx", "src/updates/updates.ts"],
     "t3": [
-      "apps/web/src/components/settings/ProviderInstanceCard.tsx",
+      "apps/web/src/components/settings/ProviderInstanceDetail.tsx",
+      "apps/web/src/components/settings/ProviderInstanceParts.tsx",
+      "apps/web/src/components/settings/ProviderInstanceRow.tsx",
       "apps/web/src/components/ProviderUpdatesAction.tsx",
       "apps/web/src/components/ProviderUpdateLaunchNotification.logic.ts",
       "apps/web/src/components/sidebar/updateEverything.logic.ts"
