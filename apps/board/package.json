@@ -72,7 +72,7 @@
     "@tailwindcss/vite": "catalog:",
     "dompurify": "^3.4.17",
     "effect": "catalog:",
-    "gt-i18n": "12.0.0-samsara.21",
+    "gt-i18n": "12.0.0",
     "hast-util-to-html": "^9.0.5",
     "hast-util-to-jsx-runtime": "^2.3.6",
     "katex": "^0.18.2",
