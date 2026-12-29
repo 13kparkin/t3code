@@ -25,12 +25,18 @@
     ]
   },
   {
-    "board": ["src/files/FilesPanel.tsx", "src/files/FileTree.tsx", "src/files/FilePreview.tsx"],
+    "board": [
+      "src/files/FilesPanel.tsx",
+      "src/files/FileTree.tsx",
+      "src/files/FilePreview.tsx",
+      "src/files/VideoBody.tsx"
+    ],
     "t3": [
       "apps/web/src/components/files/FileBrowserPanel.tsx",
       "apps/web/src/components/files/FileExplorerPane.tsx",
       "apps/web/src/components/files/FilePreviewPanel.tsx",
-      "apps/web/src/components/files/fileTreeExpansion.ts"
+      "apps/web/src/components/files/fileTreeExpansion.ts",
+      "apps/web/src/components/media/MediaVideoPlayer.tsx"
     ]
   },
   {

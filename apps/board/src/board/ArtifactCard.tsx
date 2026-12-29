@@ -2,6 +2,7 @@ import {
   ClipboardCheck,
   FileDiff,
   FileText,
+  Film,
   Image as ImageIcon,
   ListChecks,
   type LucideIcon,
@@ -20,6 +21,7 @@ import { ARTIFACT_HEIGHT } from "./layout";
 
 const KIND_ICON = {
   screenshot: ImageIcon,
+  video: Film,
   proof: ClipboardCheck,
   script: Terminal,
   diff: FileDiff,

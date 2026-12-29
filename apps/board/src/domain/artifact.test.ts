@@ -5,6 +5,7 @@ import {
   evidenceFile,
   folderView,
   groupArtifacts,
+  KIND_LABEL,
   parseReadme,
 } from "./artifact";
 
@@ -23,6 +24,10 @@ describe("classifyArtifact", () => {
     ["artifacts/XEO-3378/fixture.mts", "script", "XEO-3378"],
     ["artifacts/XEO-3377/fix4/diff.patch", "diff", "XEO-3377"],
     ["artifacts/XEO-3377/claude-code-protocol-probe.jsonl", "proof", "XEO-3377"],
+    ["artifacts/T-272/demo.mp4", "video", "T-272"],
+    ["artifacts/T-272/recording.webm", "video", "T-272"],
+    ["artifacts/T-272/clip.mov", "video", "T-272"],
+    ["artifacts/T-272/capture.mkv", "video", "T-272"],
     ["artifacts/RESUME-xeo-3330.md", "report", null],
     ["review/XEO-3366/round-1.md", "review", "XEO-3366"],
     ["inbox/XEO-3378-handoff.md", "brief", null],
@@ -50,6 +55,10 @@ describe("classifyArtifact", () => {
 
   it("Given a root decisions file, when it is classified, then it is decisions for the orchestrator", () => {
     expect(classifyArtifact("decisions.tsv")).toMatchObject({ kind: "decisions", ticketKey: null });
+  });
+
+  it("Given a video artifact kind, then its label is Video", () => {
+    expect(KIND_LABEL.video).toBe("Video");
   });
 
   it("Given a file named like an object member, when it is classified, then it is a plain proof", () => {
