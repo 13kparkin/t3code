@@ -1,5 +1,6 @@
 export const ARTIFACT_KINDS = [
   "screenshot",
+  "video",
   "proof",
   "script",
   "diff",
@@ -14,6 +15,7 @@ export type ArtifactKind = (typeof ARTIFACT_KINDS)[number];
 
 export const KIND_LABEL = {
   screenshot: "Screenshot",
+  video: "Video",
   proof: "Proof",
   script: "Script",
   diff: "Diff",
@@ -44,6 +46,15 @@ const BY_EXTENSION = {
   jpeg: "screenshot",
   gif: "screenshot",
   webp: "screenshot",
+  mp4: "video",
+  m4v: "video",
+  webm: "video",
+  mov: "video",
+  mkv: "video",
+  avi: "video",
+  ogv: "video",
+  m2t: "video",
+  m2ts: "video",
   sh: "script",
   mts: "script",
   ts: "script",
