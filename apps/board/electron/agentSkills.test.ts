@@ -49,6 +49,13 @@ describe("listAgentSkills", () => {
     }
   });
 
+  it("rejects when the scan fails or times out, so a failure never reads as an empty list", async () => {
+    for (const exitCode of [1, null]) {
+      const host = { shell: async () => ({ exitCode, stdout: "", stderr: "" }) };
+      await expect(listAgentSkills(host, "/repo")).rejects.toThrow("Could not list agent skills");
+    }
+  });
+
   it("expands a leading ~/ in pstackDir cleanly while keeping the remainder quoted", async () => {
     const root = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agent-skills-tilde-"));
     try {
