@@ -238,7 +238,7 @@ export const boardProjectAtom = Atom.family((projectId: string) =>
 
 type BoardProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
 
-// Reads and saves take a number as they start, so an older one that ends late cannot replace a newer board.
+// A read takes a number as it starts and a save as it lands, so a late read cannot replace a newer board.
 let reads = 0;
 const shownFrom = new Map<string, number>();
 const isStale = (projectId: string, folder: string, read: number) =>

@@ -250,7 +250,7 @@ export function registerEngineIpc(options: {
     openRouterCache.refresh(force === true),
   );
   ipcMain.handle("board:ensure-pstack", (_event, fresh) =>
-    ownPstack ? { ok: true, dir: ownPstack, commit: "" } : pstack.ensure(fresh === true),
+    ownPstack ? { ok: true, dir: ownPstack } : pstack.ensure(fresh === true),
   );
   ipcMain.handle("board:list-agent-skills", (_event, text) =>
     listAgentSkills(

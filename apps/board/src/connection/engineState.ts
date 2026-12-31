@@ -73,8 +73,9 @@ export interface BoardBridge {
     readonly refresh: (force?: boolean) => Promise<LivePricingSnapshot | null>;
   };
   /**
-   * The pstack-t3 checkout the board's Claude instances load. It waits only for a missing checkout's
-   * first clone, and fetches newer skills behind the answer. `fresh` looks at the disk again.
+   * The pstack-t3 checkout the board's Claude instances load. It waits on the network only for a
+   * missing checkout's first clone, and fetches newer skills behind the answer. `fresh` looks at
+   * the disk again.
    */
   readonly ensurePstack: (fresh?: boolean) => Promise<PstackResult>;
   /** The raw `.agents/skills` SKILL.md listing for a project and the WSL home. */
@@ -205,7 +206,7 @@ export interface AppUpdateHost {
 }
 
 export type PstackResult =
-  | { readonly ok: true; readonly dir: string; readonly commit: string }
+  | { readonly ok: true; readonly dir: string }
   | { readonly ok: false; readonly reason: string };
 
 export type { PhoneKeyState, PhoneOutcome, PhoneSendResult } from "../domain/phones";

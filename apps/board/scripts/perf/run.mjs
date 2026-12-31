@@ -2,10 +2,10 @@
 // node apps/board/scripts/perf/run.mjs run [checkout] [--source host|engine]
 // node apps/board/scripts/perf/run.mjs ab <checkoutA> <checkoutB> [--rounds 2] [--source host|engine]
 import * as NodeChildProcess from "node:child_process";
-import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import * as NodeModule from "node:module";
+import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import * as NodeTimersPromises from "node:timers/promises";
 import * as NodeURL from "node:url";
@@ -14,7 +14,6 @@ import * as NodeUtil from "node:util";
 import { artifactPaths, cloudRuns, FIXTURE, tickets, writeFixture } from "./fixture.mjs";
 
 const REPO = NodePath.resolve(import.meta.dirname, "../../../..");
-const SCRATCH = "/tmp/t275-perf";
 const LISTED_WAIT_MS = 60_000;
 const IDLE_MS = 20_000;
 const STATUS_MS = 1_000;
@@ -259,7 +258,7 @@ async function gestures(page) {
     },
     () => page.keyboard.up("Control"),
   );
-  // An agent card and a note sit above the lanes, so each is dragged by its header.
+  // The agent card is dragged by its header and the note is resized by its corner.
   await measure("ticketDrag", async () =>
     drag(page, await center('[data-testid="ticket-frame"]'), 60, 0, 60),
   );
@@ -349,8 +348,8 @@ async function hostLister(checkout) {
 }
 
 async function measureCheckout(checkout, source) {
-  const dir = NodePath.join(SCRATCH, `run-${NodeCrypto.randomUUID().slice(0, 8)}`);
-  NodeFS.mkdirSync(dir, { recursive: true });
+  // Only this user can open the folder mkdtemp makes, and the engine's log holds its pairing token.
+  const dir = NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "agent-board-perf-"));
   const engine = await startEngine(dir);
   let browser;
   let server;

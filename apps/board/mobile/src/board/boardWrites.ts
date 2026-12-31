@@ -6,10 +6,7 @@ export const boardQueueKey = (board: {
   readonly folder: string;
 }) => `${board.project.environmentId}:${board.project.id}/${board.folder}`;
 
-/**
- * Serializes writes per board in FIFO order without dropping queued jobs when two picks happen
- * back to back. Different boards proceed independently.
- */
+/** Runs one board's writes in call order. Different boards do not wait for each other. */
 export function serializePerBoard<T>(boardKey: string, task: () => Promise<T>): Promise<T> {
   const previous = boardQueues.get(boardKey) ?? Promise.resolve();
   const next = previous.catch(() => undefined).then(task);

@@ -3,7 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
 
 import { createPstack } from "./pstack";
 import { createLinuxHost, type ProcessRunner } from "./wslEngine";
@@ -79,29 +79,27 @@ describe("the pstack-t3 checkout", () => {
     expect(first).toEqual({
       ok: true,
       dir: `${home}/.agent-board/pstack-t3`,
-      commit: git(remote, "rev-parse", "HEAD"),
     });
     expect(second).toEqual(first);
     expect(scripts.filter((script) => script.includes("git clone"))).toHaveLength(1);
     expect(skill()).toBe("v1\n");
   });
 
-  it("Given a newer remote commit, when a send asks while the fetch runs, then it gets the checkout as it is, and a later send gets the new commit", async () => {
+  it("Given a newer remote commit, when a send asks while the fetch runs, then it gets the checkout as it is, and the newer one once the fetch ends", async () => {
     const remote = makeRemote(root);
     const first = hostIn(home, remote);
     await createPstack(first.host).ensure();
     await first.idle();
-    const old = git(remote, "rev-parse", "HEAD");
     NodeFS.writeFileSync(NodePath.join(remote, "skills", "how", "SKILL.md"), "v2\n");
     git(remote, "commit", "-q", "-am", "v2");
     const fetched = Promise.withResolvers<void>();
-    const pstack = createPstack(hostIn(home, remote, fetched.promise).host);
-    expect(await pstack.ensure()).toMatchObject({ ok: true, commit: old });
-    expect(await pstack.ensure()).toMatchObject({ ok: true, commit: old });
+    const { host, idle } = hostIn(home, remote, fetched.promise);
+    const pstack = createPstack(host);
+    expect(await pstack.ensure()).toMatchObject({ ok: true });
+    expect(await pstack.ensure()).toMatchObject({ ok: true });
     expect(skill()).toBe("v1\n");
     fetched.resolve();
-    const commit = git(remote, "rev-parse", "HEAD");
-    await vi.waitFor(async () => expect(await pstack.ensure()).toMatchObject({ commit }));
+    await idle();
     expect(skill()).toBe("v2\n");
   });
 

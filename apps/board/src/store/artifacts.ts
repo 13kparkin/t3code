@@ -124,8 +124,13 @@ export async function listFolders(
       .filter((entry) => entry.kind === "directory")
       .map((entry) => entry.path)
       .filter((path) => folder !== "" || ARTIFACT_FOLDERS.includes(path));
-    for (const gone of tree.get(folder)?.folders ?? []) {
+    const before = tree.get(folder);
+    for (const gone of before?.folders ?? []) {
       if (!children.includes(gone)) forget(tree, gone);
+    }
+    // One asked for before it existed was kept as empty, so it is listed again now that it does.
+    for (const child of before === undefined ? [] : children) {
+      if (!before?.folders.includes(child)) forget(tree, child);
     }
     tree.set(folder, {
       files: shown.filter((entry) => entry.kind === "file").map((entry) => entry.path),

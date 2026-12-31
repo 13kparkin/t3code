@@ -82,6 +82,14 @@ describe("listFolders", () => {
     expect(treePaths(listed)).toEqual(["artifacts/T-1/shot.png"]);
   });
 
+  it("Given a ticket opened before it has a folder, when its parent is listed after an agent adds one, then the folder is listed again", async () => {
+    const listed: FolderTree = new Map();
+    await listFolders(engine(tree).files, target, listed, ["", "artifacts", "artifacts/T-2"]);
+    const later = engine({ [ROOT]: [...tree[ROOT], `${BOARD}/artifacts/T-2/x.png`] });
+    await listFolders(later.files, target, listed, ["artifacts"]);
+    expect(unlistedFolders(listed)).toContain("artifacts/T-2");
+  });
+
   it("Given a walk under way, when the board is left, then at most one more batch is asked for", async () => {
     const leave = new AbortController();
     let asked = 0;

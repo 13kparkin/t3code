@@ -83,7 +83,7 @@ function webBridge(): EngineBridge {
       const dir = import.meta.env.AGENT_BOARD_PSTACK_DIR;
       return Promise.resolve(
         dir
-          ? { ok: true, dir, commit: "" }
+          ? { ok: true, dir }
           : { ok: false, reason: "Set AGENT_BOARD_PSTACK_DIR to a pstack-t3 checkout." },
       );
     },

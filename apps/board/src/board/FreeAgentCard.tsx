@@ -19,7 +19,8 @@ export const FreeAgentCard = memo(function FreeAgentCard({
   project,
   agent,
   status,
-  place,
+  x,
+  y,
   onMove,
   onMenu,
 }: {
@@ -27,14 +28,15 @@ export const FreeAgentCard = memo(function FreeAgentCard({
   agent: FreeAgent;
   /** From the thread's row in the engine's shell. */
   status: string;
-  place: (at: { x: number; y: number }) => { x: number; y: number };
+  /** Where the card draws, in canvas px. */
+  x: number;
+  y: number;
   onMove: (agent: FreeAgent) => void;
   onMenu: (event: MouseEvent, threadId: string) => void;
 }) {
   const threadId = ThreadId.make(agent.threadId);
   const projection = Option.getOrNull(useEnvironmentThread(project.environmentId, threadId).data);
   const card = useRef<HTMLElement | null>(null);
-  const at = place(agent);
   const openMenu = (event: MouseEvent) => onMenu(event, agent.threadId);
   const drag = useCanvasDrag({
     target: card,
@@ -43,7 +45,7 @@ export const FreeAgentCard = memo(function FreeAgentCard({
       if (release !== null && dropOnComposer(release.clientX, release.clientY, agentFile(agent))) {
         return;
       }
-      onMove({ threadId: agent.threadId, x: at.x + dx, y: at.y + dy });
+      onMove({ threadId: agent.threadId, x: x + dx, y: y + dy });
     },
   });
 
@@ -57,8 +59,8 @@ export const FreeAgentCard = memo(function FreeAgentCard({
       onContextMenu={openMenu}
       className="absolute flex flex-col rounded-xl border border-line bg-panel shadow-panel data-dragging:z-10 data-dragging:will-change-[translate]"
       style={{
-        left: at.x,
-        top: at.y,
+        left: x,
+        top: y,
         width: FREE_CARD.width,
         maxHeight: FREE_CARD.height,
       }}

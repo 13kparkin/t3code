@@ -155,7 +155,8 @@ export async function saveAllBoardsAutoRouting(
 
 /** What a finished run of a board's requests read. The same again has nothing new to do. */
 interface RequestRun {
-  readonly forYou: string;
+  /** The open items, as JSON. */
+  readonly open: string;
   readonly board: Board | null;
   readonly providers: unknown;
   readonly settings: unknown;
@@ -175,13 +176,15 @@ export function runSettingChangeRequests(
     if (boards.status !== "ready") return;
     const listed = boards.boards.find((entry) => entry.ok && entry.folder === folder);
     const held = listed?.ok === true ? listed.board : null;
-    if (held !== null && openSettingChanges(forYou, held.settingRequests).length === 0) return;
+    const items = openSettingChanges(forYou, held?.settingRequests);
+    if (held !== null && items.length === 0) return;
+    const open = JSON.stringify(items);
     const providers = registry.get(engineProvidersAtom);
     const settings = registry.get(engineSettingsAtom);
     const last = lastRequestRuns.get(storeKey);
     // An item can wait here for the user for days, and listing the skills is the slow part.
     if (
-      last?.forYou === forYou &&
+      last?.open === open &&
       last.board === held &&
       last.providers === providers &&
       last.settings === settings
@@ -215,7 +218,7 @@ export function runSettingChangeRequests(
       forYou,
       held,
     });
-    lastRequestRuns.set(storeKey, { forYou, board: held, providers, settings });
+    lastRequestRuns.set(storeKey, { open, board: held, providers, settings });
     if (!outcome.changed) return;
     try {
       if (outcome.registryDirty) {

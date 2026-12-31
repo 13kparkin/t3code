@@ -127,7 +127,7 @@ export function Conversation({
     () => null,
   );
 
-  const { scroller, content, onScroll } = useFollowBottom();
+  const { scroller, content, ...follow } = useFollowBottom();
 
   return (
     <SkillsContext value={skills}>
@@ -144,7 +144,7 @@ export function Conversation({
             if (pasted.length === 0) return;
             if (forwardFilesToComposer(pasted)) event.preventDefault();
           }}
-          onScroll={onScroll}
+          {...follow}
           className="min-h-0 flex-1 overflow-y-auto"
         >
           <div ref={content} className="flex flex-col gap-3 px-3 py-3">

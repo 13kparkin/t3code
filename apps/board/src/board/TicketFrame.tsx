@@ -29,7 +29,7 @@ export interface TicketActions {
 
 /**
  * A ticket on its lane as two lines. The whole card drags; a press that did not drag opens the
- * ticket. Its props are plain values, so it renders only when something it draws changed.
+ * ticket. Its props keep their identity, so it renders only when something it draws changed.
  */
 export const TicketFrame = memo(function TicketFrame({
   project,

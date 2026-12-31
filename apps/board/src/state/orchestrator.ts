@@ -81,7 +81,7 @@ export async function ensureOrchestratorInstance(
   const ensure = async (fresh?: boolean) => {
     const found = await engineBridge.ensurePstack(fresh);
     if (!found.ok) throw new Error(`pstack not loaded: ${found.reason}`);
-    markPstackReady(registry, found.commit);
+    markPstackReady(registry);
     return found;
   };
   // The full path goes as the relative path because only that field expands `~/` on the engine.
@@ -299,10 +299,16 @@ export const boardStoreAtom = Atom.family((key: string) =>
       const read = async (sizes: ReadonlyMap<string, number | null> | null) => {
         const nextBoardSize = sizes?.get(pathOf(BOARD_FILE));
         if (nextBoardSize !== undefined) {
-          if (boardSize !== undefined && boardSize !== nextBoardSize) {
-            void reloadBoard(registry, project, folder).catch(() => undefined);
+          if (boardSize === undefined) boardSize = nextBoardSize;
+          else if (boardSize !== nextBoardSize) {
+            // A failed reload keeps the old size, so the next round tries again.
+            void reloadBoard(registry, project, folder).then(
+              () => {
+                boardSize = nextBoardSize;
+              },
+              () => undefined,
+            );
           }
-          boardSize = nextBoardSize;
         }
         const opened = registry.get(lastOpenedBoardAtom);
         const onScreen =

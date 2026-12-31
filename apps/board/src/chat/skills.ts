@@ -15,19 +15,18 @@ import { mergeSkills, parseAgentSkills } from "./agentSkills";
 
 const NO_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
 
-const pstackCommitAtom = Atom.make<string | null>(null).pipe(
+const pstackReadyVersionAtom = Atom.make(0).pipe(
   Atom.keepAlive,
-  Atom.withLabel("pstack-commit"),
+  Atom.withLabel("pstack-ready-version"),
 );
 
-/** Lists the skills again when the checkout moved to another commit. */
-export const markPstackReady = (registry: AtomRegistry.AtomRegistry, commit: string) => {
-  registry.set(pstackCommitAtom, commit);
+export const markPstackReady = (registry: AtomRegistry.AtomRegistry) => {
+  registry.set(pstackReadyVersionAtom, registry.get(pstackReadyVersionAtom) + 1);
 };
 
 export const agentSkillsAtom = Atom.family((projectRoot: string) =>
   Atom.make((get): ReadonlyArray<ServerProviderSkill> => {
-    get(pstackCommitAtom);
+    get(pstackReadyVersionAtom);
     let current = true;
     get.addFinalizer(() => {
       current = false;

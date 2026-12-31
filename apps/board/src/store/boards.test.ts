@@ -293,8 +293,8 @@ const archivedFlag = (store: Map<string, string>) => {
 
 const noSleep = { sleep: async () => undefined };
 
-const savedBoard = (store: Map<string, string>) => {
-  const parsed = parseBoard(store.get(".agentboard/claude-connector/board.json") ?? "");
+const savedBoard = (store: Map<string, string>, folder = "claude-connector") => {
+  const parsed = parseBoard(store.get(`.agentboard/${folder}/board.json`) ?? "");
   return Result.isSuccess(parsed) ? parsed.success : undefined;
 };
 
@@ -424,11 +424,12 @@ describe("call events", () => {
   });
 
   it("Given a save stuck on one board, when another board is saved, then it does not wait", async () => {
-    const { files, target } = await boardWith("orchestrator");
+    const { files, store, target } = await boardWith("orchestrator");
     const other = await createBoard(files, CWD, input("Other"));
     const stuck = Promise.withResolvers<void>();
     const first = putCall({ ...files, write: () => stuck.promise }, CWD, target.folder, sync);
     await putCall(files, CWD, other.folder, standup);
+    expect(savedBoard(store, other.folder)?.calls).toEqual([standup]);
     stuck.resolve();
     await first;
   });

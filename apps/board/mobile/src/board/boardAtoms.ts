@@ -22,7 +22,7 @@ const STORE_FILE_NAMES = {
   cloudRuns: CLOUD_RUNS_FILE,
 };
 const NAMES = Object.values(STORE_FILE_NAMES);
-/** The other two only grow, so their size shows every change. */
+/** Read every round. The decisions and For you files only grow, so their size shows every change. */
 const EDITED_IN_PLACE = ["tickets", "cloudRuns"] as const;
 const FULL_READ_MS = 30_000;
 /** Engine reads in flight at once. */

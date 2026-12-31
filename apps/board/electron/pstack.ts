@@ -6,39 +6,38 @@ const GIT_TIMEOUT_MS = 120_000;
 const REFRESH_EVERY_MS = 10 * 60_000;
 
 // The folder is the board's own, in the WSL home. A new clone is shallow because only the latest
-// skills are read.
-const ANSWER = `dir="$HOME/.agent-board/pstack-t3"
-answer() { printf '%s\\n%s\\n' "$dir" "$(git -C "$dir" rev-parse HEAD)"; }
+// skills are read. Naming the .git folder keeps a broken checkout from resetting a repository above it.
+const CHECKOUT = `dir="$HOME/.agent-board/pstack-t3"
+own() { git --git-dir="$dir/.git" --work-tree="$dir" "$@"; }
 `;
 const ENSURE = `set -e
-${ANSWER}if [ ! -d "$dir/.git" ]; then
+${CHECKOUT}if [ ! -d "$dir/.git" ]; then
   mkdir -p "$HOME/.agent-board"
   git clone -q --depth 1 -b main ${REPO} "$dir"
 fi
-answer
+printf '%s\\n' "$dir"
 `;
 // A checkout can lose files and keep its .git folder.
-const REPAIR = `${ANSWER}[ ! -d "$dir/.git" ] || git -C "$dir" reset -q --hard
+const REPAIR = `${CHECKOUT}[ ! -d "$dir/.git" ] || own reset -q --hard
 `;
 // The fetch goes to a ref of its own, so the slow step changes no file that a send is reading.
 const REFRESH = `set -e
-${ANSWER}[ -d "$dir/.git" ]
-git -C "$dir" fetch -q --depth 1 origin +refs/heads/main:refs/agent-board/next
-git -C "$dir" reset -q --hard refs/agent-board/next
-answer
+${CHECKOUT}[ -d "$dir/.git" ]
+own fetch -q --depth 1 origin +refs/heads/main:refs/agent-board/next
+own reset -q --hard refs/agent-board/next
 `;
 
-/** The `13kparkin/pstack-t3` checkout in the board's WSL folder, which every send reads and only a background fetch changes. */
-export function createPstack(host: Pick<LinuxHost, "shell">, now: () => number = Date.now) {
+/** The `13kparkin/pstack-t3` checkout in the board's WSL folder, which every send reads. */
+export function createPstack(host: Pick<LinuxHost, "shell">) {
   let found: PstackResult | null = null;
   let ensuring: Promise<PstackResult> | null = null;
-  let refreshing: Promise<void> | null = null;
+  let refreshing = false;
   let refreshedAt = Number.NEGATIVE_INFINITY;
 
   const run = async (script: string): Promise<PstackResult> => {
     const result = await host.shell(script, { timeoutMs: GIT_TIMEOUT_MS });
-    const [dir = "", commit = ""] = result.stdout.trim().split("\n").slice(-2);
-    if (result.exitCode === 0 && dir.startsWith("/")) return { ok: true, dir, commit };
+    const dir = result.stdout.trim().split("\n").at(-1) ?? "";
+    if (result.exitCode === 0 && dir.startsWith("/")) return { ok: true, dir };
     const detail = result.stderr.trim() || "git did not finish";
     return {
       ok: false,
@@ -48,23 +47,20 @@ export function createPstack(host: Pick<LinuxHost, "shell">, now: () => number =
 
   /** Moves the checkout to the newest skills, at most every ten minutes. A failure changes nothing. */
   const refresh = () => {
-    if (refreshing !== null || now() - refreshedAt < REFRESH_EVERY_MS) return;
-    refreshedAt = now();
-    refreshing = run(REFRESH)
-      .then(
-        (result) => {
-          if (result.ok) found = result;
-        },
-        () => undefined,
-      )
+    if (refreshing || Date.now() - refreshedAt < REFRESH_EVERY_MS) return;
+    refreshing = true;
+    refreshedAt = Date.now();
+    void host
+      .shell(REFRESH, { timeoutMs: GIT_TIMEOUT_MS })
+      .catch(() => undefined)
       .finally(() => {
-        refreshing = null;
+        refreshing = false;
       });
   };
 
   /**
-   * The checkout's folder and commit, at once when this run found it before. Only a missing
-   * checkout waits, for its first clone, which callers share. `fresh` looks at the disk again.
+   * The checkout's folder. Only a missing checkout waits on the network, for a first
+   * clone that callers share. `fresh` looks at the disk again.
    */
   const ensure = async (fresh = false): Promise<PstackResult> => {
     if (found === null || fresh) {

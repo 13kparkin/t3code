@@ -32,9 +32,15 @@ const PAUSE_PER_COST = 9;
 const HOST_TRIES = 3;
 const HOST_RETRY_MS = 60_000;
 const TOP_FOLDERS_MS = 30_000;
+/** The app itself adds call folders here, and reads them without the user opening one. */
+const CALLS_FOLDER = "artifacts/calls";
 /** Folders the first walk lists before it looks again at what is on screen. */
 const WALK_STEP = 64;
 const SLICE_MS = 8;
+
+/** A folder with every folder above it. */
+const withParents = (folder: string) =>
+  folder.split("/").map((_, at, parts) => parts.slice(0, at + 1).join("/"));
 
 const breathe = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -74,6 +80,7 @@ export function watchArtifacts(ports: {
   let hostMisses = 0;
   let hostTriedAt = -Infinity;
   let topListedAt = -Infinity;
+  let screenListedAt = -Infinity;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running = false;
   let woken = false;
@@ -107,27 +114,41 @@ export function watchArtifacts(ports: {
   };
 
   const listOnEngine = async (): Promise<boolean> => {
-    // The next host answer has to carry the whole list, because this one moves away from its token.
+    // An engine pass can change the list, so the next host answer must send it whole, not "same".
     token = null;
     tree ??= held?.complete === true ? treeOf(held.index.byPath.keys()) : new Map();
     const known = tree;
     const { deep, shallow } = ports.onScreen();
-    const wanted = new Set([
-      ...deep.flatMap((folder) => [
-        folder,
-        ...[...known.keys()].filter((path) => path.startsWith(`${folder}/`)),
-      ]),
-      ...shallow,
-    ]);
+    const isOnScreen = (folder: string) =>
+      shallow.includes(folder) ||
+      deep.some((top) => folder === top || folder.startsWith(`${top}/`));
+    // The tree reaches a folder only through its parents, so an opened one brings them along.
+    const wanted = new Set(
+      [...deep, ...shallow].flatMap(withParents).filter((folder) => !known.has(folder)),
+    );
     const now = performance.now();
+    if (now - screenListedAt >= ENGINE_PAUSE_MS) {
+      screenListedAt = now;
+      for (const folder of known.keys()) if (isOnScreen(folder)) wanted.add(folder);
+    }
     if (now - topListedAt >= TOP_FOLDERS_MS) {
       topListedAt = now;
       for (const folder of ["", ...(known.get("")?.folders ?? [])]) wanted.add(folder);
+      for (const folder of known.keys()) {
+        if (`${folder}/`.startsWith(`${CALLS_FOLDER}/`)) wanted.add(folder);
+      }
     }
-    const walk = unlistedFolders(known).filter((folder) => !wanted.has(folder));
-    await listFolders(files, target, known, [...wanted, ...walk.slice(0, WALK_STEP)], signal);
+    const walk = unlistedFolders(known)
+      .filter((folder) => !wanted.has(folder))
+      .toSorted((a, b) => Number(isOnScreen(b)) - Number(isOnScreen(a)));
+    const listed = [...wanted, ...walk.slice(0, WALK_STEP)];
+    await listFolders(files, target, known, listed, signal);
     const complete = unlistedFolders(known).length === 0;
-    if (complete || walk.length === 0) await show(treePaths(known), complete);
+    // Indexing a big store after every step of the walk would cost more than the walk.
+    if (complete || walk.length === 0 || listed.some(isOnScreen)) {
+      // A folder that turned up since the first walk does not make the files unknown again.
+      await show(treePaths(known), complete || held?.complete === true);
+    }
     return complete;
   };
 

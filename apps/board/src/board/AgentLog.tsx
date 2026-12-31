@@ -25,7 +25,7 @@ export function AgentLog({
     () => (projection === null ? [] : rowsOf(timelineSource(projection))),
     [projection, rowsOf],
   );
-  const { scroller, content, onScroll } = useFollowBottom();
+  const { scroller, content, ...follow } = useFollowBottom();
   const failure = Option.getOrNull(state.error);
   return (
     <div
@@ -33,7 +33,7 @@ export function AgentLog({
       data-testid="ticket-log"
       role="log"
       aria-label={`${role} thread log`}
-      onScroll={onScroll}
+      {...follow}
       className="min-h-0 flex-1 overflow-y-auto"
     >
       <div ref={content} className="flex flex-col gap-3 px-3 py-3">

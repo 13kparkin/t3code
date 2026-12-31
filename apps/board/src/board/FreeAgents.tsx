@@ -54,13 +54,15 @@ export const FreeAgents = memo(function FreeAgents({
   useAutoStop(environmentId, agents, orchestratorThreadId, now);
   return shown.map((agent) => {
     const view = views.get(agent.threadId);
+    const { x, y } = place(agent);
     return (
       <FreeAgentCard
         key={agent.threadId}
         project={project}
         agent={agent}
         status={ticketStatus(view === undefined ? [] : [view], now)?.word ?? "Connecting"}
-        place={place}
+        x={x}
+        y={y}
         onMove={onMove}
         onMenu={onMenu}
       />
