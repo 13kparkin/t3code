@@ -29,8 +29,8 @@ export const markPstackReady = (registry: AtomRegistry.AtomRegistry, commit: str
   registry.update(pstackCommitAtom, () => commit);
 };
 
-export const agentSkillsAtom = Atom.family((projectRoot: string) =>
-  Atom.make((get): ReadonlyArray<ServerProviderSkill> => {
+const skillListingAtom = Atom.family((projectRoot: string) =>
+  Atom.make((get): string => {
     get(pstackCommitAtom);
     let current = true;
     get.addFinalizer(() => {
@@ -38,12 +38,19 @@ export const agentSkillsAtom = Atom.family((projectRoot: string) =>
     });
     void engineBridge.listAgentSkills(projectRoot).then(
       (listing) => {
-        if (current) get.setSelf(parseAgentSkills(listing));
+        if (current) get.setSelf(listing);
       },
       () => undefined,
     );
-    return Option.getOrElse(get.self<ReadonlyArray<ServerProviderSkill>>(), () => NO_SKILLS);
-  }).pipe(Atom.keepAlive, Atom.withLabel(`agent-skills:${projectRoot}`)),
+    return Option.getOrElse(get.self<string>(), () => "");
+  }).pipe(Atom.keepAlive, Atom.withLabel(`agent-skill-listing:${projectRoot}`)),
+);
+
+export const agentSkillsAtom = Atom.family((projectRoot: string) =>
+  Atom.map(skillListingAtom(projectRoot), parseAgentSkills).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`agent-skills:${projectRoot}`),
+  ),
 );
 
 export const SkillsContext = createContext<ReadonlyArray<ServerProviderSkill>>(NO_SKILLS);

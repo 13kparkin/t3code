@@ -1,4 +1,4 @@
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
@@ -53,6 +53,7 @@ export function useComposerSlash(input: {
   const [active, setActive] = useState(0);
   const { refresh } = useWorkspaceSnapshot(environmentId, provider?.instanceId, cwd);
   const agentSkills = useAtomValue(agentSkillsAtom(cwd));
+  const refreshAgentSkills = useAtomRefresh(agentSkillsAtom(cwd));
   const trigger = useMemo(() => detectSlashTrigger(draft, cursor), [draft, cursor]);
   const open = trigger !== null && closedFor !== draft;
   const restIsBlank = draft.slice(cursor).trim() === "";
@@ -87,9 +88,12 @@ export function useComposerSlash(input: {
   const highlightedItem = open ? ranked[highlighted] : undefined;
 
   const edit = (value: string, at: number) => {
-    const next = trigger === null ? detectSlashTrigger(value, at) : null;
+    const next = open ? null : detectSlashTrigger(value, at);
     if (MARK_SLASH && next !== null) performance.mark("board:slash-open");
-    if (next?.kind === "command" || next?.kind === "skill") refresh();
+    if (next?.kind === "command" || next?.kind === "skill") {
+      refresh();
+      refreshAgentSkills();
+    }
     setActive(0);
     setClosedFor(null);
     setDraft(value);
