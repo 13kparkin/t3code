@@ -38,17 +38,17 @@ export function PendingQuestions({
 }) {
   const [pendingOf] = useState(createPendingQuestions);
   const pending = pendingOf(projection);
-  const [request] = pending;
-  if (request === undefined) return null;
-  return (
-    <QuestionCard
-      key={request.requestId}
-      environmentId={environmentId}
-      threadId={threadId}
-      request={request}
-      queued={pending.length}
-    />
-  );
+  return pending
+    .slice(0, 1)
+    .map((request) => (
+      <QuestionCard
+        key={request.requestId}
+        environmentId={environmentId}
+        threadId={threadId}
+        request={request}
+        queued={pending.length}
+      />
+    ));
 }
 
 const QuestionCard = memo(function QuestionCard({

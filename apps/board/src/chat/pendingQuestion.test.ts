@@ -1,6 +1,5 @@
 import { makeThreadRequestsResolvedAnnouncer } from "@t3tools/client-runtime/state/thread-requests";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import { AtomRegistry } from "effect/reactivity";
 import { createElement } from "react";
@@ -127,7 +126,7 @@ describe("answering a pending question", () => {
           ...first,
           runtimeRequests: [...first.runtimeRequests, ...second.runtimeRequests],
           turnItems: [...first.turnItems, ...second.turnItems],
-        } as unknown as OrchestrationV2ThreadProjection, // the card reads only these fields
+        },
       }),
     );
     expect(html.match(/data-testid="pending-question"/g)).toHaveLength(1);

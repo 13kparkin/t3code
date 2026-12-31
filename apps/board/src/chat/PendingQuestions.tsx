@@ -2,7 +2,6 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/pending-user-input";
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import { type KeyboardEvent, memo, useContext, useId, useState } from "react";
 
 import { dismissUserInput, interruptTurn, respondUserInput } from "../state/threads";
@@ -36,21 +35,21 @@ export function PendingQuestions({
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
-  projection: OrchestrationV2ThreadProjection | null;
+  projection: Parameters<ReturnType<typeof createPendingQuestions>>[0];
 }) {
   const [pendingOf] = useState(createPendingQuestions);
   const pending = pendingOf(projection);
-  const [request] = pending;
-  if (request === undefined) return null;
-  return (
-    <QuestionCard
-      key={request.requestId}
-      environmentId={environmentId}
-      threadId={threadId}
-      request={request}
-      queued={pending.length}
-    />
-  );
+  return pending
+    .slice(0, 1)
+    .map((request) => (
+      <QuestionCard
+        key={request.requestId}
+        environmentId={environmentId}
+        threadId={threadId}
+        request={request}
+        queued={pending.length}
+      />
+    ));
 }
 
 const QuestionCard = memo(function QuestionCard({
