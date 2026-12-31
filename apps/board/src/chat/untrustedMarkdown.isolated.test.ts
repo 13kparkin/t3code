@@ -89,6 +89,7 @@ describe("markdown from an agent", () => {
       timelineSource({
         runs: [],
         messages: [],
+        runtimeRequests: [],
         visibleTurnItems: [
           {
             position: 1,

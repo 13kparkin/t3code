@@ -11,6 +11,7 @@ import { IconBrowser, IconCollapse, IconExpand } from "../icons";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { BuilderControls } from "./BuilderControls";
+import { useThreadAsking } from "./family";
 
 export function OrchestratorStrip({
   choice,
@@ -24,6 +25,7 @@ export function OrchestratorStrip({
   const registry = useContext(RegistryContext);
   const [open, setOpen] = useState(false);
   const { board } = choice.listed;
+  const asking = useThreadAsking(choice.project.environmentId, board.orchestratorThreadId);
   const settings = cloudSettings(board);
   const Chevron = open ? IconCollapse : IconExpand;
   return (
@@ -37,6 +39,7 @@ export function OrchestratorStrip({
           style={[styles.stripHeader, styles.fill]}
         >
           <AppText style={styles.bold}>Orchestrator</AppText>
+          {asking && <AppText style={[styles.small, styles.warn]}>Waiting on you</AppText>}
           <AppText style={[styles.small, styles.muted, styles.fill]} numberOfLines={1}>
             Local {builders}/{board.builderCap} · Cloud {cloud.live}/{settings.cloudBuilderCap}
             {settings.preferCloud && " · Prefer cloud"}

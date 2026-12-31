@@ -1,3 +1,4 @@
+import type { QuestionCommands } from "@agent-board/app/chat/pendingQuestion";
 import {
   cancelQueuedRun,
   editQueuedRun,
@@ -140,6 +141,12 @@ export const steerQueuedTurn = async (
       quiet,
     ),
   );
+
+export const questionCommands: QuestionCommands = {
+  respond: threadCommands.respondToUserInput,
+  dismiss: threadCommands.dismissUserInput,
+  interrupt: interruptTurn,
+};
 
 /** Pages older turns into a thread that the engine sent bounded. */
 export const loadEarlier = (

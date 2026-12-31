@@ -57,7 +57,7 @@ export const FreeAgentCard = memo(function FreeAgentCard({
       data-thread={agent.threadId}
       onPointerDown={(event) => event.stopPropagation()}
       onContextMenu={openMenu}
-      className="absolute flex flex-col rounded-xl border border-line bg-panel shadow-panel data-dragging:z-10 data-dragging:will-change-[translate]"
+      className="absolute flex flex-col [--question-max:9rem] rounded-xl border border-line bg-panel shadow-panel data-dragging:z-10 data-dragging:will-change-[translate]"
       style={{
         left: x,
         top: y,

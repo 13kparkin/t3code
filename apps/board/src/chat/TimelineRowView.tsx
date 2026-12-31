@@ -43,7 +43,7 @@ export const TimelineRowView = memo(function TimelineRowView({
       return (
         <p
           role={row.error ? "alert" : "status"}
-          className={row.error ? "text-red-400" : "text-faint"}
+          className={`break-words whitespace-pre-wrap ${row.error ? "text-red-400" : "text-faint"}`}
         >
           {row.text}
         </p>

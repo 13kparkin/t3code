@@ -3,7 +3,8 @@ import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { lastDelegateFailure } from "./projectionSource";
+import { lastDelegateFailure, timelineSource } from "./projectionSource";
+import { pendingQuestionProjection } from "./pendingQuestion.fixtures";
 
 const call = (
   position: number,
@@ -58,5 +59,42 @@ describe("the orchestrator's last delegate failure", () => {
     ],
   ])("Given %s, then the card shows %j", (_name, items, expected) => {
     expect(lastDelegateFailure({ visibleTurnItems: items })).toBe(expected);
+  });
+});
+
+describe("a question in the thread's history", () => {
+  const read = (projection: ReturnType<typeof pendingQuestionProjection>) =>
+    timelineSource(projection).items.map((item) =>
+      item.kind === "notice" ? item.text : item.kind,
+    );
+
+  it("reads as waiting while its request is pending, though the item is completed", () => {
+    expect(read(pendingQuestionProjection())).toEqual([
+      "Question: Which plan?\nWaiting for your answer\n\nQuestion: Which checks?\nWaiting for your answer",
+    ]);
+  });
+
+  it("shows the chosen labels and typed text once the request resolves", () => {
+    const open = pendingQuestionProjection();
+    const answered = {
+      ...open,
+      runtimeRequests: open.runtimeRequests.map((request) => ({
+        ...request,
+        status: "resolved" as const,
+        answers: { plan: "plan-b", checks: ["lint", "my own check"] },
+      })),
+    };
+    expect(read(answered)).toEqual([
+      "Question: Which plan?\nAnswer: Plan B\n\nQuestion: Which checks?\nAnswer: Lint, my own check",
+    ]);
+  });
+
+  it("says a dismissed question closed without an answer", () => {
+    const open = pendingQuestionProjection();
+    const dismissed = {
+      ...open,
+      runtimeRequests: [{ ...open.runtimeRequests[0]!, status: "cancelled" as const }],
+    };
+    expect(read(dismissed)[0]).toContain("Closed without an answer");
   });
 });

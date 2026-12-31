@@ -18,6 +18,12 @@ export const familyThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
   ),
 );
 
+export const useThreadAsking = (environmentId: EnvironmentId, threadId: string | null): boolean =>
+  useAtomValue(
+    familyThreadsAtom(environmentId),
+    (threads) => threads?.find((thread) => thread.id === threadId)?.pendingRuntimeRequest != null,
+  );
+
 /** A live member of the orchestrator's family, by the desktop's useThreadFamily rule. */
 export const inFamily = (thread: OrchestrationV2ThreadShell, rootId: string) =>
   thread.lineage.rootThreadId === rootId && thread.archivedAt === null && thread.deletedAt === null;

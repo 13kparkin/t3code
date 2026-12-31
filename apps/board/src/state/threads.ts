@@ -1,9 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import {
   cancelQueuedRun,
+  dismissThreadUserInput,
   editQueuedRun,
   interruptThreadTurn,
   promoteQueuedRun,
+  respondToThreadUserInput,
   setThreadRuntimeMode,
   startThreadTurn,
   type StartThreadTurnInput,
@@ -81,6 +83,16 @@ export const startTurn = createEnvironmentCommand(connectionAtomRuntime, {
 export const interruptTurn = createEnvironmentCommand(connectionAtomRuntime, {
   label: "board:thread:interrupt-turn",
   execute: interruptThreadTurn,
+});
+
+export const respondUserInput = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "board:thread:respond-user-input",
+  execute: respondToThreadUserInput,
+});
+
+export const dismissUserInput = createEnvironmentCommand(connectionAtomRuntime, {
+  label: "board:thread:dismiss-user-input",
+  execute: dismissThreadUserInput,
 });
 
 export const cancelQueued = createEnvironmentCommand(connectionAtomRuntime, {

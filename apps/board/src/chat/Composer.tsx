@@ -37,6 +37,7 @@ import { FailedSends } from "./FailedSends";
 import { FreshNotice } from "./FreshNotice";
 import { type ComposerPlacement, composerPlacement } from "./composerPlacement";
 import { ModelPicker } from "./ModelPicker";
+import { PendingQuestions } from "./PendingQuestions";
 import { composerEscapeAction } from "./composerEscape";
 import {
   detectSecretChips,
@@ -378,7 +379,7 @@ export function Composer({
         {...dropTarget}
         onSubmit={send}
         // Only the text box opens the input, as T3 web skips its resting controls; a button that moved it would miss its click.
-        onFocus={(event) => event.target instanceof HTMLTextAreaElement && setFocused(true)}
+        onFocus={() => input.current === document.activeElement && setFocused(true)}
         onBlur={(event) => {
           if (!(
             event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)
@@ -400,6 +401,11 @@ export function Composer({
             onHover={setActive}
           />
         )}
+        <PendingQuestions
+          environmentId={environmentId}
+          threadId={threadId}
+          projection={projection}
+        />
         <QueueStrip
           rows={queue}
           dispatched={dispatched}
