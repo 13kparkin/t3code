@@ -76,7 +76,7 @@ const bridge: BoardBridge = {
     },
     check: () => ipcRenderer.send("board:app-update-check"),
     download: () => ipcRenderer.send("board:app-update-download"),
-    restart: (activeRuns) => ipcRenderer.send("board:app-update-restart", activeRuns),
+    restart: () => ipcRenderer.send("board:app-update-restart"),
     setPrereleases: (enabled) => ipcRenderer.send("board:app-update-prereleases", enabled),
   },
   phonePush: {

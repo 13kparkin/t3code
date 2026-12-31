@@ -2,18 +2,30 @@ import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import type { AppUpdateState } from "../connection/engineState";
+
 import { engineEnvironmentIdAtom } from "../state/projects";
 import { serverEnvironment } from "../state/server";
 
 import { latestEngineReleaseAtom } from "./engineUpdateAtoms";
 import { settingsPageAtom } from "../settings/settingsPage";
 import { EMPTY_LOCAL_STATE, type LocalState, localState } from "../store/localState";
-import { changeUpdatePrefs, checkOnOpenAtom, updatePrefsAtom } from "./updatesAtoms";
+import {
+  activeRunsAtom,
+  appUpdateStateAtom,
+  changeUpdatePrefs,
+  checkOnOpenAtom,
+  installAppUpdate,
+  updatePrefsAtom,
+} from "./updatesAtoms";
 
 const counts = vi.hoisted(() => {
   const prereleases: boolean[] = [];
+  const appListeners: Array<(state: AppUpdateState) => void> = [];
   const counts = {
+    appListeners,
     appChecks: 0,
+    appRestarts: 0,
     lookups: new Map<string, number>(),
     prereleases,
   };
@@ -22,6 +34,12 @@ const counts = vi.hoisted(() => {
       board: {
         appUpdate: {
           check: () => void (counts.appChecks += 1),
+          restart: () => void (counts.appRestarts += 1),
+          onState: (listener: (state: AppUpdateState) => void) => {
+            appListeners.push(listener);
+            return () => undefined;
+          },
+          state: () => new Promise(() => undefined),
           setPrereleases: (value: boolean) => void prereleases.push(value),
         },
       },
@@ -94,5 +112,20 @@ describe("checking for updates when Settings > Updates opens", () => {
       appPrereleases: true,
     });
     expect(counts.prereleases).toContain(true);
+  });
+});
+
+describe("restarting into a downloaded app update", () => {
+  it.each([
+    ["agents are running", [[activeRunsAtom, { total: 2, byInstance: {} }]] as const],
+    ["the engine has not listed its threads", [] as const],
+  ])("Given %s, when Restart is pressed, then the app restarts", (_case, runs) => {
+    const downloaded = { current: "0.2.1", status: "downloaded", version: "0.3.0" } as const;
+    const registry = AtomRegistry.make({ initialValues: runs });
+    registry.mount(appUpdateStateAtom);
+    counts.appListeners.at(-1)?.(downloaded);
+    const before = counts.appRestarts;
+    installAppUpdate(registry);
+    expect(counts.appRestarts).toBe(before + 1);
   });
 });

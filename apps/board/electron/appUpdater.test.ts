@@ -96,20 +96,19 @@ describe("installing the app's update", () => {
     expect(feeds).toEqual(["https://github.com/13kparkin/t3code/releases/download/board-v0.3.0"]);
   });
 
-  it("Given a downloaded update and an active run, when restart is asked, then the app does not restart", async () => {
+  it("Given an update that is not downloaded, when restart is asked, then the app does not restart", async () => {
     const { updates, installs } = setup();
     await updates.check();
-    await updates.download();
-    expect(updates.restart(2)).toBe(false);
+    expect(updates.restart()).toBe(false);
     expect(installs).toEqual([]);
   });
 
-  it("Given a downloaded update and no active run, when restart is asked, then it installs silently and relaunches", async () => {
+  it("Given a downloaded update, when restart is asked, then it installs silently and relaunches", async () => {
     const { updates, installs } = setup();
     await updates.check();
     await updates.download();
     expect(updates.state().status).toBe("downloaded");
-    expect(updates.restart(0)).toBe(true);
+    expect(updates.restart()).toBe(true);
     expect(installs).toEqual([[true, true]]);
   });
 
@@ -209,7 +208,7 @@ describe("turning test releases off", () => {
     downloaded.resolve([]);
     await downloading;
     expect(updates.state()).toEqual({ current: "0.2.1", status: "current" });
-    expect(updates.restart(0)).toBe(false);
+    expect(updates.restart()).toBe(false);
     expect(installs).toEqual([]);
   });
 

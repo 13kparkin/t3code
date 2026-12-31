@@ -59,7 +59,8 @@ It is not code signed, so Windows SmartScreen warns on first run.
 
 The app checks this page for a newer `board-v` release every 30 minutes and each time Settings → Updates opens, and lists it there.
 **Check now** in Settings → Updates checks the app and the engine at once.
-Download fetches it, and Restart installs it, but only while no thread has an active run.
+Download fetches it, and Restart installs it.
+Restart works while agents are running, because they run in the engine, not in the app.
 Pre-releases are offered only with "Offer test releases" on.
 Versions up to 0.2.0 cannot update themselves, so install the first later version by hand.
 A release must keep `latest.yml` and the installer's `.blockmap`, which `release.mjs` uploads.

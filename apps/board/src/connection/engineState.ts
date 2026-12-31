@@ -202,8 +202,8 @@ export interface AppUpdateHost {
   /** Checks now, or joins the running check. The result arrives through `onState`. */
   readonly check: () => void;
   readonly download: () => void;
-  /** `activeRuns` is the renderer's count. The main process refuses unless it is 0 and the update is downloaded. */
-  readonly restart: (activeRuns: number) => void;
+  /** The main process refuses unless the update is downloaded. */
+  readonly restart: () => void;
   readonly setPrereleases: (enabled: boolean) => void;
 }
 
