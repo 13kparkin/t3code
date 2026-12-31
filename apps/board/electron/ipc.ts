@@ -109,6 +109,13 @@ export function configFromEnv(env: NodeJS.ProcessEnv, distro: string | undefined
   };
 }
 
+export function holdWslAcrossRestart(
+  engineUrl: string | undefined,
+  linux: Pick<LinuxHost, "holdAcrossRestart"> | null,
+): void {
+  if (engineUrl === undefined) linux?.holdAcrossRestart();
+}
+
 export interface EngineHandle {
   readonly host: Pick<LinuxHost, "shell">;
   /** Set when the board talks to an engine somewhere else than WSL on this PC. */
@@ -359,6 +366,7 @@ export function registerEngineIpc(options: {
       void engine.start();
     },
     release: () => held?.kill(),
-    holdAcrossRestart: () => linux?.holdAcrossRestart(),
+    holdAcrossRestart: () =>
+      holdWslAcrossRestart(configFromEnv(env, distroSetting).engineUrl, linux),
   };
 }

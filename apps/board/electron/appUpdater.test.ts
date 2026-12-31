@@ -54,8 +54,13 @@ describe("picking the newer board release", () => {
 function setup({
   packaged = true,
   releases = [release("v9.0.0"), release("board-v0.3.0")],
+  beforeInstall,
   ...overrides
-}: Partial<Updater> & { packaged?: boolean; releases?: ReturnType<typeof release>[] } = {}) {
+}: Partial<Updater> & {
+  packaged?: boolean;
+  releases?: ReturnType<typeof release>[];
+  beforeInstall?: () => void;
+} = {}) {
   const installs: Array<[boolean, boolean]> = [];
   const steps: string[] = [];
   const feeds: string[] = [];
@@ -80,7 +85,7 @@ function setup({
     updater,
     current: "0.2.1",
     packaged,
-    beforeInstall: () => void steps.push("hold WSL"),
+    beforeInstall: beforeInstall ?? (() => void steps.push("hold WSL")),
     fetchReleases: () => {
       fetches += 1;
       return Promise.resolve(releases);
@@ -116,6 +121,18 @@ describe("installing the app's update", () => {
     expect(updates.restart()).toBe(true);
     expect(installs).toEqual([[true, true]]);
     expect(steps).toEqual(["hold WSL", "install"]);
+  });
+
+  it("Given holding WSL open throws, when restart is asked, then it still installs", async () => {
+    const { updates, installs } = setup({
+      beforeInstall: () => {
+        throw new Error("spawn failed");
+      },
+    });
+    await updates.check();
+    await updates.download();
+    expect(updates.restart()).toBe(true);
+    expect(installs).toEqual([[true, true]]);
   });
 
   it("Given a build that is not packaged, when checked, then it never asks GitHub", async () => {

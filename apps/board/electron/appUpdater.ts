@@ -160,7 +160,11 @@ export function createAppUpdater(deps: {
     download,
     restart: () => {
       if (appUpdateStep(state) !== "restart") return false;
-      deps.beforeInstall();
+      try {
+        deps.beforeInstall();
+      } catch (error) {
+        console.log(`board:app-update keepalive failed: ${String(error)}`);
+      }
       updater.quitAndInstall(true, true);
       return true;
     },

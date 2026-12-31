@@ -186,7 +186,8 @@ export function createLinuxHost(options: {
       if (options.platform !== "win32") return;
       // shortcut: a fixed 300 s, raise it if an install and relaunch ever takes longer.
       const { command, args } = invocation(["sleep", "300"]);
-      runner.start(command, args, { detached: true });
+      // `detached` overrides windowsHide, so a headless conhost keeps wsl.exe off screen.
+      runner.start("conhost.exe", ["--headless", command, ...args], { detached: true });
     },
   };
 }
