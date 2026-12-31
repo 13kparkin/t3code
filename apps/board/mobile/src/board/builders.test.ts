@@ -97,12 +97,22 @@ it("starts a missing cloud cap at the desktop's default", async () => {
 it.each([
   [{ builderCap: 0 }, "from 1 to 16"],
   [{ builderCap: 17 }, "from 1 to 16"],
-  [{ cloudBuilderCap: 0 }, "from 1 to 20"],
-  [{ cloudBuilderCap: 21 }, "from 1 to 20"],
+  [{ cloudBuilderCap: 0 }, "from 1 to 100"],
+  [{ cloudBuilderCap: 101 }, "from 1 to 100"],
 ])("refuses %j with the desktop's range and writes nothing", async (fields, range) => {
   const { io, writes } = setup();
   expect(await updateBuilders(io, () => fields)).toContain(range);
   expect(writes).toEqual([]);
+});
+
+it("saves over an invalid optional field, which a recovered board drops", async () => {
+  const { io, writes } = setup(JSON.stringify({ ...BOARD, cloudBuilderCap: 200 }));
+  expect(await updateBuilders(io, () => ({ preferCloud: false }))).toBeNull();
+  expect(JSON.parse(writes[0] ?? "")).toEqual({
+    ...BOARD,
+    cloudBuilderCap: 100,
+    preferCloud: false,
+  });
 });
 
 it("returns the parse failure and writes nothing when board.json is invalid or missing", async () => {

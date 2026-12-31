@@ -2,7 +2,13 @@ import { FileTooLargeError } from "@agent-board/app/domain/storeRead";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { boardKey, createBoardStore, type ProjectFiles, STORE_POLL_MS } from "./boardAtoms";
+import {
+  boardKey,
+  createBoardStore,
+  listBoards,
+  type ProjectFiles,
+  STORE_POLL_MS,
+} from "./boardAtoms";
 
 const firstFiles = async (path: string) => (path.endsWith("/tickets.json") ? "[]" : null);
 
@@ -39,6 +45,30 @@ function setup(answer: (path: string) => Promise<string | null> = firstFiles) {
     },
   };
 }
+
+it("lists a board with a bad optional field as openable, with a warning", async () => {
+  const text = JSON.stringify({
+    id: "b1",
+    slug: "board",
+    name: "Board",
+    projectId: "p1",
+    orchestratorThreadId: null,
+    createdAt: "2026-12-01T00:00:00Z",
+    archived: false,
+    builderCap: 2,
+    cloudBuilderCap: 200,
+  });
+  const listed = await listBoards(
+    {
+      list: async () => [{ path: ".agentboard/board", kind: "directory" }],
+      read: async () => text,
+    },
+    "/repo",
+  );
+  expect(listed).toMatchObject([
+    { ok: true, board: { cloudBuilderCap: 100 }, warnings: [{ field: "cloudBuilderCap" }] },
+  ]);
+});
 
 describe("createBoardStore", () => {
   it("reads the tickets, decisions, For you and cloud run files each tick while the app is active", async () => {

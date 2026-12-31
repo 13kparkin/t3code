@@ -68,6 +68,20 @@ describe("boards in a project", () => {
     expect(store.get(".agentboard/claude-connector/smoke.md")).toBe("");
   });
 
+  it("Given a bad optional field, when listed and then saved, then the board opens with a warning, the read writes nothing, and the save is clean", async () => {
+    const { files, store } = fakeFiles();
+    const { folder } = await createBoard(files, CWD, input("Claude connector"));
+    const path = `.agentboard/${folder}/board.json`;
+    const text = JSON.stringify({ ...JSON.parse(store.get(path) ?? ""), reviewTemplate: 123 });
+    store.set(path, text);
+    const [listed] = await listBoards(files, CWD, false);
+    expect(listed).toMatchObject({ ok: true, warnings: [{ field: "reviewTemplate" }] });
+    expect(store.get(path)).toBe(text);
+    await updateBoard(files, CWD, folder, { cloudBuilderCap: 24 });
+    const parsed = parseBoard(store.get(path) ?? "");
+    expect(Result.isSuccess(parsed) && parsed.success.cloudBuilderCap).toBe(24);
+  });
+
   it("Given role copies in each state, when the boards are listed, then a stale unchanged copy and an emptied copy are refreshed, an edited copy is kept, a missing copy is written, and a second listing writes nothing", async () => {
     const { files, store } = fakeFiles();
     const created = await createBoard(files, CWD, input("Claude connector"));
