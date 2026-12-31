@@ -78,6 +78,8 @@ export interface BoardBridge {
    * the disk again.
    */
   readonly ensurePstack: (fresh?: boolean) => Promise<PstackResult>;
+  /** Hears the commit a background fetch moved the pstack-t3 checkout to. */
+  readonly onPstackCommit: (listener: (commit: string) => void) => () => void;
   /** The raw `.agents/skills` SKILL.md listing for a project and the WSL home. */
   readonly listAgentSkills: (projectRoot: string) => Promise<string>;
   /** A board folder's artifact paths, listed on the engine's own machine. Null when the engine has to list them. */
@@ -206,7 +208,8 @@ export interface AppUpdateHost {
 }
 
 export type PstackResult =
-  | { readonly ok: true; readonly dir: string }
+  /** `commit` is null for a folder the board does not manage, or when git cannot tell. */
+  | { readonly ok: true; readonly dir: string; readonly commit: string | null }
   | { readonly ok: false; readonly reason: string };
 
 export type { PhoneKeyState, PhoneOutcome, PhoneSendResult } from "../domain/phones";

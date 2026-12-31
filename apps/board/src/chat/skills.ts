@@ -15,18 +15,23 @@ import { mergeSkills, parseAgentSkills } from "./agentSkills";
 
 const NO_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
 
-const pstackReadyVersionAtom = Atom.make(0).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("pstack-ready-version"),
-);
+const pstackCommitAtom = Atom.writable(
+  (get): string | null => {
+    get.addFinalizer(engineBridge.onPstackCommit((commit) => get.setSelf(commit)));
+    return null;
+  },
+  (context, commit: string | null) => context.setSelf(commit),
+).pipe(Atom.keepAlive, Atom.withLabel("pstack-commit"));
 
-export const markPstackReady = (registry: AtomRegistry.AtomRegistry) => {
-  registry.set(pstackReadyVersionAtom, registry.get(pstackReadyVersionAtom) + 1);
+/** Lists every project's skills again when `commit` is not the last one seen. */
+export const markPstackReady = (registry: AtomRegistry.AtomRegistry, commit: string | null) => {
+  // `update` reads the atom first, which starts its subscription. `set` would skip that.
+  registry.update(pstackCommitAtom, () => commit);
 };
 
 export const agentSkillsAtom = Atom.family((projectRoot: string) =>
   Atom.make((get): ReadonlyArray<ServerProviderSkill> => {
-    get(pstackReadyVersionAtom);
+    get(pstackCommitAtom);
     let current = true;
     get.addFinalizer(() => {
       current = false;

@@ -169,7 +169,11 @@ export function registerEngineIpc(options: {
   });
 
   const ownPstack = env["AGENT_BOARD_PSTACK_DIR"];
-  const pstack = createPstack(host);
+  const pstack = createPstack(host, (commit) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.webContents.send("board:pstack-commit", commit);
+    }
+  });
   engine.subscribe((state) => {
     if (state.phase === "ready" && !ownPstack) pstack.refresh();
     for (const window of BrowserWindow.getAllWindows()) {
@@ -250,7 +254,7 @@ export function registerEngineIpc(options: {
     openRouterCache.refresh(force === true),
   );
   ipcMain.handle("board:ensure-pstack", (_event, fresh) =>
-    ownPstack ? { ok: true, dir: ownPstack } : pstack.ensure(fresh === true),
+    ownPstack ? { ok: true, dir: ownPstack, commit: null } : pstack.ensure(fresh === true),
   );
   ipcMain.handle("board:list-agent-skills", (_event, text) =>
     listAgentSkills(

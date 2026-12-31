@@ -149,6 +149,7 @@ const PAGE = ({ origin, token, localState }) => {
     readLocalState: async () => saved,
     writeLocalState: async (text) => void (saved = text),
     openRouterCache: { read: none, refresh: none },
+    onPstackCommit: () => () => undefined,
     ensurePstack: async () => ({ ok: false, reason: "perf" }),
     listAgentSkills: async () => "",
     listGitWorktrees: none,

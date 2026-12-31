@@ -107,7 +107,7 @@ async function writeMissingAgentsInstances(
   if (missing().length === 0) return;
   const pstack = await engineBridge.ensurePstack();
   if (!pstack.ok) throw new Error(`pstack not loaded: ${pstack.reason}`);
-  markPstackReady(registry);
+  markPstackReady(registry, pstack.commit);
   const { run } = boardEngine(registry, environmentId);
   for (const base of missing()) {
     const { mutation } = planAgentsInstance({

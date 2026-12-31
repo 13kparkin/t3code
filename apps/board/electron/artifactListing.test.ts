@@ -71,6 +71,15 @@ describe("listArtifactPaths", () => {
     ).toBeNull();
   });
 
+  it("Given a listing over the size limit, when it is listed, then the engine has to list it", async () => {
+    using tree = boardIn("main");
+    tree.write("plan.md");
+    const request = { root: tree.root, folder: "main", token: null };
+    const limit = "plan.md".length;
+    expect((await listArtifactPaths(host, undefined, request, limit))?.paths).toBe("plan.md\n");
+    expect(await listArtifactPaths(host, undefined, request, limit - 1)).toBeNull();
+  });
+
   it("Given an engine named by URL, when a board is listed, then no script runs", async () => {
     const shell = vi.fn();
     const request = { root: "/p", folder: "main", token: null };

@@ -81,7 +81,7 @@ export async function ensureOrchestratorInstance(
   const ensure = async (fresh?: boolean) => {
     const found = await engineBridge.ensurePstack(fresh);
     if (!found.ok) throw new Error(`pstack not loaded: ${found.reason}`);
-    markPstackReady(registry);
+    markPstackReady(registry, found.commit);
     return found;
   };
   // The full path goes as the relative path because only that field expands `~/` on the engine.

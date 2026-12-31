@@ -32,6 +32,11 @@ const bridge: BoardBridge = {
     refresh: (force) => ipcRenderer.invoke("board:openrouter-cache-refresh", force === true),
   },
   ensurePstack: (fresh) => ipcRenderer.invoke("board:ensure-pstack", fresh),
+  onPstackCommit: (listener) => {
+    const handler = (_event: IpcRendererEvent, commit: string) => listener(commit);
+    ipcRenderer.on("board:pstack-commit", handler);
+    return () => void ipcRenderer.off("board:pstack-commit", handler);
+  },
   listAgentSkills: (projectRoot) => ipcRenderer.invoke("board:list-agent-skills", projectRoot),
   listArtifacts: (request) => ipcRenderer.invoke("board:list-artifacts", request),
   listGitWorktrees: (projectRoot) => ipcRenderer.invoke("board:list-git-worktrees", projectRoot),
