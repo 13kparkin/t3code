@@ -205,8 +205,7 @@ export function parseBoard(text: string): Result.Result<Board, BoardIssue> {
   });
 }
 
-/** A board cannot open without these, so a bad one is never repaired. */
-const IDENTITY_FIELDS: ReadonlySet<string> = new Set([
+const UNREPAIRABLE_FIELDS: ReadonlySet<string> = new Set([
   "id",
   "slug",
   "name",
@@ -217,7 +216,6 @@ const IDENTITY_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 const decodeBoard = Schema.decodeUnknownSync(Board);
-/** A `board.json` object before its fields are repaired. */
 interface RawBoard {
   [field: string]: Schema.Json;
 }
@@ -225,20 +223,18 @@ const decodeObject = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
 );
 
-/** A bad cap's replacement in `raw`, or its removal, and the warning that says so. */
 function repairCap(raw: RawBoard, field: "builderCap" | "cloudBuilderCap") {
   const value = raw[field];
   const local = field === "builderCap";
   const max = local ? MAX_BUILDER_CAP : MAX_CLOUD_BUILDER_CAP;
-  const fallback = local ? DEFAULT_BUILDER_CAP : DEFAULT_CLOUD_BUILDER_CAP;
-  const used = Number.isInteger(value) && Number(value) > max ? max : fallback;
-  // A missing cloud cap already means the default.
-  if (local || used === max) raw[field] = used;
-  else delete raw[field];
+  const fallback = local ? DEFAULT_BUILDER_CAP : undefined;
+  const saved = Number.isInteger(value) && Number(value) > max ? max : fallback;
+  if (saved === undefined) delete raw[field];
+  else raw[field] = saved;
   const was = value === undefined ? "missing" : JSON.stringify(value);
   return {
     field,
-    message: `${field} was ${was} (allowed ${MIN_BUILDER_CAP} to ${max}); using ${used} until saved`,
+    message: `${field} was ${was} (allowed ${MIN_BUILDER_CAP} to ${max}); using ${saved ?? DEFAULT_CLOUD_BUILDER_CAP} until saved`,
   };
 }
 
@@ -250,7 +246,7 @@ export function parseBoardForLoad(text: string): LoadedBoard {
   const strict = parseBoard(text);
   if (Result.isSuccess(strict)) return { ok: true, board: strict.success, warnings: [] };
   const { fields } = strict.failure;
-  if (fields.length === 0 || fields.some((field) => IDENTITY_FIELDS.has(field))) {
+  if (fields.length === 0 || fields.some((field) => UNREPAIRABLE_FIELDS.has(field))) {
     return { ok: false, issue: strict.failure };
   }
   const raw: RawBoard = { ...decodeObject(text) };

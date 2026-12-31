@@ -32,7 +32,7 @@ const CAPS = [
 ] as const;
 
 /**
- * Saves the switch or a cap into `board.json`, keeping every other field. `change` sees the board as
+ * Saves the switch or a cap into `board.json`, keeping every other valid field. `change` sees the board as
  * just read, so a stepper adds to the saved cap, not to a screen that has not refreshed. A new
  * switch also sets the registry's `Runs` column, and the orchestrator, if the board has one, is told.
  * Resolves to the failure text, or null once saved and told.
