@@ -37,6 +37,7 @@ import { FailedSends } from "./FailedSends";
 import { FreshNotice } from "./FreshNotice";
 import { type ComposerPlacement, composerPlacement } from "./composerPlacement";
 import { ModelPicker } from "./ModelPicker";
+import { PendingQuestions } from "./PendingQuestions";
 import { composerEscapeAction } from "./composerEscape";
 import {
   detectSecretChips,
@@ -400,6 +401,11 @@ export function Composer({
             onHover={setActive}
           />
         )}
+        <PendingQuestions
+          environmentId={environmentId}
+          threadId={threadId}
+          projection={projection}
+        />
         <QueueStrip
           rows={queue}
           dispatched={dispatched}

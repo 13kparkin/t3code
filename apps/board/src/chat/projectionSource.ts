@@ -3,6 +3,7 @@ import {
   turnItemNeedsDetailFetch,
   turnItemOutputText,
 } from "@t3tools/client-runtime/work-log/item-detail";
+import { createQuestionHistoryProjector } from "@t3tools/client-runtime/state/thread-requests";
 import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2UserMessageInputIntent,
@@ -19,7 +20,10 @@ import * as DateTime from "effect/DateTime";
 
 import type { ChatItem, Delivery, StepKind, TimelineSource, ToolStep } from "./timeline";
 
-type Projection = Pick<OrchestrationV2ThreadProjection, "runs" | "messages" | "visibleTurnItems">;
+type Projection = Pick<
+  OrchestrationV2ThreadProjection,
+  "runs" | "messages" | "visibleTurnItems" | "runtimeRequests"
+>;
 type TurnItem = Projection["visibleTurnItems"][number]["item"];
 
 const RUNNING_ITEM = ["pending", "running", "waiting"];
@@ -136,6 +140,26 @@ function toolStep(item: TurnItem): ToolStep | null {
   }
 }
 
+/** A question the agent asked and what came of it. */
+function questionHistory(
+  item: Extract<TurnItem, { type: "user_input_request" }>,
+  /** From the request: a question that outlives its turn has a completed item while it waits. */
+  pending: boolean,
+): string {
+  const answers = item.questionAnswer?.answers;
+  const unanswered = pending ? "Waiting for your answer" : "Closed without an answer";
+  return item.questions
+    .map((question) => {
+      const given = answers?.[question.id];
+      const answer = (given === undefined ? [] : Array.isArray(given) ? given : [given])
+        .map(String)
+        .map((value) => question.options.find((option) => option.value === value)?.label ?? value);
+      const outcome = answers === undefined ? unanswered : `Answer: ${answer.join(", ") || "none"}`;
+      return `Question: ${question.question}\n${outcome}`;
+    })
+    .join("\n\n");
+}
+
 const PENDING_DELIVERY = {
   turn_start: "delivered",
   queued_turn: "queued",
@@ -193,8 +217,21 @@ function chatItemOf(item: TurnItem): ChatItem | null {
   return made;
 }
 
+// A request answered without attachments keeps its answers on the request, not on the item.
+const withAnswers = createQuestionHistoryProjector();
+
 /** A thread projection as the chat reads it: its turn items in order, with the ones the chat does not draw dropped. */
 export function timelineSource(projection: Projection): TimelineSource {
+  const pending = new Set<string>(
+    projection.runtimeRequests.flatMap(({ id, status }) => (status === "pending" ? [id] : [])),
+  );
+  // Read on every build, since a request can close without its item changing.
+  const questionItem = (item: Extract<TurnItem, { type: "user_input_request" }>): ChatItem => ({
+    kind: "notice",
+    id: item.id,
+    text: questionHistory(item, pending.has(item.requestId)),
+    error: false,
+  });
   return {
     runs: projection.runs.map((run) => ({
       id: run.id,
@@ -206,9 +243,11 @@ export function timelineSource(projection: Projection): TimelineSource {
       text: message.text,
       createdAt: DateTime.toEpochMillis(message.createdAt),
     })),
-    items: projection.visibleTurnItems
+    items: withAnswers(projection)
       .toSorted((a, b) => a.position - b.position)
-      .flatMap(({ item }) => chatItemOf(item) ?? []),
+      .flatMap(({ item }) =>
+        item.type === "user_input_request" ? questionItem(item) : (chatItemOf(item) ?? []),
+      ),
   };
 }
 

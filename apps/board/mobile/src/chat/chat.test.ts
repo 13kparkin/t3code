@@ -1,4 +1,13 @@
-import { MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  createPendingQuestions,
+  type QuestionCommands,
+  stopQuestionThread,
+  submitQuestion,
+  typeAnswer,
+} from "@agent-board/app/chat/pendingQuestion";
+import { pendingQuestionProjection } from "@agent-board/app/chat/pendingQuestion.fixtures";
+import { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Effect from "effect/Effect";
 import { Atom, AtomRegistry } from "effect/reactivity";
 import { describe, expect, it, vi } from "vite-plus/test";
 
@@ -181,5 +190,34 @@ describe("resolveChatImageSource", () => {
       kind: "fallback",
     });
     expect(resolveChatImageSource("/home/u/shot.png", "file", host)).toEqual({ kind: "fallback" });
+  });
+});
+
+describe("a question the engine can no longer take an answer to", () => {
+  it("sends no answer from the phone and interrupts the turn instead", async () => {
+    const sent: Array<readonly [string, unknown]> = [];
+    const command = (label: string) => ({
+      label,
+      run: (_registry: AtomRegistry.AtomRegistry, value: { readonly input: unknown }) => {
+        sent.push([label, value.input]);
+        return Effect.void;
+      },
+    });
+    const commands: QuestionCommands = {
+      respond: command("respond"),
+      dismiss: command("dismiss"),
+      interrupt: command("interrupt"),
+    };
+    const at = {
+      registry: AtomRegistry.make(),
+      environmentId: EnvironmentId.make("environment"),
+      threadId: ThreadId.make("thread"),
+    };
+    const [request] = createPendingQuestions()(pendingQuestionProjection("not_resumable"));
+    typeAnswer(at, request!, request!.questions[0]!, "too late");
+    typeAnswer(at, request!, request!.questions[1]!, "too late");
+    await submitQuestion(commands, at, request!);
+    await stopQuestionThread(commands, at, request!);
+    expect(sent).toEqual([["interrupt", { threadId: "thread" }]]);
   });
 });

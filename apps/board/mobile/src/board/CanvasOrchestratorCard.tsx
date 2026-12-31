@@ -13,6 +13,7 @@ import { AppText } from "../AppText";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { BuilderControls } from "./BuilderControls";
+import { useThreadAsking } from "./family";
 
 /** The desktop's orchestrator card: the board, its section toggles, the tags that show or hide lanes and stages, and the builder controls. */
 export function CanvasOrchestratorCard({
@@ -40,6 +41,10 @@ export function CanvasOrchestratorCard({
   hidden: ReadonlySet<string>;
   onToggle: (filterId: string) => void;
 }) {
+  const asking = useThreadAsking(
+    choice.project.environmentId,
+    choice.listed.board.orchestratorThreadId,
+  );
   const tags = [
     ...TICKET_STAGES.map((stage) => ({
       id: stageTagId(stage),
@@ -61,7 +66,9 @@ export function CanvasOrchestratorCard({
         <AppText style={[styles.bold, styles.fill]} numberOfLines={1}>
           {name}
         </AppText>
-        <AppText style={styles.cardStatus}>{started ? "Started" : "Not started"}</AppText>
+        <AppText style={[styles.cardStatus, asking && styles.warn]}>
+          {asking ? "Waiting on you" : started ? "Started" : "Not started"}
+        </AppText>
       </View>
       <View style={styles.cardRow}>
         <AppText style={[styles.small, styles.faint, styles.fill]}>Orchestrator</AppText>

@@ -18,6 +18,7 @@ import { styles } from "../styles";
 import { chatStream, shouldRetryHistory } from "./chat";
 import { ChatRow } from "./ChatRow";
 import { Composer } from "./Composer";
+import { PendingQuestions } from "./PendingQuestions";
 
 export function Conversation({
   project,
@@ -90,6 +91,11 @@ export function Conversation({
               threadId={threadId}
             />
           )}
+        />
+        <PendingQuestions
+          environmentId={environmentId}
+          threadId={threadId}
+          projection={projection}
         />
         <Composer
           project={project}
