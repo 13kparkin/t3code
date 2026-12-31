@@ -174,16 +174,23 @@ export async function moveCall(
   return finishMove(ports, call.move, callId, call.move.id === fresh.id);
 }
 
-/** Finishes every unfinished move in the project, once each. Resolves to the failures. */
-export async function resumeMoves(ports: MovePorts) {
+/**
+ * Finishes every unfinished move in the project, once each. Resolves to the failures. An `automatic`
+ * run skips a move that would save over a repaired board.
+ */
+export async function resumeMoves(ports: MovePorts, automatic = false) {
   const moves = new Map<string, [CallMove, string]>();
-  for (const listed of (await listBoards(ports.files, ports.cwd, false)).filter(isLiveBoard)) {
+  const repaired = new Set<string>();
+  for (const listed of await listBoards(ports.files, ports.cwd, false)) {
+    if (listed.ok && (listed.warnings?.length ?? 0) > 0) repaired.add(listed.folder);
+    if (!isLiveBoard(listed)) continue;
     for (const call of listed.board.calls ?? []) {
       if (call.move !== undefined) moves.set(call.move.id, [call.move, call.id]);
     }
   }
   const failures: string[] = [];
   for (const [move, id] of moves.values()) {
+    if (automatic && (repaired.has(move.from) || repaired.has(move.to))) continue;
     const failure = await finishMove(ports, move, id, false);
     if (failure !== null) failures.push(failure);
   }

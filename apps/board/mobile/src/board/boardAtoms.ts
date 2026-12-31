@@ -2,7 +2,7 @@ import {
   BOARD_FILE,
   BOARDS_DIR,
   type ListedBoard,
-  parseBoard,
+  parseBoardForLoad,
 } from "@agent-board/app/domain/board";
 import { CLOUD_RUNS_FILE } from "@agent-board/app/domain/cloudRun";
 import {
@@ -10,7 +10,6 @@ import {
   sameOversize,
   settleStoreFiles,
 } from "@agent-board/app/domain/storeRead";
-import * as Result from "effect/Result";
 import { Atom } from "effect/reactivity";
 
 export const STORE_POLL_MS = 3_000;
@@ -53,12 +52,7 @@ export async function listBoards(
     const folder = path.slice(path.lastIndexOf("/") + 1);
     const text = await files.read(cwd, `${BOARDS_DIR}/${folder}/${BOARD_FILE}`);
     if (text === null) continue;
-    const parsed = parseBoard(text);
-    listed.push(
-      Result.isSuccess(parsed)
-        ? { ok: true, folder, board: parsed.success }
-        : { ok: false, folder, issue: parsed.failure },
-    );
+    listed.push({ ...parseBoardForLoad(text), folder });
   }
   return listed.toSorted((a, b) => a.folder.localeCompare(b.folder));
 }

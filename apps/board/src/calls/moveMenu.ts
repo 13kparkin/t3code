@@ -64,8 +64,11 @@ async function runMove(
   }
 }
 
-const finishMoves = (registry: AtomRegistry.AtomRegistry, project: MoveProject) =>
-  runMove(registry, project, async (ports) => (await resumeMoves(ports))[0] ?? null);
+const finishMoves = (
+  registry: AtomRegistry.AtomRegistry,
+  project: MoveProject,
+  automatic?: boolean,
+) => runMove(registry, project, async (ports) => (await resumeMoves(ports, automatic))[0] ?? null);
 
 const resumed = new Set<string>();
 
@@ -75,7 +78,7 @@ export const resumeMovesAtom = Atom.make((get) => {
   for (const call of get(boardCallsAtom)) {
     if (call.move === undefined || resumed.has(call.move.id)) continue;
     resumed.add(call.move.id);
-    void finishMoves(get.registry, call.project);
+    void finishMoves(get.registry, call.project, true);
   }
 }).pipe(Atom.withLabel("resume-call-moves"));
 

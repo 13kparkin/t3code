@@ -185,6 +185,27 @@ describe("moving a call to another board", () => {
     },
   );
 
+  it.each([
+    ["a live", false],
+    ["an archived", true],
+  ])(
+    "Given an unfinished move and %s board with a warning, when resumed automatically, then nothing is written",
+    async (_case, archived) => {
+      const fixture = await project();
+      fixture.failAt(2);
+      await moveCall(fixture.ports, { from: "a", callId: CALL, to: "b", hasTakes: false }).catch(
+        () => null,
+      );
+      fixture.failAt(0);
+      const path = ".agentboard/b/board.json";
+      const damaged = { ...JSON.parse(fixture.store.get(path) ?? ""), calls: [{}], archived };
+      fixture.store.set(path, JSON.stringify(damaged));
+      const before = new Map(fixture.store);
+      expect(await resumeMoves(fixture.ports, true)).toEqual([]);
+      expect(fixture.store).toEqual(before);
+    },
+  );
+
   it("Given the main process refuses, when the move started here, then the mark goes and the reason shows; when a resume is refused, then the mark stays", async () => {
     const fixture = await project();
     fixture.refuse(true);

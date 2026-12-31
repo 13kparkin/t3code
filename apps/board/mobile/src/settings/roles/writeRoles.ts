@@ -1,11 +1,12 @@
 import {
+  assertLedgerReadable,
   BOARD_FILE,
   type Board,
   BOARDS_DIR,
   buildersMessage,
   effectiveAutoRouting,
   normalizeAntigravityProject,
-  parseBoard,
+  parseBoardForLoad,
   type RoleOverride,
   serializeBoard,
   withAntigravityProject,
@@ -88,9 +89,9 @@ export function saveBoardRole(
     const files = engineFiles(registry, environmentId);
     const rawBoard = await files.read(workspaceRoot, boardPath);
     if (rawBoard === null) return "Could not read board.json.";
-    const parsed = parseBoard(rawBoard);
-    if (Result.isFailure(parsed)) return parsed.failure.message;
-    const updatedBoard = withRoleTarget(parsed.success, role, target);
+    const loaded = parseBoardForLoad(rawBoard);
+    if (!loaded.ok) return loaded.issue.message;
+    const updatedBoard = withRoleTarget(loaded.board, role, target);
     await writeEngineFile(registry, environmentId, {
       cwd: workspaceRoot,
       relativePath: boardPath,
@@ -163,15 +164,15 @@ export function saveBoardAutoRouting(
     const files = engineFiles(registry, environmentId);
     const rawBoard = await files.read(workspaceRoot, boardPath);
     if (rawBoard === null) return "Could not read board.json.";
-    const parsed = parseBoard(rawBoard);
-    if (Result.isFailure(parsed)) return parsed.failure.message;
+    const loaded = parseBoardForLoad(rawBoard);
+    if (!loaded.ok) return loaded.issue.message;
     const updatedBoard: Board =
       enabled === null
         ? (() => {
-            const { autoRouting: _cleared, ...rest } = parsed.success;
+            const { autoRouting: _cleared, ...rest } = loaded.board;
             return rest;
           })()
-        : { ...parsed.success, autoRouting: enabled };
+        : { ...loaded.board, autoRouting: enabled };
     await writeEngineFile(registry, environmentId, {
       cwd: workspaceRoot,
       relativePath: boardPath,
@@ -197,9 +198,9 @@ export function saveBoardAntigravityProject(
     const files = engineFiles(registry, environmentId);
     const rawBoard = await files.read(workspaceRoot, boardPath);
     if (rawBoard === null) return "Could not read board.json.";
-    const parsed = parseBoard(rawBoard);
-    if (Result.isFailure(parsed)) return parsed.failure.message;
-    const updatedBoard = withAntigravityProject(parsed.success, normalized.success);
+    const loaded = parseBoardForLoad(rawBoard);
+    if (!loaded.ok) return loaded.issue.message;
+    const updatedBoard = withAntigravityProject(loaded.board, normalized.success);
     await writeEngineFile(registry, environmentId, {
       cwd: workspaceRoot,
       relativePath: boardPath,
@@ -233,15 +234,15 @@ export function saveBoardReviewTemplate(
     const files = engineFiles(registry, environmentId);
     const rawBoard = await files.read(workspaceRoot, boardPath);
     if (rawBoard === null) return "Could not read board.json.";
-    const parsed = parseBoard(rawBoard);
-    if (Result.isFailure(parsed)) return parsed.failure.message;
+    const loaded = parseBoardForLoad(rawBoard);
+    if (!loaded.ok) return loaded.issue.message;
     const canonical =
       nextName === undefined || nextName === SYSTEM_TEMPLATE.name
         ? undefined
         : isReviewTemplateOff(nextName)
           ? REVIEW_TEMPLATE_OFF
           : nextName;
-    const { reviewTemplate: _prev, ...rest } = parsed.success;
+    const { reviewTemplate: _prev, ...rest } = loaded.board;
     const updatedBoard: Board =
       canonical === undefined ? rest : { ...rest, reviewTemplate: canonical };
     await writeEngineFile(registry, environmentId, {
@@ -289,9 +290,10 @@ export function applyBoardSettingFromPhone(
     const files = engineFiles(registry, environmentId);
     const rawBoard = await files.read(workspaceRoot, boardPath);
     if (rawBoard === null) throw new Error("Could not read board.json.");
-    const parsed = parseBoard(rawBoard);
-    if (Result.isFailure(parsed)) throw new Error(parsed.failure.message);
-    const existingRequests = parsed.success.settingRequests;
+    const loaded = parseBoardForLoad(rawBoard);
+    if (!loaded.ok) throw new Error(loaded.issue.message);
+    assertLedgerReadable(loaded.board, "settingRequests");
+    const existingRequests = loaded.board.settingRequests;
     if (existingRequests !== undefined && Object.hasOwn(existingRequests, itemId)) {
       return { summary: existingRequests[itemId] ?? "" };
     }
@@ -302,8 +304,8 @@ export function applyBoardSettingFromPhone(
         cwd: workspaceRoot,
         relativePath: boardPath,
         contents: serializeBoard({
-          ...parsed.success,
-          settingRequests: { ...parsed.success.settingRequests, [itemId]: summary },
+          ...loaded.board,
+          settingRequests: { ...loaded.board.settingRequests, [itemId]: summary },
         }),
       });
       registry.refresh(boardListAtom);
@@ -340,7 +342,7 @@ export function applyBoardSettingFromPhone(
     const owner = settingOwner(validated);
 
     if (owner === "board" && validated.scope === "board") {
-      let updated = applyBoardSettingChange(parsed.success, validated);
+      let updated = applyBoardSettingChange(loaded.board, validated);
       updated = {
         ...updated,
         settingRequests: { ...updated.settingRequests, [itemId]: summary },
@@ -390,8 +392,8 @@ export function applyBoardSettingFromPhone(
         cwd: workspaceRoot,
         relativePath: boardPath,
         contents: serializeBoard({
-          ...parsed.success,
-          settingRequests: { ...parsed.success.settingRequests, [itemId]: summary },
+          ...loaded.board,
+          settingRequests: { ...loaded.board.settingRequests, [itemId]: summary },
         }),
       });
       registry.refresh(boardListAtom);
