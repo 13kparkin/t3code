@@ -57,6 +57,7 @@ function setup({
   ...overrides
 }: Partial<Updater> & { packaged?: boolean; releases?: ReturnType<typeof release>[] } = {}) {
   const installs: Array<[boolean, boolean]> = [];
+  const steps: string[] = [];
   const feeds: string[] = [];
   let fetches = 0;
   const updater: Updater = {
@@ -67,7 +68,10 @@ function setup({
         updateInfo: { version: feeds.at(-1)?.split("board-v")[1] ?? "" },
       }),
     downloadUpdate: () => Promise.resolve([]),
-    quitAndInstall: (isSilent, isForceRunAfter) => void installs.push([isSilent, isForceRunAfter]),
+    quitAndInstall: (isSilent, isForceRunAfter) => {
+      steps.push("install");
+      installs.push([isSilent, isForceRunAfter]);
+    },
     on: () => undefined,
     ...overrides,
   };
@@ -76,6 +80,7 @@ function setup({
     updater,
     current: "0.2.1",
     packaged,
+    beforeInstall: () => void steps.push("hold WSL"),
     fetchReleases: () => {
       fetches += 1;
       return Promise.resolve(releases);
@@ -85,7 +90,7 @@ function setup({
     },
   });
   const nextState = () => new Promise<AppUpdateState>((resolve) => void waiters.push(resolve));
-  return { updates, installs, feeds, fetches: () => fetches, nextState };
+  return { updates, installs, steps, feeds, fetches: () => fetches, nextState };
 }
 
 describe("installing the app's update", () => {
@@ -97,19 +102,20 @@ describe("installing the app's update", () => {
   });
 
   it("Given an update that is not downloaded, when restart is asked, then the app does not restart", async () => {
-    const { updates, installs } = setup();
+    const { updates, steps } = setup();
     await updates.check();
     expect(updates.restart()).toBe(false);
-    expect(installs).toEqual([]);
+    expect(steps).toEqual([]);
   });
 
-  it("Given a downloaded update, when restart is asked, then it installs silently and relaunches", async () => {
-    const { updates, installs } = setup();
+  it("Given a downloaded update, when restart is asked, then it holds WSL open, installs silently and relaunches", async () => {
+    const { updates, installs, steps } = setup();
     await updates.check();
     await updates.download();
     expect(updates.state().status).toBe("downloaded");
     expect(updates.restart()).toBe(true);
     expect(installs).toEqual([[true, true]]);
+    expect(steps).toEqual(["hold WSL", "install"]);
   });
 
   it("Given a build that is not packaged, when checked, then it never asks GitHub", async () => {

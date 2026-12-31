@@ -58,6 +58,7 @@ export function createAppUpdater(deps: {
   readonly packaged: boolean;
   readonly fetchReleases: () => Promise<Releases>;
   readonly publish: (state: AppUpdateState) => void;
+  readonly beforeInstall: () => void;
 }) {
   const { updater, current, publish } = deps;
   let state: AppUpdateState = { current, status: deps.packaged ? "unchecked" : "disabled" };
@@ -157,9 +158,9 @@ export function createAppUpdater(deps: {
     state: view,
     check,
     download,
-    /** Installs only with the operator's go. */
     restart: () => {
       if (appUpdateStep(state) !== "restart") return false;
+      deps.beforeInstall();
       updater.quitAndInstall(true, true);
       return true;
     },
@@ -185,6 +186,7 @@ interface UpdaterHost {
 }
 
 export function registerAppUpdater(
+  beforeInstall: () => void,
   host: UpdaterHost = { app, BrowserWindow, ipcMain, autoUpdater },
 ) {
   const { app, BrowserWindow, ipcMain, autoUpdater } = host;
@@ -203,6 +205,7 @@ export function registerAppUpdater(
     updater: autoUpdater,
     current: app.getVersion(),
     packaged: true,
+    beforeInstall,
     fetchReleases: async () => {
       const response = await fetch(
         `https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`,

@@ -44,6 +44,23 @@ describe("wsl host", () => {
     ).not.toThrow();
   });
 
+  it("Given a distro, when the app holds WSL across a restart, then the sleeper is detached from the app", () => {
+    const started: Array<{ args: ReadonlyArray<string>; detached: boolean | undefined }> = [];
+    const runner: ProcessRunner = {
+      run: () => Promise.reject(new Error("unused")),
+      start: (_command, args, options) => {
+        started.push({ args, detached: options.detached });
+        return { exited: Promise.resolve(null), kill: () => undefined };
+      },
+    };
+
+    createLinuxHost({ platform: "win32", distro: "board-lane", runner }).holdAcrossRestart();
+
+    expect(started).toEqual([
+      { args: ["-d", "board-lane", "--cd", "~", "--exec", "sleep", "300"], detached: true },
+    ]);
+  });
+
   it("Given wsl.exe --list --verbose output, when parsed, then it names the distros and the default", () => {
     const listing =
       "  NAME      STATE           VERSION\r\n* Ubuntu    Running         2\r\n  board-lane  Stopped       2\r\n";

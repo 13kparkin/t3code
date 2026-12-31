@@ -119,7 +119,7 @@ void app.whenReady().then(() => {
   if (platform !== "darwin") Menu.setApplicationMenu(null);
   protocol.handle(SCHEME, serveRenderer);
   registerBrowserViews();
-  registerAppUpdater();
+  registerAppUpdater(engine.holdAcrossRestart);
   recorder = registerRecorder(platform, engine);
   engine.start();
   openWindow();
