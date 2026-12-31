@@ -281,9 +281,9 @@ Files the user attaches to a message, or drops on the canvas, go to the orchestr
 
 ### Answering an agent's questions
 
-When an agent asks a question, a card above the message box shows it, on the desktop and on the phone. Pick an option, tick several where the question allows it, or type your own answer, then press **Submit**. On the desktop, Enter also submits and Shift+Enter adds a line. **Dismiss** cancels a question without answering, and shows only when the engine allows that. When a question's session is gone, the card says so and offers **Stop**. A failed send shows the engine's error and keeps what you picked and typed. The chat history lists each question with its answer.
+When an agent asks a question, a card shows it, on the desktop and on the phone. Pick an option, tick several where the question allows it, or type your own answer, then press **Submit**. On the desktop, Enter also submits and Shift+Enter adds a line. **Dismiss** cancels a question without answering, and shows only when the engine allows that. When a question's session is gone, the card says so and offers **Stop**. A failed send shows the engine's error and keeps what you picked and typed. The chat history lists each question with its answer.
 
-You can answer the orchestrator, a ticket agent, or a free agent from either app. On the desktop the card is in the orchestrator's chat, a free agent's card, and the agent panel. On the phone it is in the **Chat** tab and in an agent's log. When a thread has several questions waiting, the card shows one at a time with its place, such as **1 of 2**.
+You can answer the orchestrator, a ticket agent, or a free agent from either app. On the desktop the card is in the orchestrator's chat, a free agent's card, and the agent panel. On the phone it is in the **Chat** tab and in an agent's log. When a thread has several requests waiting, the card shows one request at a time, with all of its questions and its place, such as **1 of 2**.
 
 ### Roles
 

@@ -3,7 +3,6 @@ import { KeyboardAvoidingView, View, type ViewInstance } from "react-native";
 
 import { styles } from "../styles";
 
-/** A thread's messages and the controls below them, kept above the keyboard. */
 export function KeyboardFrame({ children }: { children: ReactNode }) {
   // The keyboard's position is in window coordinates, and this frame starts below the window's top.
   const frame = useRef<ViewInstance>(null);

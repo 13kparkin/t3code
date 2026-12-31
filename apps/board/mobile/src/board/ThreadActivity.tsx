@@ -60,7 +60,8 @@ export function ThreadActivity({
   const rows = projection === null ? [] : timelineRows(timelineSource(projection));
   const failure = Option.getOrNull(state.error);
   return (
-    <Modal animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
+    // A page sheet measures from its own top, which leaves the keyboard over the question card.
+    <Modal animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>
       <SafeAreaProvider>
         <SafeAreaView style={styles.sheet}>
           <View style={[styles.header, styles.sheetTop]}>
