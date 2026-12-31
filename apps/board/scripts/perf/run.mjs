@@ -416,9 +416,14 @@ async function measureCheckout(checkout, source) {
     // The first listing, its grouping, and seven agents' status changes all land in this window.
     const longestTaskMs = Math.max(0, ...(await read(page)).allTasks);
     const action = await actions(page);
-    // Switching away and back starts the listing again, so its first pass ends before the idle window.
-    if (source === "host") await NodeTimersPromises.setTimeout(6_000);
     clearInterval(churn);
+    // Coming back to the board starts its listing over, and the engine's first walk is not idle work.
+    await page.evaluate(() => performance.clearMarks("board:artifacts-listed"));
+    await page.waitForFunction(
+      () => performance.getEntriesByName("board:artifacts-listed").length > 0,
+      null,
+      { timeout: LISTED_WAIT_MS },
+    );
     await NodeTimersPromises.setTimeout(4_000);
     await reset(page);
     calls.clear();
