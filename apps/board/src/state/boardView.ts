@@ -18,6 +18,7 @@ import { parseTickets, type Ticket, type TicketsIssue } from "../domain/ticket";
 import { type OrchestratorStats, orchestratorStats } from "../orchestrator/brief";
 import type { ValidBoard } from "../store/boardFiles";
 import { type BoardModel, joinBoard } from "./boardModel";
+import { useSharedBoard } from "./useSharedBoard";
 import { useDriverOf, useThreadFamily } from "./family";
 import { cloudMovesAtom } from "./cloudWatch";
 import { boardStoreAtom } from "./orchestrator";
@@ -64,17 +65,9 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
     () => (files.tickets === null ? Result.succeed(NO_TICKETS) : parseTickets(files.tickets)),
     [files.tickets],
   );
-  const [lastValid, setLastValid] = useState<{
-    text: string | null;
-    tickets: ReadonlyArray<Ticket>;
-  }>({
-    text: null,
-    tickets: NO_TICKETS,
-  });
-  if (Result.isSuccess(parsed) && parsed.success !== lastValid.tickets) {
-    setLastValid({ text: files.tickets, tickets: parsed.success });
-  }
-  const rawTickets = Result.isSuccess(parsed) ? parsed.success : lastValid.tickets;
+  const [lastValid, setLastValid] = useState(NO_TICKETS);
+  if (Result.isSuccess(parsed) && parsed.success !== lastValid) setLastValid(parsed.success);
+  const rawTickets = Result.isSuccess(parsed) ? parsed.success : lastValid;
 
   const parsedOverlay = useMemo(
     () => (files.details === null ? Result.succeed(NO_OVERLAY) : parseOverlay(files.details)),
@@ -103,9 +96,9 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
   if (Result.isSuccess(parsedDocs) && parsedDocs.success !== lastDocs) {
     setLastDocs(parsedDocs.success);
   }
-  const stats = orchestratorStats(
-    { ...files, tickets: Result.isSuccess(parsed) ? files.tickets : lastValid.text },
-    board.builderCap,
+  const stats = useMemo(
+    () => orchestratorStats(rawTickets, files, board.builderCap),
+    [rawTickets, files, board.builderCap],
   );
 
   const parsedCloud = useMemo(
@@ -119,14 +112,30 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
     () => withMoves(parsedCloud.runs ?? lastRuns, moves),
     [parsedCloud.runs, lastRuns, moves],
   );
-  const ticketKeys = new Set(tickets.map((ticket) => ticket.key));
-  const strayRuns = cloudRuns
-    .filter((run) => !ticketKeys.has(run.ticket))
-    .map((run) => `${CLOUD_RUNS_FILE} "${run.id}" names no ticket on the board: ${run.ticket}`);
+  const strayRuns = useMemo(() => {
+    const ticketKeys = new Set(tickets.map((ticket) => ticket.key));
+    return cloudRuns
+      .filter((run) => !ticketKeys.has(run.ticket))
+      .map((run) => `${CLOUD_RUNS_FILE} "${run.id}" names no ticket on the board: ${run.ticket}`);
+  }, [tickets, cloudRuns]);
+  const shownStats = useMemo(
+    () => ({
+      ...stats,
+      problems: [
+        ...stats.problems,
+        ...parsedAdditions.problems,
+        ...parsedCloud.problems,
+        ...strayRuns.slice(0, 5),
+        ...(Result.isFailure(parsedOverlay) ? [parsedOverlay.failure.message] : []),
+        ...(Result.isFailure(parsedDocs) ? [parsedDocs.failure.message] : []),
+      ],
+    }),
+    [stats, parsedAdditions, parsedCloud, strayRuns, parsedOverlay, parsedDocs],
+  );
 
   const family = useThreadFamily(project.environmentId, board.orchestratorThreadId);
   const driverOf = useDriverOf();
-  const model = useMemo(
+  const joined = useMemo(
     () =>
       joinBoard({
         tickets,
@@ -137,24 +146,16 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
       }),
     [tickets, family, cloudRuns, board.orchestratorThreadId, driverOf],
   );
+  const model = useSharedBoard(joined);
+  const oversize = useMemo(() => oversizeNotices(files), [files]);
   return {
     model,
     issue: Result.isFailure(parsed) ? parsed.failure : null,
-    stats: {
-      ...stats,
-      problems: [
-        ...stats.problems,
-        ...parsedAdditions.problems,
-        ...parsedCloud.problems,
-        ...strayRuns.slice(0, 5),
-        ...(Result.isFailure(parsedOverlay) ? [parsedOverlay.failure.message] : []),
-        ...(Result.isFailure(parsedDocs) ? [parsedDocs.failure.message] : []),
-      ],
-    },
+    stats: shownStats,
     decisions: files.decisions,
     additions: parsedAdditions.items ?? lastAdditions,
     overlay,
     docs: Result.isSuccess(parsedDocs) ? parsedDocs.success : lastDocs,
-    oversize: oversizeNotices(files),
+    oversize,
   };
 }

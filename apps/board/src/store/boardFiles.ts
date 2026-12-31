@@ -18,7 +18,6 @@ import {
   uniqueSlug,
   withAntigravityProject,
   withCardState,
-  withPick,
   withRoleTarget,
 } from "../domain/board";
 import {
@@ -29,6 +28,7 @@ import {
   serializeProjectStore,
 } from "../domain/projectCalls";
 import { callNotesPath } from "../domain/callNotes";
+import { inBatches } from "../domain/batches";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
 import { REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
@@ -196,28 +196,23 @@ export function writeRegistry(files: ProjectFiles, cwd: string, folder: string, 
 /** Boards read at once, which keeps a project with many boards from flooding the socket. */
 const READ_BATCH = 8;
 
+/** Writes the store and app files a board is missing. */
+export async function seedBoard(files: ProjectFiles, cwd: string, folder: string) {
+  await seedStoreFiles(files, cwd, folder);
+  await refreshRoles(files, cwd, folder);
+}
+
 /** Every `.agentboard/<slug>/board.json` in the project. A broken one is listed with its issue. */
 export async function listBoards(
   files: ProjectFiles,
   cwd: string,
-  refresh: boolean,
 ): Promise<ReadonlyArray<ListedBoard>> {
   const { folders } = await listFolders(files, cwd);
   const readOne = async (folder: string): Promise<ListedBoard | null> => {
     const text = await files.read(cwd, boardPath(folder));
-    if (text === null) return null;
-    const loaded = parseBoardForLoad(text);
-    if (loaded.ok && refresh) {
-      await seedStoreFiles(files, cwd, folder).catch(() => undefined);
-      await refreshRoles(files, cwd, folder).catch(() => undefined);
-    }
-    return { ...loaded, folder };
+    return text === null ? null : { ...parseBoardForLoad(text), folder };
   };
-  const listed: Array<ListedBoard | null> = [];
-  for (let start = 0; start < folders.length; start += READ_BATCH) {
-    listed.push(...(await Promise.all(folders.slice(start, start + READ_BATCH).map(readOne))));
-  }
-  return listed
+  return (await inBatches(folders, READ_BATCH, readOne))
     .filter((board) => board !== null)
     .toSorted((a, b) => a.folder.localeCompare(b.folder));
 }
@@ -267,42 +262,58 @@ export async function readBoard(files: ProjectFiles, cwd: string, folder: string
   return (await loadBoard(files, cwd, folder)).board;
 }
 
-let changing: Promise<unknown> = Promise.resolve();
+const changing = new Map<string, Promise<unknown>>();
 
-/** Applies `change` to the board read fresh from its own file and resolves to the changed board. Calls run one at a time, so two quick changes both count. */
-function changeBoard(
+/** Runs one file's changes one at a time, so two quick changes both count and no file waits for another. */
+function inTurn<T>(file: string, change: () => Promise<T>): Promise<T> {
+  const run = (changing.get(file) ?? Promise.resolve()).then(change);
+  const settled = run
+    .catch(() => undefined)
+    .finally(() => {
+      if (changing.get(file) === settled) changing.delete(file);
+    });
+  changing.set(file, settled);
+  return run;
+}
+
+/** Applies `change` to the board read fresh from its own file and resolves to the changed board. */
+export function changeBoard(
   files: ProjectFiles,
   cwd: string,
   folder: string,
   change: (board: Board) => Board,
 ): Promise<Board> {
-  const run = changing.then(async () => {
+  return inTurn(`${cwd}/${boardPath(folder)}`, async () => {
     const board = change(await readBoard(files, cwd, folder));
     await writeBoard(files, cwd, folder, board);
     return board;
   });
-  changing = run.catch(() => undefined);
-  return run;
 }
 
-/** Writes only the given fields (an undefined review template or ticket skill removes its key) into the board's own file. */
-export const updateBoard = (
-  files: ProjectFiles,
-  cwd: string,
-  folder: string,
-  fields: Omit<Partial<Board>, "reviewTemplate" | "ticketSkill"> & {
-    reviewTemplate?: string | undefined;
-    ticketSkill?: TicketSkill | undefined;
-  },
-) =>
-  changeBoard(files, cwd, folder, (current) => {
+/** The fields a change sets. An undefined review template or ticket skill removes its key. */
+type BoardFields = Omit<Partial<Board>, "reviewTemplate" | "ticketSkill"> & {
+  reviewTemplate?: string | undefined;
+  ticketSkill?: TicketSkill | undefined;
+};
+
+export const withFields =
+  (fields: BoardFields) =>
+  (current: Board): Board => {
     const { reviewTemplate, ticketSkill, ...rest } = { ...current, ...fields };
     return {
       ...rest,
       ...(reviewTemplate === undefined ? {} : { reviewTemplate }),
       ...(ticketSkill === undefined ? {} : { ticketSkill }),
     };
-  });
+  };
+
+/** Writes only the given fields into the board's own file. */
+export const updateBoard = (
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  fields: BoardFields,
+) => changeBoard(files, cwd, folder, withFields(fields));
 
 /** Moves every board in the project that picked template `from` to `to` (undefined resets to default), and resolves to those boards as saved. */
 export async function retargetReviewTemplate(
@@ -311,7 +322,7 @@ export async function retargetReviewTemplate(
   from: string,
   to: string | undefined,
 ): Promise<ReadonlyArray<ValidBoard>> {
-  const picked = (await listBoards(files, cwd, false)).filter(
+  const picked = (await listBoards(files, cwd)).filter(
     (listed): listed is ValidBoard => listed.ok && listed.board.reviewTemplate === from,
   );
   if (from === to) return picked;
@@ -336,19 +347,15 @@ export const changeCardState = (
 ) => changeCallList(files, cwd, folder, (list) => withCardState(list, key, state));
 
 /** Adds a free agent, or moves the one with the same thread. */
-export const placeFreeAgent = (
-  files: ProjectFiles,
-  cwd: string,
-  folder: string,
-  agent: FreeAgent,
-) =>
-  changeBoard(files, cwd, folder, (board) => ({
+export const withFreeAgent =
+  (agent: FreeAgent) =>
+  (board: Board): Board => ({
     ...board,
     freeAgents: [
       ...(board.freeAgents ?? []).filter((entry) => entry.threadId !== agent.threadId),
       agent,
     ],
-  }));
+  });
 
 async function readProject(files: ProjectFiles, cwd: string) {
   const parsed = parseProjectStore(await files.read(cwd, PROJECT_FILE));
@@ -362,13 +369,11 @@ export function changeProject(
   cwd: string,
   change: (store: ProjectStore) => ProjectStore,
 ): Promise<ProjectStore> {
-  const run = changing.then(async () => {
+  return inTurn(`${cwd}/${PROJECT_FILE}`, async () => {
     const store = change(await readProject(files, cwd));
     await files.write(cwd, PROJECT_FILE, serializeProjectStore(store));
     return store;
   });
-  changing = run.catch(() => undefined);
-  return run;
 }
 
 type CallList = Pick<ProjectStore, "cardStates"> & { readonly calls?: ProjectStore["calls"] };
@@ -501,29 +506,6 @@ export const removeCall = (
     },
   );
 
-/** Sets one role's all-boards pick in the board's copy; a board with no copy yet starts from `saved`, the saving client's picks. */
-export const changeRoleDefault = (
-  files: ProjectFiles,
-  cwd: string,
-  folder: string,
-  role: string,
-  target: RoleOverride | null,
-  saved: Readonly<Record<string, RoleOverride>>,
-) =>
-  changeBoard(files, cwd, folder, (board) => ({
-    ...board,
-    roleDefaults: withPick(board.roleDefaults ?? saved, role, target),
-  }));
-
-/** Sets one role's target; null removes it. */
-export const changeRoleTarget = (
-  files: ProjectFiles,
-  cwd: string,
-  folder: string,
-  role: string,
-  target: RoleOverride | null,
-) => changeBoard(files, cwd, folder, (board) => withRoleTarget(board, role, target));
-
 /** Records a `role_target` item's result, and its target when applied, in one write. An id already recorded changes nothing. */
 export const resolveRoleRequest = (
   files: ProjectFiles,
@@ -543,19 +525,10 @@ export const resolveRoleRequest = (
   );
 
 /** Sets the board's own automatic routing override; null clears it so the board inherits `autoRoutingDefault`. */
-export const changeAutoRouting = (
-  files: ProjectFiles,
-  cwd: string,
-  folder: string,
-  enabled: boolean | null,
-) =>
-  changeBoard(files, cwd, folder, (board) => {
-    if (enabled === null) {
-      const { autoRouting: _cleared, ...rest } = board;
-      return rest;
-    }
-    return { ...board, autoRouting: enabled };
-  });
+export const withAutoRouting =
+  (enabled: boolean | null) =>
+  ({ autoRouting: _replaced, ...board }: Board): Board =>
+    enabled === null ? board : { ...board, autoRouting: enabled };
 
 /** Null removes the key so the board defaults to `<owner>/<repo>`. */
 export const changeAntigravityProject = (
@@ -564,18 +537,6 @@ export const changeAntigravityProject = (
   folder: string,
   project: string | null,
 ) => changeBoard(files, cwd, folder, (board) => withAntigravityProject(board, project));
-
-/** Updates the board's mirrored copy of the desktop all-boards automatic routing default. */
-export const changeAutoRoutingDefault = (
-  files: ProjectFiles,
-  cwd: string,
-  folder: string,
-  enabled: boolean,
-) =>
-  changeBoard(files, cwd, folder, (board) => ({
-    ...board,
-    autoRoutingDefault: enabled,
-  }));
 
 /** Records a `setting_change` item's result, and its board mutation when applied, in one write. An id already recorded changes nothing. */
 export const resolveSettingRequest = (

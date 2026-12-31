@@ -1,3 +1,4 @@
+import { inBatches } from "@agent-board/app/domain/batches";
 import { BOARDS_DIR } from "@agent-board/app/domain/board";
 import { isBoardInstance } from "@agent-board/app/domain/orchestratorInstanceId";
 import { fileText } from "@agent-board/app/domain/storeRead";
@@ -42,7 +43,7 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import * as Notifications from "expo-notifications";
 import { Linking } from "react-native";
 
-import type { ProjectFiles } from "../board/boardAtoms";
+import { type ProjectFiles, READ_BATCH } from "../board/boardAtoms";
 import { type BoardProject, foldBoardScan } from "./boardScan";
 import { pairingErrorText, readPairingRequest } from "./pairing";
 import { connectionAtomRuntime, connectPairingUrl, environmentCatalog } from "./runtime";
@@ -122,6 +123,10 @@ const writeFile = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "phone:board:write-file",
   tag: WS_METHODS.projectsWriteFile,
 });
+const fileMetadata = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "phone:board:file-metadata",
+  tag: WS_METHODS.filesystemGetMetadata,
+});
 const browseDirectory = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "phone:board:browse-directory",
   tag: WS_METHODS.filesystemBrowse,
@@ -161,6 +166,16 @@ export function engineFiles(registry: AtomRegistry.AtomRegistry, environmentId: 
       );
       if (result._tag === "Failure") throw commandError(result);
       return fileText(relativePath, result.value);
+    },
+    sizes: async (paths) => {
+      const result = await runAtomCommand(
+        registry,
+        fileMetadata,
+        { environmentId, input: { paths } },
+        { reportFailure: false },
+      );
+      if (result._tag === "Failure") throw commandError(result);
+      return result.value.entries.map((entry) => entry?.byteLength ?? null);
     },
   } satisfies ProjectFiles;
 }
@@ -227,8 +242,7 @@ export const boardProjectsAtom = Atom.make((get): BoardProjects => {
       current = false;
     });
     void (async () => {
-      const outcomes: Array<boolean | Error> = [];
-      for (const project of projects) outcomes.push(await holdsBoard(project));
+      const outcomes = await inBatches(projects, READ_BATCH, holdsBoard);
       if (current) get.setSelf(foldBoardScan(projects, outcomes));
     })();
   }

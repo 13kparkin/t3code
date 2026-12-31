@@ -60,13 +60,10 @@ import type { AtomRegistry } from "effect/reactivity";
 import { boardListAtom } from "../../board/files";
 import { engineFiles, serverEnvironment, writeEngineFile } from "../../connection/engine";
 import { forYouEngine } from "../../state/threads";
-import {
-  missingAgentsInstanceProblem,
-  missingRoleDefaultsWarning,
-  serializePerBoard,
-} from "./roleWriteRules";
+import { boardQueueKey, serializePerBoard } from "../../board/boardWrites";
+import { missingAgentsInstanceProblem, missingRoleDefaultsWarning } from "./roleWriteRules";
 
-export { missingAgentsInstanceProblem, missingRoleDefaultsWarning, serializePerBoard };
+export { missingAgentsInstanceProblem, missingRoleDefaultsWarning };
 
 export function saveBoardRole(
   registry: AtomRegistry.AtomRegistry,
@@ -77,8 +74,7 @@ export function saveBoardRole(
   settings: ServerSettings,
   providers: ReadonlyArray<ServerProvider> = [],
 ): Promise<string | null> {
-  const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
-  return serializePerBoard(boardKey, async () => {
+  return serializePerBoard(boardQueueKey(boardRef), async () => {
     const problem = roleTargetProblem(role, target, context);
     if (problem !== null) return problem;
     const missingCopy = missingAgentsInstanceProblem(target, context, settings);
@@ -157,8 +153,7 @@ export function saveBoardAutoRouting(
   context: RoleContext,
   providers: ReadonlyArray<ServerProvider>,
 ): Promise<string | null> {
-  const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
-  return serializePerBoard(boardKey, async () => {
+  return serializePerBoard(boardQueueKey(boardRef), async () => {
     const { environmentId, workspaceRoot } = boardRef.project;
     const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
     const files = engineFiles(registry, environmentId);
@@ -189,8 +184,7 @@ export function saveBoardAntigravityProject(
   boardRef: { readonly project: EnvironmentProject; readonly folder: string },
   raw: string | null,
 ): Promise<string | null> {
-  const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
-  return serializePerBoard(boardKey, async () => {
+  return serializePerBoard(boardQueueKey(boardRef), async () => {
     const normalized = normalizeAntigravityProject(raw);
     if (Result.isFailure(normalized)) return normalized.failure;
     const { environmentId, workspaceRoot } = boardRef.project;
@@ -227,8 +221,7 @@ export function saveBoardReviewTemplate(
   nextName: string | undefined,
   customTemplates: ReadonlyArray<ReviewTemplate> = [],
 ): Promise<string | null> {
-  const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
-  return serializePerBoard(boardKey, async () => {
+  return serializePerBoard(boardQueueKey(boardRef), async () => {
     const { environmentId, workspaceRoot } = boardRef.project;
     const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
     const files = engineFiles(registry, environmentId);
@@ -283,8 +276,7 @@ export function applyBoardSettingFromPhone(
   settings: ServerSettings | null = null,
   customTemplates: ReadonlyArray<ReviewTemplate> = [],
 ): Promise<ApprovedPhoneSettingOutcome> {
-  const boardKey = `${boardRef.project.environmentId}:${boardRef.project.id}/${boardRef.folder}`;
-  return serializePerBoard(boardKey, async () => {
+  return serializePerBoard(boardQueueKey(boardRef), async () => {
     const { environmentId, workspaceRoot } = boardRef.project;
     const boardPath = `${BOARDS_DIR}/${boardRef.folder}/${BOARD_FILE}`;
     const files = engineFiles(registry, environmentId);

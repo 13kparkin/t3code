@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { CloudRun } from "../domain/cloudRun";
 import type { Ticket } from "../domain/ticket";
-import { countBuilders, countCloud, type FamilyRow, joinBoard } from "./boardModel";
+import { countBuilders, countCloud, type FamilyRow, joinBoard, shareBoard } from "./boardModel";
 
 const ORCHESTRATOR = "th-orch";
 
@@ -357,4 +357,24 @@ describe("an agent outside the role registry", () => {
   it("Given a provider thread that is not a subagent, when joined, then it is not flagged", () => {
     expect(flagged("provider", false)).toBe(false);
   });
+});
+
+it("Given one agent whose status changed, when the board is shared with the last one, then only its ticket's view is new", () => {
+  const joined = (status: FamilyRow["status"]) =>
+    joinBoard({
+      tickets: structuredClone(tickets),
+      family: family.map((entry) => (entry.id === "th-b" ? { ...entry, status } : entry)),
+      cloudRuns: [],
+      orchestratorThreadId: ORCHESTRATOR,
+      driverOf,
+    });
+  const before = joined("idle");
+  expect(shareBoard(before, joined("idle"))).toBe(before);
+  const after = shareBoard(before, joined("running"));
+  expect(after.lanes.building.map((view, at) => view === before.lanes.building[at])).toEqual([
+    true,
+    false,
+  ]);
+  expect(after.lanes.merged).toBe(before.lanes.merged);
+  expect(after.unassigned).toBe(before.unassigned);
 });

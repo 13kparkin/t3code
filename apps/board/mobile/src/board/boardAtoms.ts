@@ -6,10 +6,11 @@ import {
 } from "@agent-board/app/domain/board";
 import { CLOUD_RUNS_FILE } from "@agent-board/app/domain/cloudRun";
 import {
+  createStoreReader,
   type OversizeFile,
   sameOversize,
-  settleStoreFiles,
 } from "@agent-board/app/domain/storeRead";
+import { inBatches } from "@agent-board/app/domain/batches";
 import { Atom } from "effect/reactivity";
 
 export const STORE_POLL_MS = 3_000;
@@ -20,6 +21,12 @@ const STORE_FILE_NAMES = {
   forYou: "foryou.jsonl",
   cloudRuns: CLOUD_RUNS_FILE,
 };
+const NAMES = Object.values(STORE_FILE_NAMES);
+/** The other two only grow, so their size shows every change. */
+const EDITED_IN_PLACE = ["tickets", "cloudRuns"] as const;
+const FULL_READ_MS = 30_000;
+/** Engine reads in flight at once. */
+export const READ_BATCH = 8;
 
 export interface ProjectFiles {
   /** Entries under a project-relative directory, or null when it does not exist. */
@@ -29,6 +36,8 @@ export interface ProjectFiles {
   ) => Promise<ReadonlyArray<{ readonly path: string; readonly kind: string }> | null>;
   /** The file's text, or null when it does not exist. */
   readonly read: (cwd: string, path: string) => Promise<string | null>;
+  /** Each absolute path's size in bytes, or null for one that is missing. */
+  readonly sizes: (paths: ReadonlyArray<string>) => Promise<ReadonlyArray<number | null>>;
 }
 
 export interface StoreFiles {
@@ -41,20 +50,46 @@ export interface StoreFiles {
 
 export const boardKey = (cwd: string, folder: string) => `${cwd}/${BOARDS_DIR}/${folder}`;
 
-export async function listBoards(
-  files: ProjectFiles,
+const errorOf = (cause: unknown) => (cause instanceof Error ? cause : new Error(String(cause)));
+
+async function readBoard(
+  files: Pick<ProjectFiles, "read">,
   cwd: string,
-): Promise<ReadonlyArray<ListedBoard>> {
-  const entries = (await files.list(cwd, BOARDS_DIR)) ?? [];
-  const listed: Array<ListedBoard> = [];
-  for (const { path, kind } of entries) {
-    if (kind !== "directory") continue;
-    const folder = path.slice(path.lastIndexOf("/") + 1);
-    const text = await files.read(cwd, `${BOARDS_DIR}/${folder}/${BOARD_FILE}`);
-    if (text === null) continue;
-    listed.push({ ...parseBoardForLoad(text), folder });
-  }
-  return listed.toSorted((a, b) => a.folder.localeCompare(b.folder));
+  folder: string,
+): Promise<ListedBoard | null> {
+  const text = await files.read(cwd, `${BOARDS_DIR}/${folder}/${BOARD_FILE}`);
+  return text === null ? null : { ...parseBoardForLoad(text), folder };
+}
+
+/** Each project's boards by folder, in the projects' order, or why that project could not be read. */
+export async function listBoards(
+  files: Pick<ProjectFiles, "list" | "read">,
+  cwds: ReadonlyArray<string>,
+): Promise<ReadonlyArray<ReadonlyArray<ListedBoard> | Error>> {
+  const projects = await inBatches(cwds, READ_BATCH, (cwd) =>
+    files.list(cwd, BOARDS_DIR).catch(errorOf),
+  );
+  const folders = projects.flatMap((entries, at) =>
+    entries === null || entries instanceof Error
+      ? []
+      : entries.flatMap(({ path, kind }) =>
+          kind === "directory" ? [{ at, folder: path.slice(path.lastIndexOf("/") + 1) }] : [],
+        ),
+  );
+  const boards = await inBatches(folders, READ_BATCH, async ({ at, folder }) => ({
+    at,
+    board: await readBoard(files, cwds[at] ?? "", folder).catch(errorOf),
+  }));
+  return projects.map((entries, at) => {
+    if (entries instanceof Error) return entries;
+    const listed: ListedBoard[] = [];
+    for (const { at: owner, board } of boards) {
+      if (owner !== at || board === null) continue;
+      if (board instanceof Error) return board;
+      listed.push(board);
+    }
+    return listed.toSorted((a, b) => a.folder.localeCompare(b.folder));
+  });
 }
 
 const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
@@ -66,7 +101,7 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
   sameOversize(left.oversize, right.oversize);
 
 /**
- * `poll(key)` reads the board's files every few seconds while mounted and the app is active.
+ * `poll(key)` reads the board's changed files every few seconds while mounted and the app is active.
  * `files(key)` keeps the last read, so a blurred tab and the For you badge show it without polling.
  */
 export function createBoardStore(
@@ -86,12 +121,24 @@ export function createBoardStore(
       const split = key.lastIndexOf(`/${BOARDS_DIR}/`);
       const cwd = key.slice(0, split);
       const dir = key.slice(split + 1);
-      const read = (name: string) => project.read(cwd, `${dir}/${name}`);
+      const readStore = createStoreReader(STORE_FILE_NAMES, (name) =>
+        project.read(cwd, `${dir}/${name}`),
+      );
+      const paths = NAMES.map((name) => `${key}/${name}`);
+      const sizesNow = () =>
+        project.sizes(paths).then(
+          (sizes) => new Map(NAMES.map((name, at) => [name, sizes[at] ?? null])),
+          () => null,
+        );
       let current = true;
       let timer: ReturnType<typeof setTimeout> | undefined;
       // The next round waits for this one, so a slow link never stacks reads.
-      const refresh = () =>
-        settleStoreFiles(STORE_FILE_NAMES, read, get.registry.get(files(key)))
+      const refresh = (sizes: Awaited<ReturnType<typeof sizesNow>>) =>
+        readStore(get.registry.get(files(key)), sizes, {
+          always: EDITED_IN_PLACE,
+          fullMs: FULL_READ_MS,
+          now: Date.now(),
+        })
           .then((settled) => {
             if (!current || settled === null) return;
             if (!sameFiles(get.registry.get(files(key)), settled.files)) {
@@ -99,9 +146,11 @@ export function createBoardStore(
             }
           })
           .then(() => {
-            if (current) timer = setTimeout(refresh, STORE_POLL_MS);
+            if (current) {
+              timer = setTimeout(() => void sizesNow().then(refresh), STORE_POLL_MS);
+            }
           });
-      void refresh();
+      void refresh(null);
       get.addFinalizer(() => {
         current = false;
         clearTimeout(timer);

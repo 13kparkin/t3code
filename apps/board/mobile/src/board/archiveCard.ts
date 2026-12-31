@@ -1,4 +1,5 @@
 import {
+  type Board,
   BOARD_FILE,
   BOARDS_DIR,
   parseBoardForLoad,
@@ -9,9 +10,10 @@ import type { AtomRegistry } from "effect/reactivity";
 import { Alert } from "react-native";
 
 import { engineFiles, writeEngineFile } from "../connection/engine";
-import { type BoardChoice, boardListAtom } from "./files";
+import { boardQueueKey, serializePerBoard } from "./boardWrites";
+import { type BoardChoice, showWhileSaving } from "./files";
 
-/** The desktop card menu's Archive, on a long press: it saves the card's state in `board.json` as the desktop does. */
+/** The desktop card menu's Archive, on a long press: the card leaves at once while its state is saved in `board.json`, as on the desktop. */
 export function offerArchive(
   registry: AtomRegistry.AtomRegistry,
   choice: BoardChoice,
@@ -21,13 +23,22 @@ export function offerArchive(
   const archive = async () => {
     const { environmentId, workspaceRoot: cwd } = choice.project;
     const relativePath = `${BOARDS_DIR}/${choice.listed.folder}/${BOARD_FILE}`;
-    try {
+    const apply = (board: Board): Board => ({ ...board, ...withCardState(board, key, "archived") });
+    const save = async () => {
       const text = await engineFiles(registry, environmentId).read(cwd, relativePath);
       const loaded = parseBoardForLoad(text ?? "");
       if (!loaded.ok) throw new Error(loaded.issue.message);
-      const contents = serializeBoard(withCardState(loaded.board, key, "archived"));
+      const contents = serializeBoard(apply(loaded.board));
       await writeEngineFile(registry, environmentId, { cwd, relativePath, contents });
-      registry.refresh(boardListAtom);
+      return contents;
+    };
+    try {
+      await showWhileSaving(registry, choice, apply, () =>
+        serializePerBoard(
+          boardQueueKey({ project: choice.project, folder: choice.listed.folder }),
+          save,
+        ),
+      );
     } catch (failure) {
       Alert.alert(
         "Could not archive",

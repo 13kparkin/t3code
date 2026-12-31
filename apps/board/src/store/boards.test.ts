@@ -7,6 +7,7 @@ import {
   createBoard,
   changeCardState,
   listBoards,
+  seedBoard,
   type ProjectFiles,
   markCallRecorded,
   putCall,
@@ -75,7 +76,7 @@ describe("boards in a project", () => {
     const path = `.agentboard/${folder}/board.json`;
     const text = JSON.stringify({ ...JSON.parse(store.get(path) ?? ""), reviewTemplate: 123 });
     store.set(path, text);
-    const [listed] = await listBoards(files, CWD, false);
+    const [listed] = await listBoards(files, CWD);
     expect(listed).toMatchObject({ ok: true, warnings: [{ field: "reviewTemplate" }] });
     expect(store.get(path)).toBe(text);
     await updateBoard(files, CWD, folder, { cloudBuilderCap: 24 });
@@ -102,11 +103,11 @@ describe("boards in a project", () => {
     expect(Result.isSuccess(parsed) && parsed.success.calls).toEqual([call]);
   });
 
-  it("Given role copies in each state, when the boards are listed, then a stale unchanged copy and an emptied copy are refreshed, an edited copy is kept, a missing copy is written, and a second listing writes nothing", async () => {
+  it("Given role copies in each state, when the board is seeded, then a stale unchanged copy and an emptied copy are refreshed, an edited copy is kept, a missing copy is written, and a second seeding writes nothing", async () => {
     const { files, store } = fakeFiles();
     const created = await createBoard(files, CWD, input("Claude connector"));
     const roles = `.agentboard/${created.folder}/roles`;
-    await listBoards(files, CWD, true);
+    await seedBoard(files, CWD, created.folder);
     const reviewer = roleFiles.get("reviewer.md") ?? "";
     expect(store.get(`${roles}/reviewer.md`)).toBe(reviewer);
     expect(store.get(`.agentboard/${created.folder}/bin/quality.mjs`)).toBe(QUALITY_SCRIPT);
@@ -131,7 +132,7 @@ describe("boards in a project", () => {
     store.delete(`${roles}/scout.md`);
     store.set(`${roles}/call-router.md`, "");
     store.set(`${roles}/${REGISTRY_FILE}`, "");
-    await listBoards(files, CWD, true);
+    await seedBoard(files, CWD, created.folder);
     expect(store.get(`${roles}/task.md`)).toBe(roleFiles.get("task.md"));
     expect(store.get(`${roles}/call-router.md`)).toBe(roleFiles.get("call-router.md"));
     expect(store.get(`${roles}/reviewer.md`)).toBe("my reviewer edits");
@@ -148,11 +149,11 @@ describe("boards in a project", () => {
     expect(store.get(`${roles}/${REGISTRY_FILE}`)).toBe("resolved registry");
 
     const writes: string[] = [];
-    await listBoards({ ...files, write: async (_c, p) => void writes.push(p) }, CWD, true);
+    await seedBoard({ ...files, write: async (_c, p) => void writes.push(p) }, CWD, created.folder);
     expect(writes).toEqual([]);
   });
 
-  it("Given a new board whose orchestrator is launching, when the boards are listed at the same time, then each role file is written once", async () => {
+  it("Given a new board whose orchestrator is launching, when the board is seeded at the same time, then each role file is written once", async () => {
     const { files } = fakeFiles();
     const created = await createBoard(files, CWD, input("Claude connector"));
     const writes: string[] = [];
@@ -160,21 +161,15 @@ describe("boards in a project", () => {
       ...files,
       write: async (c: string, p: string, t: string) => (writes.push(p), files.write(c, p, t)),
     };
-    await Promise.all([refreshRoles(counted, CWD, created.folder), listBoards(counted, CWD, true)]);
+    await Promise.all([
+      refreshRoles(counted, CWD, created.folder),
+      seedBoard(counted, CWD, created.folder),
+    ]);
     const roleWrites = writes.filter((path) => path.endsWith(".md"));
     expect(roleWrites).toHaveLength(roleFiles.size + 1);
   });
 
-  it("Given a dev build, when a board in a project outside the dev state is listed, then nothing is written into its .agentboard", async () => {
-    const { files, store } = fakeFiles();
-    const created = await createBoard(files, CWD, input("Claude connector"));
-    store.delete(`.agentboard/${created.folder}/gates.md`);
-    const writes: string[] = [];
-    await listBoards({ ...files, write: async (_c, p) => void writes.push(p) }, CWD, false);
-    expect(writes).toEqual([]);
-  });
-
-  it("Given a board with no usable record of written roles, when the boards are listed, then copies matching the app are recorded without a rewrite and a differing copy is kept", async () => {
+  it("Given a board with no usable record of written roles, when the board is seeded, then copies matching the app are recorded without a rewrite and a differing copy is kept", async () => {
     const { files, store } = fakeFiles();
     const created = await createBoard(files, CWD, input("Claude connector"));
     const roles = `.agentboard/${created.folder}/roles`;
@@ -189,10 +184,10 @@ describe("boards in a project", () => {
     store.set(`${roles}/${REGISTRY_FILE}`, REGISTRY_TEXT);
     store.set(`${roles}/task.md`, "older task role");
     const writes: string[] = [];
-    await listBoards(
+    await seedBoard(
       { ...files, write: async (_c, p, t) => (writes.push(p), files.write(_c, p, t)) },
       CWD,
-      true,
+      created.folder,
     );
     expect(writes).toEqual([`${roles}/.app-written.json`]);
     const recorded = JSON.parse(store.get(`${roles}/.app-written.json`) ?? "{}");
@@ -201,7 +196,7 @@ describe("boards in a project", () => {
     expect(store.get(`${roles}/task.md`)).toBe("older task role");
   });
 
-  it("Given a new board, when it is created, then the five store files exist, and listing an older board fills in only the missing ones", async () => {
+  it("Given a new board, when it is created, then the five store files exist, and seeding an older board fills in only the missing ones", async () => {
     const { files, store } = fakeFiles();
     const created = await createBoard(files, CWD, input("Claude connector"));
     const dir = `.agentboard/${created.folder}`;
@@ -211,8 +206,8 @@ describe("boards in a project", () => {
     }
     store.delete(`${dir}/gates.md`);
     store.set(`${dir}/tickets.json`, '[{"key":"T-1"}]');
-    await listBoards(files, CWD, true);
-    await listBoards(files, CWD, true);
+    await seedBoard(files, CWD, created.folder);
+    await seedBoard(files, CWD, created.folder);
     expect(store.get(`${dir}/gates.md`)).toBe("");
     expect(store.get(`${dir}/tickets.json`)).toBe('[{"key":"T-1"}]');
   });
@@ -229,7 +224,7 @@ describe("boards in a project", () => {
     const { files, store } = fakeFiles();
     await createBoard(files, CWD, input("Good one"));
     store.set(".agentboard/broken/board.json", JSON.stringify({ slug: "broken" }));
-    const listed = await listBoards(files, CWD, true);
+    const listed = await listBoards(files, CWD);
     expect(listed.map((board) => [board.folder, board.ok])).toEqual([
       ["broken", false],
       ["good-one", true],
@@ -239,7 +234,7 @@ describe("boards in a project", () => {
   });
 
   it("Given no .agentboard folder, when boards are listed, then there are none", async () => {
-    expect(await listBoards(fakeFiles().files, CWD, true)).toEqual([]);
+    expect(await listBoards(fakeFiles().files, CWD)).toEqual([]);
   });
 });
 
@@ -426,6 +421,16 @@ describe("call events", () => {
       putCall(files, CWD, target.folder, standup),
     ]);
     expect(savedBoard(store)?.calls).toEqual([sync, standup]);
+  });
+
+  it("Given a save stuck on one board, when another board is saved, then it does not wait", async () => {
+    const { files, target } = await boardWith("orchestrator");
+    const other = await createBoard(files, CWD, input("Other"));
+    const stuck = Promise.withResolvers<void>();
+    const first = putCall({ ...files, write: () => stuck.promise }, CWD, target.folder, sync);
+    await putCall(files, CWD, other.folder, standup);
+    stuck.resolve();
+    await first;
   });
 
   it("Given a saved call, when it is put with a new time and then removed, then it is replaced in place and its card state goes with it", async () => {

@@ -24,13 +24,29 @@ import {
   type FamilyThread,
   restoreBoard,
 } from "../store/boardArchive";
-import { createBoard, listBoards, type ProjectFiles, type ValidBoard } from "../store/boardFiles";
+import {
+  changeBoard,
+  createBoard,
+  listBoards,
+  type ProjectFiles,
+  seedBoard,
+  type ValidBoard,
+} from "../store/boardFiles";
 import { type LocalState, localStateField } from "../store/localState";
 import { ticketChoiceAtom } from "../browser/panel";
 import { closeAgentPanel } from "../board/agentPanel";
 import { pushRecentBoard } from "../navigation/recentBoards";
 import { closePage, showBoard } from "./filesView";
-import type { ListedBoard } from "../domain/board";
+import { inBatches } from "../domain/batches";
+import {
+  type Board,
+  BOARD_FILE,
+  BOARDS_DIR,
+  type ListedBoard,
+  parseBoardForLoad,
+  serializeBoard,
+} from "../domain/board";
+import { type PendingChange, withPending } from "../domain/pendingBoards";
 import { fileText } from "../domain/storeRead";
 import {
   EMPTY_PROJECT,
@@ -49,6 +65,10 @@ const listEntries = createEnvironmentRpcCommand(connectionAtomRuntime, {
 const readFile = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "board:project:read-file",
   tag: WS_METHODS.projectsReadFile,
+});
+const fileMetadata = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "board:project:file-metadata",
+  tag: WS_METHODS.filesystemGetMetadata,
 });
 const dispatch = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "board:thread:dispatch",
@@ -174,7 +194,20 @@ export function boardEngine(registry: AtomRegistry.AtomRegistry, environmentId: 
         .map(familyThread),
   };
 
-  return { files, threads, run };
+  /** Each absolute path's size in bytes, or null for one that is missing. */
+  const sizes = async (paths: ReadonlyArray<string>) =>
+    (
+      await run(
+        runAtomCommand(
+          registry,
+          fileMetadata,
+          { environmentId, input: { paths } },
+          { reportFailure: false },
+        ),
+      )
+    ).entries.map((entry) => entry?.byteLength ?? null);
+
+  return { files, threads, run, sizes };
 }
 
 export type ProjectBoards =
@@ -192,7 +225,7 @@ export type ProjectBoards =
 const LOADING: ProjectBoards = { status: "loading" };
 
 // A read before the engine answers fails, and the list would keep that failure.
-const engineConnectedAtom = Atom.make(
+export const engineConnectedAtom = Atom.make(
   (get) => get(engineConnectionAtom).state.phase === "connected",
 ).pipe(Atom.withLabel("engine-connected"));
 
@@ -203,43 +236,186 @@ export const boardProjectAtom = Atom.family((projectId: string) =>
   ).pipe(Atom.withLabel(`board-project:${projectId}`)),
 );
 
+type BoardProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
+
+// Reads and saves take a number as they start, so an older one that ends late cannot replace a newer board.
+let reads = 0;
+const shownFrom = new Map<string, number>();
+const isStale = (projectId: string, folder: string, read: number) =>
+  read < (shownFrom.get(`${projectId}/${folder}`) ?? 0);
+
+const seeded = new Set<string>();
+const SEED_BATCH = 4;
+
+/** Writes the files each board is missing, behind the list and once per session. A board that fails is tried on the next list. */
+function seedBoards(
+  files: ProjectFiles,
+  project: BoardProject,
+  boards: ReadonlyArray<ListedBoard>,
+) {
+  const due = boards.filter(({ ok, folder }) => ok && !seeded.has(`${project.id}/${folder}`));
+  for (const { folder } of due) seeded.add(`${project.id}/${folder}`);
+  void inBatches(due, SEED_BATCH, ({ folder }) =>
+    seedBoard(files, project.workspaceRoot, folder).catch(() => {
+      seeded.delete(`${project.id}/${folder}`);
+    }),
+  );
+}
+
+/** The boards as their files hold them. The last list stays up while it reads, and when a read fails. */
+const loadedBoardsAtom = Atom.family((projectId: string) =>
+  Atom.writable<ProjectBoards, ListedBoard>(
+    (get) => {
+      const project = get(boardProjectAtom(projectId));
+      const shown = () => Option.getOrElse(get.self<ProjectBoards>(), () => LOADING);
+      if (get(engineConnectedAtom) && project !== undefined) {
+        const { files } = boardEngine(get.registry, project.environmentId);
+        const read = ++reads;
+        let current = true;
+        get.addFinalizer(() => {
+          current = false;
+        });
+        Promise.all([
+          listBoards(files, project.workspaceRoot),
+          files.read(project.workspaceRoot, PROJECT_FILE).then(parseProjectStore),
+        ]).then(
+          ([boards, store]) => {
+            if (!current) return;
+            const before = shown();
+            const held = new Map(
+              before.status === "ready" ? before.boards.map((entry) => [entry.folder, entry]) : [],
+            );
+            get.setSelf({
+              status: "ready",
+              boards: boards.map((listed) =>
+                isStale(projectId, listed.folder, read)
+                  ? (held.get(listed.folder) ?? listed)
+                  : listed,
+              ),
+              project: Result.getOrElse(store, () => EMPTY_PROJECT),
+              projectIssue: Result.isFailure(store) ? store.failure : null,
+            });
+            // A dev build's seeded projects point at the developer's live checkout, so it lists read-only.
+            if (!import.meta.env.DEV) seedBoards(files, project, boards);
+          },
+          (error) => {
+            if (!current || shown().status === "ready") return;
+            get.setSelf({
+              status: "failed",
+              message: error instanceof Error ? error.message : String(error),
+            });
+          },
+        );
+      }
+      return shown();
+    },
+    (ctx, listed) => {
+      const now = ctx.get(loadedBoardsAtom(projectId));
+      if (now.status !== "ready") return;
+      ctx.setSelf({
+        ...now,
+        boards: now.boards.map((entry) => (entry.folder === listed.folder ? listed : entry)),
+      });
+    },
+  ).pipe(Atom.withLabel(`loaded-boards:${projectId}`)),
+);
+
+const pendingChangesAtom = Atom.family((projectId: string) =>
+  Atom.make<ReadonlyArray<PendingChange>>([]).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`pending-board-changes:${projectId}`),
+  ),
+);
+
 /**
- * The boards each project lists, by project id. A project's `.agentboard` folder is read when its
- * row opens and again on `registry.refresh`, and the last list stays up while it reads.
+ * The boards each project lists, by project id, with the changes still being saved. A project's
+ * `.agentboard` folder is read when its row opens and again on `registry.refresh`.
  */
 export const projectBoardsAtom = Atom.family((projectId: string) =>
-  Atom.make<ProjectBoards>((get) => {
-    const project = get(boardProjectAtom(projectId));
-    if (get(engineConnectedAtom) && project !== undefined) {
-      // A dev build's seeded projects point at the developer's live checkout, so it lists read-only.
-      const { files } = boardEngine(get.registry, project.environmentId);
-      Promise.all([
-        listBoards(files, project.workspaceRoot, !import.meta.env.DEV),
-        files.read(project.workspaceRoot, PROJECT_FILE).then(parseProjectStore),
-      ])
-        .then(
-          ([boards, store]): ProjectBoards => ({
-            status: "ready",
-            boards,
-            project: Result.getOrElse(store, () => EMPTY_PROJECT),
-            projectIssue: Result.isFailure(store) ? store.failure : null,
-          }),
-          (error): ProjectBoards => ({
-            status: "failed",
-            message: error instanceof Error ? error.message : String(error),
-          }),
-        )
-        .then((result) => get.setSelf(result));
-    }
-    return Option.getOrElse(get.self<ProjectBoards>(), () => LOADING);
-  }).pipe(Atom.withLabel(`project-boards:${projectId}`)),
+  Atom.readable<ProjectBoards>(
+    (get) => {
+      const loaded = get(loadedBoardsAtom(projectId));
+      const pending = get(pendingChangesAtom(projectId));
+      return loaded.status !== "ready" || pending.length === 0
+        ? loaded
+        : { ...loaded, boards: withPending(loaded.boards, pending) };
+    },
+    (refresh) => refresh(loadedBoardsAtom(projectId)),
+  ).pipe(Atom.withLabel(`project-boards:${projectId}`)),
 );
+
+function showBoardFile(
+  registry: AtomRegistry.AtomRegistry,
+  projectId: string,
+  folder: string,
+  text: string,
+  read: number,
+) {
+  shownFrom.set(`${projectId}/${folder}`, read);
+  registry.set(loadedBoardsAtom(projectId), { ...parseBoardForLoad(text), folder });
+}
+
+/** Reads one board's `board.json` again, without listing the project. */
+export async function reloadBoard(
+  registry: AtomRegistry.AtomRegistry,
+  project: BoardProject,
+  folder: string,
+) {
+  const read = ++reads;
+  const text = await boardEngine(registry, project.environmentId).files.read(
+    project.workspaceRoot,
+    `${BOARDS_DIR}/${folder}/${BOARD_FILE}`,
+  );
+  if (text === null) registry.refresh(projectBoardsAtom(project.id));
+  else if (!isStale(project.id, folder, read)) {
+    showBoardFile(registry, project.id, folder, text, read);
+  }
+}
+
+/** Shows `apply` on one board, or on all of a project's, until the returned function runs. */
+export function showPending(
+  registry: AtomRegistry.AtomRegistry,
+  projectId: string,
+  change: PendingChange,
+) {
+  const pending = pendingChangesAtom(projectId);
+  registry.update(pending, (changes) => [...changes, change]);
+  return () => registry.update(pending, (changes) => changes.filter((entry) => entry !== change));
+}
+
+/**
+ * Saves a change the user made, which shows at once. The saved board and the end of the change
+ * land together. A failure takes only this change back and rejects.
+ */
+export async function saveBoardChange(
+  registry: AtomRegistry.AtomRegistry,
+  project: BoardProject,
+  folder: string,
+  apply: (board: Board) => Board,
+): Promise<Board> {
+  const takeBack = showPending(registry, project.id, { folder, apply });
+  try {
+    const board = await changeBoard(
+      boardEngine(registry, project.environmentId).files,
+      project.workspaceRoot,
+      folder,
+      apply,
+    );
+    Atom.batch(() => {
+      showBoardFile(registry, project.id, folder, serializeBoard(board), ++reads);
+      takeBack();
+    });
+    return board;
+  } catch (failure) {
+    takeBack();
+    void reloadBoard(registry, project, folder).catch(() => undefined);
+    throw failure;
+  }
+}
 
 const lastOpenedBoard = localStateField("lastOpenedBoard");
 /** The board the user last opened, which the sidebar marks. The saved choice replaces null on launch. */
 export const lastOpenedBoardAtom = lastOpenedBoard.atom;
-
-type BoardProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
 
 export async function addBoard(
   registry: AtomRegistry.AtomRegistry,

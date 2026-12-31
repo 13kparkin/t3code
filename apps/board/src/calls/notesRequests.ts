@@ -101,7 +101,7 @@ export async function requestCallNotes(
 }
 
 const unarchivedBoards = async (files: ProjectFiles, cwd: string) =>
-  (await listBoards(files, cwd, false)).filter(isLiveBoard);
+  (await listBoards(files, cwd)).filter(isLiveBoard);
 
 const changeCall = (
   registry: AtomRegistry.AtomRegistry,

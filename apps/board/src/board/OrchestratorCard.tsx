@@ -1,9 +1,8 @@
 import { RegistryContext } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import * as Option from "effect/Option";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import { Archive, ListChecks, type LucideIcon, Paperclip } from "lucide-react";
-import { useContext } from "react";
+import { memo, useContext } from "react";
 
 import { useArtifacts } from "../artifacts/ArtifactsContext";
 import { lineText } from "../domain/additions";
@@ -14,7 +13,7 @@ import { baseInstanceId } from "../domain/orchestratorInstanceId";
 import { laneKey, toggleFolded } from "./boardUi";
 import { useDriverOf } from "../state/family";
 import { usePrContext } from "../state/prStatus";
-import { useEnvironmentThread } from "../state/threads";
+import { useThreadFact } from "../state/threads";
 import type { ValidBoard } from "../store/boardFiles";
 import { Builders } from "./Builders";
 import { useOrchestratorStatus } from "./useOrchestratorStatus";
@@ -39,7 +38,10 @@ const SECTION_ICON = {
 const ACTION =
   "inline-flex shrink-0 items-center gap-1 rounded border border-line px-1.5 text-[11px] leading-5 text-muted hover:bg-hover hover:text-fg";
 
-export function OrchestratorCard({
+const instanceOf = ({ thread }: Pick<OrchestrationV2ThreadProjection, "thread">) =>
+  thread.modelSelection.instanceId;
+
+export const OrchestratorCard = memo(function OrchestratorCard({
   project,
   listed,
   stats,
@@ -68,14 +70,15 @@ export function OrchestratorCard({
   archived: ReadonlyArray<ArchivedCard>;
 }) {
   const { board } = listed;
-  // The panel holds the same thread open, so this adds no second subscription.
-  const projection = Option.getOrNull(
-    useEnvironmentThread(
-      project.environmentId,
-      board.orchestratorThreadId === null ? null : ThreadId.make(board.orchestratorThreadId),
-    ).data,
+  // The panel holds the same thread open, so these add no second subscription.
+  const { environmentId } = project;
+  const delegateFailure = useThreadFact(
+    environmentId,
+    board.orchestratorThreadId,
+    lastDelegateFailure,
   );
-  const { groups } = useArtifacts();
+  const instanceId = useThreadFact(environmentId, board.orchestratorThreadId, instanceOf);
+  const { boardFiles } = useArtifacts();
   const registry = useContext(RegistryContext);
   const context = usePrContext();
   const tickets = context.tickets.map((view) => view.ticket);
@@ -91,12 +94,11 @@ export function OrchestratorCard({
     { id: "for_you", label: "For you", count: stats.forYouOpen },
   ];
   const sectionCount = {
-    artifacts: groups.board.length,
+    artifacts: boardFiles.length,
     archived: archived.length,
     review: null,
   } as const satisfies Record<BoardSectionId, number | null>;
   const status = useOrchestratorStatus(board.orchestratorThreadId);
-  const delegateFailure = projection === null ? null : lastDelegateFailure(projection);
   const driverOf = useDriverOf();
 
   return (
@@ -203,11 +205,7 @@ export function OrchestratorCard({
         listed={listed}
         builders={builders}
         cloud={cloud}
-        orchestratorDriver={
-          projection === null
-            ? null
-            : driverOf(baseInstanceId(projection.thread.modelSelection.instanceId))
-        }
+        orchestratorDriver={instanceId === null ? null : driverOf(baseInstanceId(instanceId))}
       />
       <p
         data-testid="latest-decision"
@@ -245,4 +243,4 @@ export function OrchestratorCard({
       ))}
     </section>
   );
-}
+});

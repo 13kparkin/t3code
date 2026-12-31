@@ -29,7 +29,7 @@ import { connectionAtomRuntime } from "../connection/runtime";
 import { noteText } from "../domain/ticket";
 import type { Overlay } from "../domain/ticketOverlay";
 import type { Addition } from "../domain/additions";
-import { locate } from "../files/target";
+import { locate, trimSlashes } from "../files/target";
 import { ROLES } from "../orchestrator/roles";
 import type { Artifact } from "../store/artifacts";
 import type { FamilyRow, TicketView } from "./boardModel";
@@ -242,8 +242,8 @@ export function useCiLocal(
 }
 
 function useEvidenceKey(view: TicketView | null, name: string): string | null {
-  const { groups, files } = useArtifacts();
-  const file = view === null ? undefined : evidenceFile(groups.byTicket.get(view.ticket.key), name);
+  const { index, files } = useArtifacts();
+  const file = view === null ? undefined : evidenceFile(index.byTicket.get(view.ticket.key), name);
   const at = file === undefined ? null : locate(files.roots, file.absolutePath);
   return at === null ? null : artifactContentsKey(files.environmentId, at.root.cwd, at.path);
 }
@@ -272,22 +272,33 @@ const NO_NOTE = Atom.make<LoadedArtifact>({ status: "loading" }).pipe(
  * shortcut: read once per mount, so a note fixed while its card shows clears on the next mount;
  * re-read on a timer like `smokeAtom` if a stale flag confuses users.
  */
-function useTicketNote(view: TicketView, name: string): string | null | undefined {
-  const { groups, files, loaded } = useArtifacts();
-  const file = evidenceFile(groups.byTicket.get(view.ticket.key), name);
-  const at = file === undefined ? null : locate(files.roots, file.absolutePath);
+function useTicketNote(
+  { environmentId, workspaceRoot }: EnvironmentProject,
+  evidence: ReadonlyArray<Artifact> | undefined,
+  listed: boolean,
+  name: string,
+): string | null | undefined {
+  const file = useMemo(() => evidenceFile(evidence, name), [evidence, name]);
+  // A board's folder is inside its project, so the note reads under the project's root.
+  const cwd = trimSlashes(workspaceRoot);
   const read = useAtomValue(
-    at === null
+    file === undefined
       ? NO_NOTE
-      : artifactContentsAtom(artifactContentsKey(files.environmentId, at.root.cwd, at.path)),
+      : artifactContentsAtom(
+          artifactContentsKey(environmentId, cwd, file.absolutePath.slice(cwd.length + 1)),
+        ),
   );
-  return noteText(loaded, at === null ? null : read);
+  return noteText(listed, file === undefined ? null : read);
 }
 
-/** A ticket's `design.md` and `diagnosis.md` texts, for the Sources flag. */
-export const useTicketNotes = (view: TicketView) => ({
-  design: useTicketNote(view, "design.md"),
-  diagnosis: useTicketNote(view, "diagnosis.md"),
+/** A ticket's `design.md` and `diagnosis.md` texts, from its own files, for the Sources flag. */
+export const useTicketNotes = (
+  project: EnvironmentProject,
+  evidence: ReadonlyArray<Artifact> | undefined,
+  listed: boolean,
+) => ({
+  design: useTicketNote(project, evidence, listed, "design.md"),
+  diagnosis: useTicketNote(project, evidence, listed, "diagnosis.md"),
 });
 
 /**
@@ -296,9 +307,9 @@ export const useTicketNotes = (view: TicketView) => ({
  */
 export function useTicketReadiness(view: TicketView | null): ReadonlyArray<ConditionState> | null {
   const { tickets, mergeOrderNotes, reviewEnabled, checks } = usePrContext();
-  const { groups, loaded } = useArtifacts();
+  const { index, loaded } = useArtifacts();
   const { live, now } = useTicketPr(view);
-  const evidence = view === null ? undefined : groups.byTicket.get(view.ticket.key);
+  const evidence = view === null ? undefined : index.byTicket.get(view.ticket.key);
   // Only a pull request whose host reports no checks reads the file, so no other card polls it.
   const ciFile =
     live?.checksState === null && live.checks.length === 0

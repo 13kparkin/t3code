@@ -1,7 +1,7 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Maximize2 } from "lucide-react";
-import { useContext, useMemo } from "react";
+import { memo, useContext, useMemo } from "react";
 
 import { useArtifacts } from "../artifacts/ArtifactsContext";
 import {
@@ -29,7 +29,7 @@ import { TicketSection } from "./TicketSection";
 import { ticketSectionsFor } from "./ticketSections";
 
 /** The Ticket tab: a ticket's details as collapsible sections, or the log of an agent no ticket claims. The board's screen draws it into the panel. */
-export function TicketPanel({
+export const TicketPanel = memo(function TicketPanel({
   environmentId,
   model,
   page = false,
@@ -41,7 +41,7 @@ export function TicketPanel({
 }) {
   const registry = useContext(RegistryContext);
   const choice = useAtomValue(ticketChoiceAtom);
-  const { groups } = useArtifacts();
+  const { index } = useArtifacts();
   const folded = useAtomValue(foldedAtom);
   const shown = useAtomValue(ticketTabShownAtom);
   const onPage = useAtomValue(filesViewAtom).surface === "ticket";
@@ -90,7 +90,7 @@ export function TicketPanel({
           environmentId,
           view,
           agent,
-          artifacts: groups.byTicket.get(view.ticket.key) ?? NO_ARTIFACTS,
+          artifacts: index.byTicket.get(view.ticket.key) ?? NO_ARTIFACTS,
         };
   const sections = props === null ? [] : allSections.filter((section) => section.shows(props));
   if (page && view !== undefined && props !== null) {
@@ -190,4 +190,4 @@ export function TicketPanel({
       )}
     </div>
   );
-}
+});

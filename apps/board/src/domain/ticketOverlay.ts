@@ -2,7 +2,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
-import { type Ticket, TicketIssue } from "./ticket";
+import { type Ticket, TicketIssue, type TicketStage } from "./ticket";
 
 export const OVERLAY_FILE = "ticket-details.json";
 
@@ -147,7 +147,11 @@ export function wouldCycle(
   return null;
 }
 
-export const waitingOn = (ticket: Ticket, tickets: ReadonlyArray<Ticket>): ReadonlyArray<string> =>
-  (ticket.dependsOn ?? []).filter(
-    (dep) => tickets.find((entry) => entry.key === dep)?.stage !== "merged",
-  );
+export const stageByKey = (tickets: ReadonlyArray<Ticket>): ReadonlyMap<string, TicketStage> =>
+  new Map(tickets.map((ticket) => [ticket.key, ticket.stage]));
+
+/** The prerequisites that are not merged, with `stages` from `stageByKey`. */
+export const waitingOn = (
+  ticket: Ticket,
+  stages: ReadonlyMap<string, TicketStage>,
+): ReadonlyArray<string> => (ticket.dependsOn ?? []).filter((dep) => stages.get(dep) !== "merged");

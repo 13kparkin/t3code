@@ -20,7 +20,7 @@ export function Tile({
       type="button"
       onClick={onClick}
       style={{ height: ARTIFACT_HEIGHT }}
-      className="flex w-full min-w-0 items-center gap-2 rounded-md border border-line bg-bg px-1.5 text-left hover:bg-hover"
+      className="flex w-full min-w-0 items-center gap-2 rounded-md border border-line bg-bg px-1.5 text-left hover:bg-hover [content-visibility:auto]"
     >
       <span className="grid size-7 shrink-0 place-items-center rounded bg-hover text-muted">
         <Icon className="size-3.5" aria-hidden />

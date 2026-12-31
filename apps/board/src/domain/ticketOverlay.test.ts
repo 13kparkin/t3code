@@ -10,6 +10,7 @@ import {
   parseOverlay,
   pullOverlay,
   unlinkOverlay,
+  stageByKey,
   waitingOn,
   wouldCycle,
 } from "./ticketOverlay";
@@ -130,9 +131,8 @@ describe("prerequisites", () => {
 
   it("Given prerequisites, when asked what a ticket waits on, then only the unmerged ones are listed", () => {
     const tickets = [ticket("T-1", { stage: "merged" }), ticket("T-2", { stage: "building" })];
-    expect(waitingOn(ticket("T-3", { dependsOn: ["T-1", "T-2", "T-404"] }), tickets)).toEqual([
-      "T-2",
-      "T-404",
-    ]);
+    expect(
+      waitingOn(ticket("T-3", { dependsOn: ["T-1", "T-2", "T-404"] }), stageByKey(tickets)),
+    ).toEqual(["T-2", "T-404"]);
   });
 });

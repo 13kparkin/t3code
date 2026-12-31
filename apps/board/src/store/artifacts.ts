@@ -1,5 +1,6 @@
 import { isNotePath } from "../domain/additions";
-import { type ArtifactRef, classifyArtifact } from "../domain/artifact";
+import type { ArtifactIndex, ArtifactRef } from "../domain/artifact";
+import { inBatches } from "../domain/batches";
 import { BOARDS_DIR } from "../domain/board";
 import type { ProjectFiles } from "./boardFiles";
 
@@ -74,77 +75,117 @@ export async function readNote(
 /** The store folders that hold artifacts, which keeps the listing out of `roles/` and the like. */
 const ARTIFACT_FOLDERS: ReadonlyArray<string> = ["artifacts", "review", "inbox"];
 
-/** Folders listed at once, which keeps a big store from flooding the socket. */
-const LIST_BATCH = 16;
+/** Folders listed at once. The engine starts git for each, so a big store must not crowd out a save or a send. */
+const LIST_BATCH = 4;
 
-const trimSlashes = (path: string) => path.replace(/\/+$/, "");
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
-/** Runs `run` over `items` a batch at a time, in order. */
-async function inBatches<T, R>(
-  items: ReadonlyArray<T>,
-  run: (item: T) => Promise<R>,
-): Promise<R[]> {
-  const results: R[] = [];
-  for (let start = 0; start < items.length; start += LIST_BATCH) {
-    results.push(...(await Promise.all(items.slice(start, start + LIST_BATCH).map(run))));
-  }
-  return results;
+const trimSlashes = (path: string) => path.replace(/\/+$/, "");
+
+/** Makes a board's artifacts from their paths under the board folder. */
+export const artifactFrom = (board: {
+  readonly workspaceRoot: string;
+  readonly folder: string;
+}) => {
+  const directory = `${trimSlashes(board.workspaceRoot)}/${BOARDS_DIR}/${board.folder}`;
+  return (ref: ArtifactRef): Artifact => ({ ...ref, absolutePath: `${directory}/${ref.path}` });
+};
+
+/** What the engine has listed of a board so far: each folder's own files and folders, by path under the board folder, "" for the board folder itself. */
+export type FolderTree = Map<
+  string,
+  { readonly files: ReadonlyArray<string>; readonly folders: ReadonlyArray<string> }
+>;
+
+function forget(tree: FolderTree, folder: string) {
+  const entry = tree.get(folder);
+  tree.delete(folder);
+  for (const child of entry?.folders ?? []) forget(tree, child);
 }
 
-async function walk(files: ProjectFiles, cwd: string, directory: string): Promise<string[]> {
-  const found: string[] = [];
-  let level = [directory];
-  while (level.length > 0) {
-    const next: string[] = [];
-    const listings = await inBatches(level, (path) => files.list(cwd, path));
-    for (const entry of listings.flatMap((listing) => listing ?? [])) {
-      if (baseName(entry.path).startsWith(".")) continue;
-      (entry.kind === "directory" ? next : found).push(entry.path);
+/**
+ * Lists `folders` again into `tree`. Every `projects.listEntries` call takes a path relative to its
+ * `cwd`, because the engine refuses an absolute one.
+ */
+export async function listFolders(
+  files: Pick<ProjectFiles, "list">,
+  { workspaceRoot, folder: board }: { readonly workspaceRoot: string; readonly folder: string },
+  tree: FolderTree,
+  folders: ReadonlyArray<string>,
+  signal?: AbortSignal,
+): Promise<void> {
+  const root = `${BOARDS_DIR}/${board}`;
+  const listOne = async (folder: string) => {
+    const entries = await files.list(workspaceRoot, folder === "" ? root : `${root}/${folder}`);
+    const shown = (entries ?? [])
+      .filter((entry) => !baseName(entry.path).startsWith("."))
+      .map((entry) => ({ kind: entry.kind, path: entry.path.slice(root.length + 1) }));
+    const children = shown
+      .filter((entry) => entry.kind === "directory")
+      .map((entry) => entry.path)
+      .filter((path) => folder !== "" || ARTIFACT_FOLDERS.includes(path));
+    for (const gone of tree.get(folder)?.folders ?? []) {
+      if (!children.includes(gone)) forget(tree, gone);
     }
-    level = next;
-  }
-  return found;
+    tree.set(folder, {
+      files: shown.filter((entry) => entry.kind === "file").map((entry) => entry.path),
+      folders: children,
+    });
+  };
+  await inBatches(folders, LIST_BATCH, listOne, signal);
 }
 
-/** Every `projects.listEntries` call takes a path relative to its `cwd`, because the engine refuses an absolute one. */
-export async function listArtifacts(
-  files: ProjectFiles,
-  { workspaceRoot, folder }: { readonly workspaceRoot: string; readonly folder: string },
-): Promise<ReadonlyArray<Artifact>> {
-  const root = `${BOARDS_DIR}/${folder}`;
-  const top = (await files.list(workspaceRoot, root)) ?? [];
-  const nested = await inBatches(
-    top.filter(
-      (entry) => entry.kind === "directory" && ARTIFACT_FOLDERS.includes(baseName(entry.path)),
-    ),
-    (entry) => walk(files, workspaceRoot, entry.path),
-  );
-  const paths = [
-    ...top.filter((entry) => entry.kind === "file").map((entry) => entry.path),
-    ...nested.flat(),
-  ];
-  return paths
-    .flatMap((path): Artifact[] => {
-      const ref = classifyArtifact(path.slice(root.length + 1));
-      return ref === null
-        ? []
-        : [{ ...ref, absolutePath: `${trimSlashes(workspaceRoot)}/${path}` }];
-    })
-    .toSorted((a, b) => a.absolutePath.localeCompare(b.absolutePath));
+/** The folders a listing named that have not been listed themselves. */
+export const unlistedFolders = (tree: FolderTree): ReadonlyArray<string> =>
+  [...tree.values()].flatMap((entry) => entry.folders.filter((folder) => !tree.has(folder)));
+
+/** Every file the tree reaches from the board folder. */
+export function treePaths(tree: FolderTree): ReadonlyArray<string> {
+  const paths: string[] = [];
+  const pending = [""];
+  for (let folder = pending.pop(); folder !== undefined; folder = pending.pop()) {
+    const entry = tree.get(folder);
+    for (const file of entry?.files ?? []) paths.push(file);
+    pending.push(...(entry?.folders ?? []));
+  }
+  return paths;
 }
+
+/** The tree a full list of paths came from, so listing can go on from it folder by folder. */
+export function treeOf(paths: Iterable<string>): FolderTree {
+  const tree = new Map<string, { files: string[]; folders: string[] }>();
+  const entryOf = (folder: string) => {
+    const known = tree.get(folder);
+    if (known !== undefined) return known;
+    const entry = { files: [], folders: [] };
+    tree.set(folder, entry);
+    if (folder !== "") entryOf(parentOf(folder)).folders.push(folder);
+    return entry;
+  };
+  entryOf("");
+  for (const path of paths) entryOf(parentOf(path)).files.push(path);
+  return tree;
+}
+
+const parentOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+
+/** The listed artifact at an absolute path. */
+export const artifactAt = (
+  { byName }: Pick<ArtifactIndex<Artifact>, "byName">,
+  absolutePath: string,
+): Artifact | undefined =>
+  byName.get(baseName(absolutePath))?.find((artifact) => artifact.absolutePath === absolutePath);
 
 /** The listed artifact a README's file line names, or undefined when the README lists a file that is not listed. */
 export function readmeTarget(
   readme: Artifact,
   file: string,
-  artifacts: ReadonlyArray<Artifact>,
+  index: Pick<ArtifactIndex<Artifact>, "byName">,
 ): Artifact | undefined {
   const parts = readme.absolutePath.split("/").slice(0, -1);
   for (const segment of file.split("/")) {
     if (segment === "..") parts.pop();
     else if (segment !== "." && segment !== "") parts.push(segment);
   }
-  const wanted = file.startsWith("/") ? file : parts.join("/");
-  return artifacts.find((artifact) => artifact.absolutePath === wanted);
+  return artifactAt(index, file.startsWith("/") ? file : parts.join("/"));
 }

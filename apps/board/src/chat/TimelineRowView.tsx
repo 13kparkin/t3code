@@ -1,5 +1,5 @@
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { useMemo } from "react";
+import { memo, useMemo } from "react";
 
 import { AssistantRow } from "./AssistantRow";
 import { MediaHostContext } from "./HostImage";
@@ -7,7 +7,7 @@ import type { TimelineRow } from "./timeline";
 import { UserRow } from "./UserRow";
 import { WorkRow } from "./WorkRow";
 
-export function TimelineRowView({
+export const TimelineRowView = memo(function TimelineRowView({
   row,
   brief,
   environmentId,
@@ -49,4 +49,4 @@ export function TimelineRowView({
         </p>
       );
   }
-}
+});

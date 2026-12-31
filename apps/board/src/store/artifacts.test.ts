@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { ProjectFiles } from "./boardFiles";
-import { type Artifact, listArtifacts, readmeTarget } from "./artifacts";
+import {
+  type Artifact,
+  type FolderTree,
+  listFolders,
+  readmeTarget,
+  treeOf,
+  treePaths,
+  unlistedFolders,
+} from "./artifacts";
 
 const ROOT = "/p/app";
 
@@ -45,29 +53,48 @@ const tree = {
   ],
 };
 
-describe("listArtifacts", () => {
-  it("Given a store with evidence, when it is listed, then each artifact has its kind, ticket, and absolute path", async () => {
+describe("listFolders", () => {
+  const target = { workspaceRoot: ROOT, folder: "main" };
+  const EVIDENCE = [
+    "artifacts/T-1/fix1/proof.txt",
+    "artifacts/T-1/shot.png",
+    "inbox/note.md",
+    "review/T-1/round-1.md",
+  ];
+
+  it("Given a store with evidence, when every folder is listed, then the tree reaches its files and never roles/", async () => {
     const { files, calls } = engine(tree);
-    const listed = await listArtifacts(files, { workspaceRoot: ROOT, folder: "main" });
-    expect(listed.map((a) => [a.path, a.kind, a.ticketKey, a.absolutePath])).toEqual([
-      [
-        "artifacts/T-1/fix1/proof.txt",
-        "proof",
-        "T-1",
-        `${ROOT}/${BOARD}/artifacts/T-1/fix1/proof.txt`,
-      ],
-      ["artifacts/T-1/shot.png", "screenshot", "T-1", `${ROOT}/${BOARD}/artifacts/T-1/shot.png`],
-      ["decisions.tsv", "decisions", null, `${ROOT}/${BOARD}/decisions.tsv`],
-      ["design.md", "design", null, `${ROOT}/${BOARD}/design.md`],
-      ["inbox/note.md", "brief", null, `${ROOT}/${BOARD}/inbox/note.md`],
-      ["review/T-1/round-1.md", "review", "T-1", `${ROOT}/${BOARD}/review/T-1/round-1.md`],
-    ]);
+    const listed: FolderTree = new Map();
+    for (let next: ReadonlyArray<string> = [""]; next.length > 0; next = unlistedFolders(listed)) {
+      await listFolders(files, target, listed, next);
+    }
+    expect(treePaths(listed).toSorted()).toEqual(
+      [...EVIDENCE, "board.json", "decisions.tsv", "design.md", "tickets.json"].toSorted(),
+    );
     expect(calls.every((call) => !call.directory.startsWith("/"))).toBe(true);
   });
 
-  it("Given a board folder that does not exist, when it is listed, then there are no artifacts", async () => {
-    const { files } = engine({});
-    expect(await listArtifacts(files, { workspaceRoot: ROOT, folder: "none" })).toEqual([]);
+  it("Given the host's full list, when a folder is gone from its parent, then its files go too", async () => {
+    const { files } = engine({ [ROOT]: [`${BOARD}/artifacts/T-1/shot.png`] });
+    const listed = treeOf(EVIDENCE);
+    expect(treePaths(listed).toSorted()).toEqual(EVIDENCE);
+    await listFolders(files, target, listed, ["", "artifacts/T-1"]);
+    expect(treePaths(listed)).toEqual(["artifacts/T-1/shot.png"]);
+  });
+
+  it("Given a walk under way, when the board is left, then at most one more batch is asked for", async () => {
+    const leave = new AbortController();
+    let asked = 0;
+    const files = {
+      list: async () => {
+        asked += 1;
+        leave.abort();
+        return [];
+      },
+    };
+    const folders = Array.from({ length: 50 }, (_, at) => `artifacts/T-${at}`);
+    await expect(listFolders(files, target, new Map(), folders, leave.signal)).rejects.toThrow();
+    expect(asked).toBe(4);
   });
 });
 
@@ -84,7 +111,9 @@ describe("readmeTarget", () => {
   const sibling = at("/s/artifacts/T-1/b.txt");
 
   it("Given README lines naming a nested file, a sibling, and one that is not listed, when they are resolved, then only the listed files resolve", () => {
-    const all = [readme, shot, sibling];
+    const all = {
+      byName: new Map([readme, shot, sibling].map((artifact) => [artifact.name, [artifact]])),
+    };
     expect(readmeTarget(readme, "pr-screenshots/a.png", all)).toBe(shot);
     expect(readmeTarget(readme, "./b.txt", all)).toBe(sibling);
     expect(readmeTarget(readme, "../T-1/b.txt", all)).toBe(sibling);

@@ -11,23 +11,25 @@ import {
   type CardState,
   type FreeAgent,
   normalizeAntigravityProject,
+  withCardState,
 } from "../domain/board";
-import type { ProjectStore } from "../domain/projectCalls";
+import { PROJECT_DIR, type ProjectStore } from "../domain/projectCalls";
 import type { PickerValue } from "../domain/picker";
 import { modelSelectionOf, orchestratorPreset, pickableInstances } from "../providers/providers";
 import {
   changeAntigravityProject,
+  changeBoard,
   changeCardState,
   editCall,
-  placeFreeAgent,
   type ProjectFiles,
   putCall,
   markCallRecorded,
   removeCall,
-  updateBoard,
   type ValidBoard,
+  withFields,
+  withFreeAgent,
 } from "../store/boardFiles";
-import { boardEngine, newId, projectBoardsAtom } from "./boards";
+import { boardEngine, newId, projectBoardsAtom, saveBoardChange } from "./boards";
 import { launchThread } from "./orchestrator";
 import { messageOrchestrator } from "./orchestratorMessage";
 import { writeBoardRegistry } from "./roleTargets";
@@ -35,7 +37,13 @@ import { engineProvidersAtom } from "./server";
 
 type BoardProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
 
-/** Runs one `board.json` change and refreshes the board. Resolves to the failure text, or null. */
+const failureOf = (saving: Promise<unknown>): Promise<string | null> =>
+  saving.then(
+    () => null,
+    (failure) => (failure instanceof Error ? failure.message : String(failure)),
+  );
+
+/** Runs one `board.json` or `project.json` change and lists the project again. Resolves to the failure text, or null. */
 async function changeBoardFile(
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
@@ -59,19 +67,23 @@ export const setCardState = (
   key: string,
   state: CardState | null,
 ) =>
-  changeBoardFile(registry, project, (files) =>
-    changeCardState(files, project.workspaceRoot, folder, key, state),
-  );
+  folder === PROJECT_DIR
+    ? changeBoardFile(registry, project, (files) =>
+        changeCardState(files, project.workspaceRoot, folder, key, state),
+      )
+    : failureOf(
+        saveBoardChange(registry, project, folder, (board) => ({
+          ...board,
+          ...withCardState(board, key, state),
+        })),
+      );
 
 export const moveFreeAgent = (
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
   listed: ValidBoard,
   agent: FreeAgent,
-) =>
-  changeBoardFile(registry, project, (files) =>
-    placeFreeAgent(files, project.workspaceRoot, listed.folder, agent),
-  );
+) => failureOf(saveBoardChange(registry, project, listed.folder, withFreeAgent(agent)));
 
 export const saveCall = (
   registry: AtomRegistry.AtomRegistry,
@@ -118,12 +130,13 @@ export async function setBoardBuilders(
   listed: ValidBoard,
   fields: Partial<Pick<Board, "builderCap" | "preferCloud" | "cloudBuilderCap">>,
 ): Promise<string | null> {
-  const failure = await changeBoardFile(registry, project, async (files) => {
-    const saved = await updateBoard(files, project.workspaceRoot, listed.folder, fields);
-    if (fields.preferCloud !== undefined)
-      await writeBoardRegistry(registry, project, listed.folder);
-    return saved;
-  });
+  const failure = await failureOf(
+    saveBoardChange(registry, project, listed.folder, withFields(fields)).then(() =>
+      fields.preferCloud === undefined
+        ? undefined
+        : writeBoardRegistry(registry, project, listed.folder),
+    ),
+  );
   const threadId = listed.board.orchestratorThreadId;
   if (failure !== null || threadId === null) return failure;
   const told = await messageOrchestrator(registry, project.environmentId, threadId, async () =>
@@ -210,5 +223,10 @@ export const startFreeAgent = (
         { reportFailure: false },
       ),
     );
-    return placeFreeAgent(files, project.workspaceRoot, listed.folder, { threadId, ...at });
+    return changeBoard(
+      files,
+      project.workspaceRoot,
+      listed.folder,
+      withFreeAgent({ threadId, ...at }),
+    );
   });

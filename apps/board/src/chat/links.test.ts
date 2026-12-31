@@ -14,6 +14,8 @@ const artifact = (path: string, absolutePath: string): Artifact => ({
 const SHOT = artifact("artifacts/T-1/after.png", "/work/.agentboard/artifacts/T-1/after.png");
 const OTHER = artifact("artifacts/T-2/after.png", "/work/.agentboard/artifacts/T-2/after.png");
 
+const LISTED = { byName: new Map([["after.png", [SHOT, OTHER]]]) };
+
 describe("what a link in a reply points at", () => {
   it("Given a GitHub pull request or issue URL, when it is classified, then it is a reference with a short label", () => {
     expect(classifyLink("https://github.com/acme/slugkit/pull/12")).toEqual({
@@ -46,15 +48,15 @@ describe("what a link in a reply points at", () => {
 
 describe("the artifact a path names", () => {
   it("Given the absolute path or the path under the store, when it is looked up, then the artifact is found", () => {
-    expect(findArtifact("/work/.agentboard/artifacts/T-1/after.png", [SHOT, OTHER])).toBe(SHOT);
-    expect(findArtifact("artifacts/T-2/after.png", [SHOT, OTHER])).toBe(OTHER);
+    expect(findArtifact("/work/.agentboard/artifacts/T-1/after.png", LISTED)).toBe(SHOT);
+    expect(findArtifact("artifacts/T-2/after.png", LISTED)).toBe(OTHER);
   });
 
   it("Given a tail only one artifact ends with, when it is looked up, then that artifact is found", () => {
-    expect(findArtifact("./T-1/after.png", [SHOT, OTHER])).toBe(SHOT);
+    expect(findArtifact("./T-1/after.png", LISTED)).toBe(SHOT);
   });
 
   it("Given a tail two artifacts end with, when it is looked up, then none is chosen", () => {
-    expect(findArtifact("after.png", [SHOT, OTHER])).toBeNull();
+    expect(findArtifact("after.png", LISTED)).toBeNull();
   });
 });

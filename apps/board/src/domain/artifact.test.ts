@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  type ArtifactIndex,
+  type ArtifactRef,
+  boardFiles,
   classifyArtifact,
   evidenceFile,
   folderView,
-  groupArtifacts,
+  indexArtifacts,
   KIND_LABEL,
   parseReadme,
 } from "./artifact";
@@ -66,18 +69,52 @@ describe("classifyArtifact", () => {
   });
 });
 
-describe("groupArtifacts", () => {
+describe("indexArtifacts", () => {
+  const index = (paths: ReadonlyArray<string>, previous: ArtifactIndex<ArtifactRef> | null) => {
+    const work = indexArtifacts(paths, previous, (ref) => ref);
+    let step = work.next();
+    while (step.done !== true) step = work.next();
+    return step.value;
+  };
+  const paths = [
+    "artifacts/HOTFIX-9/c.txt",
+    "artifacts/T-1/Smoke.txt",
+    "artifacts/T-1/b/smoke.txt",
+    "artifacts/T-1/a/smoke.txt",
+    "artifacts/T-2/d.txt",
+    "design.md",
+  ];
+
   it("Given files for a known ticket, a stray key, and the board, when they are grouped, then only the known ticket keeps its own", () => {
-    const refs = [
-      "artifacts/T-1/a.png",
-      "artifacts/T-1/b.txt",
-      "artifacts/HOTFIX-9/c.txt",
-      "design.md",
-    ].flatMap((path) => classifyArtifact(path) ?? []);
-    const groups = groupArtifacts(refs, ["T-1", "T-2"]);
-    expect(groups.byTicket.get("T-1")?.map((ref) => ref.name)).toEqual(["a.png", "b.txt"]);
-    expect(groups.byTicket.has("T-2")).toBe(false);
-    expect(groups.board.map((ref) => ref.path)).toEqual(["artifacts/HOTFIX-9/c.txt", "design.md"]);
+    const { byTicket, ...rest } = index(paths, null);
+    expect(byTicket.get("T-1")?.map((ref) => ref.path)).toEqual([
+      "artifacts/T-1/a/smoke.txt",
+      "artifacts/T-1/b/smoke.txt",
+      "artifacts/T-1/Smoke.txt",
+    ]);
+    // The gate reads the first match, so byte order would pick another ticket file here.
+    expect(evidenceFile(byTicket.get("T-1"), "smoke.txt")?.path).toBe("artifacts/T-1/a/smoke.txt");
+    expect(
+      boardFiles({ byTicket, ...rest }, new Set(["T-1", "T-2"])).map((ref) => ref.path),
+    ).toEqual(["design.md", "artifacts/HOTFIX-9/c.txt"]);
+  });
+
+  it("Given a later listing, when one ticket gains or loses a file, then only that ticket's list is new", () => {
+    const first = index(paths, null);
+    expect(index(paths.toReversed(), first)).toBe(first);
+
+    const gained = index([...paths, "artifacts/T-2/e.txt"], first);
+    expect(gained.byTicket.get("T-1")).toBe(first.byTicket.get("T-1"));
+    expect(gained.byTicket.get("T-2")?.map((ref) => ref.name)).toEqual(["d.txt", "e.txt"]);
+
+    const swapped = index(
+      paths.map((path) => path.replace("T-1/b/", "T-1/z/")),
+      first,
+    );
+    expect(swapped.byTicket.get("T-1")?.map((ref) => ref.path)).toContain(
+      "artifacts/T-1/z/smoke.txt",
+    );
+    expect(swapped.byTicket.get("T-2")).toBe(first.byTicket.get("T-2"));
   });
 });
 

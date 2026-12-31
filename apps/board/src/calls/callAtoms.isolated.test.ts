@@ -91,7 +91,8 @@ vi.mock("../state/boardCards", () => ({
   deleteCall: vi.fn(),
   markRecorded: vi.fn(),
 }));
-vi.mock("../store/localState", () => ({
+vi.mock("../store/localState", async (original) => ({
+  ...(await original<object>()),
   localState: { read: () => Promise.resolve({ recordingConsent: true }) },
 }));
 vi.mock("../state/boards", () => ({

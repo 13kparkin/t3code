@@ -1,60 +1,19 @@
-import type { Board, RoleOverride } from "../domain/board";
-import { describeRoleTarget, mergeForYou, type RoleTargetWrite } from "../domain/forYou";
+import type { Board } from "../domain/board";
+import { decodeForYou, describeRoleTarget, type RoleTargetWrite } from "../domain/forYou";
 import { type RoleContext, roleTargetProblem } from "../orchestrator/roles";
-import {
-  changeRoleDefault,
-  changeRoleTarget,
-  listBoards,
-  type ProjectFiles,
-  loadBoard,
-  resolveRoleRequest,
-} from "./boardFiles";
-
-/** Checks, then saves one role's target in `board.json`; null removes it. Resolves to the problem, or null once saved. */
-export async function setRoleTarget(
-  files: ProjectFiles,
-  cwd: string,
-  folder: string,
-  role: string,
-  target: RoleOverride | null,
-  context: RoleContext,
-): Promise<string | null> {
-  const problem = roleTargetProblem(role, target, context);
-  if (problem !== null) return problem;
-  try {
-    await changeRoleTarget(files, cwd, folder, role, target);
-    return null;
-  } catch (failure) {
-    return failure instanceof Error ? failure.message : String(failure);
-  }
-}
-
-/** Sets one role's all-boards pick in every board's copy, archived ones too. Resolves to the unarchived boards, whose registries need rewriting. */
-export async function changeRoleDefaults(
-  files: ProjectFiles,
-  cwd: string,
-  role: string,
-  target: RoleOverride | null,
-  saved: Readonly<Record<string, RoleOverride>>,
-) {
-  const live: Array<{ readonly folder: string; readonly name: string }> = [];
-  for (const listed of await listBoards(files, cwd, false)) {
-    if (!listed.ok) continue;
-    await changeRoleDefault(files, cwd, listed.folder, role, target, saved);
-    if (!listed.board.archived) live.push({ folder: listed.folder, name: listed.board.name });
-  }
-  return live;
-}
+import { type ProjectFiles, loadBoard, resolveRoleRequest } from "./boardFiles";
 
 /** The `role_target` items in `foryou.jsonl` text with no result in `roleRequests` yet, oldest first, so the newest is applied last. */
 export const openRoleTargets = (
   text: string | null,
   roleRequests: Readonly<Record<string, string>> | undefined,
 ) =>
-  mergeForYou(text, [], roleRequests)
-    .cards.flatMap((card) =>
-      card.origin === "file" && card.item.kind === "role_target" && card.item.status === "open"
-        ? [card.item]
+  [...decodeForYou(text ?? "").items.values()]
+    .flatMap((item) =>
+      item.kind === "role_target" &&
+      item.status === "open" &&
+      !Object.hasOwn(roleRequests ?? {}, item.id)
+        ? [item]
         : [],
     )
     .toSorted((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));

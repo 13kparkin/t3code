@@ -3,21 +3,6 @@ import { agentsInstanceId } from "@agent-board/app/domain/orchestratorInstanceId
 import type { RoleContext } from "@agent-board/app/orchestrator/boardRoles";
 import type { ServerSettings } from "@t3tools/contracts/settings";
 
-const boardQueues = new Map<string, Promise<unknown>>();
-
-/**
- * Serializes writes per board in FIFO order without dropping queued jobs when two picks happen
- * back to back. Different boards proceed independently.
- */
-export function serializePerBoard<T>(boardKey: string, task: () => Promise<T>): Promise<T> {
-  const previous = boardQueues.get(boardKey) ?? Promise.resolve();
-  const next = previous.catch(() => undefined).then(task);
-  boardQueues.set(boardKey, next);
-  return next.finally(() => {
-    if (boardQueues.get(boardKey) === next) boardQueues.delete(boardKey);
-  });
-}
-
 /** Warns when a board has not yet received the desktop's all-boards `roleDefaults` copy. */
 export const missingRoleDefaultsWarning = (board: {
   readonly roleDefaults?: Readonly<Record<string, RoleOverride>> | undefined;

@@ -135,31 +135,90 @@ export const evidenceFile = <A extends ArtifactRef>(
 ): A | undefined =>
   artifacts?.find((artifact) => artifact.name === name && !isCloudCopy(artifact.path));
 
-export interface ArtifactGroups<A extends ArtifactRef> {
+/** A board's artifacts, and the lookups the board draws from. A ticket whose files did not change keeps its array. */
+export interface ArtifactIndex<A extends ArtifactRef> {
+  readonly byPath: ReadonlyMap<string, A>;
+  /** By the ticket key in the path, whether or not a ticket carries it, in reading order. */
   readonly byTicket: ReadonlyMap<string, ReadonlyArray<A>>;
-  /** Board-level files, and files for a key no ticket carries, which would otherwise show nowhere. */
-  readonly board: ReadonlyArray<A>;
+  /** Files no ticket key claims. */
+  readonly loose: ReadonlyArray<A>;
+  readonly byName: ReadonlyMap<string, ReadonlyArray<A>>;
 }
 
-export function groupArtifacts<A extends ArtifactRef>(
-  artifacts: ReadonlyArray<A>,
-  ticketKeys: ReadonlyArray<string>,
-): ArtifactGroups<A> {
-  const known = new Set(ticketKeys);
-  const byTicket = new Map<string, A[]>();
-  const board: A[] = [];
-  for (const artifact of artifacts) {
-    const key = artifact.ticketKey;
-    if (key === null || !known.has(key)) {
-      board.push(artifact);
+export const EMPTY_INDEX: ArtifactIndex<never> = {
+  byPath: new Map<string, never>(),
+  byTicket: new Map<string, ReadonlyArray<never>>(),
+  loose: [],
+  byName: new Map<string, ReadonlyArray<never>>(),
+};
+
+const push = <K, V>(lists: Map<K, V[]>, key: K, value: V) => {
+  const list = lists.get(key);
+  if (list === undefined) lists.set(key, [value]);
+  else list.push(value);
+};
+
+const { compare } = new Intl.Collator();
+const PATHS_PER_STEP = 2_000;
+
+/**
+ * Indexes a listing's paths, reusing `previous`' artifacts, and returns `previous` itself when the
+ * files are the same. It yields between steps, so the caller can spread a big store over frames.
+ */
+export function* indexArtifacts<A extends ArtifactRef>(
+  paths: ReadonlyArray<string>,
+  previous: ArtifactIndex<A> | null,
+  create: (ref: ArtifactRef) => A,
+): Generator<void, ArtifactIndex<A>> {
+  const byPath = new Map<string, A>();
+  const groups = new Map<string, A[]>();
+  const loose: A[] = [];
+  const byName = new Map<string, A[]>();
+  const changed = new Set<string | null>();
+  for (const [at, path] of paths.entries()) {
+    if (at % PATHS_PER_STEP === PATHS_PER_STEP - 1) yield;
+    let artifact = previous?.byPath.get(path);
+    if (artifact === undefined) {
+      const ref = classifyArtifact(path);
+      if (ref === null) continue;
+      artifact = create(ref);
+      changed.add(ref.ticketKey);
+    }
+    byPath.set(path, artifact);
+    push(byName, artifact.name, artifact);
+    if (artifact.ticketKey === null) loose.push(artifact);
+    else push(groups, artifact.ticketKey, artifact);
+  }
+  if (previous !== null && changed.size === 0 && byPath.size === previous.byPath.size) {
+    return previous;
+  }
+  const byTicket = new Map<string, ReadonlyArray<A>>();
+  for (const [key, group] of groups) {
+    const kept = previous?.byTicket.get(key);
+    // With no new file and the same count, the files are the same ones.
+    if (kept !== undefined && !changed.has(key) && kept.length === group.length) {
+      byTicket.set(key, kept);
     } else {
-      byTicket.set(key, [...(byTicket.get(key) ?? []), artifact]);
+      yield;
+      byTicket.set(
+        key,
+        group.toSorted((a, b) => compare(a.path, b.path)),
+      );
     }
   }
-  return { byTicket, board };
+  return { byPath, byTicket, loose, byName };
 }
 
-/** The files directly in `folder` ("" for the board folder) and the folders under it, with how many files each holds. */
+/** Board-level files, and files for a key no ticket carries, which would otherwise show nowhere. */
+export const boardFiles = <A extends ArtifactRef>(
+  index: ArtifactIndex<A>,
+  ticketKeys: ReadonlySet<string>,
+): ReadonlyArray<A> => [
+  ...index.loose,
+  ...[...index.byTicket].flatMap(([key, files]) => (ticketKeys.has(key) ? [] : files)),
+];
+
+/** The files directly in `folder` ("" for the board folder) and the folders under it, with how many files each holds, both in reading order. */
 export function folderView<A extends Pick<ArtifactRef, "path">>(
   artifacts: ReadonlyArray<A>,
   folder: string,
@@ -178,12 +237,11 @@ export function folderView<A extends Pick<ArtifactRef, "path">>(
       counts.set(path, (counts.get(path) ?? 0) + 1);
     }
   }
-  const folders = [...counts].map(([path, count]) => ({
-    path,
-    name: path.slice(path.lastIndexOf("/") + 1),
-    count,
-  }));
-  return { files, folders };
+  // Compared with its slash, a folder sorts where its files would.
+  const folders = [...counts]
+    .toSorted(([a], [b]) => compare(`${a}/`, `${b}/`))
+    .map(([path, count]) => ({ path, name: path.slice(path.lastIndexOf("/") + 1), count }));
+  return { files: files.toSorted((a, b) => compare(a.path, b.path)), folders };
 }
 
 export interface ReadmeEntry {

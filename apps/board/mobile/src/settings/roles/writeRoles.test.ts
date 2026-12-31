@@ -22,7 +22,8 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { missingRoleDefaultsWarning, serializePerBoard } from "./roleWriteRules";
+import { serializePerBoard } from "../../board/boardWrites";
+import { missingRoleDefaultsWarning } from "./roleWriteRules";
 
 describe("serializePerBoard", () => {
   it("runs queued writes for the same board in FIFO order without dropping any job", async () => {

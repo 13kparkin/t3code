@@ -1,5 +1,11 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { BOARDS_DIR, isArchivedBoard, type ListedBoard } from "@agent-board/app/domain/board";
+import {
+  BOARDS_DIR,
+  isArchivedBoard,
+  type ListedBoard,
+  parseBoardForLoad,
+} from "@agent-board/app/domain/board";
+import { type PendingChange, withPending } from "@agent-board/app/domain/pendingBoards";
 import { parseProjectStore, PROJECT_FILE } from "@agent-board/app/domain/projectCalls";
 import {
   type ReviewTemplate,
@@ -54,6 +60,7 @@ export const boardEntriesAtom = Atom.family((key: string) =>
   }).pipe(Atom.withLabel(`phone-board-entries:${key}`)),
 );
 
+const NO_PENDING: ReadonlyArray<PendingChange> = [];
 const NO_TEMPLATES: ReadonlyArray<ReviewTemplate> = [];
 
 export const projectReviewTemplatesAtom = Atom.family((cwd: string) =>
@@ -103,38 +110,110 @@ export interface BoardList {
   readonly problems: ReadonlyArray<string>;
 }
 
-export const boardListAtom = Atom.make((get): BoardList | Error | null => {
-  const projects = get(boardProjectsAtom);
-  const files = get(engineFilesAtom);
-  if (projects === null || projects instanceof Error) return projects;
-  if (files !== null) {
-    let current = true;
-    get.addFinalizer(() => {
-      current = false;
-    });
-    void (async () => {
-      const boards: Array<BoardChoice> = [];
-      const problems: Array<string> = [];
-      for (const { project, error } of projects) {
-        if (project.archivedAt != null) continue;
-        if (error !== null) {
-          problems.push(`${project.title}: ${error}`);
-          continue;
-        }
-        try {
-          for (const listed of await listBoards(files, project.workspaceRoot)) {
-            if (isArchivedBoard(project, listed)) continue;
-            boards.push({ key: boardKey(project.workspaceRoot, listed.folder), project, listed });
+const loadedListAtom = Atom.writable<BoardList | Error | null, BoardChoice>(
+  (get) => {
+    const projects = get(boardProjectsAtom);
+    const files = get(engineFilesAtom);
+    if (projects === null || projects instanceof Error) return projects;
+    if (files !== null) {
+      let current = true;
+      get.addFinalizer(() => {
+        current = false;
+      });
+      const live = projects.filter(({ project }) => project.archivedAt == null);
+      const readable = live.filter(({ error }) => error === null);
+      void listBoards(
+        files,
+        readable.map(({ project }) => project.workspaceRoot),
+      ).then((lists) => {
+        if (!current) return;
+        const boards: Array<BoardChoice> = [];
+        const problems: Array<string> = [];
+        for (const entry of live) {
+          const { project } = entry;
+          const listed = lists[readable.indexOf(entry)] ?? [];
+          const problem = entry.error ?? (listed instanceof Error ? listed.message : null);
+          if (problem !== null || listed instanceof Error) {
+            problems.push(`${project.title}: ${problem}`);
+            continue;
           }
-        } catch (cause) {
-          problems.push(`${project.title}: ${cause instanceof Error ? cause.message : cause}`);
+          for (const board of listed) {
+            if (isArchivedBoard(project, board)) continue;
+            boards.push({
+              key: boardKey(project.workspaceRoot, board.folder),
+              project,
+              listed: board,
+            });
+          }
         }
-      }
-      if (current) get.setSelf({ boards, problems });
-    })();
+        get.setSelf({ boards, problems });
+      });
+    }
+    return Option.getOrNull(get.self<BoardList | Error | null>());
+  },
+  (ctx, saved) => {
+    const list = ctx.get(loadedListAtom);
+    if (list === null || list instanceof Error) return;
+    ctx.setSelf({
+      ...list,
+      boards: list.boards.map((choice) => (choice.key === saved.key ? saved : choice)),
+    });
+  },
+).pipe(Atom.withLabel("phone-loaded-board-list"));
+
+/** Changes on screen before their file is saved, by board key. */
+const pendingChangesAtom = Atom.make<ReadonlyMap<string, ReadonlyArray<PendingChange>>>(
+  new Map(),
+).pipe(Atom.keepAlive, Atom.withLabel("phone-pending-board-changes"));
+
+/** The boards of every open project, with the changes still being saved. A refresh reads them again. */
+export const boardListAtom = Atom.readable(
+  (get): BoardList | Error | null => {
+    const list = get(loadedListAtom);
+    const pending = get(pendingChangesAtom);
+    if (list === null || list instanceof Error || pending.size === 0) return list;
+    return {
+      ...list,
+      boards: list.boards.map((choice) => {
+        const [listed = choice.listed] = withPending(
+          [choice.listed],
+          pending.get(choice.key) ?? NO_PENDING,
+        );
+        return listed === choice.listed ? choice : { ...choice, listed };
+      }),
+    };
+  },
+  (refresh) => refresh(loadedListAtom),
+).pipe(Atom.withLabel("phone-board-list"));
+
+/** Shows `apply` on one board while `save` runs, then the text it saved. A failure takes the change back and rejects. */
+export async function showWhileSaving(
+  registry: AtomRegistry.AtomRegistry,
+  choice: BoardChoice,
+  apply: PendingChange["apply"],
+  save: () => Promise<string>,
+) {
+  const { folder } = choice.listed;
+  const change: PendingChange = { folder, apply };
+  const setChanges = (
+    update: (changes: ReadonlyArray<PendingChange>) => ReadonlyArray<PendingChange>,
+  ) =>
+    registry.update(pendingChangesAtom, (pending) => {
+      const next = new Map(pending);
+      const changes = update(next.get(choice.key) ?? NO_PENDING);
+      if (changes.length === 0) next.delete(choice.key);
+      else next.set(choice.key, changes);
+      return next;
+    });
+  setChanges((changes) => [...changes, change]);
+  try {
+    const text = await save();
+    registry.set(loadedListAtom, { ...choice, listed: { ...parseBoardForLoad(text), folder } });
+  } finally {
+    setChanges((changes) => changes.filter((entry) => entry !== change));
+    registry.refresh(boardListAtom);
   }
-  return Option.getOrNull(get.self<BoardList | Error | null>());
-}).pipe(Atom.withLabel("phone-board-list"));
+}
 
 export const pickedBoardAtom = Atom.make<string | null>(null).pipe(
   Atom.keepAlive,

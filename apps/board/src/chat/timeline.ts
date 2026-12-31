@@ -126,22 +126,25 @@ export const userText = (
  * thread's messages.
  */
 export function timelineRows(projection: TimelineSource): ReadonlyArray<TimelineRow> {
+  const messages = new Map(projection.messages.map((message) => [message.id, message]));
+  const startedAt = new Map(projection.runs.map((run) => [run.id, run.startedAt]));
   const textOf = (item: { messageId: string; text: string; textOmitted: boolean }) =>
-    userText(projection, item);
+    item.textOmitted ? (messages.get(item.messageId)?.text ?? "") : item.text;
 
   const createdAt = (item: { messageId: string }) =>
-    projection.messages.find((message) => message.id === item.messageId)?.createdAt ?? null;
+    messages.get(item.messageId)?.createdAt ?? null;
 
   const live = isRunLive(projection);
   const rows: TimelineRow[] = [];
+  let steps: ToolStep[] = [];
   for (const item of projection.items) {
     switch (item.kind) {
       case "tool": {
-        const { kind: _kind, ...step } = item;
-        const last = rows.at(-1);
-        if (last?.kind === "work")
-          rows[rows.length - 1] = { ...last, steps: [...last.steps, step] };
-        else rows.push({ kind: "work", id: item.id, steps: [step] });
+        if (rows.at(-1)?.kind !== "work") {
+          steps = [];
+          rows.push({ kind: "work", id: item.id, steps });
+        }
+        steps.push(item);
         break;
       }
       case "user":
@@ -163,7 +166,7 @@ export function timelineRows(projection: TimelineSource): ReadonlyArray<Timeline
           text,
           streaming: item.streaming,
           at: createdAt(item),
-          turnStartedAt: projection.runs.find((run) => run.id === item.runId)?.startedAt ?? null,
+          turnStartedAt: item.runId === null ? null : (startedAt.get(item.runId) ?? null),
         });
         break;
       }
@@ -178,6 +181,29 @@ export function timelineRows(projection: TimelineSource): ReadonlyArray<Timeline
     rows.push({ kind: "notice", id: `${ended.id}:stopped`, text: "Stopped", error: false });
   }
   return rows;
+}
+
+const sameSteps = (last: ReadonlyArray<ToolStep>, next: ReadonlyArray<ToolStep>) =>
+  last.length === next.length && next.every((step, at) => step === last[at]);
+
+function sameRow(last: TimelineRow, next: TimelineRow): boolean {
+  if (last.kind === "work") return next.kind === "work" && sameSteps(last.steps, next.steps);
+  const before = new Map<string, unknown>(Object.entries(last));
+  const after = Object.entries(next);
+  return after.length === before.size && after.every(([key, value]) => value === before.get(key));
+}
+
+/** Builds a thread's rows again and again, keeping each row that did not change, so a streamed token renders one row. */
+export function createTimeline() {
+  let last = new Map<string, TimelineRow>();
+  return (source: TimelineSource): ReadonlyArray<TimelineRow> => {
+    const rows = timelineRows(source).map((row) => {
+      const before = last.get(row.id);
+      return before !== undefined && sameRow(before, row) ? before : row;
+    });
+    last = new Map(rows.map((row) => [row.id, row]));
+    return rows;
+  };
 }
 
 /** The thread's first message is the orchestrator's brief, which the chat folds. With older turns unloaded, the first row is not it. */

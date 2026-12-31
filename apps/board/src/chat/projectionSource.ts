@@ -183,6 +183,16 @@ function chatItem(item: TurnItem): ChatItem | null {
   }
 }
 
+// A streamed token replaces one turn item, so the others keep the chat item made for them.
+const chatItems = new WeakMap<TurnItem, ChatItem | null>();
+function chatItemOf(item: TurnItem): ChatItem | null {
+  const kept = chatItems.get(item);
+  if (kept !== undefined) return kept;
+  const made = chatItem(item);
+  chatItems.set(item, made);
+  return made;
+}
+
 /** A thread projection as the chat reads it: its turn items in order, with the ones the chat does not draw dropped. */
 export function timelineSource(projection: Projection): TimelineSource {
   return {
@@ -198,7 +208,7 @@ export function timelineSource(projection: Projection): TimelineSource {
     })),
     items: projection.visibleTurnItems
       .toSorted((a, b) => a.position - b.position)
-      .flatMap(({ item }) => chatItem(item) ?? []),
+      .flatMap(({ item }) => chatItemOf(item) ?? []),
   };
 }
 
@@ -207,10 +217,11 @@ const isDelegateCall = (item: TurnItem) =>
 
 /** The engine's first line on why the newest finished `delegate_task` call failed, or null when it went through. */
 export function lastDelegateFailure(projection: Pick<Projection, "visibleTurnItems">) {
-  const last = projection.visibleTurnItems
-    .toSorted((a, b) => a.position - b.position)
-    .map(({ item }) => item)
-    .findLast((item) => isDelegateCall(item) && !RUNNING_ITEM.includes(item.status));
-  if (last?.status !== "failed") return null;
-  return firstLine(turnItemOutputText(last)?.trim() ?? "") || "The engine gave no reason.";
+  let last: Projection["visibleTurnItems"][number] | undefined;
+  for (const entry of projection.visibleTurnItems) {
+    if (!isDelegateCall(entry.item) || RUNNING_ITEM.includes(entry.item.status)) continue;
+    if (last === undefined || entry.position >= last.position) last = entry;
+  }
+  if (last?.item.status !== "failed") return null;
+  return firstLine(turnItemOutputText(last.item)?.trim() ?? "") || "The engine gave no reason.";
 }

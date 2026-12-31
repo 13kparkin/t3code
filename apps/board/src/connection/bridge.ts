@@ -13,6 +13,7 @@ type EngineBridge = Pick<
   | "openRouterCache"
   | "ensurePstack"
   | "listAgentSkills"
+  | "listArtifacts"
   | "listGitWorktrees"
   | "headOnOrigin"
   | "labHeads"
@@ -71,6 +72,7 @@ function webBridge(): EngineBridge {
     },
     // Without the main process there is no WSL home to read.
     listAgentSkills: () => Promise.resolve(""),
+    listArtifacts: () => Promise.resolve(null),
     listGitWorktrees: () => Promise.resolve(null),
     headOnOrigin: () => Promise.resolve(null),
     labHeads: () => Promise.resolve(null),
@@ -81,7 +83,7 @@ function webBridge(): EngineBridge {
       const dir = import.meta.env.AGENT_BOARD_PSTACK_DIR;
       return Promise.resolve(
         dir
-          ? { ok: true, dir }
+          ? { ok: true, dir, commit: "" }
           : { ok: false, reason: "Set AGENT_BOARD_PSTACK_DIR to a pstack-t3 checkout." },
       );
     },

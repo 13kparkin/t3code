@@ -10,10 +10,10 @@ import * as Result from "effect/Result";
 import { markPstackReady } from "../chat/skills";
 import { engineBridge } from "../connection/bridge";
 import { connectionAtomRuntime } from "../connection/runtime";
-import { BOARDS_DIR } from "../domain/board";
+import { BOARD_FILE, BOARDS_DIR } from "../domain/board";
 import { CLOUD_RUNS_FILE } from "../domain/cloudRun";
 import { pickTemplate } from "../domain/reviewTemplate";
-import { sameOversize, settleStoreFiles } from "../domain/storeRead";
+import { createStoreReader, sameOversize } from "../domain/storeRead";
 import { parseTickets } from "../domain/ticket";
 import { renderRules, type StoreFiles } from "../orchestrator/brief";
 import {
@@ -32,12 +32,21 @@ import { defaultSetupPatch } from "../settings/settingsModel";
 import type { ValidBoard } from "../store/boardFiles";
 import { readingsFor } from "../usage/usageNotice";
 import { localState } from "../store/localState";
-import { boardEngine, boardProjectAtom, newId, projectBoardsAtom } from "./boards";
+import {
+  boardEngine,
+  boardProjectAtom,
+  engineConnectedAtom,
+  lastOpenedBoardAtom,
+  newId,
+  projectBoardsAtom,
+  reloadBoard,
+} from "./boards";
+import { boardVisibleAtom } from "./boardVisible";
 import { runMergeCleanup } from "../worktrees/mergeCleanupAtoms";
 import { runRoleTargetRequests, writeBoardRegistry } from "./roleTargets";
 import { runSettingChangeRequests } from "./routing";
-import { engineConnectionAtom } from "./projects";
 import { engineProvidersAtom, engineSettingsAtom, serverEnvironment } from "./server";
+import { storePollAtom } from "./storePoll";
 
 export const launchThread = createEnvironmentRpcCommand(connectionAtomRuntime, {
   label: "board:thread:launch",
@@ -68,12 +77,21 @@ export async function ensureOrchestratorInstance(
   environmentId: EnvironmentId,
   selection: OrchestratorSelection,
 ): Promise<OrchestratorTarget> {
-  const pstack = await engineBridge.ensurePstack();
-  if (!pstack.ok) throw new Error(`pstack not loaded: ${pstack.reason}`);
-  markPstackReady(registry);
   const { files, run } = boardEngine(registry, environmentId);
+  const ensure = async (fresh?: boolean) => {
+    const found = await engineBridge.ensurePstack(fresh);
+    if (!found.ok) throw new Error(`pstack not loaded: ${found.reason}`);
+    markPstackReady(registry, found.commit);
+    return found;
+  };
   // The full path goes as the relative path because only that field expands `~/` on the engine.
-  const text = await readPstack((path) => files.read(pstack.dir, path), pstack.dir);
+  const readFrom = (dir: string) => readPstack((path) => files.read(dir, path), dir);
+  let pstack = await ensure();
+  // The answer can name a checkout deleted since this run found it, so a failed read looks once more.
+  const text = await readFrom(pstack.dir).catch(async () => {
+    pstack = await ensure(true);
+    return readFrom(pstack.dir);
+  });
   if (selection.driver !== "claudeAgent") {
     return {
       instanceId: selection.instanceId,
@@ -224,7 +242,11 @@ function markReviews(before: string | null, after: string | null) {
   }
 }
 
-const STORE_POLL_MS = 3_000;
+/** On the open board these are read every round, because an agent edits them in place and can keep the size. */
+const EDITED_IN_PLACE = ["tickets", "cloudRuns", "additions", "details"] as const;
+/** How often every file is read whatever its size says. */
+const FULL_READ_MS = 30_000;
+const BACKGROUND_FULL_READ_MS = 120_000;
 
 const STORE_FILE_NAMES = {
   tickets: "tickets.json",
@@ -251,7 +273,8 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
 
 /**
  * The orchestrator's store files for one board, by `<projectId>/<folder>`. The orchestrator writes
- * them with its own tools, so the app reads them again every few seconds while a card shows them.
+ * them with its own tools, so the app checks them every few seconds while a card shows them. A
+ * refresh reads all of them now.
  */
 export const boardStoreAtom = Atom.family((key: string) =>
   Atom.make<StoreFiles | null>((get) => {
@@ -259,53 +282,100 @@ export const boardStoreAtom = Atom.family((key: string) =>
     const projectId = key.slice(0, split);
     const folder = key.slice(split + 1);
     const project = get(boardProjectAtom(projectId));
-    if (get(engineConnectionAtom).state.phase === "connected" && project !== undefined) {
-      const { files } = boardEngine(get.registry, project.environmentId);
-      const read = (name: string) =>
-        files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/${name}`);
+    if (get(engineConnectedAtom) && project !== undefined) {
+      const { registry } = get;
+      const { files } = boardEngine(registry, project.environmentId);
+      const dir = `${BOARDS_DIR}/${folder}`;
+      const pathOf = (name: string) => `${project.workspaceRoot}/${dir}/${name}`;
+      const names = Object.values(STORE_FILE_NAMES);
+      const readStore = createStoreReader(STORE_FILE_NAMES, (name) =>
+        files.read(project.workspaceRoot, `${dir}/${name}`),
+      );
       const lastFiles = () => Option.getOrNull(get.self<StoreFiles | null>()) ?? null;
-      const refresh = () =>
-        settleStoreFiles(STORE_FILE_NAMES, read, lastFiles()).then((settled) => {
-          if (settled === null) return;
-          const { files: next, fresh } = settled;
-          const last = lastFiles();
-          const freshForYou = fresh.has("forYou") ? next.forYou : null;
-          // Every read, not only on a change, so an item that waited on the provider list resolves once it loads.
-          if (freshForYou?.includes('"role_target"')) {
-            runRoleTargetRequests(get.registry, project, key, folder, freshForYou);
+      let mounted = true;
+      let reading: Promise<void> | null = null;
+      let boardSize: number | null | undefined;
+
+      const read = async (sizes: ReadonlyMap<string, number | null> | null) => {
+        const nextBoardSize = sizes?.get(pathOf(BOARD_FILE));
+        if (nextBoardSize !== undefined) {
+          if (boardSize !== undefined && boardSize !== nextBoardSize) {
+            void reloadBoard(registry, project, folder).catch(() => undefined);
           }
-          if (freshForYou?.includes('"setting_change"')) {
-            runSettingChangeRequests(get.registry, project, key, folder, freshForYou);
+          boardSize = nextBoardSize;
+        }
+        const opened = registry.get(lastOpenedBoardAtom);
+        const onScreen =
+          opened?.projectId === projectId &&
+          opened.folder === folder &&
+          registry.get(boardVisibleAtom);
+        const settled = await readStore(
+          lastFiles(),
+          sizes === null
+            ? null
+            : new Map(names.map((name) => [name, sizes.get(pathOf(name)) ?? null])),
+          {
+            always: onScreen ? EDITED_IN_PLACE : [],
+            fullMs: onScreen ? FULL_READ_MS : BACKGROUND_FULL_READ_MS,
+            now: Date.now(),
+          },
+        );
+        if (settled === null || !mounted) return;
+        const { files: next, fresh } = settled;
+        const last = lastFiles();
+        const freshForYou = fresh.has("forYou") ? next.forYou : null;
+        // Every round, not only on a change, so an item that waited on the provider list resolves once it loads.
+        if (freshForYou?.includes('"role_target"')) {
+          runRoleTargetRequests(registry, project, key, folder, freshForYou);
+        }
+        if (freshForYou?.includes('"setting_change"')) {
+          runSettingChangeRequests(registry, project, key, folder, freshForYou);
+        }
+        if (
+          last !== null &&
+          (last.tickets !== next.tickets || last.preferences !== next.preferences)
+        ) {
+          const boards = registry.get(projectBoardsAtom(project.id));
+          const listed =
+            boards.status === "ready"
+              ? boards.boards.find((entry) => entry.ok && entry.folder === folder)
+              : undefined;
+          if (listed?.ok && (listed.board.autoRouting ?? listed.board.autoRoutingDefault)) {
+            void writeBoardRegistry(registry, project, folder).catch(() => undefined);
           }
-          if (
-            last !== null &&
-            (last.tickets !== next.tickets || last.preferences !== next.preferences)
-          ) {
-            const boards = get.registry.get(projectBoardsAtom(project.id));
-            const listed =
-              boards.status === "ready"
-                ? boards.boards.find((entry) => entry.ok && entry.folder === folder)
-                : undefined;
-            if (listed?.ok && (listed.board.autoRouting ?? listed.board.autoRoutingDefault)) {
-              void writeBoardRegistry(get.registry, project, folder).catch(() => undefined);
-            }
+        }
+        if (!sameFiles(last, next)) {
+          if (last !== null && last.tickets !== next.tickets) {
+            markReviews(last.tickets, next.tickets);
           }
-          if (!sameFiles(last, next)) {
-            if (last !== null && last.tickets !== next.tickets) {
-              markReviews(last.tickets, next.tickets);
-            }
-            if (fresh.has("tickets") && last?.tickets !== next.tickets) {
-              runMergeCleanup(get.registry, project, key, folder, next.tickets);
-            }
-            if (last !== null && last.forYou !== next.forYou) {
-              performance.mark("board:foryou-file-change", { detail: { key } });
-            }
-            get.setSelf(next);
+          if (fresh.has("tickets") && last?.tickets !== next.tickets) {
+            runMergeCleanup(registry, project, key, folder, next.tickets);
           }
-        });
-      void refresh();
-      const timer = setInterval(() => void refresh(), STORE_POLL_MS);
-      get.addFinalizer(() => clearInterval(timer));
+          if (last !== null && last.forYou !== next.forYou) {
+            performance.mark("board:foryou-file-change", { detail: { key } });
+          }
+          get.setSelf(next);
+        }
+      };
+      const round = (sizes: ReadonlyMap<string, number | null> | null) => {
+        reading ??= read(sizes)
+          .catch(() => undefined)
+          .finally(() => {
+            reading = null;
+          });
+        return reading;
+      };
+
+      void round(null);
+      const leave = get(storePollAtom).add({
+        environmentId: project.environmentId,
+        paths: [...names, BOARD_FILE].map(pathOf),
+        round,
+      });
+      get.addFinalizer(() => {
+        mounted = false;
+        leave();
+      });
     }
     return Option.getOrElse(get.self<StoreFiles | null>(), () => null);
   }).pipe(Atom.withLabel(`board-store:${key}`)),

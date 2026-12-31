@@ -155,7 +155,7 @@ export function moveItems(input: {
             "sending",
           // Unlisted yet: the move checks the files itself before it starts.
           hasTranscript:
-            listing === null || listing.some((file) => file.path === transcriptPath(call.id)),
+            listing?.complete !== true || listing.index.byPath.has(transcriptPath(call.id)),
         });
   const hasTakes = (recorder?.recordings ?? []).some((take) => take.callId === call.id);
   return [

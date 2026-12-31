@@ -18,12 +18,12 @@ const NOTES = ["brief.md", "progress.md", "report.md"];
 export function CloudRunBody({ agent }: { agent: CloudAgentView }) {
   const now = useAtomValue(clockAtom);
   const providers = useAtomValue(engineProvidersAtom);
-  const { groups } = useArtifacts();
+  const { index } = useArtifacts();
   const { run } = agent;
   const tag = resolveAgentModelTag({ model: agent.model, driver: agent.driver, providers });
   const status = cloudStatus(run, now, agent.orchestratorDown);
   const dir = `artifacts/${run.ticket}/cloud/${run.id}`;
-  const files = (groups.byTicket.get(run.ticket) ?? []).filter(
+  const files = (index.byTicket.get(run.ticket) ?? []).filter(
     (artifact) =>
       artifact.path.startsWith(`${dir}/`) && !NOTES.includes(artifact.path.slice(dir.length + 1)),
   );

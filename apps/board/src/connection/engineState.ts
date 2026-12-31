@@ -1,5 +1,6 @@
 import type { EditorId } from "@t3tools/contracts/editor";
 
+import type { ArtifactListing, ArtifactListingRequest } from "../domain/artifactListing";
 import type { MoveAnswer, MoveFilesInput } from "../domain/board";
 import type { PhoneKeyState, PhoneSendResult } from "../domain/phones";
 import type { LivePricingSnapshot } from "../domain/routingCatalog";
@@ -71,10 +72,15 @@ export interface BoardBridge {
     readonly read: () => Promise<LivePricingSnapshot | null>;
     readonly refresh: (force?: boolean) => Promise<LivePricingSnapshot | null>;
   };
-  /** Clones or refreshes the pstack-t3 checkout the board's Claude instances load, and returns its folder. */
-  readonly ensurePstack: () => Promise<PstackResult>;
+  /**
+   * The pstack-t3 checkout the board's Claude instances load. It waits only for a missing checkout's
+   * first clone, and fetches newer skills behind the answer. `fresh` looks at the disk again.
+   */
+  readonly ensurePstack: (fresh?: boolean) => Promise<PstackResult>;
   /** The raw `.agents/skills` SKILL.md listing for a project and the WSL home. */
   readonly listAgentSkills: (projectRoot: string) => Promise<string>;
+  /** A board folder's artifact paths, listed on the engine's own machine. Null when the engine has to list them. */
+  readonly listArtifacts: (request: ArtifactListingRequest) => Promise<ArtifactListing | null>;
   /** `git worktree list --porcelain -z` for a project root, or null when it cannot run. */
   readonly listGitWorktrees: (projectRoot: string) => Promise<string | null>;
   /** Whether an `origin` branch holds a worktree's HEAD, or null when it cannot tell. */
@@ -199,7 +205,7 @@ export interface AppUpdateHost {
 }
 
 export type PstackResult =
-  | { readonly ok: true; readonly dir: string }
+  | { readonly ok: true; readonly dir: string; readonly commit: string }
   | { readonly ok: false; readonly reason: string };
 
 export type { PhoneKeyState, PhoneOutcome, PhoneSendResult } from "../domain/phones";

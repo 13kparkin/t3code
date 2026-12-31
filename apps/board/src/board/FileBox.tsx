@@ -1,5 +1,5 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { type PointerEvent, type ReactNode, useContext, useRef, useState } from "react";
+import { type ReactNode, useContext, useRef } from "react";
 
 import { changeFileBox, fileBoxesAtom } from "./boardUi";
 import type { FileBox as Box } from "../store/localState";
@@ -11,7 +11,7 @@ import {
   LANE_MAX_HEIGHT,
   LANE_WIDTH,
 } from "./layout";
-import { useViewScale } from "./Viewport";
+import { type DragOffset, useCanvasDrag } from "./useCanvasDrag";
 
 const MIN = { width: 216, height: 120 };
 const MAX = { width: 4 * LANE_WIDTH, height: LANE_MAX_HEIGHT };
@@ -45,50 +45,31 @@ export function FileBox({
   const registry = useContext(RegistryContext);
   const boxes = useAtomValue(fileBoxesAtom)[boardId] ?? {};
   const saved = boxes[boxKey];
-  const scale = useViewScale();
   const ref = useRef<HTMLElement>(null);
-  const press = useRef<{ mode: "move" | "size"; x: number; y: number; box: Box } | null>(null);
-  const [live, setLive] = useState<Box | null>(null);
-  const box = live ?? saved ?? fallback;
-  const start = (mode: "move" | "size") => (event: PointerEvent<HTMLElement>) => {
-    const rect = ref.current?.getBoundingClientRect();
-    if (event.button !== 0 || rect === undefined) return;
-    event.currentTarget.setPointerCapture(event.pointerId);
-    // Only a resize fixes the size, so a moved area keeps following the card's height.
-    const sized = { ...box, width: rect.width / scale, height: rect.height / scale };
-    press.current = {
-      mode,
-      x: event.clientX,
-      y: event.clientY,
-      box: mode === "size" ? sized : box,
-    };
-  };
-  const drag = (event: PointerEvent<HTMLElement>) => {
-    const from = press.current;
-    if (from === null) return;
-    const dx = (event.clientX - from.x) / scale;
-    const dy = (event.clientY - from.y) / scale;
-    setLive(
-      from.mode === "move"
-        ? { ...from.box, x: Math.round(from.box.x + dx), y: Math.round(from.box.y + dy) }
-        : {
-            ...from.box,
-            width: clamp((from.box.width ?? LANE_WIDTH) + dx, MIN.width, MAX.width),
-            height: clamp((from.box.height ?? MIN.height) + dy, MIN.height, MAX.height),
-          },
-    );
-  };
-  const end = () => {
-    press.current = null;
-    if (live !== null) {
-      void changeFileBox(registry, boardId, boxKey, fallback, (now) => ({
-        ...live,
-        z: now.z ?? 0,
-      }));
-    }
-    setLive(null);
-  };
-  const handlers = { onPointerMove: drag, onPointerUp: end, onPointerCancel: end };
+  const box = saved ?? fallback;
+  const save = (next: Partial<Box>) =>
+    void changeFileBox(registry, boardId, boxKey, fallback, (now) => ({
+      ...box,
+      ...next,
+      z: now.z ?? 0,
+    }));
+  const move = useCanvasDrag({
+    target: ref,
+    threshold: 0,
+    onEnd: ({ dx, dy }) => save({ x: Math.round(box.x + dx), y: Math.round(box.y + dy) }),
+  });
+  // Only a resize fixes the size, so a moved area keeps following the card's height.
+  const pressed = useRef({ width: LANE_WIDTH, height: MIN.height });
+  const sized = ({ dx, dy }: DragOffset) => ({
+    width: clamp(pressed.current.width + dx, MIN.width, MAX.width),
+    height: clamp(pressed.current.height + dy, MIN.height, MAX.height),
+  });
+  const resize = useCanvasDrag({
+    target: ref,
+    threshold: 0,
+    resize: sized,
+    onEnd: (offset) => save(sized(offset)),
+  });
   const z = saved?.z ?? 0;
   const raise = () => {
     const others = Object.entries(boxes).flatMap(([key, other]) =>
@@ -108,7 +89,7 @@ export function FileBox({
         event.stopPropagation();
         raise();
       }}
-      className={`rounded-xl border border-dashed border-line ${place === "row" ? "relative shrink-0 self-stretch" : "absolute top-0 left-0 bg-bg"}`}
+      className={`rounded-xl border border-dashed border-line data-dragging:will-change-[translate] ${place === "row" ? "relative shrink-0 self-stretch" : "absolute top-0 left-0 bg-bg"}`}
       style={{
         // Above the lanes, which have no z-index, and in the order the user last pressed the boxes.
         zIndex: 5 + z,
@@ -123,8 +104,7 @@ export function FileBox({
           tabIndex={-1}
           className="flex shrink-0 cursor-grab touch-none items-center gap-1.5 px-3 select-none"
           style={{ height: LANE_HEAD }}
-          onPointerDown={start("move")}
-          {...handlers}
+          {...move}
         >
           <div className="flex min-w-0 flex-1 items-center gap-1.5">{title}</div>
           {actions}
@@ -145,8 +125,15 @@ export function FileBox({
         role="separator"
         aria-label="Resize"
         className="absolute right-0 bottom-0 size-3 cursor-nwse-resize touch-none"
-        onPointerDown={start("size")}
-        {...handlers}
+        {...resize}
+        onPointerDown={(event) => {
+          const drawn = ref.current;
+          // offsetWidth and offsetHeight are canvas px, because they ignore the canvas zoom.
+          if (drawn !== null) {
+            pressed.current = { width: drawn.offsetWidth, height: drawn.offsetHeight };
+          }
+          resize.onPointerDown(event);
+        }}
       />
     </section>
   );

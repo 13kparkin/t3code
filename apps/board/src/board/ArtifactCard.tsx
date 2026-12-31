@@ -48,7 +48,7 @@ export function ArtifactCard({ artifact }: { artifact: Artifact }) {
       onPointerDown={(event) => event.stopPropagation()}
       onClick={() => open(artifact)}
       style={{ height: ARTIFACT_HEIGHT }}
-      className="flex w-full min-w-0 items-center gap-2 rounded-md border border-line bg-bg px-1.5 text-left hover:bg-hover"
+      className="flex w-full min-w-0 items-center gap-2 rounded-md border border-line bg-bg px-1.5 text-left hover:bg-hover [content-visibility:auto]"
     >
       {isImagePath(artifact.path) ? (
         <ArtifactThumb artifact={artifact} />

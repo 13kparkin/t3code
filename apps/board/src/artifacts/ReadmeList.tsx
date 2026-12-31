@@ -10,11 +10,11 @@ export function ReadmeList({
   readme: Artifact;
   entries: ReadonlyArray<ReadmeEntry>;
 }) {
-  const { all, open } = useArtifacts();
+  const { index, open } = useArtifacts();
   return (
     <ul data-testid="readme-list" className="divide-y divide-line">
       {entries.map((entry) => {
-        const target = readmeTarget(readme, entry.file, all);
+        const target = readmeTarget(readme, entry.file, index);
         return (
           <li key={entry.file} data-testid="readme-entry" className="px-4 py-2.5">
             {target === undefined ? (

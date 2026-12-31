@@ -16,6 +16,10 @@ vi.mock("../state/artifacts", () => ({
   }),
 }));
 vi.mock("./MessageActions", () => ({ MessageActions: () => null }));
+vi.mock("./WorkRow", async () => {
+  const { WorkLog: OpenRow } = await import("./WorkLog");
+  return { WorkRow: OpenRow };
+});
 vi.mock("./WorkStep", async () => {
   const { StepBody: OpenStep } = await import("./StepBody");
   return { WorkStep: OpenStep };

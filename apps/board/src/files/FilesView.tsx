@@ -2,7 +2,7 @@ import { useArtifacts } from "../artifacts/ArtifactsContext";
 import { ReadmeList } from "../artifacts/ReadmeList";
 import { parseReadme } from "../domain/artifact";
 import type { FileRef } from "../state/filesView";
-import type { Artifact } from "../store/artifacts";
+import { type Artifact, artifactAt } from "../store/artifacts";
 import { FilePreview } from "./FilePreview";
 import { absolutePathOf, fileTarget } from "./target";
 
@@ -14,12 +14,10 @@ const readmeBody = (artifact: Artifact) => (text: string) => {
 
 /** The file of the active tab, in the main view where the board's canvas is. */
 export function FilesView({ file }: { file: FileRef }) {
-  const { files, all } = useArtifacts();
+  const { files, index } = useArtifacts();
   const target = fileTarget(files, file);
-  const readme = all.find(
-    (artifact) =>
-      artifact.name === "README.txt" && artifact.absolutePath === absolutePathOf(target),
-  );
+  const listed = artifactAt(index, absolutePathOf(target));
+  const readme = listed?.name === "README.txt" ? listed : undefined;
   return (
     <section aria-label="File preview" className="flex min-h-0 min-w-0 flex-1 flex-col bg-bg">
       <FilePreview

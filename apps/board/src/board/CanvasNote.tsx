@@ -1,6 +1,6 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { X } from "lucide-react";
-import { type PointerEvent, useContext, useRef, useState } from "react";
+import { useContext, useRef, useState } from "react";
 
 import { type CanvasAddition, NOTE_SIZE } from "../domain/additions";
 import { setCardState } from "../state/boardCards";
@@ -18,9 +18,8 @@ import {
   placedNote,
 } from "./layout";
 import { Tooltip } from "../ui/Tooltip";
-import { useRevealRef, useViewScale } from "./Viewport";
-
-type Mode = "move" | "size";
+import { type DragOffset, useCanvasDrag } from "./useCanvasDrag";
+import { useRevealRef } from "./Viewport";
 
 /**
  * A `canvas` addition, or a board file the user pinned. Its header drags it, its corner resizes it,
@@ -37,58 +36,40 @@ export function CanvasNote({
 }) {
   const registry = useContext(RegistryContext);
   const { project, folder } = usePrContext();
-  const scale = useViewScale();
   const reveal = useRevealRef();
   const revealing = useAtomValue(revealNoteAtom) === item.id;
   const section = useRef<HTMLElement | null>(null);
-  const press = useRef<{ mode: Mode; x: number; y: number; height: number } | null>(null);
-  const [live, setLive] = useState<{ mode: Mode; dx: number; dy: number; height: number } | null>(
-    null,
-  );
   const [hideError, setHideError] = useState<string | null>(null);
   const pinned = userNotePath(item.id);
   const user = pinned !== null;
-  const moving = live?.mode === "move";
-  const width =
-    live?.mode === "size"
-      ? clamp(box.width + live.dx, NOTE_SIZE.min.width, NOTE_SIZE.max.width)
-      : box.width;
-  const fixed =
-    live?.mode === "size"
-      ? clamp(live.height + live.dy, NOTE_SIZE.min.height, NOTE_SIZE.max.height)
-      : box.fixedHeight;
-  const start = (mode: Mode) => (event: PointerEvent<HTMLElement>) => {
-    if (event.button !== 0) return;
-    event.stopPropagation();
-    event.currentTarget.setPointerCapture(event.pointerId);
-    // The drawn height, in canvas px because offsetHeight ignores the canvas zoom's transform.
-    const height = box.fixedHeight ?? section.current?.offsetHeight ?? box.height;
-    press.current = { mode, x: event.clientX, y: event.clientY, height };
-  };
-  const drag = (event: PointerEvent<HTMLElement>) => {
-    const from = press.current;
-    if (from === null) return;
-    const dx = (event.clientX - from.x) / scale;
-    const dy = (event.clientY - from.y) / scale;
-    setLive({ mode: from.mode, dx, dy, height: from.height });
-  };
-  const end = () => {
-    press.current = null;
-    setLive(null);
-    if (live === null) return;
-    const from = agentPlace(item.frame);
-    const next =
-      live.mode === "size"
-        ? { x: box.x, y: box.y, width, height: fixed ?? box.height, from }
-        : {
-            x: Math.max(0, Math.round(box.x + live.dx)),
-            y: Math.max(0, Math.round(box.y + live.dy)),
-            from,
-          };
+  const { width, fixedHeight } = box;
+  const save = (place: { x: number; y: number; width?: number; height?: number }) => {
+    const next = { ...place, from: agentPlace(item.frame) };
     void changeFileBox(registry, boardId, noteBoxKey(item.id), next, (now) =>
       placedNote(now, next),
     );
   };
+  const move = useCanvasDrag({
+    target: section,
+    threshold: 0,
+    onEnd: ({ dx, dy }) =>
+      save({
+        x: Math.max(0, Math.round(box.x + dx)),
+        y: Math.max(0, Math.round(box.y + dy)),
+      }),
+  });
+  // The drawn height when the resize began, in canvas px because offsetHeight ignores the canvas zoom.
+  const pressedHeight = useRef(box.height);
+  const sized = ({ dx, dy }: DragOffset) => ({
+    width: clamp(width + dx, NOTE_SIZE.min.width, NOTE_SIZE.max.width),
+    height: clamp(pressedHeight.current + dy, NOTE_SIZE.min.height, NOTE_SIZE.max.height),
+  });
+  const resize = useCanvasDrag({
+    target: section,
+    threshold: 0,
+    resize: sized,
+    onEnd: (offset) => save({ x: box.x, y: box.y, ...sized(offset) }),
+  });
   const close = () => {
     if (pinned !== null) {
       void setNoteShown(registry, boardId, pinned, false);
@@ -98,7 +79,6 @@ export function CanvasNote({
       setHideError,
     );
   };
-  const handlers = { onPointerMove: drag, onPointerUp: end, onPointerCancel: end };
   return (
     <section
       ref={(element) => {
@@ -110,21 +90,25 @@ export function CanvasNote({
       aria-label={`${item.title} lane`}
       data-testid="lane"
       data-lane={additionLaneId(item.id)}
-      className="absolute flex flex-col rounded-xl border border-dashed border-line bg-bg"
+      className="absolute flex flex-col rounded-xl border border-dashed border-line bg-bg data-dragging:will-change-[translate]"
       style={{
-        left: box.x + (moving ? live.dx : 0),
-        top: box.y + (moving ? live.dy : 0),
+        left: box.x,
+        top: box.y,
         width,
-        height: fixed,
-        maxHeight: fixed === undefined ? box.maxHeight : undefined,
-        minHeight: fixed === undefined && box.maxHeight === undefined ? box.height : undefined,
+        height: fixedHeight,
+        maxHeight: fixedHeight === undefined ? box.maxHeight : undefined,
+        minHeight:
+          fixedHeight === undefined && box.maxHeight === undefined ? box.height : undefined,
       }}
     >
       <header
         className="flex shrink-0 cursor-grab touch-none items-center gap-1.5 px-3 select-none"
         style={{ height: LANE_HEAD }}
-        onPointerDown={start("move")}
-        {...handlers}
+        {...move}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          move.onPointerDown(event);
+        }}
       >
         <span className="min-w-0 truncate rounded-md bg-zinc-800 px-2 text-[11px] leading-5 font-semibold text-white">
           {item.title}
@@ -160,8 +144,12 @@ export function CanvasNote({
         role="separator"
         aria-label="Resize"
         className="absolute right-0 bottom-0 size-3 cursor-nwse-resize touch-none"
-        onPointerDown={start("size")}
-        {...handlers}
+        {...resize}
+        onPointerDown={(event) => {
+          event.stopPropagation();
+          pressedHeight.current = fixedHeight ?? section.current?.offsetHeight ?? box.height;
+          resize.onPointerDown(event);
+        }}
       />
     </section>
   );

@@ -6,6 +6,7 @@ import { NO_PICK } from "../providers/providers";
 import { userDelivery } from "./projectionSource";
 import {
   type ChatItem,
+  createTimeline,
   isBrief,
   isRunLive,
   type PendingSend,
@@ -101,8 +102,26 @@ describe("the chat rows of a thread", () => {
     expect(rows[1]).toEqual({
       kind: "work",
       id: "t1",
-      steps: [step("t1", "delegate_task"), step("t2", "$ ls .agentboard", true)],
+      steps: [tool("t1", "delegate_task"), tool("t2", "$ ls .agentboard", true)],
     });
+  });
+
+  it("Given a long thread, when a token streams in, then only the streaming row is a new one", () => {
+    const reply = (id: string, text: string): ChatItem => ({
+      kind: "assistant",
+      id,
+      messageId: id,
+      runId: null,
+      text,
+      textOmitted: false,
+      streaming: id === "a2",
+    });
+    const settled = [reply("a1", "Planning."), tool("t1", "delegate_task")];
+    const rowsOf = createTimeline();
+    const before = rowsOf(source([...settled, reply("a2", "Do")]));
+    const after = rowsOf(source([...settled, reply("a2", "Done")]));
+    expect(after.map((row, at) => row === before[at])).toEqual([true, true, false]);
+    expect(after[2]).toMatchObject({ text: "Done" });
   });
 
   it("Given an empty reply that is still streaming, when the rows are built, then the row is kept for its first token", () => {

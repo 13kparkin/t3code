@@ -5,11 +5,15 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { markPstackReady } from "../chat/skills";
 import { engineBridge } from "../connection/bridge";
+import { inBatches } from "../domain/batches";
 import {
+  type Board,
   BOARDS_DIR,
   cloudSettings,
   effectiveAutoRouting,
   type RoleOverride,
+  withPick,
+  withRoleTarget,
 } from "../domain/board";
 import { agentsInstanceId } from "../domain/orchestratorInstanceId";
 import type { LivePricingSnapshot } from "../domain/routingCatalog";
@@ -25,12 +29,18 @@ import {
   roleTargetProblem,
 } from "../orchestrator/roles";
 import { RoutingService } from "../routing";
-import { readBoard, updateBoard, writeRegistry } from "../store/boardFiles";
+import { listBoards, readBoard, updateBoard, writeRegistry } from "../store/boardFiles";
 import { unattended } from "../store/unattended";
 import { type LocalState, localState, localStateField } from "../store/localState";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
-import { applyRoleTargetRequests, changeRoleDefaults, setRoleTarget } from "../store/roleTargets";
-import { boardEngine, projectBoardsAtom } from "./boards";
+import { applyRoleTargetRequests } from "../store/roleTargets";
+import {
+  boardEngine,
+  projectBoardsAtom,
+  reloadBoard,
+  saveBoardChange,
+  showPending,
+} from "./boards";
 import { environmentProjects, environmentSnapshotAtom } from "./projects";
 import { engineProvidersAtom, engineSettingsAtom, serverEnvironment } from "./server";
 
@@ -69,25 +79,39 @@ export const activeBoardsAtom = Atom.make((get) =>
     }),
 ).pipe(Atom.withLabel("active-boards"));
 
-async function createMissingAgentsInstances(
+let instanceWrites: Promise<unknown> = Promise.resolve();
+
+/** Boards save side by side, so each call waits its turn and reads the settings the last one left. */
+function createMissingAgentsInstances(
+  ...call: Parameters<typeof writeMissingAgentsInstances>
+): Promise<void> {
+  const run = instanceWrites.then(() => writeMissingAgentsInstances(...call));
+  instanceWrites = run.catch(() => undefined);
+  return run;
+}
+
+async function writeMissingAgentsInstances(
   registry: AtomRegistry.AtomRegistry,
   environmentId: EnvironmentId,
   bases: ReadonlyArray<{ readonly instanceId: string; readonly driver: string }>,
 ) {
-  const settings = registry.get(engineSettingsAtom);
   // Before the settings load nothing is known missing; the orchestrator's launch makes its own copy.
-  if (settings === null) return;
-  const missing = bases.filter(
-    (base) => !Object.hasOwn(settings.providerInstances, agentsInstanceId(base.instanceId)),
-  );
-  if (missing.length === 0) return;
+  const missing = () => {
+    const settings = registry.get(engineSettingsAtom);
+    return settings === null
+      ? []
+      : bases.filter(
+          (base) => !Object.hasOwn(settings.providerInstances, agentsInstanceId(base.instanceId)),
+        );
+  };
+  if (missing().length === 0) return;
   const pstack = await engineBridge.ensurePstack();
   if (!pstack.ok) throw new Error(`pstack not loaded: ${pstack.reason}`);
-  markPstackReady(registry);
+  markPstackReady(registry, pstack.commit);
   const { run } = boardEngine(registry, environmentId);
-  for (const base of missing) {
+  for (const base of missing()) {
     const { mutation } = planAgentsInstance({
-      providerInstances: settings.providerInstances,
+      providerInstances: registry.get(engineSettingsAtom)?.providerInstances ?? {},
       base,
       pluginDir: pstack.dir,
     });
@@ -129,6 +153,8 @@ export async function writeBoardRegistry(
           ...(needsAutoDefault ? { autoRoutingDefault: savedLocal.autoRouting } : {}),
         })
       : read;
+  // An unattended write can be skipped, so the file says what the board now holds.
+  if (board !== read) void reloadBoard(registry, project, folder).catch(() => undefined);
   const providers = registry.get(engineProvidersAtom);
   const baseContext = contextFor(registry, project.environmentId, board.orchestratorThreadId);
   const context = boardInstanceId === undefined ? baseContext : { ...baseContext, boardInstanceId };
@@ -191,17 +217,70 @@ export async function saveRoleTarget(
   target: RoleOverride | null,
   context: RoleContext,
 ): Promise<string | null> {
-  const { files } = boardEngine(registry, project.environmentId);
-  const problem = await setRoleTarget(files, project.workspaceRoot, folder, role, target, context);
+  const problem = roleTargetProblem(role, target, context);
   if (problem !== null) return problem;
   try {
+    await saveBoardChange(registry, project, folder, (board) =>
+      withRoleTarget(board, role, target),
+    );
     await writeBoardRegistry(registry, project, folder);
     return null;
   } catch (failure) {
     return failure instanceof Error ? failure.message : String(failure);
-  } finally {
-    registry.refresh(projectBoardsAtom(project.id));
   }
+}
+
+/** Boards an all-boards change saves at once. */
+const SAVE_BATCH = 4;
+
+/**
+ * Makes one change on every board of every open project, archived ones too, and rewrites the
+ * registry of each unarchived board. It shows at once. Resolves to a line per failed board, in
+ * the boards' order, or null.
+ */
+export async function saveEveryBoard(
+  registry: AtomRegistry.AtomRegistry,
+  apply: (board: Board) => Board,
+  livePricing: LivePricingSnapshot | null = null,
+): Promise<string | null> {
+  const projects = registry
+    .get(environmentProjects.projectsAtom)
+    .filter((project) => project.archivedAt == null)
+    .map((project) => ({
+      project,
+      takeBack: showPending(registry, project.id, { folder: null, apply }),
+    }));
+  const lines: string[] = [];
+  for (const { project, takeBack } of projects) {
+    try {
+      const boards = await listBoards(
+        boardEngine(registry, project.environmentId).files,
+        project.workspaceRoot,
+      );
+      const failures = await inBatches(boards, SAVE_BATCH, async (listed) => {
+        if (!listed.ok) return [];
+        try {
+          await saveBoardChange(registry, project, listed.folder, apply);
+          if (!listed.board.archived) {
+            await writeBoardRegistry(registry, project, listed.folder, undefined, livePricing);
+          }
+          return [];
+        } catch (failure) {
+          return [
+            `${project.title} / ${listed.board.name}: ${failure instanceof Error ? failure.message : String(failure)}`,
+          ];
+        }
+      });
+      lines.push(...failures.flat());
+    } catch (failure) {
+      lines.push(
+        `${project.title}: ${failure instanceof Error ? failure.message : String(failure)}`,
+      );
+    } finally {
+      takeBack();
+    }
+  }
+  return lines.length === 0 ? null : lines.join("\n");
 }
 
 /** Checks, then saves one role's pick for every board and rewrites each unarchived board's registry. Resolves to the problems, or null. */
@@ -223,31 +302,11 @@ export async function saveRoleDefault(
   } catch (failure) {
     return failure instanceof Error ? failure.message : String(failure);
   }
-  const failures: string[] = [];
-  for (const project of registry.get(environmentProjects.projectsAtom)) {
-    if (project.archivedAt != null) continue;
-    try {
-      const files = boardEngine(registry, project.environmentId).files;
-      for (const board of await changeRoleDefaults(
-        files,
-        project.workspaceRoot,
-        role,
-        target,
-        saved,
-      )) {
-        await writeBoardRegistry(registry, project, board.folder).catch((failure) =>
-          failures.push(
-            `${project.title} / ${board.name}: ${failure instanceof Error ? failure.message : String(failure)}`,
-          ),
-        );
-      }
-    } catch (failure) {
-      failures.push(
-        `${project.title}: ${failure instanceof Error ? failure.message : String(failure)}`,
-      );
-    }
-  }
-  return failures.length === 0 ? null : failures.join("\n");
+  // A board with no copy yet starts from this client's picks.
+  return saveEveryBoard(registry, (board) => ({
+    ...board,
+    roleDefaults: withPick(board.roleDefaults ?? saved, role, target),
+  }));
 }
 
 /** Applies the board's open `role_target` items, then rewrites its registry. */
