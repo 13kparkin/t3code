@@ -17,7 +17,7 @@ import { isPendingUserInputOptionSelected } from "@t3tools/client-runtime/state/
 import type { ThreadPendingUserInput } from "@t3tools/client-runtime/state/thread-requests";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
-import { useContext, useState } from "react";
+import { memo, useContext, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 import { AppText } from "../AppText";
@@ -27,7 +27,6 @@ import { ChoiceButton } from "../foryou/ChoiceButton";
 import { questionCommands } from "../state/threads";
 import { styles } from "../styles";
 
-/** The questions a thread waits on, above the composer on the phone and the foldable. */
 export function PendingQuestions({
   environmentId,
   threadId,
@@ -48,7 +47,7 @@ export function PendingQuestions({
   ));
 }
 
-function QuestionCard({
+const QuestionCard = memo(function QuestionCard({
   environmentId,
   threadId,
   request,
@@ -152,7 +151,7 @@ function QuestionCard({
       </View>
     </View>
   );
-}
+});
 
 const local = StyleSheet.create({
   questionCard: {

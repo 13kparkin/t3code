@@ -14,7 +14,6 @@ import * as DateTime from "effect/DateTime";
 const threadId = ThreadId.make("thread");
 const at = DateTime.makeUnsafe("2026-12-31T00:00:00Z");
 
-/** A thread waiting on two questions: one choice, and one multi-select. */
 export function pendingQuestionProjection(
   capability: "message" | "live" | "not_resumable" = "message",
   requestId = "ask",

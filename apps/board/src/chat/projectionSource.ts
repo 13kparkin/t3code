@@ -140,7 +140,6 @@ function toolStep(item: TurnItem): ToolStep | null {
   }
 }
 
-/** A question the agent asked and what came of it. */
 function questionHistory(
   item: Extract<TurnItem, { type: "user_input_request" }>,
   /** From the request: a question that outlives its turn has a completed item while it waits. */
@@ -225,7 +224,6 @@ export function timelineSource(projection: Projection): TimelineSource {
   const pending = new Set<string>(
     projection.runtimeRequests.flatMap(({ id, status }) => (status === "pending" ? [id] : [])),
   );
-  // Read on every build, since a request can close without its item changing.
   const questionItem = (item: Extract<TurnItem, { type: "user_input_request" }>): ChatItem => ({
     kind: "notice",
     id: item.id,

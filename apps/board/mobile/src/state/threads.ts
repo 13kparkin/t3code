@@ -142,7 +142,6 @@ export const steerQueuedTurn = async (
     ),
   );
 
-/** The commands that answer or cancel an agent's question. */
 export const questionCommands: QuestionCommands = {
   respond: threadCommands.respondToUserInput,
   dismiss: threadCommands.dismissUserInput,

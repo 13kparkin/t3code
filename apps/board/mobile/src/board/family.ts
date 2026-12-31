@@ -18,7 +18,6 @@ export const familyThreadsAtom = Atom.family((environmentId: EnvironmentId) =>
   ),
 );
 
-/** Whether a thread waits on a question or an approval from the user. */
 export const useThreadAsking = (environmentId: EnvironmentId, threadId: string | null): boolean =>
   useAtomValue(
     familyThreadsAtom(environmentId),

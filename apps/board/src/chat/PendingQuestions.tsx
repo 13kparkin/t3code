@@ -29,7 +29,6 @@ const COMMANDS: QuestionCommands = {
 
 const BUTTON = "rounded-lg border border-line px-3 py-1 hover:bg-hover disabled:opacity-40";
 
-/** The questions a thread waits on, with the controls that answer or cancel them. */
 export function PendingQuestions({
   environmentId,
   threadId,
@@ -72,7 +71,6 @@ const QuestionCard = memo(function QuestionCard({
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;
     if (event.target instanceof HTMLButtonElement) return;
-    // The card sits in the composer's form, which Enter would otherwise send.
     event.preventDefault();
     submit();
   };
@@ -83,7 +81,7 @@ const QuestionCard = memo(function QuestionCard({
       aria-label="Question from the agent"
       data-testid="pending-question"
       onKeyDown={onKeyDown}
-      className="flex max-h-80 flex-col gap-2 overflow-y-auto rounded-xl border border-amber-500/40 bg-panel p-3 text-fg shadow-panel"
+      className="flex max-h-[var(--question-max,20rem)] flex-col gap-2 overflow-y-auto rounded-xl border border-amber-500/40 bg-panel p-3 text-fg shadow-panel"
     >
       {request.questions.map((question) => {
         const draft = answers[question.id];

@@ -28,7 +28,7 @@ import { failureText } from "../settings/failureText";
 
 const NO_QUESTIONS: ReadonlyArray<ThreadPendingUserInput> = [];
 
-/** A thread's unanswered questions, the same array until one of them changes, so streamed tokens render no card. */
+/** A thread's unanswered questions, the same array until one of them changes. */
 export function createPendingQuestions() {
   let last = NO_QUESTIONS;
   return (projection: Parameters<typeof derivePendingThreadRequests>[0] | null) => {
@@ -48,7 +48,6 @@ export const EMPTY_FORM: QuestionForm = { answers: {}, sending: false, error: nu
 
 const NO_FORMS: Record<string, QuestionForm> = {};
 
-/** What is typed and picked per request, kept outside the card so a remount or a panel move loses nothing. */
 export const questionFormsAtom = Atom.writable(
   (get) => {
     get.addFinalizer(
@@ -64,7 +63,6 @@ export const questionFormsAtom = Atom.writable(
   (context, forms: Record<string, QuestionForm>) => context.setSelf(forms),
 ).pipe(Atom.keepAlive, Atom.withLabel("board-question-forms"));
 
-/** Where a question is answered. */
 export interface QuestionThread {
   readonly registry: AtomRegistry.AtomRegistry;
   readonly environmentId: EnvironmentId;
@@ -74,7 +72,6 @@ export interface QuestionThread {
 export const questionKey = (at: QuestionThread, request: ThreadPendingUserInput) =>
   userInputDraftKey(at.environmentId, at.threadId, request.requestId);
 
-/** The typed and picked answers, with the provider's prefilled ones under any the user has not touched. */
 export const draftAnswers = (request: ThreadPendingUserInput, form: QuestionForm) =>
   seedUserInputDraftAnswers(request.questions, form.answers);
 
@@ -117,7 +114,6 @@ export const typeAnswer = (
     setPendingUserInputCustomAnswer(question, draft, text),
   );
 
-/** The commands a client answers with. */
 export interface QuestionCommands {
   readonly respond: AtomCommand<
     { environmentId: EnvironmentId; input: RespondToThreadUserInputInput },
@@ -147,7 +143,6 @@ async function send<W>(
   change(at, key, (form) => ({ ...form, sending: true, error: null }));
   const result = await runAtomCommand(at.registry, command, input, { reportFailure: false });
   const error = result._tag === "Success" ? null : failureText(result);
-  // A resolved request's form is already pruned and stays gone.
   if (at.registry.get(questionFormsAtom)[key] === undefined) return;
   change(at, key, (form) => ({ ...form, sending: false, error }));
 }
@@ -182,7 +177,6 @@ export const dismissQuestion = (
     input: { threadId: at.threadId, requestId: request.requestId },
   });
 
-/** The way out of a question the engine can no longer take an answer to. */
 export const stopQuestionThread = (
   commands: QuestionCommands,
   at: QuestionThread,
