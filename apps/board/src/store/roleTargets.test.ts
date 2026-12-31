@@ -277,3 +277,40 @@ describe("role targets", () => {
     });
   });
 });
+
+describe("role targets on a damaged ledger", () => {
+  it.each([
+    ["one bad entry", { "rt-old": 1 }],
+    ["a ledger that is not an object", "gone"],
+  ])(
+    "Given %s, when applied, then nothing is written, and nothing replays after a user save",
+    async (_case, roleRequests) => {
+      const { files, store, target: board } = await boardWith(null);
+      const path = ".agentboard/claude-connector/board.json";
+      const text = JSON.stringify({ ...board.board, roleRequests });
+      store.set(path, text);
+      const context: RoleContext = {
+        instances: [
+          {
+            instanceId: "claudeAgent",
+            name: "Claude Code",
+            signIn: "signed-in",
+            unavailable: null,
+            offered: ["m"],
+            models: [{ slug: "m", effort: null, usageOut: null }],
+          },
+        ],
+        drivers: { claudeAgent: "claudeAgent" },
+        boardInstanceId: "claudeAgent",
+        nowMs: 0,
+      };
+      const forYou = target("rt-old", "2026-11-21T10:00:00Z", "m");
+      const apply = () => applyRoleTargetRequests(files, CWD, board.folder, context, forYou, null);
+      expect(await apply()).toBe(false);
+      expect(store.get(path)).toBe(text);
+      await updateBoard(files, CWD, board.folder, { builderCap: 3 });
+      expect(await apply()).toBe(false);
+      expect(savedBoard(store)?.roleTargets).toBeUndefined();
+    },
+  );
+});

@@ -26,6 +26,7 @@ import {
 } from "../orchestrator/roles";
 import { RoutingService } from "../routing";
 import { readBoard, updateBoard, writeRegistry } from "../store/boardFiles";
+import { unattended } from "../store/unattended";
 import { type LocalState, localState, localStateField } from "../store/localState";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
 import { applyRoleTargetRequests, changeRoleDefaults, setRoleTarget } from "../store/roleTargets";
@@ -123,7 +124,7 @@ export async function writeBoardRegistry(
   const needsAutoDefault = read.autoRoutingDefault === undefined && savedLocal.autoRouting;
   const board =
     needsDefaults || needsAutoDefault
-      ? await updateBoard(files, project.workspaceRoot, folder, {
+      ? await updateBoard(unattended(files), project.workspaceRoot, folder, {
           ...(needsDefaults ? { roleDefaults: local } : {}),
           ...(needsAutoDefault ? { autoRoutingDefault: savedLocal.autoRouting } : {}),
         })

@@ -32,6 +32,7 @@ import { callNotesPath } from "../domain/callNotes";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
 import { REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
+import { unattended } from "./unattended";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
 import CLOUD_COPY_SCRIPT from "../../scripts/cloud-copy.mjs?raw";
@@ -253,17 +254,22 @@ export function writeBoard(files: ProjectFiles, cwd: string, folder: string, boa
   return files.write(cwd, boardPath(folder), serializeBoard(board));
 }
 
-export async function readBoard(files: ProjectFiles, cwd: string, folder: string) {
+/** The board, and whether its load raised a warning. */
+export async function loadBoard(files: ProjectFiles, cwd: string, folder: string) {
   const text = await files.read(cwd, boardPath(folder));
   if (text === null) throw new Error(`${boardPath(folder)} is missing.`);
   const loaded = parseBoardForLoad(text);
   if (!loaded.ok) throw new Error(loaded.issue.message);
-  return loaded.board;
+  return { board: loaded.board, hasWarnings: (loaded.warnings?.length ?? 0) > 0 };
+}
+
+export async function readBoard(files: ProjectFiles, cwd: string, folder: string) {
+  return (await loadBoard(files, cwd, folder)).board;
 }
 
 let changing: Promise<unknown> = Promise.resolve();
 
-/** Applies `change` to the board read fresh from its own file and resolves to the saved board. Calls run one at a time, so two quick changes both count. */
+/** Applies `change` to the board read fresh from its own file and resolves to the changed board. Calls run one at a time, so two quick changes both count. */
 function changeBoard(
   files: ProjectFiles,
   cwd: string,
@@ -461,7 +467,7 @@ export const markCallRecorded = (
   id: string,
   recordedAt: string,
 ) =>
-  changeCallList(files, cwd, folder, ({ calls = [] }) => ({
+  changeCallList(unattended(files), cwd, folder, ({ calls = [] }) => ({
     calls: calls.map((call) =>
       call.id === id && call.recordedAt === undefined ? { ...call, recordedAt } : call,
     ),
@@ -478,17 +484,22 @@ export const removeCall = (
   id: string,
   judged?: Pick<CallEvent, "start" | "recordedAt">,
 ) =>
-  changeCallList(files, cwd, folder, ({ calls = [], cardStates: states = {} }) => {
-    const saved = calls.find((call) => call.id === id);
-    if (
-      judged !== undefined &&
-      (saved?.start !== judged.start || saved.recordedAt !== judged.recordedAt)
-    ) {
-      return { calls, cardStates: states };
-    }
-    const { [id]: _removed, ...cardStates } = states;
-    return { calls: calls.filter((call) => call.id !== id), cardStates };
-  });
+  changeCallList(
+    judged === undefined ? files : unattended(files),
+    cwd,
+    folder,
+    ({ calls = [], cardStates: states = {} }) => {
+      const saved = calls.find((call) => call.id === id);
+      if (
+        judged !== undefined &&
+        (saved?.start !== judged.start || saved.recordedAt !== judged.recordedAt)
+      ) {
+        return { calls, cardStates: states };
+      }
+      const { [id]: _removed, ...cardStates } = states;
+      return { calls: calls.filter((call) => call.id !== id), cardStates };
+    },
+  );
 
 /** Sets one role's all-boards pick in the board's copy; a board with no copy yet starts from `saved`, the saving client's picks. */
 export const changeRoleDefault = (

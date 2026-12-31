@@ -1,10 +1,12 @@
 import * as Result from "effect/Result";
+import type * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   buildersMessage,
   cloudSettings,
   isArchivedBoard,
+  ledgerLost,
   parseBoard,
   parseBoardForLoad,
   parseDocs,
@@ -153,7 +155,7 @@ describe("slugify", () => {
 });
 
 describe("parseBoardForLoad", () => {
-  const load = (fields: Readonly<Record<string, string | number | boolean>>) =>
+  const load = (fields: Readonly<Record<string, Schema.Json>>) =>
     parseBoardForLoad(JSON.stringify({ ...valid, ...fields }));
 
   it("Given caps out of range, when loaded, then they are clamped or defaulted with a warning each", () => {
@@ -176,6 +178,96 @@ describe("parseBoardForLoad", () => {
     expect(result.board).not.toHaveProperty("reviewTemplate");
     expect(result.board).not.toHaveProperty("calls");
     expect(result.warnings?.map((warning) => warning.field)).toEqual(["reviewTemplate", "calls"]);
+  });
+
+  const call = { id: "c1", title: "Design sync", start: "2026-11-26T15:00:00.000Z", app: "zoom" };
+
+  it("Given collections with one bad entry each, when loaded, then the good entries stay and the warning names the bad one", () => {
+    const agent = { threadId: "t-1", x: 0, y: 0 };
+    const result = load({
+      calls: [call, { ...call, id: "c2", app: "skype" }],
+      freeAgents: [agent, { threadId: "" }],
+      docs: [...valid.docs, { name: "x" }],
+      hiddenAdditions: ["a", 1],
+      roleTargets: { reviewer: { model: "m" }, scout: { model: "" } },
+      roleDefaults: { reviewer: { model: "m" }, scout: 1 },
+      cardStates: { "T-1": "done", "T-2": "gone" },
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      board: {
+        calls: [call],
+        freeAgents: [agent],
+        docs: valid.docs,
+        hiddenAdditions: ["a"],
+        roleTargets: { reviewer: { model: "m" } },
+        roleDefaults: { reviewer: { model: "m" } },
+        cardStates: { "T-1": "done" },
+      },
+    });
+    const messages = result.ok ? (result.warnings ?? []).map((warning) => warning.message) : [];
+    expect(messages).toHaveLength(7);
+    expect(messages.join("\n")).toMatch(/calls: 1 invalid entry ignored \(entry 2\)/);
+    expect(messages.join("\n")).toMatch(/cardStates: 1 invalid entry ignored \(T-2\)/);
+  });
+
+  it.each(["settingRequests", "roleRequests"] as const)(
+    "Given a bad %s entry, when loaded, then its id stays resolved",
+    (field) => {
+      const result = load({ [field]: { a: "Applied: x", b: 1, c: "" } });
+      if (!result.ok) throw new Error(result.issue.message);
+      expect(result.board[field]).toEqual({
+        a: "Applied: x",
+        b: "Unreadable result",
+        c: "Unreadable result",
+      });
+      expect(result.warnings?.[0]?.message).toContain("(b, c)");
+      expect(ledgerLost(result.board[field])).toBe(false);
+    },
+  );
+
+  it.each([
+    ["settingRequests", []],
+    ["settingRequests", "x"],
+    ["roleRequests", null],
+  ] as const)(
+    "Given %s that is %j, when loaded, saved and loaded again, then the ledger stays lost and warned",
+    (field, value) => {
+      const result = load({ [field]: value });
+      if (!result.ok) throw new Error(result.issue.message);
+      const again = parseBoardForLoad(serializeBoard(result.board));
+      for (const loaded of [result, again]) {
+        expect(loaded.ok && ledgerLost(loaded.board[field])).toBe(true);
+        expect(loaded.ok && loaded.warnings?.map((warning) => warning.field)).toEqual([field]);
+      }
+    },
+  );
+
+  it("Given 1e999 as a cap or an unknown value, when loaded, then the board opens", () => {
+    const text = JSON.stringify({ ...valid, cloudBuilderCap: 200 });
+    const huge = parseBoardForLoad(text.replace("200", "1e999"));
+    expect(huge.ok && huge.board).not.toHaveProperty("cloudBuilderCap");
+    expect(huge.ok && huge.warnings?.[0]?.message).toContain("was Infinity");
+    const unknown = parseBoardForLoad(text.replace("{", '{"other":1e999,'));
+    expect(unknown).toMatchObject({ ok: true, board: { cloudBuilderCap: 100 } });
+  });
+
+  it("Given a very long bad value, when loaded, then the warnings echo at most 40 characters of it", () => {
+    const long = "x".repeat(2000);
+    const result = load({ builderCap: long, cardStates: { [long]: "gone" } });
+    const messages = result.ok ? (result.warnings ?? []).map((warning) => warning.message) : [];
+    expect(messages).toHaveLength(2);
+    for (const message of messages) {
+      expect(message).toContain("…");
+      expect(message).not.toContain("x".repeat(40));
+    }
+  });
+
+  it("Given a local cap over the limit, when loaded, then the warning says only the app shows the limit", () => {
+    const result = load({ builderCap: 24 });
+    expect(result.ok && result.warnings?.[0]?.message).toContain(
+      "the app shows 16; save to apply it",
+    );
   });
 
   it.each([

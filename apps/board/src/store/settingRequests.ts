@@ -21,7 +21,7 @@ import {
   changeAutoRoutingDefault,
   listBoards,
   type ProjectFiles,
-  readBoard,
+  loadBoard,
   resolveSettingRequest,
 } from "./boardFiles";
 
@@ -160,7 +160,8 @@ export async function applySettingChangeRequests(params: {
     return { changed: false, registryDirty: false };
   }
 
-  const board = await readBoard(files, cwd, folder);
+  const { board, hasWarnings } = await loadBoard(files, cwd, folder);
+  if (hasWarnings) return { changed: false, registryDirty: false };
   const requests = openSettingChanges(forYou, board.settingRequests);
   if (requests.length === 0) return { changed: false, registryDirty: false };
 

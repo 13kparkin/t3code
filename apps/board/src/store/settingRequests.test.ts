@@ -2,7 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { type Board, parseBoard, serializeBoard } from "../domain/board";
 import type { RoleContext } from "../orchestrator/boardRoles";
-import type { ProjectFiles } from "./boardFiles";
+import { type ProjectFiles, updateBoard } from "./boardFiles";
 import {
   applySettingChangeRequests,
   boardMutationForSetting,
@@ -191,6 +191,45 @@ describe("applySettingChangeRequests", () => {
     expect(outcome).toEqual({ changed: false, registryDirty: false });
     expect(files.current().settingRequests?.["sc-orch"]).toBeUndefined();
   });
+
+  it.each([
+    ["one bad entry", { "sc-old": 1 }],
+    ["a ledger that is not an object", []],
+  ])(
+    "writes nothing on %s, and replays nothing after a user save",
+    async (_case, settingRequests) => {
+      resetSettingRateLimitsForTests();
+      const files = memoryFiles(baseBoard());
+      const text = JSON.stringify({ ...baseBoard(), settingRequests });
+      await files.write("/repo", ".agentboard/b/board.json", text);
+      const apply = (held: Board | null) =>
+        applySettingChangeRequests({
+          files,
+          cwd: "/repo",
+          folder: "b",
+          boardKey: "p-lost/b",
+          roleContext: roleCtx,
+          knownReviewTemplates: [],
+          knownTicketSkills: [],
+          forYou: JSON.stringify({
+            id: "sc-old",
+            kind: "setting_change",
+            title: "Old",
+            body: "",
+            status: "open",
+            createdAt: "2026-12-19T12:00:00Z",
+            write: { scope: "board", key: "autoRouting", value: true },
+          }),
+          held,
+          nowMs: 2_000_000,
+        });
+      expect(await apply(null)).toEqual({ changed: false, registryDirty: false });
+      expect(await files.read("/repo", ".agentboard/b/board.json")).toBe(text);
+      await updateBoard(files, "/repo", "b", { builderCap: 3 });
+      expect(await apply(files.current())).toEqual({ changed: false, registryDirty: false });
+      expect(files.current().autoRouting).toBeUndefined();
+    },
+  );
 
   it("mutates and deletes antigravityProject in boardMutationForSetting without writing null", () => {
     const setMutate = boardMutationForSetting({

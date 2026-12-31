@@ -1,4 +1,5 @@
 import {
+  assertLedgerReadable,
   BOARD_FILE,
   type Board,
   BOARDS_DIR,
@@ -291,6 +292,7 @@ export function applyBoardSettingFromPhone(
     if (rawBoard === null) throw new Error("Could not read board.json.");
     const loaded = parseBoardForLoad(rawBoard);
     if (!loaded.ok) throw new Error(loaded.issue.message);
+    assertLedgerReadable(loaded.board, "settingRequests");
     const existingRequests = loaded.board.settingRequests;
     if (existingRequests !== undefined && Object.hasOwn(existingRequests, itemId)) {
       return { summary: existingRequests[itemId] ?? "" };

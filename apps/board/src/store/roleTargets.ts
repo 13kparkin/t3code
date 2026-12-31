@@ -6,7 +6,7 @@ import {
   changeRoleTarget,
   listBoards,
   type ProjectFiles,
-  readBoard,
+  loadBoard,
   resolveRoleRequest,
 } from "./boardFiles";
 
@@ -75,7 +75,8 @@ export async function applyRoleTargetRequests(
 ): Promise<boolean> {
   if (context.instances.every((instance) => instance.offered.length === 0)) return false;
   if (held !== null && openRoleTargets(forYou, held.roleRequests).length === 0) return false;
-  const board = await readBoard(files, cwd, folder);
+  const { board, hasWarnings } = await loadBoard(files, cwd, folder);
+  if (hasWarnings) return false;
   const loading = ({ instanceId, model }: RoleTargetWrite) => {
     const instance = context.instances.find(
       (entry) => entry.instanceId === (instanceId ?? context.boardInstanceId),

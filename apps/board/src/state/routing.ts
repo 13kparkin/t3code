@@ -8,7 +8,7 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { normalizeSkillPath, parseAgentSkillRecords } from "../chat/agentSkills";
 import { engineBridge } from "../connection/bridge";
-import { buildersMessage, effectiveAutoRouting } from "../domain/board";
+import { assertLedgerReadable, buildersMessage, effectiveAutoRouting } from "../domain/board";
 import {
   pickTemplate,
   type ReviewTemplate,
@@ -245,6 +245,7 @@ export async function applyApprovedSettingChange(params: {
   if (project === undefined) throw new Error("Project is no longer open.");
   const { files } = boardEngine(registry, environmentId);
   const board = await readBoard(files, project.workspaceRoot, folder);
+  assertLedgerReadable(board, "settingRequests");
 
   if (board.settingRequests !== undefined && Object.hasOwn(board.settingRequests, itemId)) {
     return { summary: board.settingRequests[itemId] ?? "" };

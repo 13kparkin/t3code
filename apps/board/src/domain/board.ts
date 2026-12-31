@@ -215,13 +215,47 @@ const UNREPAIRABLE_FIELDS: ReadonlySet<string> = new Set([
   "archived",
 ]);
 
-const decodeBoard = Schema.decodeUnknownSync(Board);
-interface RawBoard {
-  [field: string]: Schema.Json;
+const LEDGERS = ["roleRequests", "settingRequests"] as const;
+const LOST_LEDGER = "*";
+const UNREADABLE_RESULT = "Unreadable result";
+
+const lostLedgerMessage = (field: (typeof LEDGERS)[number]) =>
+  `${field} could not be read, so these changes are off for this board. Remove old ${field === "roleRequests" ? "role_target" : "setting_change"} lines from foryou.jsonl, then delete the "${LOST_LEDGER}" entry in board.json`;
+
+export const ledgerLost = (ledger: Readonly<Record<string, string>> | undefined): boolean =>
+  ledger !== undefined && Object.hasOwn(ledger, LOST_LEDGER);
+
+export function assertLedgerReadable(board: Board, field: (typeof LEDGERS)[number]) {
+  if (ledgerLost(board[field])) throw new Error(lostLedgerMessage(field));
 }
-const decodeObject = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
-);
+
+const ARRAY_ENTRIES = new Map<string, (entry: unknown) => boolean>([
+  ["calls", Schema.is(CallEvent)],
+  ["freeAgents", Schema.is(FreeAgent)],
+  ["docs", Schema.is(Doc)],
+  ["hiddenAdditions", Schema.is(Text)],
+]);
+const RECORD_ENTRIES = new Map<string, (entry: unknown) => boolean>([
+  ["roleTargets", Schema.is(RoleOverride)],
+  ["roleDefaults", Schema.is(RoleOverride)],
+  ["cardStates", Schema.is(CardState)],
+  ["roleRequests", Schema.is(Text)],
+  ["settingRequests", Schema.is(Text)],
+]);
+
+const decodeBoard = Schema.decodeUnknownSync(Board);
+// Unknown, not Json: `1e999` parses to Infinity, which Json rejects by throwing.
+const JsonObject = Schema.Record(Schema.String, Schema.Unknown);
+const isObject = Schema.is(JsonObject);
+const decodeObject = Schema.decodeUnknownSync(Schema.fromJsonString(JsonObject));
+type RawBoard = {
+  -readonly [K in keyof typeof JsonObject.Type]: (typeof JsonObject.Type)[K];
+};
+
+const clip = (text: string) => (text.length > 40 ? `${text.slice(0, 39)}…` : text);
+const named = (names: ReadonlyArray<string>) =>
+  clip(names.slice(0, 5).join(", ")) + (names.length > 5 ? ", …" : "");
+const entries = (count: number) => `${count} invalid ${count === 1 ? "entry" : "entries"}`;
 
 function repairCap(raw: RawBoard, field: "builderCap" | "cloudBuilderCap") {
   const value = raw[field];
@@ -231,31 +265,80 @@ function repairCap(raw: RawBoard, field: "builderCap" | "cloudBuilderCap") {
   const saved = Number.isInteger(value) && Number(value) > max ? max : fallback;
   if (saved === undefined) delete raw[field];
   else raw[field] = saved;
-  const was = value === undefined ? "missing" : JSON.stringify(value);
+  // JSON.stringify turns Infinity into "null".
+  const was =
+    value === undefined
+      ? "missing"
+      : clip(value === Infinity || value === -Infinity ? String(value) : JSON.stringify(value));
   return {
     field,
-    message: `${field} was ${was} (allowed ${MIN_BUILDER_CAP} to ${max}); using ${saved ?? DEFAULT_CLOUD_BUILDER_CAP} until saved`,
+    message: `${field} was ${was} (allowed ${MIN_BUILDER_CAP} to ${max}); the app shows ${saved ?? DEFAULT_CLOUD_BUILDER_CAP}; save to apply it`,
   };
 }
 
+function repairField(raw: RawBoard, field: string): ReadonlyArray<BoardWarning> {
+  if (field === "builderCap" || field === "cloudBuilderCap") return [repairCap(raw, field)];
+  const value = raw[field];
+  const ignored = (what: string) => [
+    { field, message: `${field}: ${what}; the next save removes it` },
+  ];
+  const isItem = ARRAY_ENTRIES.get(field);
+  if (isItem !== undefined && Array.isArray(value)) {
+    const bad = value.flatMap((entry, index) => (isItem(entry) ? [] : [`entry ${index + 1}`]));
+    raw[field] = value.filter(isItem);
+    return ignored(`${entries(bad.length)} ignored (${named(bad)})`);
+  }
+  const isValue = RECORD_ENTRIES.get(field);
+  const ledger = LEDGERS.some((name) => name === field);
+  if (isValue !== undefined && isObject(value)) {
+    const all = Object.entries(value);
+    const bad = all.filter(([key, entry]) => key === "" || !isValue(entry)).map(([key]) => key);
+    raw[field] = Object.fromEntries(
+      all.flatMap(([key, entry]) => {
+        if (key === "") return [];
+        if (isValue(entry)) return [[key, entry]];
+        return ledger ? [[key, UNREADABLE_RESULT]] : [];
+      }),
+    );
+    if (!ledger) return ignored(`${entries(bad.length)} ignored (${named(bad)})`);
+    return [
+      {
+        field,
+        message: `${field}: ${entries(bad.length)} kept as already answered (${named(bad)})`,
+      },
+    ];
+  }
+  if (ledger) {
+    raw[field] = { [LOST_LEDGER]: UNREADABLE_RESULT };
+    return [];
+  }
+  delete raw[field];
+  return [{ field, message: `${field} is invalid and ignored; the next save removes it` }];
+}
+
+function loaded(board: Board, repairs: ReadonlyArray<BoardWarning>): LoadedBoard {
+  const lost = LEDGERS.filter((field) => ledgerLost(board[field])).map((field) => ({
+    field,
+    message: lostLedgerMessage(field),
+  }));
+  return { ok: true, board, warnings: [...repairs, ...lost] };
+}
+
 /**
- * `parseBoard`, except that a bad field other than the board's identity is clamped, defaulted or
- * dropped with a warning, so the board still opens. The next save of the result removes the bad value.
+ * `parseBoard`, except that a bad field other than the board's identity is repaired with a warning, so
+ * the board still opens. A list or map loses only its bad
+ * entries; a request ledger keeps a bad entry as answered. The next save keeps the repairs.
  */
 export function parseBoardForLoad(text: string): LoadedBoard {
   const strict = parseBoard(text);
-  if (Result.isSuccess(strict)) return { ok: true, board: strict.success, warnings: [] };
+  if (Result.isSuccess(strict)) return loaded(strict.success, []);
   const { fields } = strict.failure;
   if (fields.length === 0 || fields.some((field) => UNREPAIRABLE_FIELDS.has(field))) {
     return { ok: false, issue: strict.failure };
   }
   const raw: RawBoard = { ...decodeObject(text) };
-  const warnings = fields.map((field): BoardWarning => {
-    if (field === "builderCap" || field === "cloudBuilderCap") return repairCap(raw, field);
-    delete raw[field];
-    return { field, message: `${field} is invalid and ignored; the next save removes it` };
-  });
-  return { ok: true, board: decodeBoard(raw), warnings };
+  const warnings = fields.flatMap((field) => repairField(raw, field));
+  return loaded(decodeBoard(raw), warnings);
 }
 
 const decodeDocsJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Array(Doc)));

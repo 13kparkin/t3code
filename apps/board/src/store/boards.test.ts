@@ -16,6 +16,7 @@ import {
   sha256,
   writeRegistry,
 } from "./boardFiles";
+import { unattended } from "./unattended";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
 import { REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
 import { ROLE_SPECS } from "../orchestrator/roleSpecs";
@@ -80,6 +81,25 @@ describe("boards in a project", () => {
     await updateBoard(files, CWD, folder, { cloudBuilderCap: 24 });
     const parsed = parseBoard(store.get(path) ?? "");
     expect(Result.isSuccess(parsed) && parsed.success.cloudBuilderCap).toBe(24);
+  });
+
+  it("Given a board with a warning, when automatic writers run, then board.json is untouched until a user save", async () => {
+    const { files, store } = fakeFiles();
+    const { folder } = await createBoard(files, CWD, input("Claude connector"));
+    const path = `.agentboard/${folder}/board.json`;
+    const call = { id: "c1", title: "Sync", start: "2026-11-26T15:00:00.000Z", app: "zoom" };
+    const text = JSON.stringify({ ...JSON.parse(store.get(path) ?? ""), calls: [call, {}] });
+    store.set(path, text);
+    await markCallRecorded(files, CWD, folder, "c1", "2026-11-26T15:01:00.000Z");
+    await removeCall(files, CWD, folder, "c1", { start: call.start });
+    const seeded = await updateBoard(unattended(files), CWD, folder, {
+      roleDefaults: { reviewer: { model: "m" } },
+    });
+    expect(seeded.roleDefaults).toEqual({ reviewer: { model: "m" } });
+    expect(store.get(path)).toBe(text);
+    await updateBoard(files, CWD, folder, { builderCap: 3 });
+    const parsed = parseBoard(store.get(path) ?? "");
+    expect(Result.isSuccess(parsed) && parsed.success.calls).toEqual([call]);
   });
 
   it("Given role copies in each state, when the boards are listed, then a stale unchanged copy and an emptied copy are refreshed, an edited copy is kept, a missing copy is written, and a second listing writes nothing", async () => {
