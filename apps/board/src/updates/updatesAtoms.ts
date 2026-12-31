@@ -68,13 +68,13 @@ export const appUpdateStateAtom = Atom.make((get): AppUpdateState | null => {
   return null;
 }).pipe(Atom.keepAlive, Atom.withLabel("app-update-state"));
 
-/** Downloads the app's update, or restarts into it once downloaded and no run is active. */
+/** Downloads the app's update, or restarts into it once downloaded. */
 export function installAppUpdate(registry: AtomRegistry.AtomRegistry) {
   const state = registry.get(appUpdateStateAtom);
   if (state === null || appUpdateHost === undefined) return;
-  const step = appUpdateStep(state, registry.get(appRestartRunsAtom));
+  const step = appUpdateStep(state);
   if (step === "download") appUpdateHost.download();
-  if (step === "restart") appUpdateHost.restart(0);
+  if (step === "restart") appUpdateHost.restart();
 }
 
 /** Looks for a new app and engine release now. Each answer shows in its row on the Updates page. */
@@ -130,13 +130,6 @@ export const activeRunsAtom = Atom.make((get): ActiveRuns => {
   return countActiveRuns(threads);
 }).pipe(Atom.withLabel("active-runs"));
 
-/** Null until the engine's threads load, since a restart then could cut a run the app cannot see. */
-export const appRestartRunsAtom = Atom.make((get): number | null => {
-  const environmentId = get(engineEnvironmentIdAtom);
-  const snapshot = environmentId === null ? null : get(environmentSnapshotAtom(environmentId));
-  return (snapshot ?? null) === null ? null : get(activeRunsAtom).total;
-}).pipe(Atom.withLabel("app-restart-runs"));
-
 /** The newest engine release, read only where the Updates page shows it. */
 export const engineReleaseAtom = Atom.make((get): string | null => {
   const environmentId = get(engineEnvironmentIdAtom);
@@ -173,7 +166,7 @@ export const updateItemsAtom = Atom.make((get): ReadonlyArray<UpdateItem> => {
   const offer = get(engineUpdateOfferAtom);
   const update = get(engineUpdateStateAtom);
   const appState = get(appUpdateStateAtom);
-  const app = appState === null ? null : appItem(appState, get(appRestartRunsAtom));
+  const app = appState === null ? null : appItem(appState);
   const engine: UpdateItem = {
     key: ENGINE_KEY,
     kind: "engine",

@@ -18,7 +18,6 @@ const Releases = Schema.Array(
 );
 type Releases = typeof Releases.Type;
 const decodeReleases = Schema.decodeUnknownOption(Releases);
-const decodeCount = Schema.decodeUnknownOption(Schema.Int);
 
 /**
  * The newest board release above `current`, or null. The fork's Releases page also holds T3's own
@@ -59,6 +58,7 @@ export function createAppUpdater(deps: {
   readonly packaged: boolean;
   readonly fetchReleases: () => Promise<Releases>;
   readonly publish: (state: AppUpdateState) => void;
+  readonly beforeInstall: () => void;
 }) {
   const { updater, current, publish } = deps;
   let state: AppUpdateState = { current, status: deps.packaged ? "unchecked" : "disabled" };
@@ -107,7 +107,7 @@ export function createAppUpdater(deps: {
     try {
       return await Promise.race([ask(), timeout]);
     } catch (error) {
-      return appUpdateStep(state, 0) === "download"
+      return appUpdateStep(state) === "download"
         ? state
         : { current, status: "error", message: String(error), version: null };
     } finally {
@@ -140,7 +140,7 @@ export function createAppUpdater(deps: {
 
   const download = async () => {
     const version =
-      appUpdateStep(state, 0) === "download" && "version" in state ? state.version : null;
+      appUpdateStep(state) === "download" && "version" in state ? state.version : null;
     if (running !== null || version === null) return;
     if (pending !== version) return check();
     set({ current, status: "downloading", version, percent: 0 });
@@ -158,9 +158,13 @@ export function createAppUpdater(deps: {
     state: view,
     check,
     download,
-    /** Installs only with the operator's go, which carries the renderer's count of active runs. */
-    restart: (activeRuns: number) => {
-      if (appUpdateStep(state, activeRuns) !== "restart") return false;
+    restart: () => {
+      if (appUpdateStep(state) !== "restart") return false;
+      try {
+        deps.beforeInstall();
+      } catch (error) {
+        console.log(`board:app-update keepalive failed: ${String(error)}`);
+      }
       updater.quitAndInstall(true, true);
       return true;
     },
@@ -186,6 +190,7 @@ interface UpdaterHost {
 }
 
 export function registerAppUpdater(
+  beforeInstall: () => void,
   host: UpdaterHost = { app, BrowserWindow, ipcMain, autoUpdater },
 ) {
   const { app, BrowserWindow, ipcMain, autoUpdater } = host;
@@ -204,6 +209,7 @@ export function registerAppUpdater(
     updater: autoUpdater,
     current: app.getVersion(),
     packaged: true,
+    beforeInstall,
     fetchReleases: async () => {
       const response = await fetch(
         `https://api.github.com/repos/${REPOSITORY}/releases?per_page=100`,
@@ -227,9 +233,7 @@ export function registerAppUpdater(
   ipcMain.handle("board:app-update-state", () => updates.state());
   ipcMain.on("board:app-update-check", () => void updates.check());
   ipcMain.on("board:app-update-download", () => void updates.download());
-  ipcMain.on("board:app-update-restart", (_event, activeRuns) =>
-    Option.map(decodeCount(activeRuns), updates.restart),
-  );
+  ipcMain.on("board:app-update-restart", () => void updates.restart());
   ipcMain.on("board:app-update-prereleases", (_event, enabled) =>
     updates.setPrereleases(enabled === true),
   );

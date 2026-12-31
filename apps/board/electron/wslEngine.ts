@@ -19,6 +19,8 @@ interface ProcessOptions {
   readonly cwd?: string | undefined;
   /** Leaves stdin open, so the Linux child lives until this process is killed. */
   readonly holdStdin?: boolean;
+  /** Gives the process no pipes, so it survives the app. */
+  readonly detached?: boolean;
 }
 
 /** The only place the app touches a real process, so tests replace just this. */
@@ -83,7 +85,14 @@ export const nodeProcessRunner: ProcessRunner = {
     return promise;
   },
   start: (command, args, options) => {
-    const child = spawnPiped(command, args, options);
+    const child = options.detached
+      ? NodeChildProcess.spawn(command, args, {
+          detached: true,
+          stdio: "ignore",
+          windowsHide: true,
+        })
+      : spawnPiped(command, args, options);
+    if (options.detached) child.unref();
     const { promise: exited, resolve } = Promise.withResolvers<number | null>();
     child.on("error", () => resolve(null));
     child.on("close", (code) => resolve(code));
@@ -104,6 +113,8 @@ export interface LinuxHost {
   ) => Promise<RunResult>;
   /** Keeps the distro running until the returned process is killed. A no-op on Linux. */
   readonly hold: () => RunningProcess;
+  /** Holds WSL open while the app is gone, for an update's install and relaunch. */
+  readonly holdAcrossRestart: () => void;
 }
 
 const DEFAULT_TIMEOUT_MS = 20_000;
@@ -170,6 +181,13 @@ export function createLinuxHost(options: {
         return { exited: Promise.resolve(0), kill: () => undefined };
       const { command, args } = invocation(["cat"]);
       return runner.start(command, args, { holdStdin: true });
+    },
+    holdAcrossRestart: () => {
+      if (options.platform !== "win32") return;
+      // shortcut: a fixed 300 s, raise it if an install and relaunch ever takes longer.
+      const { command, args } = invocation(["sleep", "300"]);
+      // `detached` overrides windowsHide, so a headless conhost keeps wsl.exe off screen.
+      runner.start("conhost.exe", ["--headless", command, ...args], { detached: true });
     },
   };
 }

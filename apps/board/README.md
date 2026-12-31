@@ -59,7 +59,8 @@ It is not code signed, so Windows SmartScreen warns on first run.
 
 The app checks this page for a newer `board-v` release every 30 minutes and each time Settings → Updates opens, and lists it there.
 **Check now** in Settings → Updates checks the app and the engine at once.
-Download fetches it, and Restart installs it, but only while no thread has an active run.
+Download fetches it, and Restart installs it.
+Restart works while agents are running, because they run in the engine, not in the app.
 Pre-releases are offered only with "Offer test releases" on.
 Versions up to 0.2.0 cannot update themselves, so install the first later version by hand.
 A release must keep `latest.yml` and the installer's `.blockmap`, which `release.mjs` uploads.
@@ -206,7 +207,7 @@ The app uses T3's own engine, the background service in WSL that `t3 service ins
 4. Install T3. When `t3` is missing, the footer asks once, then runs `curl -fsSL https://t3.codes/install.sh | sh` and `t3 service install` in WSL, then joins.
 5. Update T3. When `t3` or the running engine is older than this client accepts, by the rule in `@t3tools/client-runtime/connection`, the footer asks once, then runs `t3 update --yes`, then joins. Declining leaves `Offline` with the found version.
 
-While the app is open it holds one idle `wsl.exe` process so WSL does not shut down under the service, and ends it on quit.
+While the app is open it holds one idle `wsl.exe` process so WSL does not shut down under the service, and ends it on quit. A restart into an update first starts a detached `wsl.exe` that sleeps for 5 minutes, so WSL stays up while the installer runs. With `AGENT_BOARD_ENGINE_URL` set, it starts none.
 
 On Windows every command runs through `wsl.exe -d <distro> --cd ~ --exec`, on Linux directly. The distro is WSL's default; `AGENT_BOARD_WSL_DISTRO`, or `wslDistro` in the app's `settings.json`, picks another from `wsl.exe --list --verbose`.
 

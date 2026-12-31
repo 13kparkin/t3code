@@ -4,7 +4,6 @@ import { useContext, useState } from "react";
 
 import { offeredRelease } from "../updates/engineUpdate";
 import {
-  appRestartRunsAtom,
   appUpdateStateAtom,
   changeUpdatePrefs,
   checkForUpdates,
@@ -47,7 +46,6 @@ export function UpdatesPage({
   const prefs = useAtomValue(updatePrefsAtom);
   const release = useAtomValue(engineReleaseAtom);
   const appState = useAtomValue(appUpdateStateAtom);
-  const appRuns = useAtomValue(appRestartRunsAtom);
   const [pending, setPending] = useState<ReadonlySet<string>>(new Set());
 
   const run = async (targets: ReadonlyArray<UpdateRow>) => {
@@ -74,7 +72,7 @@ export function UpdatesPage({
         };
   const providers = rows.filter((row) => row.kind === "provider");
   const app = rows.find((row) => row.kind === "app");
-  const appStep = appState === null || app === undefined ? null : appUpdateStep(appState, appRuns);
+  const appStep = appState === null || app === undefined ? null : appUpdateStep(appState);
   const queue = updateEverythingQueue(rows);
   const appChecking = appState?.checking === true;
   const setAutomatic = (key: keyof UpdatePrefs["autoUpdate"], enabled: boolean) =>
@@ -187,14 +185,14 @@ export function UpdatesPage({
       {app !== undefined && (
         <SettingsSection
           title="App"
-          note="Restart installs a downloaded update. It stays off while a thread has an active run."
+          note="Restart installs a downloaded update. Running agents stay active in the engine."
         >
           <UpdateItemRow
             row={app}
             prefs={prefs}
             busy={false}
             updateLabel={appStep === "download" ? "Download" : "Restart"}
-            updateDisabled={appStep === "wait" || appChecking}
+            updateDisabled={appStep === null || appChecking}
             onUpdate={() => installAppUpdate(registry)}
           />
           <SettingsRow

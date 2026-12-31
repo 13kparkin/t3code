@@ -10,6 +10,7 @@ const ipc = {
   settled: new Array<(state: AppUpdateState) => void>(),
   published: new Array<AppUpdateState>(),
   release: { fed: "" },
+  installs: 0,
 };
 
 const host = {
@@ -39,6 +40,8 @@ const host = {
         updateInfo: { version: ipc.release.fed },
       }),
     on: () => undefined,
+    downloadUpdate: () => Promise.resolve([]),
+    quitAndInstall: () => void (ipc.installs += 1),
   },
 };
 
@@ -47,6 +50,7 @@ function launch() {
   ipc.settled.length = 0;
   ipc.published.length = 0;
   ipc.release = { fed: "" };
+  ipc.installs = 0;
   vi.useFakeTimers();
   const published = [{ tag_name: "board-v0.2.1", draft: false, prerelease: false }];
   let fetches = 0;
@@ -55,12 +59,18 @@ function launch() {
     return Promise.resolve({ ok: true, json: () => Promise.resolve([...published]) });
   });
   // SAFETY: the stand-in has the members registerAppUpdater calls.
-  registerAppUpdater(host as never);
+  registerAppUpdater(() => undefined, host as never);
   return {
     publish: (tag_name: string) =>
       void published.push({ tag_name, draft: false, prerelease: false }),
     fetches: () => fetches,
     published: () => ipc.published,
+    installs: () => ipc.installs,
+    send: (channel: string) => {
+      const handler = ipc.handlers.get(channel);
+      if (handler === undefined) throw new Error(`no ${channel} channel`);
+      void handler();
+    },
     state: () => {
       const state = ipc.handlers.get("board:app-update-state")?.();
       if (state === undefined || state instanceof Promise) throw new Error("no state channel");
@@ -108,5 +118,18 @@ describe("when the packaged app checks for its update", () => {
       { current: "0.2.1", status: "current", checking: true },
       { current: "0.2.1", status: "available", version: "0.3.0" },
     ]);
+  });
+
+  it("Given an offered update, when Restart is sent before and after its download, then only the downloaded one installs", async () => {
+    using app = launch();
+    app.publish("board-v0.3.0");
+    await vi.advanceTimersByTimeAsync(15_000);
+    app.send("board:app-update-restart");
+    expect(app.installs()).toBe(0);
+    app.send("board:app-update-download");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(app.state()).toEqual({ current: "0.2.1", status: "downloaded", version: "0.3.0" });
+    app.send("board:app-update-restart");
+    expect(app.installs()).toBe(1);
   });
 });

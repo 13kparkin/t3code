@@ -109,6 +109,13 @@ export function configFromEnv(env: NodeJS.ProcessEnv, distro: string | undefined
   };
 }
 
+export function holdWslAcrossRestart(
+  engineUrl: string | undefined,
+  linux: Pick<LinuxHost, "holdAcrossRestart"> | null,
+): void {
+  if (engineUrl === undefined) linux?.holdAcrossRestart();
+}
+
 export interface EngineHandle {
   readonly host: Pick<LinuxHost, "shell">;
   /** Set when the board talks to an engine somewhere else than WSL on this PC. */
@@ -116,6 +123,8 @@ export interface EngineHandle {
   readonly start: () => void;
   /** Ends the idle process that keeps WSL running. T3's service keeps running. */
   readonly release: () => void;
+  /** Keeps WSL running while the app restarts into an update. */
+  readonly holdAcrossRestart: () => void;
 }
 
 export function registerEngineIpc(options: {
@@ -344,16 +353,20 @@ export function registerEngineIpc(options: {
     if (isEpochMs(epochMs)) console.log(`board:first-paint ${sinceStart(epochMs)} ms`);
   });
 
+  let linux: LinuxHost | null = null;
   let held: RunningProcess | null = null;
   return {
     host,
     url: configFromEnv(env, distroSetting).engineUrl,
     start: () => {
       void hostReady.then((ready) => {
+        linux = ready;
         held = ready.hold();
       });
       void engine.start();
     },
     release: () => held?.kill(),
+    holdAcrossRestart: () =>
+      holdWslAcrossRestart(configFromEnv(env, distroSetting).engineUrl, linux),
   };
 }
