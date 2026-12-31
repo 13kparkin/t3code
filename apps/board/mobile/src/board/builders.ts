@@ -1,7 +1,7 @@
 import {
   type Board,
   buildersMessage,
-  parseBoard,
+  parseBoardForLoad,
   serializeBoard,
 } from "@agent-board/app/domain/board";
 import {
@@ -10,7 +10,6 @@ import {
   parseBuilderCap,
 } from "@agent-board/app/domain/builderCap";
 import { withRuns } from "@agent-board/app/domain/roleRegistry";
-import * as Result from "effect/Result";
 
 export type BuilderFields = Partial<Pick<Board, "preferCloud" | "cloudBuilderCap" | "builderCap">>;
 
@@ -43,9 +42,9 @@ export async function updateBuilders(
   change: (board: Board) => BuilderFields,
 ): Promise<string | null> {
   try {
-    const parsed = parseBoard((await io.read()) ?? "");
-    if (Result.isFailure(parsed)) return parsed.failure.message;
-    const fields = change(parsed.success);
+    const loaded = parseBoardForLoad((await io.read()) ?? "");
+    if (!loaded.ok) return loaded.issue.message;
+    const fields = change(loaded.board);
     for (const [name, max] of CAPS) {
       const cap = fields[name];
       if (cap !== undefined && parseBuilderCap(String(cap), max) === null) {
@@ -56,7 +55,7 @@ export async function updateBuilders(
     const runs = fields.preferCloud !== undefined;
     if (runs && drivers === null)
       return "The engine's providers have not loaded yet. Try again in a moment.";
-    const saved = { ...parsed.success, ...fields };
+    const saved = { ...loaded.board, ...fields };
     await io.write(serializeBoard(saved));
     if (runs && drivers !== null) {
       const text = await io.readRegistry();

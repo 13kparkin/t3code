@@ -6,6 +6,7 @@ import {
   cloudSettings,
   isArchivedBoard,
   parseBoard,
+  parseBoardForLoad,
   parseDocs,
   serializeBoard,
   slugify,
@@ -56,15 +57,18 @@ describe("parseBoard", () => {
     expect(buildersMessage(result.success)).toBe("Builders: prefer cloud off, cloud 5, local 2.");
   });
 
-  it("Given the cloud fields, when decoded, then they are kept, and a cloud cap of 0 or over 20 is a bad field", () => {
-    const cloud = { preferCloud: true, cloudBuilderCap: 20, antigravityProject: "My Project" };
+  it("Given the cloud fields, when decoded, then they are kept, and a cloud cap of 0 or over 100 is a bad field", () => {
+    const cloud = { preferCloud: true, cloudBuilderCap: 100, antigravityProject: "My Project" };
     const result = parseBoard(JSON.stringify({ ...valid, ...cloud }));
     if (!Result.isSuccess(result)) throw new Error("expected a board");
     expect(cloudSettings(result.success)).toEqual(cloud);
     expect(buildersMessage(result.success)).toBe(
-      "Builders: prefer cloud on, cloud 20, local 2, agy project My Project.",
+      "Builders: prefer cloud on, cloud 100, local 2, agy project My Project.",
     );
-    for (const cloudBuilderCap of [0, 21]) {
+    expect(Result.isSuccess(parseBoard(JSON.stringify({ ...valid, cloudBuilderCap: 24 })))).toBe(
+      true,
+    );
+    for (const cloudBuilderCap of [0, 101]) {
       const bad = parseBoard(JSON.stringify({ ...valid, cloudBuilderCap }));
       expect(Result.isFailure(bad) && bad.failure.fields).toEqual(["cloudBuilderCap"]);
     }
@@ -145,6 +149,41 @@ describe("slugify", () => {
 
   it("Given a name with no letters or digits, when slugified, then it falls back to board", () => {
     expect(slugify("!!!")).toBe("board");
+  });
+});
+
+describe("parseBoardForLoad", () => {
+  const load = (fields: Readonly<Record<string, string | number | boolean>>) =>
+    parseBoardForLoad(JSON.stringify({ ...valid, ...fields }));
+
+  it("Given caps out of range, when loaded, then they are clamped or defaulted with a warning each", () => {
+    const high = load({ builderCap: 24, cloudBuilderCap: 200 });
+    expect(high).toMatchObject({ ok: true, board: { builderCap: 16, cloudBuilderCap: 100 } });
+    expect(high.ok && high.warnings?.map((warning) => warning.field)).toEqual([
+      "builderCap",
+      "cloudBuilderCap",
+    ]);
+    const low = load({ builderCap: 0, cloudBuilderCap: 2.5 });
+    expect(low.ok && [low.board.builderCap, low.board.cloudBuilderCap]).toEqual([2, undefined]);
+    expect(low.ok && low.warnings).toHaveLength(2);
+  });
+
+  it("Given bad optional fields, when loaded, then only those are dropped, each with a warning", () => {
+    const result = load({ reviewTemplate: 123, preferCloud: true, calls: "none" });
+    if (!result.ok) throw new Error(result.issue.message);
+    expect(result.board.preferCloud).toBe(true);
+    expect(result.board.docs).toEqual(valid.docs);
+    expect(result.board).not.toHaveProperty("reviewTemplate");
+    expect(result.board).not.toHaveProperty("calls");
+    expect(result.warnings?.map((warning) => warning.field)).toEqual(["reviewTemplate", "calls"]);
+  });
+
+  it.each([
+    ["bad JSON", "{ nope"],
+    ["an array", "[]"],
+    ["a bad identity field", JSON.stringify({ ...valid, id: "", cloudBuilderCap: 200 })],
+  ])("Given %s, when loaded, then it is an issue", (_name, text) => {
+    expect(parseBoardForLoad(text).ok).toBe(false);
   });
 });
 

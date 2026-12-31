@@ -112,6 +112,17 @@ export function OrchestratorCard({
           {status}
         </span>
       </header>
+      {listed.warnings !== undefined && listed.warnings.length > 0 && (
+        <ul
+          role="alert"
+          data-testid="board-config-warning"
+          className="mt-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] break-words text-amber-300"
+        >
+          {listed.warnings.map((warning) => (
+            <li key={warning.field}>{warning.message}</li>
+          ))}
+        </ul>
+      )}
       {delegateFailure !== null && (
         <p
           role="alert"

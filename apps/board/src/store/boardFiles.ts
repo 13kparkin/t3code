@@ -12,7 +12,7 @@ import {
   type CardState,
   type FreeAgent,
   DEFAULT_BUILDER_CAP,
-  parseBoard,
+  parseBoardForLoad,
   type RoleOverride,
   serializeBoard,
   uniqueSlug,
@@ -205,13 +205,12 @@ export async function listBoards(
   const readOne = async (folder: string): Promise<ListedBoard | null> => {
     const text = await files.read(cwd, boardPath(folder));
     if (text === null) return null;
-    const parsed = parseBoard(text);
-    if (Result.isFailure(parsed)) return { ok: false, folder, issue: parsed.failure };
-    if (refresh) {
+    const loaded = parseBoardForLoad(text);
+    if (loaded.ok && refresh) {
       await seedStoreFiles(files, cwd, folder).catch(() => undefined);
       await refreshRoles(files, cwd, folder).catch(() => undefined);
     }
-    return { ok: true, folder, board: parsed.success };
+    return { ...loaded, folder };
   };
   const listed: Array<ListedBoard | null> = [];
   for (let start = 0; start < folders.length; start += READ_BATCH) {
@@ -257,9 +256,9 @@ export function writeBoard(files: ProjectFiles, cwd: string, folder: string, boa
 export async function readBoard(files: ProjectFiles, cwd: string, folder: string) {
   const text = await files.read(cwd, boardPath(folder));
   if (text === null) throw new Error(`${boardPath(folder)} is missing.`);
-  const parsed = parseBoard(text);
-  if (Result.isFailure(parsed)) throw new Error(parsed.failure.message);
-  return parsed.success;
+  const loaded = parseBoardForLoad(text);
+  if (!loaded.ok) throw new Error(loaded.issue.message);
+  return loaded.board;
 }
 
 let changing: Promise<unknown> = Promise.resolve();
@@ -313,7 +312,8 @@ export async function retargetReviewTemplate(
   const moved: ValidBoard[] = [];
   for (const listed of picked) {
     moved.push({
-      ...listed,
+      ok: true,
+      folder: listed.folder,
       board: await updateBoard(files, cwd, listed.folder, { reviewTemplate: to }),
     });
   }

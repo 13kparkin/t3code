@@ -74,6 +74,7 @@ export function BoardList({ project }: { project: EnvironmentProject }) {
           );
         }
         const busy = working.has(listed.folder);
+        const warnings = listed.warnings?.map((warning) => warning.message).join(". ");
         return (
           <div key={listed.folder}>
             <SidebarRow
@@ -92,17 +93,28 @@ export function BoardList({ project }: { project: EnvironmentProject }) {
                 void openBoard(registry, { projectId: project.id, folder: listed.folder })
               }
               trailing={
-                <Tooltip text="Archive board" side="bottom" align="end">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    aria-label={`Archive ${listed.board.name}`}
-                    onClick={() => void archive(listed)}
-                    className="grid size-5 place-items-center rounded-md opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-fg disabled:opacity-50"
-                  >
-                    <Archive className="size-3.5" />
-                  </button>
-                </Tooltip>
+                <>
+                  {warnings && (
+                    <Tooltip text={warnings} side="bottom" align="end">
+                      <TriangleAlert
+                        role="img"
+                        aria-label={warnings}
+                        className="size-3.5 text-amber-300"
+                      />
+                    </Tooltip>
+                  )}
+                  <Tooltip text="Archive board" side="bottom" align="end">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Archive ${listed.board.name}`}
+                      onClick={() => void archive(listed)}
+                      className="grid size-5 place-items-center rounded-md opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-hover hover:text-fg disabled:opacity-50"
+                    >
+                      <Archive className="size-3.5" />
+                    </button>
+                  </Tooltip>
+                </>
               }
             />
           </div>

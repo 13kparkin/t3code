@@ -2,7 +2,7 @@ import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
-import { MAX_CLOUD_BUILDER_CAP } from "./builderCap";
+import { MAX_BUILDER_CAP, MAX_CLOUD_BUILDER_CAP, MIN_BUILDER_CAP } from "./builderCap";
 import { TicketSkill } from "./ticketSkill";
 
 export const BOARDS_DIR = ".agentboard";
@@ -112,7 +112,10 @@ export const Board = Schema.Struct({
   createdAt: Text,
   archived: Schema.Boolean,
   /** The local builder cap. Not renamed, so an older app still reads the board. */
-  builderCap: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  builderCap: Schema.Int.check(
+    Schema.isGreaterThanOrEqualTo(MIN_BUILDER_CAP),
+    Schema.isLessThanOrEqualTo(MAX_BUILDER_CAP),
+  ),
   /** Cloud-capable roles run as cloud runs. Missing: off. Only the app writes this. */
   preferCloud: Schema.optionalKey(Schema.Boolean),
   /** Optional Antigravity remote project override. Missing: defaults to `<owner>/<repo>`. Only the app writes this. */
@@ -159,10 +162,22 @@ export interface BoardIssue {
   readonly message: string;
 }
 
-/** A folder under `.agentboard` with its parsed `board.json`, or why it did not parse. */
-export type ListedBoard =
-  | { readonly ok: true; readonly folder: string; readonly board: Board }
-  | { readonly ok: false; readonly folder: string; readonly issue: BoardIssue };
+/** A `board.json` field that was replaced or dropped on load. */
+export interface BoardWarning {
+  readonly field: string;
+  readonly message: string;
+}
+
+export type LoadedBoard =
+  | {
+      readonly ok: true;
+      readonly board: Board;
+      readonly warnings?: ReadonlyArray<BoardWarning>;
+    }
+  | { readonly ok: false; readonly issue: BoardIssue };
+
+/** A folder under `.agentboard` with its loaded `board.json`, or why it did not load. */
+export type ListedBoard = LoadedBoard & { readonly folder: string };
 
 /** The desktop hides a board that is archived, or whose project is. A board that did not parse still shows. */
 export const isArchivedBoard = (
@@ -188,6 +203,63 @@ export function parseBoard(text: string): Result.Result<Board, BoardIssue> {
           : `board.json is not valid JSON or not a board: ${issues.map((issue) => issue.message).join("; ")}`,
     };
   });
+}
+
+/** A board cannot open without these, so a bad one is never repaired. */
+const IDENTITY_FIELDS: ReadonlySet<string> = new Set([
+  "id",
+  "slug",
+  "name",
+  "projectId",
+  "orchestratorThreadId",
+  "createdAt",
+  "archived",
+]);
+
+const decodeBoard = Schema.decodeUnknownSync(Board);
+/** A `board.json` object before its fields are repaired. */
+interface RawBoard {
+  [field: string]: Schema.Json;
+}
+const decodeObject = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Json)),
+);
+
+/** A bad cap's replacement in `raw`, or its removal, and the warning that says so. */
+function repairCap(raw: RawBoard, field: "builderCap" | "cloudBuilderCap") {
+  const value = raw[field];
+  const local = field === "builderCap";
+  const max = local ? MAX_BUILDER_CAP : MAX_CLOUD_BUILDER_CAP;
+  const fallback = local ? DEFAULT_BUILDER_CAP : DEFAULT_CLOUD_BUILDER_CAP;
+  const used = Number.isInteger(value) && Number(value) > max ? max : fallback;
+  // A missing cloud cap already means the default.
+  if (local || used === max) raw[field] = used;
+  else delete raw[field];
+  const was = value === undefined ? "missing" : JSON.stringify(value);
+  return {
+    field,
+    message: `${field} was ${was} (allowed ${MIN_BUILDER_CAP} to ${max}); using ${used} until saved`,
+  };
+}
+
+/**
+ * `parseBoard`, except that a bad field other than the board's identity is clamped, defaulted or
+ * dropped with a warning, so the board still opens. The next save of the result removes the bad value.
+ */
+export function parseBoardForLoad(text: string): LoadedBoard {
+  const strict = parseBoard(text);
+  if (Result.isSuccess(strict)) return { ok: true, board: strict.success, warnings: [] };
+  const { fields } = strict.failure;
+  if (fields.length === 0 || fields.some((field) => IDENTITY_FIELDS.has(field))) {
+    return { ok: false, issue: strict.failure };
+  }
+  const raw: RawBoard = { ...decodeObject(text) };
+  const warnings = fields.map((field): BoardWarning => {
+    if (field === "builderCap" || field === "cloudBuilderCap") return repairCap(raw, field);
+    delete raw[field];
+    return { field, message: `${field} is invalid and ignored; the next save removes it` };
+  });
+  return { ok: true, board: decodeBoard(raw), warnings };
 }
 
 const decodeDocsJson = Schema.decodeUnknownResult(Schema.fromJsonString(Schema.Array(Doc)));

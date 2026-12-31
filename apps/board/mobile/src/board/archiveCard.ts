@@ -1,12 +1,11 @@
 import {
   BOARD_FILE,
   BOARDS_DIR,
-  parseBoard,
+  parseBoardForLoad,
   serializeBoard,
   withCardState,
 } from "@agent-board/app/domain/board";
 import type { AtomRegistry } from "effect/reactivity";
-import * as Result from "effect/Result";
 import { Alert } from "react-native";
 
 import { engineFiles, writeEngineFile } from "../connection/engine";
@@ -24,9 +23,9 @@ export function offerArchive(
     const relativePath = `${BOARDS_DIR}/${choice.listed.folder}/${BOARD_FILE}`;
     try {
       const text = await engineFiles(registry, environmentId).read(cwd, relativePath);
-      const parsed = parseBoard(text ?? "");
-      if (Result.isFailure(parsed)) throw new Error(parsed.failure.message);
-      const contents = serializeBoard(withCardState(parsed.success, key, "archived"));
+      const loaded = parseBoardForLoad(text ?? "");
+      if (!loaded.ok) throw new Error(loaded.issue.message);
+      const contents = serializeBoard(withCardState(loaded.board, key, "archived"));
       await writeEngineFile(registry, environmentId, { cwd, relativePath, contents });
       registry.refresh(boardListAtom);
     } catch (failure) {
