@@ -37,24 +37,30 @@ export function PendingQuestions({
   projection: OrchestrationV2ThreadProjection | null;
 }) {
   const [pendingOf] = useState(createPendingQuestions);
-  return pendingOf(projection).map((request) => (
+  const pending = pendingOf(projection);
+  const [request] = pending;
+  if (request === undefined) return null;
+  return (
     <QuestionCard
       key={request.requestId}
       environmentId={environmentId}
       threadId={threadId}
       request={request}
+      queued={pending.length}
     />
-  ));
+  );
 }
 
 const QuestionCard = memo(function QuestionCard({
   environmentId,
   threadId,
   request,
+  queued,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   request: ThreadPendingUserInput;
+  queued: number;
 }) {
   const registry = useContext(RegistryContext);
   const at = { registry, environmentId, threadId };
@@ -69,6 +75,7 @@ const QuestionCard = memo(function QuestionCard({
 
   return (
     <View accessibilityLabel="Question from the agent" style={local.questionCard}>
+      {queued > 1 && <AppText style={[styles.small, styles.muted]}>1 of {queued}</AppText>}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={local.questionBody}>
         {request.questions.map((question) => {
           const draft = answers[question.id];

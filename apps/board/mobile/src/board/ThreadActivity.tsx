@@ -15,6 +15,8 @@ import { openBrowserTab, useThreadPreviewTabCount } from "../browser";
 import { createDriverLookup, resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import { shouldRetryHistory } from "../chat/chat";
 import { ChatRow } from "../chat/ChatRow";
+import { KeyboardFrame } from "../chat/KeyboardFrame";
+import { PendingQuestions } from "../chat/PendingQuestions";
 import { engineProvidersAtom } from "../connection/engine";
 import { useOnScreen } from "../notifications/routing";
 import { useWide } from "../shell/useWide";
@@ -99,41 +101,48 @@ export function ThreadActivity({
               <AppText style={styles.link}>Close</AppText>
             </Pressable>
           </View>
-          <LegendList
-            data={rows}
-            keyExtractor={(row) => row.id}
-            estimatedItemSize={40}
-            maintainScrollAtEnd
-            maintainVisibleContentPosition
-            onStartReached={() => void loadEarlier(registry, environmentId, threadId)}
-            onScrollBeginDrag={({ nativeEvent }) => {
-              if (
-                shouldRetryHistory(
-                  state.history,
-                  nativeEvent.contentOffset.y,
-                  nativeEvent.layoutMeasurement.height,
+          <KeyboardFrame>
+            <LegendList
+              data={rows}
+              keyExtractor={(row) => row.id}
+              estimatedItemSize={40}
+              maintainScrollAtEnd
+              maintainVisibleContentPosition
+              onStartReached={() => void loadEarlier(registry, environmentId, threadId)}
+              onScrollBeginDrag={({ nativeEvent }) => {
+                if (
+                  shouldRetryHistory(
+                    state.history,
+                    nativeEvent.contentOffset.y,
+                    nativeEvent.layoutMeasurement.height,
+                  )
                 )
-              )
-                void loadEarlier(registry, environmentId, threadId);
-            }}
-            style={styles.readable}
-            contentContainerStyle={styles.body}
-            ListEmptyComponent={
-              <AppText
-                style={projection === null && failure !== null ? styles.error : styles.muted}
-              >
-                {projection === null ? (failure ?? "Reading the thread") : "Nothing yet"}
-              </AppText>
-            }
-            renderItem={({ item, index }) => (
-              <ChatRow
-                row={item}
-                brief={isBrief(item, index, state.history.hasMoreHistory)}
-                environmentId={environmentId}
-                threadId={threadId}
-              />
-            )}
-          />
+                  void loadEarlier(registry, environmentId, threadId);
+              }}
+              style={styles.fill}
+              contentContainerStyle={styles.body}
+              ListEmptyComponent={
+                <AppText
+                  style={projection === null && failure !== null ? styles.error : styles.muted}
+                >
+                  {projection === null ? (failure ?? "Reading the thread") : "Nothing yet"}
+                </AppText>
+              }
+              renderItem={({ item, index }) => (
+                <ChatRow
+                  row={item}
+                  brief={isBrief(item, index, state.history.hasMoreHistory)}
+                  environmentId={environmentId}
+                  threadId={threadId}
+                />
+              )}
+            />
+            <PendingQuestions
+              environmentId={environmentId}
+              threadId={threadId}
+              projection={projection}
+            />
+          </KeyboardFrame>
         </SafeAreaView>
       </SafeAreaProvider>
     </Modal>
