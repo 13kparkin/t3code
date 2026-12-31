@@ -1,6 +1,7 @@
 import { parseMarkdownFileLink } from "@t3tools/shared/markdownLinks";
 
 import { isWebLink } from "../browser/tabs";
+import type { ArtifactIndex } from "../domain/artifact";
 import type { Artifact } from "../store/artifacts";
 
 export type LinkTarget =
@@ -41,9 +42,12 @@ const slashes = (path: string) => path.replaceAll("\\", "/").replace(/^(?:\.\/)+
  * The artifact a file path names: the same absolute path, the same path under the store, or the
  * tail of an absolute path. A tail that more than one artifact ends with names none of them.
  */
-export function findArtifact(path: string, artifacts: ReadonlyArray<Artifact>): Artifact | null {
+export function findArtifact(
+  path: string,
+  { byName }: Pick<ArtifactIndex<Artifact>, "byName">,
+): Artifact | null {
   const wanted = slashes(path);
-  if (wanted === "") return null;
+  const artifacts = byName.get(wanted.slice(wanted.lastIndexOf("/") + 1)) ?? [];
   const exact = artifacts.find(
     (artifact) => slashes(artifact.absolutePath) === wanted || artifact.path === wanted,
   );

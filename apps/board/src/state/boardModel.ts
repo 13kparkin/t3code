@@ -3,9 +3,10 @@ import {
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
+import * as Equal from "effect/Equal";
 
 import { cloudRunDriver, type CloudRun, isUnknown } from "../domain/cloudRun";
-import type { Ticket, TicketStage } from "../domain/ticket";
+import { type Ticket, TICKET_STAGES, type TicketStage } from "../domain/ticket";
 import { ROLE_SPECS } from "../orchestrator/roleSpecs";
 
 /** What the board reads of a thread in the orchestrator's family, from the family read and the shell stream. */
@@ -272,6 +273,56 @@ export function joinBoard(input: {
     },
     unassigned: unassigned.toSorted((a, b) => b.createdAt - a.createdAt).map(({ agent }) => agent),
   };
+}
+
+const sharedList = <T>(
+  last: ReadonlyArray<T>,
+  next: ReadonlyArray<T>,
+  share: (entry: T) => T,
+): ReadonlyArray<T> => {
+  const kept = next.map(share);
+  return kept.length === last.length && kept.every((entry, at) => entry === last[at]) ? last : kept;
+};
+
+const sharedAgents = <A extends AgentView>(last: ReadonlyArray<A>, next: ReadonlyArray<A>) => {
+  const before = new Map(last.map((agent) => [agent.id, agent]));
+  return sharedList(last, next, (agent) => {
+    const old = before.get(agent.id);
+    return old !== undefined && Equal.equals(old, agent) ? old : agent;
+  });
+};
+
+/** `next` with every agent, ticket and lane that did not change taken from `last`, so only a changed card renders. */
+export function shareBoard(last: BoardModel, next: BoardModel): BoardModel {
+  const views = new Map(
+    Object.values(last.lanes).flatMap((lane) => lane.map((view) => [view.ticket.key, view])),
+  );
+  const lane = (stage: TicketStage) =>
+    sharedList(last.lanes[stage], next.lanes[stage], (view) => {
+      const old = views.get(view.ticket.key);
+      if (old === undefined) return view;
+      const ticket = Equal.equals(old.ticket, view.ticket) ? old.ticket : view.ticket;
+      const agents = sharedAgents(old.agents, view.agents);
+      return ticket === old.ticket && agents === old.agents && view.position === old.position
+        ? old
+        : { ticket, position: view.position, agents };
+    });
+  const lanes = {
+    todo: lane("todo"),
+    planned: lane("planned"),
+    building: lane("building"),
+    reviewing: lane("reviewing"),
+    verifying: lane("verifying"),
+    pr: lane("pr"),
+    awaiting_approval: lane("awaiting_approval"),
+    merged: lane("merged"),
+    off_path: lane("off_path"),
+  };
+  const unassigned = sharedAgents(last.unassigned, next.unassigned);
+  return unassigned === last.unassigned &&
+    TICKET_STAGES.every((stage) => lanes[stage] === last.lanes[stage])
+    ? last
+    : { lanes, unassigned };
 }
 
 export const allAgents = (model: BoardModel): ReadonlyArray<AgentView> => [

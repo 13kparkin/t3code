@@ -16,7 +16,9 @@ function setup(answer: (path: string) => Promise<string | null> = firstFiles) {
   vi.useFakeTimers();
   const reads: Array<string> = [];
   let fail = false;
+  const sizes = new Map<string, number>();
   const files: ProjectFiles = {
+    sizes: async (paths) => paths.map((path) => sizes.get(path) ?? null),
     list: async () => null,
     read: async (_cwd, path) => {
       reads.push(path);
@@ -32,6 +34,7 @@ function setup(answer: (path: string) => Promise<string | null> = firstFiles) {
   const unmount = registry.mount(board.poll(key));
   return {
     reads,
+    sizes,
     active,
     store,
     registry,
@@ -58,20 +61,56 @@ it("lists a board with a bad optional field as openable, with a warning", async 
     builderCap: 2,
     cloudBuilderCap: 200,
   });
-  const listed = await listBoards(
+  const [listed] = await listBoards(
     {
       list: async () => [{ path: ".agentboard/board", kind: "directory" }],
       read: async () => text,
     },
-    "/repo",
+    ["/repo"],
   );
   expect(listed).toMatchObject([
     { ok: true, board: { cloudBuilderCap: 100 }, warnings: [{ field: "cloudBuilderCap" }] },
   ]);
 });
 
+it("lists projects and boards in order when the engine answers out of order, and names a project that failed", async () => {
+  const board = (name: string) =>
+    JSON.stringify({
+      id: name,
+      slug: name,
+      name,
+      projectId: "p1",
+      orchestratorThreadId: null,
+      createdAt: "2026-12-01T00:00:00Z",
+      archived: false,
+      builderCap: 2,
+    });
+  const first = Promise.withResolvers<void>();
+  const listing = listBoards(
+    {
+      list: async (cwd) => {
+        if (cwd === "/down") throw new Error("offline");
+        return ["b", "a"].map((folder) => ({ path: `.agentboard/${folder}`, kind: "directory" }));
+      },
+      read: async (cwd, path) => {
+        if (cwd === "/one" && path.includes("/b/")) await first.promise;
+        else if (cwd === "/two") first.resolve();
+        return board(`${cwd}${path.split("/")[1]}`);
+      },
+    },
+    ["/one", "/down", "/two"],
+  );
+  expect(
+    (await listing).map((listed) =>
+      listed instanceof Error
+        ? listed.message
+        : listed.map((entry) => entry.ok && entry.board.name),
+    ),
+  ).toEqual([["/onea", "/oneb"], "offline", ["/twoa", "/twob"]]);
+});
+
 describe("createBoardStore", () => {
-  it("reads the tickets, decisions, For you and cloud run files each tick while the app is active", async () => {
+  it("reads every file at first, then each tick the tickets, the cloud runs and a file whose size changed", async () => {
     using board = setup();
     await vi.advanceTimersByTimeAsync(0);
     expect(board.reads).toEqual([
@@ -80,8 +119,16 @@ describe("createBoardStore", () => {
       ".agentboard/board/foryou.jsonl",
       ".agentboard/board/cloud-runs.json",
     ]);
+    // The first tick has sizes to compare with later ones, so it reads everything once more.
     await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
-    expect(board.reads).toHaveLength(8);
+    board.reads.length = 0;
+    board.sizes.set("/repo/.agentboard/board/foryou.jsonl", 10);
+    await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
+    expect(board.reads).toEqual([
+      ".agentboard/board/tickets.json",
+      ".agentboard/board/foryou.jsonl",
+      ".agentboard/board/cloud-runs.json",
+    ]);
   });
 
   it("reads nothing while the app is in the background", async () => {

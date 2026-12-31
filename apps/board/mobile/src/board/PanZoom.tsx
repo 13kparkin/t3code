@@ -34,11 +34,17 @@ function createCanvasGesture(kept: ViewState | undefined, onSettle: (view: ViewS
     y: new Animated.Value(view.y),
     k: new Animated.Value(view.k),
   };
+  let frame: number | null = null;
+  const write = () => {
+    frame = null;
+    values.x.setValue(view.x);
+    values.y.setValue(view.y);
+    values.k.setValue(view.k);
+  };
+  // Touches can arrive faster than the screen draws, so each frame gets one write.
   const apply = (next: ViewState) => {
     view = next;
-    values.x.setValue(next.x);
-    values.y.setValue(next.y);
-    values.k.setValue(next.k);
+    frame ??= requestAnimationFrame(write);
   };
   const settle = () => onSettle(view);
   const fit = (target: Rect) => {

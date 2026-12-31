@@ -302,9 +302,9 @@ export const screenNotesAtom = Atom.family((boardKey: string) =>
     const copies = get(recorderAtom)?.screenCopies ?? [];
     // Reads the listing only while there is a copy, so it never starts a listing of its own.
     if (recorder === undefined || copies.length === 0) return;
-    const listed = get(boardArtifactsAtom(boardKey)) ?? [];
+    const listed = get(boardArtifactsAtom(boardKey))?.index;
     for (const callId of copies) {
-      if (listed.some((artifact) => artifact.path === callNotesPath(callId))) {
+      if (listed?.byPath.has(callNotesPath(callId)) === true) {
         recorder.settleScreens(callId);
       }
     }

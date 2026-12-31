@@ -1,6 +1,6 @@
 import { createContext, useContext } from "react";
 
-import type { ArtifactGroups } from "../domain/artifact";
+import type { ArtifactIndex } from "../domain/artifact";
 import type { FilesBoard } from "../files/target";
 import type { Artifact } from "../store/artifacts";
 
@@ -10,10 +10,11 @@ export interface ArtifactsValue {
   readonly boardId: string;
   /** The board folder on the engine's host, which file notes read under. */
   readonly boardDir: string;
-  readonly all: ReadonlyArray<Artifact>;
+  readonly index: ArtifactIndex<Artifact>;
+  /** Files the Artifacts area shows, because no ticket on the board claims them. */
+  readonly boardFiles: ReadonlyArray<Artifact>;
   /** The listing has answered at least once, so a missing file is really missing. */
   readonly loaded: boolean;
-  readonly groups: ArtifactGroups<Artifact>;
   readonly open: (artifact: Pick<Artifact, "absolutePath">) => void;
 }
 

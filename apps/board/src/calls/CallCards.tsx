@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { ChevronDown, Circle, MoreHorizontal } from "lucide-react";
-import { type MouseEvent, useState } from "react";
+import { memo, type MouseEvent, useState } from "react";
 
 import { LANE_HEAD, LANE_WIDTH } from "../board/layout";
 import type { CallEvent, CardState } from "../domain/board";
@@ -24,7 +24,7 @@ export const START = new Intl.DateTimeFormat(undefined, {
  * The call recording now and the calls just recorded, with any later ones behind a toggle, Done
  * calls marked. It stretches to the orchestrator card's height and scrolls inside.
  */
-export function CallCards({
+export const CallCards = memo(function CallCards({
   project,
   folder,
   shown,
@@ -217,4 +217,4 @@ export function CallCards({
       </div>
     </section>
   );
-}
+});

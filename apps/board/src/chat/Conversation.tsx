@@ -15,6 +15,7 @@ import {
 } from "react";
 
 import { dockSlotAtom, panelAtom } from "../browser/panel";
+import { useFollowBottom } from "../ui/useFollowBottom";
 import { environmentThreads, useEnvironmentThread } from "../state/threads";
 import { useArtifacts } from "../artifacts/ArtifactsContext";
 import { pastedFiles } from "./attachments";
@@ -26,13 +27,13 @@ import { Composer } from "./Composer";
 import { forwardFilesToComposer } from "./composerHandoff";
 import { timelineSource } from "./projectionSource";
 import {
+  createTimeline,
   isBrief,
   isRunLive,
   type PendingSend,
   pendingRow,
   pendingSends,
   type TimelineSource,
-  timelineRows,
 } from "./timeline";
 import { TimelineRowView } from "./TimelineRowView";
 import { SkillsContext, useThreadSkills } from "./skills";
@@ -60,7 +61,8 @@ export function Conversation({
     () => (projection === null ? null : timelineSource(projection)),
     [projection],
   );
-  const echoed = useMemo(() => (source === null ? [] : timelineRows(source)), [source]);
+  const [rowsOf] = useState(createTimeline);
+  const echoed = useMemo(() => (source === null ? [] : rowsOf(source)), [source, rowsOf]);
   const [sends, setSends] = useState<ReadonlyArray<PendingSend>>([]);
   const kept = pendingSends(source ?? EMPTY, sends);
   if (kept !== sends) setSends(kept);
@@ -110,9 +112,9 @@ export function Conversation({
   }, [host, threadShown, dock]);
   useLayoutEffect(() => () => host.remove(), [host]);
   const failure = Option.getOrNull(state.error);
-  const { all: artifacts, open: openArtifact } = useArtifacts();
+  const { index, open: openArtifact } = useArtifacts();
   const lookup = useMemo(() => new ArtifactLookup(), []);
-  useLayoutEffect(() => lookup.update(artifacts, openArtifact), [lookup, artifacts, openArtifact]);
+  useLayoutEffect(() => lookup.update(index, openArtifact), [lookup, index, openArtifact]);
   const skills = useThreadSkills(project, projection?.thread.modelSelection.instanceId);
 
   // A token is stamped as it reaches the thread state, ahead of the render that paints it.
@@ -125,14 +127,7 @@ export function Conversation({
     () => null,
   );
 
-  // Follows the newest row while the reader is at the bottom, and stays put once they scroll up.
-  // It runs after every commit, because a streaming reply grows a row without adding one.
-  const scroller = useRef<HTMLDivElement | null>(null);
-  const atBottom = useRef(true);
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (element !== null && atBottom.current) element.scrollTop = element.scrollHeight;
-  });
+  const { scroller, content, ...follow } = useFollowBottom();
 
   return (
     <SkillsContext value={skills}>
@@ -149,38 +144,37 @@ export function Conversation({
             if (pasted.length === 0) return;
             if (forwardFilesToComposer(pasted)) event.preventDefault();
           }}
-          onScroll={(event) => {
-            const element = event.currentTarget;
-            atBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
-          }}
-          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3"
+          {...follow}
+          className="min-h-0 flex-1 overflow-y-auto"
         >
-          {projection === null && failure !== null && (
-            <p role="alert" className="text-red-400">
-              {failure}
-            </p>
-          )}
-          {projection === null && failure === null && (
-            <p className="text-faint">
-              {chat.kind === "orchestrator"
-                ? "Connecting to the orchestrator"
-                : "Reading the thread"}
-            </p>
-          )}
-          {rows.map((row, index) => (
-            <TimelineRowView
-              key={row.id}
-              row={row}
-              brief={
-                chat.kind === "orchestrator" && isBrief(row, index, state.history.hasMoreHistory)
-              }
-              environmentId={environmentId}
-              threadId={threadId}
-            />
-          ))}
-          {live && rows.at(-1)?.kind === "user" && pending.at(-1)?.state.kind !== "failed" && (
-            <p className="text-faint">Thinking</p>
-          )}
+          <div ref={content} className="flex flex-col gap-3 px-3 py-3">
+            {projection === null && failure !== null && (
+              <p role="alert" className="text-red-400">
+                {failure}
+              </p>
+            )}
+            {projection === null && failure === null && (
+              <p className="text-faint">
+                {chat.kind === "orchestrator"
+                  ? "Connecting to the orchestrator"
+                  : "Reading the thread"}
+              </p>
+            )}
+            {rows.map((row, index) => (
+              <TimelineRowView
+                key={row.id}
+                row={row}
+                brief={
+                  chat.kind === "orchestrator" && isBrief(row, index, state.history.hasMoreHistory)
+                }
+                environmentId={environmentId}
+                threadId={threadId}
+              />
+            ))}
+            {live && rows.at(-1)?.kind === "user" && pending.at(-1)?.state.kind !== "failed" && (
+              <p className="text-faint">Thinking</p>
+            )}
+          </div>
         </div>
         <div
           ref={inline}

@@ -1,4 +1,5 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import { memo } from "react";
 
 import type { ProjectCall } from "../domain/projectCalls";
 import type { ArchivedCard } from "../state/cardStates";
@@ -9,7 +10,7 @@ import { sectionFilterId } from "./layout";
 import { ReviewSection } from "./ReviewSection";
 
 /** The sections right of the orchestrator card that its buttons show. */
-export function BoardSections({
+export const BoardSections = memo(function BoardSections({
   project,
   listed,
   hidden,
@@ -37,4 +38,4 @@ export function BoardSections({
       )}
     </>
   );
-}
+});

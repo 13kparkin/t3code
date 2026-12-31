@@ -37,5 +37,6 @@ export async function listAgentSkills(
     ``,
   ].join("\n");
   const result = await host.shell(script, { timeoutMs: 10_000 });
-  return result.exitCode === 0 ? result.stdout : "";
+  if (result.exitCode !== 0) throw new Error(`Could not list agent skills: ${result.stderr}`);
+  return result.stdout;
 }

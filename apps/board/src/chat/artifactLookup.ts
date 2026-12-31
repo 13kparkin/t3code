@@ -1,7 +1,10 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
 
-import type { Artifact } from "../store/artifacts";
+import type { ArtifactIndex } from "../domain/artifact";
+import { type Artifact, artifactAt } from "../store/artifacts";
 import { findArtifact } from "./links";
+
+type Names = Pick<ArtifactIndex<Artifact>, "byName">;
 
 /**
  * The board's artifacts as the chat's links read them. The artifact list refreshes about as often as
@@ -9,8 +12,7 @@ import { findArtifact } from "./links";
  * artifact appeared or went away renders again.
  */
 export class ArtifactLookup {
-  private artifacts: ReadonlyArray<Artifact> = [];
-  private key = "";
+  private index: Names = { byName: new Map() };
   private readonly listeners = new Set<() => void>();
   private opener: (artifact: Artifact) => void = () => undefined;
 
@@ -19,21 +21,19 @@ export class ArtifactLookup {
     return () => this.listeners.delete(listener);
   };
 
-  update(artifacts: ReadonlyArray<Artifact>, open: (artifact: Artifact) => void) {
+  update(index: Names, open: (artifact: Artifact) => void) {
     this.opener = open;
-    const key = artifacts.map((artifact) => artifact.absolutePath).join("\n");
-    this.artifacts = artifacts;
-    if (key === this.key) return;
-    this.key = key;
+    if (index === this.index) return;
+    this.index = index;
     this.listeners.forEach((listener) => listener());
   }
 
   /** The absolute path of the artifact a link names, which is what a link renders from. */
   readonly match = (path: string): string | null =>
-    findArtifact(path, this.artifacts)?.absolutePath ?? null;
+    findArtifact(path, this.index)?.absolutePath ?? null;
 
   readonly open = (absolutePath: string) => {
-    const artifact = this.artifacts.find((entry) => entry.absolutePath === absolutePath);
+    const artifact = artifactAt(this.index, absolutePath);
     if (artifact !== undefined) this.opener(artifact);
   };
 }

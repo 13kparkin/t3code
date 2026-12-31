@@ -57,7 +57,7 @@ describe("review template picks", () => {
     ]);
     const moved = await retargetReviewTemplate(files, CWD, "Lean", "Lean v2");
     expect(moved.map((listed) => listed.folder)).toEqual(["a", "b"]);
-    const picks = (await listBoards(files, CWD, false)).map(
+    const picks = (await listBoards(files, CWD)).map(
       (listed) => listed.ok && listed.board.reviewTemplate,
     );
     expect(picks).toEqual(["Lean v2", "Lean v2", "Strict", undefined]);
@@ -71,7 +71,7 @@ describe("review template picks", () => {
     ]);
     const moved = await retargetReviewTemplate(files, CWD, "Lean", undefined);
     expect(moved.map((listed) => listed.folder)).toEqual(["a", "b"]);
-    const picks = (await listBoards(files, CWD, false)).map(
+    const picks = (await listBoards(files, CWD)).map(
       (listed) => listed.ok && listed.board.reviewTemplate,
     );
     expect(picks).toEqual([undefined, undefined, "Strict"]);

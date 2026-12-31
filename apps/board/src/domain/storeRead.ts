@@ -117,7 +117,7 @@ function settleStoreFile(
   };
 }
 
-/** Reads each store file on its own. Null when every read failed for a reason other than size. */
+/** Reads each `due` store file on its own and keeps the last text of the others. Null when every read failed for a reason other than size. */
 export async function settleStoreFiles<K extends string>(
   names: Readonly<Record<K, string>>,
   read: (name: string) => Promise<string | null>,
@@ -126,14 +126,26 @@ export async function settleStoreFiles<K extends string>(
         Record<NoInfer<K>, string | null>
       >)
     | null,
+  due?: ReadonlySet<string>,
 ) {
   const pending = Object.entries<string>(names).map(([key, name]) => ({
     key,
     name,
-    result: Promise.allSettled([read(name)]),
+    result: due?.has(key) === false ? null : Promise.allSettled([read(name)]),
   }));
   const settled = [];
   for (const file of pending) {
+    if (file.result === null) {
+      settled.push({
+        key: file.key,
+        // SAFETY: Object.entries of a Record<K, string> yields only K keys.
+        text: last?.[file.key as K] ?? null,
+        fresh: true,
+        unreadable: false,
+        oversize: last?.oversize.find((entry) => entry.name === file.name) ?? null,
+      });
+      continue;
+    }
     const [result] = await file.result;
     // SAFETY: Object.entries of a Record<K, string> yields only K keys.
     settled.push({
@@ -152,6 +164,46 @@ export async function settleStoreFiles<K extends string>(
       oversize: settled.flatMap((file) => (file.oversize === null ? [] : [file.oversize])),
     },
     fresh: new Set(settled.flatMap((file) => (file.fresh ? [file.key] : []))),
+  };
+}
+
+/**
+ * Reads a store's files round after round, skipping one whose size has not moved. `sizes` holds
+ * each file's size, null when it is missing; no sizes reads everything. Take them before the call:
+ * they are kept only for the reads that succeed, so a write or a failure in between is read again.
+ */
+export function createStoreReader<K extends string>(
+  names: Readonly<Record<K, string>>,
+  read: (name: string) => Promise<string | null>,
+) {
+  const known = new Map<string, number | null>();
+  let fullAt = Number.NEGATIVE_INFINITY;
+  return async (
+    last: Parameters<typeof settleStoreFiles<K>>[2],
+    sizes: ReadonlyMap<string, number | null> | null,
+    plan: {
+      /** Read every round, because an edit in place can keep the size. */
+      readonly always: ReadonlyArray<NoInfer<K>>;
+      readonly fullMs: number;
+      readonly now: number;
+    },
+  ) => {
+    const full = last === null || sizes === null || plan.now - fullAt >= plan.fullMs;
+    const always = new Set<string>(plan.always);
+    const due = new Map(
+      Object.entries<string>(names).filter(
+        ([key, name]) =>
+          full || always.has(key) || !known.has(name) || known.get(name) !== sizes.get(name),
+      ),
+    );
+    const settled = await settleStoreFiles(names, read, last, new Set(due.keys()));
+    for (const [key, name] of due) {
+      const size = sizes?.get(name);
+      if (size !== undefined && settled?.fresh.has(key) === true) known.set(name, size);
+      else known.delete(name);
+    }
+    if (full && settled !== null) fullAt = plan.now;
+    return settled;
   };
 }
 

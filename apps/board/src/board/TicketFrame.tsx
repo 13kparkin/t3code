@@ -1,159 +1,134 @@
-import { type MouseEvent, type PointerEvent, useRef } from "react";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import { memo, type MouseEvent, useRef } from "react";
 
 import { cardFile, dropOnComposer } from "../chat/cardAttachment";
-import { missingPlan, missingSources, STAGE_LABEL, STAGE_TAGS } from "../domain/ticket";
-import { waitingOn } from "../domain/ticketOverlay";
-import { usePrContext, useTicketNotes } from "../state/prStatus";
-import type { TicketView } from "../state/boardModel";
-import { ago } from "../domain/ago";
+import {
+  missingPlan,
+  missingSources,
+  STAGE_LABEL,
+  STAGE_TAGS,
+  type Ticket,
+} from "../domain/ticket";
+import { useTicketNotes } from "../state/prStatus";
+import type { Artifact } from "../store/artifacts";
 import { CardLine } from "./CardLine";
-import { edgeScrollStep, type FrameBox } from "./layout";
-import { newestAgent, ticketStatus } from "./ticketStatus";
-import { useViewScale } from "./Viewport";
+import { edgeScrollStep, type StageLane } from "./layout";
+import { useCanvasDrag } from "./useCanvasDrag";
 
 const DRAG_THRESHOLD_PX = 4;
 const EDGE_TICK_MS = 80;
 
-interface Press {
-  readonly startX: number;
-  readonly startY: number;
-  readonly lane: HTMLElement | null;
-  readonly startScroll: number;
-  reportedScroll: number;
-  clientY: number;
-  dragging: boolean;
-  timer: ReturnType<typeof setInterval> | null;
+/** What a card can do. One object for every card, so its identity never makes a card render. */
+export interface TicketActions {
+  readonly open: (key: string) => void;
+  readonly menu: (event: MouseEvent, key: string) => void;
+  /** Keeps a drag among its lane's frames, wherever they are by now. */
+  readonly clamp: (lane: StageLane, key: string, dy: number) => number;
+  readonly drop: (lane: StageLane, key: string, dy: number) => void;
 }
 
-/** A ticket on its lane as two lines. The whole card drags; a press that did not drag opens the ticket. */
-export function TicketFrame({
-  view,
-  box,
-  now,
-  offset,
+/**
+ * A ticket on its lane as two lines. The whole card drags; a press that did not drag opens the
+ * ticket. Its props keep their identity, so it renders only when something it draws changed.
+ */
+export const TicketFrame = memo(function TicketFrame({
+  project,
+  ticket,
+  lane,
+  x,
+  y,
+  width,
+  height,
+  statusWord,
+  statusTone,
+  waiting,
+  agentLine,
+  evidence,
+  evidenceListed,
   selected,
-  onDrag,
-  onDrop,
-  onSentToChat,
-  onOpen,
-  onMenu,
+  actions,
 }: {
-  view: TicketView;
-  box: FrameBox;
-  now: number;
-  /** How far the frame is dragged from its place, in canvas px. */
-  offset: number;
+  project: EnvironmentProject;
+  ticket: Ticket;
+  lane: StageLane;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** Null when no agent has worked on the ticket. */
+  statusWord: string | null;
+  statusTone: string;
+  /** The unmerged tickets this one waits on, or an empty string. */
+  waiting: string;
+  agentLine: string;
+  /** The ticket's own files. */
+  evidence: ReadonlyArray<Artifact> | undefined;
+  /** False until the board's first listing has answered. */
+  evidenceListed: boolean;
   selected: boolean;
-  onDrag: (dy: number) => void;
-  onDrop: () => void;
-  onSentToChat: () => void;
-  onOpen: () => void;
-  onMenu: (event: MouseEvent) => void;
+  actions: TicketActions;
 }) {
-  const { ticket, agents } = view;
-  const scale = useViewScale();
-  const press = useRef<Press | null>(null);
+  const { key } = ticket;
+  const card = useRef<HTMLButtonElement | null>(null);
   const dragged = useRef(false);
-  const newest = newestAgent(agents);
-  const tag = STAGE_TAGS[ticket.stage];
-  const { tickets } = usePrContext();
-  const notes = useTicketNotes(view);
-  const waiting =
-    ticket.stage === "merged" || ticket.stage === "off_path"
-      ? []
-      : waitingOn(
-          ticket,
-          tickets.map((entry) => entry.ticket),
-        );
-  const stopEdgeScroll = () => {
-    if (press.current?.timer != null) clearInterval(press.current.timer);
-  };
-  // The lane may have scrolled since the press, so its scroll joins the pointer's travel.
-  const report = (active: Press) => {
-    active.reportedScroll = active.lane?.scrollTop ?? 0;
-    onDrag((active.clientY - active.startY) / scale + active.reportedScroll - active.startScroll);
-  };
-  const end = (release: PointerEvent | null) => {
-    stopEdgeScroll();
-    if (press.current?.dragging) {
+  const notes = useTicketNotes(project, evidence, evidenceListed);
+  const scroll = useRef<{ lane: HTMLElement; start: number; carry: number } | null>(null);
+  const drag = useCanvasDrag({
+    target: card,
+    threshold: DRAG_THRESHOLD_PX,
+    limit: ({ dy }) => ({ dx: 0, dy: actions.clamp(lane, key, dy) }),
+    // A card held near its lane's edge scrolls the lane, and the card stays under the pointer.
+    travel: ({ clientY }, elapsedMs) => {
+      const active = scroll.current;
+      if (active === null) return { dx: 0, dy: 0 };
+      const box = active.lane.getBoundingClientRect();
+      const step =
+        (edgeScrollStep(clientY, box.top, box.bottom) * elapsedMs) / EDGE_TICK_MS + active.carry;
+      const whole = Math.trunc(step);
+      active.carry = step - whole;
+      if (whole !== 0) active.lane.scrollTop += whole;
+      return { dx: 0, dy: active.lane.scrollTop - active.start };
+    },
+    onEnd: ({ dy }, release) => {
       dragged.current = true;
-      if (release !== null && dropOnComposer(release.clientX, release.clientY, cardFile(ticket)))
-        onSentToChat();
-      else onDrop();
-    }
-    press.current = null;
-  };
+      if (release === null || !dropOnComposer(release.clientX, release.clientY, cardFile(ticket))) {
+        actions.drop(lane, key, dy);
+      }
+    },
+  });
+  const tag = STAGE_TAGS[ticket.stage];
 
   return (
     <button
+      ref={card}
       type="button"
       data-testid="ticket-frame"
-      data-ticket={ticket.key}
+      data-ticket={key}
       data-stage={ticket.stage}
-      aria-label={`${ticket.key} ${ticket.title}`}
+      aria-label={`${key} ${ticket.title}`}
       aria-pressed={selected}
-      className={`absolute flex cursor-grab touch-none flex-col justify-center gap-1 rounded-lg border bg-panel px-2.5 text-left shadow-panel select-none hover:bg-hover ${selected ? "border-focus" : "border-line"} ${offset === 0 ? "" : "z-10 opacity-95"}`}
-      style={{
-        left: box.x,
-        top: box.y,
-        width: box.width,
-        height: box.height,
-        transform: offset === 0 ? undefined : `translateY(${offset}px)`,
-      }}
+      className={`absolute flex cursor-grab touch-none flex-col justify-center gap-1 rounded-lg border bg-panel px-2.5 text-left shadow-panel select-none [content-visibility:auto] hover:bg-hover data-dragging:z-10 data-dragging:opacity-95 data-dragging:will-change-[translate] ${selected ? "border-focus" : "border-line"}`}
+      style={{ left: x, top: y, width, height }}
+      {...drag}
       // The card drags on its own, so a press here never pans the canvas.
       onPointerDown={(event) => {
         if (event.button !== 0) return;
         event.stopPropagation();
         dragged.current = false;
-        const lane = event.currentTarget.closest<HTMLElement>("[data-lane-scroll]");
-        press.current = {
-          startX: event.clientX,
-          startY: event.clientY,
-          lane,
-          startScroll: lane?.scrollTop ?? 0,
-          reportedScroll: lane?.scrollTop ?? 0,
-          clientY: event.clientY,
-          dragging: false,
-          timer: null,
-        };
+        const box = event.currentTarget.closest<HTMLElement>("[data-lane-scroll]");
+        scroll.current = box === null ? null : { lane: box, start: box.scrollTop, carry: 0 };
+        drag.onPointerDown(event);
       }}
-      onPointerMove={(event) => {
-        const active = press.current;
-        if (active === null) return;
-        active.clientY = event.clientY;
-        const moved = Math.hypot(event.clientX - active.startX, event.clientY - active.startY);
-        if (!active.dragging && moved < DRAG_THRESHOLD_PX) return;
-        if (!active.dragging) {
-          active.dragging = true;
-          event.currentTarget.setPointerCapture(event.pointerId);
-        }
-        report(active);
-        const lane = active.lane;
-        const card = event.currentTarget;
-        if (lane === null || active.timer !== null) return;
-        active.timer = setInterval(() => {
-          if (!card.isConnected) {
-            if (active.timer !== null) clearInterval(active.timer);
-            return;
-          }
-          const rect = lane.getBoundingClientRect();
-          const step = edgeScrollStep(active.clientY, rect.top, rect.bottom);
-          if (step !== 0) lane.scrollTop += step;
-          if (lane.scrollTop !== active.reportedScroll) report(active);
-        }, EDGE_TICK_MS);
-      }}
-      onPointerUp={end}
-      onPointerCancel={() => end(null)}
-      onContextMenu={onMenu}
+      onContextMenu={(event) => actions.menu(event, key)}
       onClick={() => {
-        if (!dragged.current) onOpen();
+        if (!dragged.current) actions.open(key);
         dragged.current = false;
       }}
     >
       <CardLine
-        tag={ticket.key}
+        tag={key}
         title={ticket.title}
-        status={ticketStatus(agents, now)}
+        status={statusWord === null ? null : { word: statusWord, tone: statusTone }}
         detail={
           <>
             <span
@@ -162,9 +137,9 @@ export function TicketFrame({
             >
               {STAGE_LABEL[ticket.stage]}
             </span>
-            {waiting.length > 0 && (
+            {waiting !== "" && (
               <span data-testid="waiting-tag" className="text-amber-300">
-                {`Waiting on ${waiting.join(", ")} · `}
+                {`Waiting on ${waiting} · `}
               </span>
             )}
             {missingPlan(ticket) && <span className="text-amber-300">No plan · </span>}
@@ -173,10 +148,10 @@ export function TicketFrame({
                 No sources ·{" "}
               </span>
             )}
-            {newest === undefined ? "No agents" : `${newest.role} · ${ago(newest.updatedAt)}`}
+            {agentLine}
           </>
         }
       />
     </button>
   );
-}
+});

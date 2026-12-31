@@ -1,17 +1,12 @@
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
-import { parseBoard } from "../domain/board";
+import { parseBoard, withRoleTarget } from "../domain/board";
 import type { RoleTargetWrite } from "../domain/forYou";
 import type { RoleContext } from "../orchestrator/roles";
 import type { PickableInstance } from "../providers/providers";
-import { createBoard, type ProjectFiles, updateBoard } from "./boardFiles";
-import {
-  applyRoleTargetRequests,
-  changeRoleDefaults,
-  openRoleTargets,
-  setRoleTarget,
-} from "./roleTargets";
+import { changeBoard, createBoard, type ProjectFiles, updateBoard } from "./boardFiles";
+import { applyRoleTargetRequests, openRoleTargets } from "./roleTargets";
 
 const CWD = "/work/project";
 
@@ -247,27 +242,16 @@ describe("role targets", () => {
     },
   );
 
-  it("Given an archived board, when an all-boards pick is saved, then its copy changes and its registry is not rewritten", async () => {
-    const { files, store, target } = await boardWith(null);
-    await updateBoard(files, CWD, target.folder, { archived: true });
-    const neon = { instanceId: "antigravity", model: "gemini-4-neon", effort: "high" };
-    expect(await changeRoleDefaults(files, CWD, "reviewer", neon, { reviewer: neon })).toEqual([]);
-    expect(savedBoard(store)?.roleDefaults).toEqual({ reviewer: neon });
-  });
-
   it("Given a role on its own target, when it is reset by Settings or by a line, then the board drops it", async () => {
     const { files, store, target } = await boardWith("orchestrator");
-    await setRoleTarget(
-      files,
-      CWD,
-      target.folder,
-      "reviewer",
-      { model: "claude-opus-5-5" },
-      instance,
-    );
-    await setRoleTarget(files, CWD, target.folder, "scout", { model: "claude-opus-5-5" }, instance);
+    const pick = (role: string, model: string | null) =>
+      changeBoard(files, CWD, target.folder, (board) =>
+        withRoleTarget(board, role, model === null ? null : { model }),
+      );
+    await pick("reviewer", "claude-opus-5-5");
+    await pick("scout", "claude-opus-5-5");
     expect(Object.keys(savedBoard(store)?.roleTargets ?? {})).toEqual(["reviewer", "scout"]);
-    await setRoleTarget(files, CWD, target.folder, "scout", null, instance);
+    await pick("scout", null);
     const text = `${request("rt-3", { role: "reviewer", model: null })}\n`;
     store.set(FOR_YOU, text);
     await applyRoleTargetRequests(files, CWD, target.folder, instance, text, null);

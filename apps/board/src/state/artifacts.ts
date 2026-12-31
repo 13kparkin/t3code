@@ -18,6 +18,9 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { Atom, type AtomRegistry } from "effect/reactivity";
 
+import { fileBoxesAtom } from "../board/boardUi";
+import { ticketChoiceAtom } from "../browser/panel";
+import { engineBridge } from "../connection/bridge";
 import { connectionAtomRuntime } from "../connection/runtime";
 import {
   type CiLocal,
@@ -32,12 +35,13 @@ import {
   type Artifact,
   type ArtifactContents,
   contentsOf,
-  listArtifacts,
   type NoteContents,
   readNote,
 } from "../store/artifacts";
 import { failureText } from "../settings/failureText";
-import { boardEngine, boardProjectAtom } from "./boards";
+import { type BoardListing, type FoldersOnScreen, watchArtifacts } from "./artifactSource";
+import { boardEngine, boardProjectAtom, projectBoardsAtom } from "./boards";
+import { boardVisibleAtom } from "./boardVisible";
 import { engineConnectionAtom } from "./projects";
 import { environmentSession } from "./server";
 
@@ -60,59 +64,74 @@ const decodeBoardKey = Schema.decodeUnknownSync(
   Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String])),
 );
 
-/** The pause between one listing finishing and the next starting, which bounds how late a new file shows. */
-const ARTIFACT_POLL_MS = 1_000;
 /** How often a ticket's `ci-local.txt` is read again, since a new run rewrites it in place. */
 const CI_LOCAL_POLL_MS = 5_000;
 const SETTLED_POLL_MS = 30_000;
 
 export const NO_ARTIFACTS: ReadonlyArray<Artifact> = [];
 /** Stands in for `boardArtifactsAtom` where no listing is wanted. */
-export const NO_ARTIFACTS_ATOM = Atom.make<ReadonlyArray<Artifact> | null>(null).pipe(
+export const NO_ARTIFACTS_ATOM = Atom.make<BoardListing | null>(null).pipe(
   Atom.withLabel("board-artifacts:none"),
 );
 
-const sameList = (left: ReadonlyArray<Artifact>, right: ReadonlyArray<Artifact>) =>
-  left.length === right.length &&
-  left.every((a, index) => a.absolutePath === right[index]?.absolutePath);
+/**
+ * The folders the user has open on a board, keyed as `boardArtifactsAtom`: the chosen ticket's, and
+ * the files sections'. It is JSON, so a re-read with the same folders notifies nobody.
+ */
+const foldersOnScreenAtom = Atom.family((key: string) =>
+  Atom.make((get) => {
+    const [projectId, folder] = decodeBoardKey(key);
+    const boards = get(projectBoardsAtom(projectId));
+    const listed =
+      boards.status === "ready"
+        ? boards.boards.find((entry) => entry.ok && entry.folder === folder)
+        : undefined;
+    const ticketKey = get(ticketChoiceAtom)?.ticketKey ?? null;
+    const boxes = listed?.ok === true ? (get(fileBoxesAtom)[listed.board.id] ?? {}) : {};
+    const folders: FoldersOnScreen = {
+      deep: ticketKey === null ? [] : [`artifacts/${ticketKey}`, `review/${ticketKey}`],
+      shallow: Object.entries(boxes).flatMap(([box, { open }]) =>
+        open === true && box.startsWith("dir:") ? [box.slice("dir:".length)] : [],
+      ),
+    };
+    return JSON.stringify(folders);
+  }).pipe(Atom.withLabel(`board-folders-on-screen:${key}`)),
+);
+const decodeFolders = Schema.decodeUnknownSync(
+  Schema.fromJsonString(
+    Schema.Struct({ deep: Schema.Array(Schema.String), shallow: Schema.Array(Schema.String) }),
+  ),
+);
 
 /**
- * The artifacts of one board, keyed by `[projectId, folder]` as JSON. The agents
- * write them with their own tools, so the app lists them again every moment while a board shows them.
- * The value is null until the first listing answers.
+ * The artifacts of one board, keyed by `[projectId, folder]` as JSON. The agents write them with
+ * their own tools, so the app lists them again every few seconds while the board is on screen. The
+ * value is null until the first listing answers.
  */
 export const boardArtifactsAtom = Atom.family((key: string) =>
-  Atom.make<ReadonlyArray<Artifact> | null>((get) => {
+  Atom.make<BoardListing | null>((get) => {
     const [projectId, folder] = decodeBoardKey(key);
     const project = get(boardProjectAtom(projectId));
+    const held = Option.getOrNull(get.self<BoardListing | null>());
     if (get(engineConnectionAtom).state.phase === "connected" && project !== undefined) {
-      const { files } = boardEngine(get.registry, project.environmentId);
-      let stopped = false;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      const refresh = async () => {
-        const started = performance.now();
-        try {
-          const next = await listArtifacts(files, {
-            workspaceRoot: project.workspaceRoot,
-            folder,
-          });
-          performance.mark("board:artifacts-listed", {
-            detail: { files: next.length, ms: performance.now() - started },
-          });
-          const before = Option.getOrNull(get.self<ReadonlyArray<Artifact> | null>()) ?? null;
-          if (!stopped && (before === null || !sameList(before, next))) get.setSelf(next);
-        } catch {
-          // The last list stays up until the next listing answers.
-        }
-        if (!stopped) timer = setTimeout(() => void refresh(), ARTIFACT_POLL_MS);
-      };
-      void refresh();
-      get.addFinalizer(() => {
-        stopped = true;
-        clearTimeout(timer);
+      const { registry } = get;
+      const { workspaceRoot } = project;
+      const stop = new AbortController();
+      const { wake, foldersChanged } = watchArtifacts({
+        target: { workspaceRoot, folder },
+        files: boardEngine(registry, project.environmentId).files,
+        listOnHost: (token) => engineBridge.listArtifacts({ root: workspaceRoot, folder, token }),
+        onScreen: () => decodeFolders(registry.get(foldersOnScreenAtom(key))),
+        active: () => registry.get(boardVisibleAtom),
+        held,
+        publish: (listing) => get.setSelf(listing),
+        signal: stop.signal,
       });
+      get.addFinalizer(registry.subscribe(foldersOnScreenAtom(key), foldersChanged));
+      get.addFinalizer(registry.subscribe(boardVisibleAtom, wake));
+      get.addFinalizer(() => stop.abort());
     }
-    return Option.getOrElse(get.self<ReadonlyArray<Artifact> | null>(), () => null);
+    return held;
   }).pipe(Atom.withLabel(`board-artifacts:${key}`)),
 );
 

@@ -12,7 +12,9 @@ type EngineBridge = Pick<
   | "writeLocalState"
   | "openRouterCache"
   | "ensurePstack"
+  | "onPstackCommit"
   | "listAgentSkills"
+  | "listArtifacts"
   | "listGitWorktrees"
   | "headOnOrigin"
   | "labHeads"
@@ -71,17 +73,19 @@ function webBridge(): EngineBridge {
     },
     // Without the main process there is no WSL home to read.
     listAgentSkills: () => Promise.resolve(""),
+    listArtifacts: () => Promise.resolve(null),
     listGitWorktrees: () => Promise.resolve(null),
     headOnOrigin: () => Promise.resolve(null),
     labHeads: () => Promise.resolve(null),
     localEditors: () => Promise.resolve([]),
     openLocalEditor: () => Promise.resolve("Opening a local editor needs the desktop app."),
     migrateLegacyEvidence: () => Promise.resolve(""),
+    onPstackCommit: () => () => undefined,
     ensurePstack: () => {
       const dir = import.meta.env.AGENT_BOARD_PSTACK_DIR;
       return Promise.resolve(
         dir
-          ? { ok: true, dir }
+          ? { ok: true, dir, commit: null }
           : { ok: false, reason: "Set AGENT_BOARD_PSTACK_DIR to a pstack-t3 checkout." },
       );
     },

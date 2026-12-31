@@ -1,11 +1,12 @@
 import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
-import { useLayoutEffect, useMemo, useRef } from "react";
+import { useMemo, useState } from "react";
 
 import { timelineSource } from "../chat/projectionSource";
-import { timelineRows } from "../chat/timeline";
+import { createTimeline } from "../chat/timeline";
 import { TimelineRowView } from "../chat/TimelineRowView";
 import { useEnvironmentThread } from "../state/threads";
+import { useFollowBottom } from "../ui/useFollowBottom";
 
 export function AgentLog({
   environmentId,
@@ -19,16 +20,12 @@ export function AgentLog({
   const id = ThreadId.make(threadId);
   const state = useEnvironmentThread(environmentId, id);
   const projection = Option.getOrNull(state.data);
+  const [rowsOf] = useState(createTimeline);
   const rows = useMemo(
-    () => (projection === null ? [] : timelineRows(timelineSource(projection))),
-    [projection],
+    () => (projection === null ? [] : rowsOf(timelineSource(projection))),
+    [projection, rowsOf],
   );
-  const scroller = useRef<HTMLDivElement | null>(null);
-  const atBottom = useRef(true);
-  useLayoutEffect(() => {
-    const element = scroller.current;
-    if (element !== null && atBottom.current) element.scrollTop = element.scrollHeight;
-  });
+  const { scroller, content, ...follow } = useFollowBottom();
   const failure = Option.getOrNull(state.error);
   return (
     <div
@@ -36,28 +33,29 @@ export function AgentLog({
       data-testid="ticket-log"
       role="log"
       aria-label={`${role} thread log`}
-      onScroll={(event) => {
-        const element = event.currentTarget;
-        atBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 48;
-      }}
-      className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 py-3"
+      {...follow}
+      className="min-h-0 flex-1 overflow-y-auto"
     >
-      {projection === null && failure !== null && (
-        <p role="alert" className="text-red-400">
-          {failure}
-        </p>
-      )}
-      {projection === null && failure === null && <p className="text-faint">Reading the thread</p>}
-      {projection !== null && rows.length === 0 && <p className="text-faint">Nothing yet</p>}
-      {rows.map((row) => (
-        <TimelineRowView
-          key={row.id}
-          row={row}
-          brief={false}
-          environmentId={environmentId}
-          threadId={id}
-        />
-      ))}
+      <div ref={content} className="flex flex-col gap-3 px-3 py-3">
+        {projection === null && failure !== null && (
+          <p role="alert" className="text-red-400">
+            {failure}
+          </p>
+        )}
+        {projection === null && failure === null && (
+          <p className="text-faint">Reading the thread</p>
+        )}
+        {projection !== null && rows.length === 0 && <p className="text-faint">Nothing yet</p>}
+        {rows.map((row) => (
+          <TimelineRowView
+            key={row.id}
+            row={row}
+            brief={false}
+            environmentId={environmentId}
+            threadId={id}
+          />
+        ))}
+      </div>
     </div>
   );
 }

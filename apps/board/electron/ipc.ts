@@ -14,12 +14,13 @@ import { checkPhoneFirewall } from "./phoneFirewall";
 import { createPhonePush } from "./phonePush";
 import { pickFolder, resolveFolder } from "./pickFolder";
 import { listAgentSkills } from "./agentSkills";
+import { decodeListingRequest, listArtifactPaths } from "./artifactListing";
 import { LabBranch } from "../src/domain/cloudRun";
 import { headOnOrigin, labHeads, listGitWorktrees } from "./gitWorktrees";
 import { migrateLegacyEvidence } from "./legacyEvidence";
 import { decodeMoveFiles, moveCallFiles } from "./moveCall";
 import { createOpenRouterCache } from "./openRouterCache";
-import { ensurePstack } from "./pstack";
+import { createPstack } from "./pstack";
 import { createWindowsEditors } from "./windowsEditors";
 import {
   createLinuxHost,
@@ -167,7 +168,14 @@ export function registerEngineIpc(options: {
     sleep: (ms) => NodeTimersPromises.setTimeout(ms),
   });
 
+  const ownPstack = env["AGENT_BOARD_PSTACK_DIR"];
+  const pstack = createPstack(host, (commit) => {
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.webContents.send("board:pstack-commit", commit);
+    }
+  });
   engine.subscribe((state) => {
+    if (state.phase === "ready" && !ownPstack) pstack.refresh();
     for (const window of BrowserWindow.getAllWindows()) {
       window.webContents.send("board:engine-state", state);
     }
@@ -245,10 +253,8 @@ export function registerEngineIpc(options: {
   ipcMain.handle("board:openrouter-cache-refresh", (_event, force) =>
     openRouterCache.refresh(force === true),
   );
-  ipcMain.handle("board:ensure-pstack", () =>
-    env["AGENT_BOARD_PSTACK_DIR"]
-      ? { ok: true, dir: env["AGENT_BOARD_PSTACK_DIR"] }
-      : ensurePstack(host),
+  ipcMain.handle("board:ensure-pstack", (_event, fresh) =>
+    ownPstack ? { ok: true, dir: ownPstack, commit: null } : pstack.ensure(fresh === true),
   );
   ipcMain.handle("board:list-agent-skills", (_event, text) =>
     listAgentSkills(
@@ -256,6 +262,15 @@ export function registerEngineIpc(options: {
       Option.getOrElse(decodeText(text), () => ""),
       env["AGENT_BOARD_PSTACK_DIR"] || undefined,
     ),
+  );
+  ipcMain.handle("board:list-artifacts", (_event, request) =>
+    Option.match(decodeListingRequest(request), {
+      onNone: () => null,
+      onSome: (valid) =>
+        listArtifactPaths(host, configFromEnv(env, distroSetting).engineUrl, valid).catch(
+          () => null,
+        ),
+    }),
   );
   ipcMain.handle("board:list-git-worktrees", (_event, text) =>
     listGitWorktrees(

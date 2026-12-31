@@ -1,7 +1,7 @@
 import { Plus, X } from "lucide-react";
 
 import { STAGE_LABEL } from "../domain/ticket";
-import { waitingOn, wouldCycle } from "../domain/ticketOverlay";
+import { stageByKey, waitingOn, wouldCycle } from "../domain/ticketOverlay";
 import { usePrContext } from "../state/prStatus";
 import { PopMenu } from "../ui/PopMenu";
 import type { SectionProps } from "./sectionProps";
@@ -12,7 +12,7 @@ export function Prerequisites({ view }: SectionProps) {
   const all = usePrContext().tickets.map((entry) => entry.ticket);
   const { edit, error } = useTicketActions(ticket);
   const deps = ticket.dependsOn ?? [];
-  const waiting = new Set(waitingOn(ticket, all));
+  const waiting = new Set(waitingOn(ticket, stageByKey(all)));
   const blocks = all.filter((entry) => entry.dependsOn?.includes(ticket.key) === true);
   const candidates = all.filter((entry) => entry.key !== ticket.key && !deps.includes(entry.key));
   const stateOf = (key: string) => {

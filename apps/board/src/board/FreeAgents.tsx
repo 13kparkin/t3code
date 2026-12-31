@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { type MouseEvent, useMemo } from "react";
+import { memo, type MouseEvent, useMemo } from "react";
 
 import type { FreeAgent } from "../domain/board";
 import { agentOf, type AgentView, allAgents, type BoardModel } from "../state/boardModel";
@@ -14,7 +14,7 @@ import { useAutoStop } from "./useAutoStop";
  * The free agent cards, and the session stops for every card's agent. A leaf, because it reads the
  * environment's shell snapshot, which changes with every thread in every project.
  */
-export function FreeAgents({
+export const FreeAgents = memo(function FreeAgents({
   project,
   model,
   all,
@@ -54,16 +54,18 @@ export function FreeAgents({
   useAutoStop(environmentId, agents, orchestratorThreadId, now);
   return shown.map((agent) => {
     const view = views.get(agent.threadId);
+    const { x, y } = place(agent);
     return (
       <FreeAgentCard
         key={agent.threadId}
         project={project}
         agent={agent}
-        status={ticketStatus(view === undefined ? [] : [view], now)}
-        place={place}
-        onMove={(at) => onMove({ threadId: agent.threadId, ...at })}
-        onMenu={(event) => onMenu(event, agent.threadId)}
+        status={ticketStatus(view === undefined ? [] : [view], now)?.word ?? "Connecting"}
+        x={x}
+        y={y}
+        onMove={onMove}
+        onMenu={onMenu}
       />
     );
   });
-}
+});

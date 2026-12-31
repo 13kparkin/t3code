@@ -27,6 +27,7 @@ import {
   SYSTEM_TEMPLATE,
 } from "@agent-board/app/domain/reviewTemplate";
 import { TICKET_STAGES } from "@agent-board/app/domain/ticket";
+import { waitingOn } from "@agent-board/app/domain/ticketOverlay";
 import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import { RUN_STATE_LABEL, type ThreadAgentView } from "@agent-board/app/state/boardModel";
 import { agentRowCounts } from "@agent-board/app/state/cardStates";
@@ -65,7 +66,7 @@ const SECTION_LEFT = ORCHESTRATOR_BOX.x + ORCHESTRATOR_BOX.width + LANE_GAP;
 export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   const registry = useContext(RegistryContext);
   const { board } = choice.listed;
-  const { files, tickets, split, builders, cloud, now } = useBoardModel(choice);
+  const { files, tickets, stages: stageOf, split, builders, cloud, now } = useBoardModel(choice);
   const { views, target } = useForYouViews(choice);
   const flips = useAtomValue(canvasFlipsAtom(choice.key));
   const entries = useAtomValue(boardEntriesAtom(choice.key));
@@ -338,7 +339,11 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
                           }
                           style={[styles.frameCard, place]}
                         >
-                          <RunningTicket view={view} tickets={tickets} now={now} />
+                          <RunningTicket
+                            view={view}
+                            waiting={waitingOn(view.ticket, stageOf).join(", ")}
+                            now={now}
+                          />
                         </Pressable>
                       );
                     }

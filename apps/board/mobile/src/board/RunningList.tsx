@@ -1,4 +1,5 @@
 import { isReviewTemplateOff } from "@agent-board/app/domain/reviewTemplate";
+import { waitingOn } from "@agent-board/app/domain/ticketOverlay";
 import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import type { ThreadAgentView } from "@agent-board/app/state/boardModel";
 import { findTicketView, type RunningItem, runningItems } from "@agent-board/app/state/cardStates";
@@ -24,7 +25,7 @@ const itemKey = (item: RunningItem) =>
   item.kind === "agent" ? item.agent.threadId : item.view.ticket.key;
 
 export function RunningList({ choice }: { choice: ShownBoard }) {
-  const { files, failure, tickets, split, builders, cloud, now } = useBoardModel(choice);
+  const { files, failure, tickets, stages, split, builders, cloud, now } = useBoardModel(choice);
   const [open, setOpen] = useState<string | null>(null);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const registry = useContext(RegistryContext);
@@ -68,7 +69,11 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
                 onPress={() => setOpen(item.view.ticket.key)}
                 style={styles.card}
               >
-                <RunningTicket view={item.view} tickets={tickets} now={now} />
+                <RunningTicket
+                  view={item.view}
+                  waiting={waitingOn(item.view.ticket, stages).join(", ")}
+                  now={now}
+                />
               </Pressable>
             );
           }

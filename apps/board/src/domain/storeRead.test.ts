@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  createStoreReader,
   FileTooLargeError,
   fileText,
   nullIfTooLarge,
@@ -89,4 +90,37 @@ describe("nullIfTooLarge", () => {
       "Connection lost.",
     );
   });
+});
+
+it("skips a store file whose size has not moved, and reads one again after its read failed", async () => {
+  const names = { tickets: "tickets.json", docs: "docs.json" };
+  let failing = true;
+  const reads: string[] = [];
+  const read = createStoreReader(names, async (name) => {
+    reads.push(name);
+    if (name === "docs.json" && failing) throw new Error("socket closed");
+    return "[]";
+  });
+  const sizes = new Map([
+    ["tickets.json", 2],
+    ["docs.json", 2],
+  ]);
+  const plan = { always: [], fullMs: 30_000, now: 0 };
+  const round = async (last: Parameters<typeof read>[0], at = 0) => {
+    reads.length = 0;
+    const settled = await read(last, sizes, { ...plan, now: at });
+    return settled?.files ?? null;
+  };
+  const first = await round(null);
+  failing = false;
+  const second = await round(first);
+  expect(reads).toEqual(["docs.json"]);
+  expect(second).toMatchObject({ tickets: "[]", docs: "[]" });
+  await round(second);
+  expect(reads).toEqual([]);
+  sizes.set("tickets.json", 3);
+  await round(second);
+  expect(reads).toEqual(["tickets.json"]);
+  await round(second, 30_000);
+  expect(reads).toEqual(["tickets.json", "docs.json"]);
 });

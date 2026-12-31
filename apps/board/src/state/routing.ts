@@ -8,7 +8,12 @@ import { Atom, type AtomRegistry } from "effect/reactivity";
 
 import { normalizeSkillPath, parseAgentSkillRecords } from "../chat/agentSkills";
 import { engineBridge } from "../connection/bridge";
-import { assertLedgerReadable, buildersMessage, effectiveAutoRouting } from "../domain/board";
+import {
+  assertLedgerReadable,
+  type Board,
+  buildersMessage,
+  effectiveAutoRouting,
+} from "../domain/board";
 import {
   pickTemplate,
   type ReviewTemplate,
@@ -31,24 +36,24 @@ import {
   isEngineSettingWrite,
 } from "../settings/settingChangeEngine";
 import {
-  changeAutoRouting,
   projectSkillNames,
   readBoard,
   resolveSettingRequest,
+  withAutoRouting,
 } from "../store/boardFiles";
 import { localState } from "../store/localState";
 import {
   applySettingChangeRequests,
   boardMutationForSetting,
   buildSettingValidationContext,
-  changeAutoRoutingDefaults,
+  openSettingChanges,
   roleTargetFromSetting,
 } from "../store/settingRequests";
 import { changeUpdatePrefs } from "../updates/updatesAtoms";
 import { limitsCommand } from "../usage/limitsCommand";
 import { refreshLimits } from "../usage/refreshLimits";
 import { runOnePerKey } from "../worktrees/mergeCleanup";
-import { boardEngine, projectBoardsAtom } from "./boards";
+import { boardEngine, projectBoardsAtom, saveBoardChange } from "./boards";
 import { saveDefaultOrchestrator } from "./defaultOrchestrator";
 import { engineEnvironmentIdAtom, environmentProjects, environmentSnapshotAtom } from "./projects";
 import { deleteReviewTemplate, saveReviewTemplateMutation, setTicketSkill } from "./reviews";
@@ -56,6 +61,7 @@ import {
   activeBoardsAtom,
   autoRoutingDefault,
   roleContext,
+  saveEveryBoard,
   saveRoleDefault,
   writeBoardRegistry,
 } from "./roleTargets";
@@ -121,15 +127,12 @@ export async function saveBoardAutoRouting(
   enabled: boolean | null,
   livePricing: LivePricingSnapshot | null = null,
 ): Promise<string | null> {
-  const { files } = boardEngine(registry, project.environmentId);
   try {
-    await changeAutoRouting(files, project.workspaceRoot, folder, enabled);
+    await saveBoardChange(registry, project, folder, withAutoRouting(enabled));
     await writeBoardRegistry(registry, project, folder, undefined, livePricing);
     return null;
   } catch (failure) {
     return failure instanceof Error ? failure.message : String(failure);
-  } finally {
-    registry.refresh(projectBoardsAtom(project.id));
   }
 }
 
@@ -143,29 +146,22 @@ export async function saveAllBoardsAutoRouting(
   } catch (failure) {
     return failure instanceof Error ? failure.message : String(failure);
   }
-  const failures: string[] = [];
-  for (const project of registry.get(environmentProjects.projectsAtom)) {
-    if (project.archivedAt != null) continue;
-    try {
-      const files = boardEngine(registry, project.environmentId).files;
-      for (const board of await changeAutoRoutingDefaults(files, project.workspaceRoot, enabled)) {
-        await writeBoardRegistry(registry, project, board.folder, undefined, livePricing).catch(
-          (failure) =>
-            failures.push(
-              `${project.title} / ${board.name}: ${failure instanceof Error ? failure.message : String(failure)}`,
-            ),
-        );
-      }
-    } catch (failure) {
-      failures.push(
-        `${project.title}: ${failure instanceof Error ? failure.message : String(failure)}`,
-      );
-    } finally {
-      registry.refresh(projectBoardsAtom(project.id));
-    }
-  }
-  return failures.length === 0 ? null : failures.join("\n");
+  return saveEveryBoard(
+    registry,
+    (board) => ({ ...board, autoRoutingDefault: enabled }),
+    livePricing,
+  );
 }
+
+/** What a finished run of a board's requests read. The same again has nothing new to do. */
+interface RequestRun {
+  /** The open items, as JSON. */
+  readonly open: string;
+  readonly board: Board | null;
+  readonly providers: unknown;
+  readonly settings: unknown;
+}
+const lastRequestRuns = new Map<string, RequestRun>();
 
 export function runSettingChangeRequests(
   registry: AtomRegistry.AtomRegistry,
@@ -180,6 +176,21 @@ export function runSettingChangeRequests(
     if (boards.status !== "ready") return;
     const listed = boards.boards.find((entry) => entry.ok && entry.folder === folder);
     const held = listed?.ok === true ? listed.board : null;
+    const items = openSettingChanges(forYou, held?.settingRequests);
+    if (held !== null && items.length === 0) return;
+    const open = JSON.stringify(items);
+    const providers = registry.get(engineProvidersAtom);
+    const settings = registry.get(engineSettingsAtom);
+    const last = lastRequestRuns.get(storeKey);
+    // An item can wait here for the user for days, and listing the skills is the slow part.
+    if (
+      last?.open === open &&
+      last.board === held &&
+      last.providers === providers &&
+      last.settings === settings
+    ) {
+      return;
+    }
     const {
       knownReviewTemplates,
       existingCustomTemplates,
@@ -187,12 +198,7 @@ export function runSettingChangeRequests(
       machineTemplateSkills,
       knownTicketSkills,
     } = await knownTemplatesAndSkills(registry, project.environmentId, project.workspaceRoot);
-    const providers = registry.get(engineProvidersAtom);
-    const engineContext = buildEngineValidationContext(
-      registry.get(engineSettingsAtom),
-      providers,
-      project.id,
-    );
+    const engineContext = buildEngineValidationContext(settings, providers, project.id);
     const outcome = await applySettingChangeRequests({
       files: boardEngine(registry, project.environmentId).files,
       cwd: project.workspaceRoot,
@@ -212,6 +218,7 @@ export function runSettingChangeRequests(
       forYou,
       held,
     });
+    lastRequestRuns.set(storeKey, { open, board: held, providers, settings });
     if (!outcome.changed) return;
     try {
       if (outcome.registryDirty) {

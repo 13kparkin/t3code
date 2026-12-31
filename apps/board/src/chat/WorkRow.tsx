@@ -1,5 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { ChevronRight, Loader, Wrench } from "lucide-react";
+import { useState } from "react";
 
 import type { ToolStep } from "./timeline";
 import { WorkLog } from "./WorkLog";
@@ -12,10 +13,17 @@ export function WorkRow({
   steps: ReadonlyArray<ToolStep>;
   environmentId: EnvironmentId;
 }) {
+  const [opened, setOpened] = useState(false);
   const running = steps.find((step) => step.running);
   const failed = steps.filter((step) => step.failed).length;
   return (
-    <details className="group text-muted" data-testid="work-row">
+    <details
+      className="group text-muted"
+      data-testid="work-row"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setOpened(true);
+      }}
+    >
       <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md py-0.5 hover:text-fg">
         <ChevronRight
           className="size-3.5 shrink-0 transition-transform group-open:rotate-90"
@@ -31,7 +39,7 @@ export function WorkRow({
         </span>
         {failed > 0 && <span className="shrink-0 text-red-400">{failed} failed</span>}
       </summary>
-      <WorkLog steps={steps} environmentId={environmentId} />
+      {opened && <WorkLog steps={steps} environmentId={environmentId} />}
     </details>
   );
 }

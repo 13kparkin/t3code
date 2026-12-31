@@ -251,21 +251,32 @@ const decodeSettingFallback = Schema.decodeUnknownOption(
   ),
 );
 
-/**
- * The file's items, where the latest line for an id wins, then the engine's requests, with a
- * repeated id dropped. A `role_target` item with a result in `board.json`'s `roleRequests`, or a
- * `setting_change` item with a result in `settingRequests`, is resolved with it. Open cards come
- * first, then held, then resolved, each newest first.
- */
-export function mergeForYou(
-  fileText: string | null,
-  requests: ReadonlyArray<EngineRequest>,
-  roleRequests: Readonly<Record<string, string>> = {},
-  settingRequests: Readonly<Record<string, string>> = {},
-): ForYouList {
+interface DecodedForYou {
+  readonly items: ReadonlyMap<string, ForYouItem>;
+  readonly problems: ReadonlyArray<ForYouProblem>;
+}
+
+/** Several views read each open board's file, and the boards take turns, so the last few texts stay decoded. */
+const DECODED_KEPT = 8;
+const decodedTexts = new Map<string, DecodedForYou>();
+
+/** The items of `foryou.jsonl` by id, where the latest line for an id wins, and the lines that did not parse. */
+export function decodeForYou(fileText: string): DecodedForYou {
+  const kept = decodedTexts.get(fileText);
+  decodedTexts.delete(fileText);
+  const decoded = kept ?? decodeLines(fileText);
+  decodedTexts.set(fileText, decoded);
+  for (const oldest of decodedTexts.keys()) {
+    if (decodedTexts.size <= DECODED_KEPT) break;
+    decodedTexts.delete(oldest);
+  }
+  return decoded;
+}
+
+function decodeLines(fileText: string): DecodedForYou {
   const problems: ForYouProblem[] = [];
   const items = new Map<string, ForYouItem>();
-  (fileText ?? "").split("\n").forEach((text, index) => {
+  fileText.split("\n").forEach((text, index) => {
     if (text.trim() === "") return;
     const line = index + 1;
     const known = Option.flatMap(decodeLine(text), ({ id }) => Option.fromNullishOr(items.get(id)));
@@ -299,6 +310,22 @@ export function mergeForYou(
         .join("; "),
     });
   });
+  return { items, problems };
+}
+
+/**
+ * The file's items, where the latest line for an id wins, then the engine's requests, with a
+ * repeated id dropped. A `role_target` item with a result in `board.json`'s `roleRequests`, or a
+ * `setting_change` item with a result in `settingRequests`, is resolved with it. Open cards come
+ * first, then held, then resolved, each newest first.
+ */
+export function mergeForYou(
+  fileText: string | null,
+  requests: ReadonlyArray<EngineRequest>,
+  roleRequests: Readonly<Record<string, string>> = {},
+  settingRequests: Readonly<Record<string, string>> = {},
+): ForYouList {
+  const { items, problems } = decodeForYou(fileText ?? "");
 
   const cards: ForYouCard[] = [...items.values()].map((item) => {
     const resolution =

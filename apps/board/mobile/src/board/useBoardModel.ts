@@ -1,9 +1,11 @@
 import { newestAgent, ticketStatus } from "@agent-board/app/board/ticketStatus";
 import { type CloudRun, parseCloudRuns } from "@agent-board/app/domain/cloudRun";
 import { parseTickets, type Ticket } from "@agent-board/app/domain/ticket";
+import { stageByKey } from "@agent-board/app/domain/ticketOverlay";
 import { countBuilders, countCloud, joinBoard } from "@agent-board/app/state/boardModel";
 import { createDriverLookup } from "@agent-board/app/providers/modelTag";
 import { splitCards } from "@agent-board/app/state/cardStates";
+import { useSharedBoard } from "@agent-board/app/state/useSharedBoard";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
 import * as Result from "effect/Result";
@@ -51,7 +53,7 @@ export function useBoardModel(choice: BoardChoice) {
   const driverOf = useMemo(() => createDriverLookup(providers), [providers]);
   const now = useAtomValue(clockAtom);
   // The unsplit model: the builder cap counts live agents on archived cards too, as the desktop's does.
-  const model = useMemo(
+  const joined = useMemo(
     () =>
       rootId !== null && threads === undefined
         ? null
@@ -65,6 +67,8 @@ export function useBoardModel(choice: BoardChoice) {
           }),
     [tickets, threads, cloudRuns, rootId, driverOf],
   );
+  const model = useSharedBoard(joined);
+  const stages = useMemo(() => stageByKey(tickets), [tickets]);
   const split = useMemo(
     () =>
       model === null
@@ -81,6 +85,7 @@ export function useBoardModel(choice: BoardChoice) {
     files,
     failure: Result.isFailure(parsed) ? parsed.failure : null,
     tickets,
+    stages,
     split,
     builders,
     cloud,

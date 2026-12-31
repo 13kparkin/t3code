@@ -1,13 +1,24 @@
-import { RegistryContext } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { EyeOff } from "lucide-react";
-import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "react";
+import {
+  memo,
+  type MouseEvent,
+  type ReactNode,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
+import { useArtifacts } from "../artifacts/ArtifactsContext";
+import { ticketChoiceAtom, type TicketChoice } from "../browser/panel";
 import { agentFile, dropOnComposer } from "../chat/cardAttachment";
 import type { FreeAgent } from "../domain/board";
+import { stageByKey, waitingOn } from "../domain/ticketOverlay";
 import type { BoardModel, ThreadAgentView } from "../state/boardModel";
 import { freeAgentLabel } from "../state/cardStates";
 import { usePrContext } from "../state/prStatus";
-import type { TicketChoice } from "../browser/panel";
 import { laneKey, saveFrameOrder, toggleFolded } from "./boardUi";
 import { Tooltip } from "../ui/Tooltip";
 import { ago } from "../domain/ago";
@@ -35,19 +46,18 @@ import {
   CARD_HEIGHT,
   FRAME_PAD,
 } from "./layout";
-import { TicketFrame } from "./TicketFrame";
-import { ticketStatus } from "./ticketStatus";
+import { type TicketActions, TicketFrame } from "./TicketFrame";
+import { newestAgent, ticketStatus } from "./ticketStatus";
 
 const DRAG_THRESHOLD_PX = 4;
 
-export function Lanes({
+export const Lanes = memo(function Lanes({
   layout,
   model,
   boardId,
   forYouOpen,
   queued,
   forYouLane,
-  choice,
   onChoose,
   onOpenAgent,
   agents,
@@ -62,7 +72,6 @@ export function Lanes({
   forYouOpen: number;
   queued: boolean;
   forYouLane: ReactNode;
-  choice: TicketChoice | null;
   onChoose: (choice: TicketChoice) => void;
   onOpenAgent: (agentId: string, ticketKey: string | null) => void;
   agents: Readonly<Record<StageLane, ReadonlyArray<ThreadAgentView>>>;
@@ -72,21 +81,55 @@ export function Lanes({
   now: number;
 }) {
   const registry = useContext(RegistryContext);
-  const additions = new Map(usePrContext().additions.map((item) => [item.id, item]));
-  const [drag, setDrag] = useState<{ key: string; dy: number } | null>(null);
-  const rowPress = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  const views = new Map(
-    Object.values(model.lanes)
-      .flat()
-      .map((view) => [view.ticket.key, view]),
+  const choice = useAtomValue(ticketChoiceAtom);
+  const context = usePrContext();
+  const { index, loaded } = useArtifacts();
+  const additions = useMemo(
+    () => new Map(context.additions.map((item) => [item.id, item])),
+    [context.additions],
   );
-
-  const drop = (lane: LaneBox) => {
-    if (drag === null) return;
-    const order = reorderByDrag(lane, drag.key, drag.dy);
-    setDrag(null);
-    void saveFrameOrder(registry, boardId, lane.id, order);
+  const stages = useMemo(
+    () => stageByKey(context.tickets.map((view) => view.ticket)),
+    [context.tickets],
+  );
+  const rowPress = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const views = useMemo(
+    () =>
+      new Map(
+        Object.values(model.lanes)
+          .flat()
+          .map((view) => [view.ticket.key, view]),
+      ),
+    [model],
+  );
+  const openTicket = (key: string) => {
+    const agents = views.get(key)?.agents ?? [];
+    const active = activeAgentOf(agents);
+    if (active === undefined) {
+      onChoose({ agentId: runningFirst(agents)[0]?.id ?? null, ticketKey: key });
+    } else onOpenAgent(active.id, key);
   };
+  const latest = useRef({ layout, openTicket, onCardMenu });
+  useLayoutEffect(() => {
+    latest.current = { layout, openTicket, onCardMenu };
+  });
+  const [actions] = useState((): TicketActions => {
+    const laneOf = (id: StageLane) => latest.current.layout.lanes.find((lane) => lane.id === id);
+    return {
+      open: (key) => latest.current.openTicket(key),
+      menu: (event, key) => latest.current.onCardMenu(event, key, key, true),
+      clamp: (id, key, dy) => {
+        const lane = laneOf(id);
+        const frame = lane?.frames.find((entry) => entry.key === key);
+        return lane === undefined || frame === undefined ? 0 : clampDrag(lane, frame, dy);
+      },
+      drop: (id, key, dy) => {
+        const lane = laneOf(id);
+        if (lane === undefined) return;
+        void saveFrameOrder(registry, boardId, id, reorderByDrag(lane, key, dy));
+      },
+    };
+  });
 
   const renderFrame = (lane: LaneBox, frame: FrameBox) => {
     // Frames sit in the lane's scroll box, so they draw from its corner inside the lane's border.
@@ -189,28 +232,31 @@ export function Lanes({
       );
     }
     const view = views.get(box.key);
-    if (view === undefined) return null;
+    if (view === undefined || lane.id === "for_you") return null;
+    const { ticket, agents: workers } = view;
+    const status = ticketStatus(workers, now);
+    const newest = newestAgent(workers);
+    const closed = ticket.stage === "merged" || ticket.stage === "off_path";
     return (
       <TicketFrame
         key={box.key}
-        view={view}
-        box={box}
-        now={now}
-        offset={drag?.key === box.key ? drag.dy : 0}
+        project={context.project}
+        ticket={ticket}
+        lane={lane.id}
+        x={box.x}
+        y={box.y}
+        width={box.width}
+        height={box.height}
+        statusWord={status?.word ?? null}
+        statusTone={status?.tone ?? ""}
+        waiting={closed ? "" : waitingOn(ticket, stages).join(", ")}
+        agentLine={
+          newest === undefined ? "No agents" : `${newest.role} · ${ago(newest.updatedAt, now)}`
+        }
+        evidence={index.byTicket.get(box.key)}
+        evidenceListed={loaded}
         selected={choice?.ticketKey === box.key}
-        onDrag={(dy) => setDrag({ key: box.key, dy: clampDrag(lane, frame, dy) })}
-        onDrop={() => drop(lane)}
-        onSentToChat={() => setDrag(null)}
-        onMenu={(event) => onCardMenu(event, box.key, box.key, true)}
-        onOpen={() => {
-          const active = activeAgentOf(view.agents);
-          if (active === undefined) {
-            onChoose({
-              agentId: runningFirst(view.agents)[0]?.id ?? null,
-              ticketKey: box.key,
-            });
-          } else onOpenAgent(active.id, box.key);
-        }}
+        actions={actions}
       />
     );
   };
@@ -281,4 +327,4 @@ export function Lanes({
       })}
     </>
   );
-}
+});

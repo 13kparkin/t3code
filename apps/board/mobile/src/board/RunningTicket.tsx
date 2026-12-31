@@ -1,25 +1,25 @@
 import { ago } from "@agent-board/app/domain/ago";
-import { missingPlan, type Ticket } from "@agent-board/app/domain/ticket";
-import { waitingOn } from "@agent-board/app/domain/ticketOverlay";
+import { missingPlan } from "@agent-board/app/domain/ticket";
 import type { TicketView } from "@agent-board/app/state/boardModel";
+import { memo } from "react";
 
 import { AppText } from "../AppText";
 import { styles } from "../styles";
 import { CardLine } from "./CardLine";
 import { cardStatus } from "./useBoardModel";
 
-export function RunningTicket({
+export const RunningTicket = memo(function RunningTicket({
   view,
-  tickets,
+  waiting,
   now,
 }: {
   view: TicketView;
-  tickets: ReadonlyArray<Ticket>;
+  /** The unmerged tickets this one waits on, or an empty string. */
+  waiting: string;
   now: number;
 }) {
   const { ticket } = view;
   const card = cardStatus(view.agents, now);
-  const waiting = waitingOn(ticket, tickets);
   return (
     <CardLine
       tag={ticket.key}
@@ -28,9 +28,7 @@ export function RunningTicket({
       status={card.status}
       detail={
         <>
-          {waiting.length > 0 && (
-            <AppText style={styles.warn}>{`Waiting on ${waiting.join(", ")} · `}</AppText>
-          )}
+          {waiting !== "" && <AppText style={styles.warn}>{`Waiting on ${waiting} · `}</AppText>}
           {missingPlan(ticket) && <AppText style={styles.warn}>No plan · </AppText>}
           {card.newest === undefined
             ? "No agents"
@@ -39,4 +37,4 @@ export function RunningTicket({
       }
     />
   );
-}
+});

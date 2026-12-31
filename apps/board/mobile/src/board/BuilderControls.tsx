@@ -29,7 +29,8 @@ import { SelectSheet } from "../settings/ui/SelectSheet";
 import { forYouEngine } from "../state/threads";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
-import { type BuilderFields, updateBuilders } from "./builders";
+import { boardQueueKey, serializePerBoard } from "./boardWrites";
+import { type BoardFileIo, type BuilderFields, updateBuilders } from "./builders";
 import { CapStepper } from "./CapStepper";
 import { boardListAtom, projectReviewTemplatesAtom } from "./files";
 import { useOrchestratorDriver } from "./useOrchestratorDriver";
@@ -89,22 +90,23 @@ export function BuilderControls({
     const registryPath = `${BOARDS_DIR}/${folder}/roles/${REGISTRY_FILE}`;
     setSaving(true);
     const files = engineFiles(registry, environmentId);
-    const failure = await updateBuilders(
-      {
-        read: () => files.read(cwd, relativePath),
-        write: (contents) =>
-          writeEngineFile(registry, environmentId, { cwd, relativePath, contents }),
-        readRegistry: () => files.read(cwd, registryPath),
-        writeRegistry: (contents) =>
-          writeEngineFile(registry, environmentId, { cwd, relativePath: registryPath, contents }),
-        drivers:
-          providers === undefined
-            ? null
-            : Object.fromEntries(providers.map((entry) => [entry.instanceId, entry.driver])),
-        tell: (threadId, text) =>
-          forYouEngine(registry, environmentId, threadId).message(async () => text),
-      },
-      change,
+    const io: BoardFileIo = {
+      read: () => files.read(cwd, relativePath),
+      write: (contents) =>
+        writeEngineFile(registry, environmentId, { cwd, relativePath, contents }),
+      readRegistry: () => files.read(cwd, registryPath),
+      writeRegistry: (contents) =>
+        writeEngineFile(registry, environmentId, { cwd, relativePath: registryPath, contents }),
+      drivers:
+        providers === undefined
+          ? null
+          : Object.fromEntries(providers.map((entry) => [entry.instanceId, entry.driver])),
+      tell: (threadId, text) =>
+        forYouEngine(registry, environmentId, threadId).message(async () => text),
+    };
+    const failure = await serializePerBoard(
+      boardQueueKey({ project: choice.project, folder }),
+      () => updateBuilders(io, change),
     );
     registry.refresh(boardListAtom);
     setError(failure);

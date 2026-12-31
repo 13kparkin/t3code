@@ -2,10 +2,10 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { useCallback, useContext, useMemo } from "react";
 
-import { groupArtifacts } from "../domain/artifact";
+import { boardFiles, EMPTY_INDEX } from "../domain/artifact";
 import { BOARDS_DIR } from "../domain/board";
 import { boardRoots, type FilesBoard, locate, trimSlashes } from "../files/target";
-import { boardArtifactsAtom, boardArtifactsKey, NO_ARTIFACTS } from "../state/artifacts";
+import { boardArtifactsAtom, boardArtifactsKey } from "../state/artifacts";
 import type { BoardModel } from "../state/boardModel";
 import { openFile } from "../state/filesView";
 import type { Artifact } from "../store/artifacts";
@@ -27,14 +27,12 @@ export function useBoardArtifacts(
     [model],
   );
   const listing = useAtomValue(boardArtifactsAtom(boardArtifactsKey(project.id, listed.folder)));
-  const all = listing ?? NO_ARTIFACTS;
-  const groups = useMemo(
-    () =>
-      groupArtifacts(
-        all,
-        tickets.map((ticket) => ticket.key),
-      ),
-    [all, tickets],
+  const index = listing?.index ?? EMPTY_INDEX;
+  const loaded = listing?.complete === true;
+  const ticketKeys = tickets.map((ticket) => ticket.key).join("\n");
+  const unclaimed = useMemo(
+    () => boardFiles(index, new Set(ticketKeys.split("\n"))),
+    [index, ticketKeys],
   );
   const files = useMemo<FilesBoard>(
     () => ({
@@ -53,5 +51,8 @@ export function useBoardArtifacts(
     [registry, files.roots],
   );
   const boardDir = `${trimSlashes(project.workspaceRoot)}/${BOARDS_DIR}/${listed.folder}`;
-  return { files, boardId: board.id, boardDir, all, loaded: listing !== null, groups, open };
+  return useMemo(
+    () => ({ files, boardId: board.id, boardDir, index, boardFiles: unclaimed, loaded, open }),
+    [files, board.id, boardDir, index, unclaimed, loaded, open],
+  );
 }

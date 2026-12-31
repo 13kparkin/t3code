@@ -1,14 +1,27 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { type MouseEvent, useContext, useLayoutEffect, useMemo, useState } from "react";
+import {
+  type MouseEvent,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useMemo,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 
 import { ArtifactsProvider } from "../artifacts/ArtifactsContext";
 import { CallCards } from "../calls/CallCards";
 import { CallEditor } from "../calls/CallEditor";
 import { useBoardArtifacts } from "../artifacts/useBoardArtifacts";
-import { chatSlotAtom, chooseTicket, ticketChoiceAtom, ticketSlotAtom } from "../browser/panel";
-import { agentFile, cardFile, sendToChatError, sendToComposer } from "../chat/cardAttachment";
+import {
+  chatSlotAtom,
+  chooseTicket,
+  type TicketChoice,
+  ticketChoiceAtom,
+  ticketSlotAtom,
+} from "../browser/panel";
+import { sendToChatError, sendToComposer } from "../chat/cardAttachment";
 import { OrchestratorPanel } from "../chat/OrchestratorPanel";
 import { MainTabs } from "../files/MainTabs";
 import type { CallEvent, CardState, FreeAgent } from "../domain/board";
@@ -34,11 +47,18 @@ import { recordMenu, recorderAtom, splitHere } from "../calls/callAtoms";
 import { callMenuItems } from "../calls/moveMenu";
 import { useBoardCalls } from "../calls/useProjectCalls";
 import { editSavedCall, moveFreeAgent, setCardState, startFreeAgent } from "../state/boardCards";
-import { agentRowCounts, archivedBesideLanes, splitCards } from "../state/cardStates";
+import {
+  agentRowCounts,
+  type ArchivedCard,
+  archivedBesideLanes,
+  splitCards,
+} from "../state/cardStates";
 import { ContextMenu } from "../ui/ContextMenu";
+import { useStableHandler } from "../ui/useStableHandler";
 import type { PopMenuItem } from "../ui/MenuList";
 import { FREE_CARD } from "./FreeAgentCard";
 import { AgentPanel } from "./AgentPanel";
+import { cardMenuItems } from "./cardMenu";
 import { BoardSections } from "./BoardSections";
 import { ForYouLane } from "./ForYouLane";
 import { ForYouPage } from "./ForYouPage";
@@ -107,7 +127,7 @@ export function BoardScreen({
   } = useBoardView(project, listed);
   const cardStates = board.cardStates ?? NO_STATES;
   const savedBoxes = useAtomValue(fileBoxesAtom)[board.id] ?? NO_BOXES;
-  const pins = pinnedPaths(savedBoxes);
+  const pins = useMemo(() => pinnedPaths(savedBoxes), [savedBoxes]);
   const notes = useMemo(
     () => canvasNotes(allAdditions, pins, cardStates),
     [allAdditions, pins, cardStates],
@@ -120,8 +140,15 @@ export function BoardScreen({
   const recorder = useAtomValue(recorderAtom);
   // Subscribing loads the saved value; a first registry.get would read the empty default.
   const savedDefault = useAtomValue(defaultOrchestratorAtom);
-  const unarchived = calls.filter((call) => callStates[call.id] !== "archived");
-  const callSplit = splitHere(unarchived, now, recorder);
+  const callSplit = useMemo(
+    () =>
+      splitHere(
+        calls.filter((call) => callStates[call.id] !== "archived"),
+        now,
+        recorder,
+      ),
+    [calls, callStates, now, recorder],
+  );
   const cards = useMemo(
     () => splitCards(fullModel, freeAgents, cardStates, now),
     [fullModel, freeAgents, cardStates, now],
@@ -136,56 +163,36 @@ export function BoardScreen({
     projectCalls.boards.length,
     setCardError,
   );
-  const recordMore = (event: MouseEvent) =>
+  const record = useStableHandler(recordItems.main.onSelect);
+  const recordMore = useStableHandler((event: MouseEvent) =>
     setMenu({
       at: { x: event.clientX, y: event.clientY },
       label: "Record",
       items: recordItems.more,
-    });
-  const openCardMenu = (event: MouseEvent, key: string, label: string, ticket: boolean) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const inDone = [...cards.agents.done, ...cards.doneFree].some(
-      (agent) => agent.threadId === key,
-    );
-    const ticketless = fullModel.unassigned.some((agent) => agent.threadId === key);
-    const view = ticket
-      ? Object.values(fullModel.lanes)
-          .flat()
-          .find((entry) => entry.ticket.key === key)
-      : undefined;
-    const file = () =>
-      view === undefined
-        ? agentFile(
-            fullModel.unassigned.find((agent) => agent.threadId === key) ?? { threadId: key },
-          )
-        : cardFile(view.ticket);
-    setMenu({
-      at: { x: event.clientX, y: event.clientY },
-      label: `${label} actions`,
-      items: [
-        {
-          label: "Send to chat",
-          onSelect: () => {
+    }),
+  );
+  const openCardMenu = useStableHandler(
+    (event: MouseEvent, key: string, label: string, ticket: boolean) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setMenu({
+        at: { x: event.clientX, y: event.clientY },
+        label: `${label} actions`,
+        items: cardMenuItems({
+          key,
+          ticket,
+          model: fullModel,
+          cards,
+          saveCard,
+          send: (file) => {
             setCardError(null);
-            setSendFailed(!sendToComposer(file()));
+            setSendFailed(!sendToComposer(file));
           },
-        },
-        ...(ticket
-          ? []
-          : [
-              inDone
-                ? {
-                    label: "Move out of Done",
-                    onSelect: () => saveCard(key, ticketless ? "todo" : null),
-                  }
-                : { label: "Move to Done", onSelect: () => saveCard(key, "done") },
-            ]),
-        { label: "Archive", onSelect: () => saveCard(key, "archived") },
-      ],
-    });
-  };
-  const openCallMenu = (event: MouseEvent, call: CallEvent) => {
+        }),
+      });
+    },
+  );
+  const openCallMenu = useStableHandler((event: MouseEvent, call: CallEvent) => {
     event.preventDefault();
     event.stopPropagation();
     const at = { x: event.clientX, y: event.clientY };
@@ -206,7 +213,21 @@ export function BoardScreen({
         report: setCardError,
       }),
     });
-  };
+  });
+  const unarchive = useStableHandler((card: ArchivedCard) =>
+    saveCard(card.key, card.restoreTo ?? null),
+  );
+  const choose = useStableHandler((next: TicketChoice) => chooseTicket(registry, next));
+  const openAgent = useStableHandler((agentId: string, ticketKey: string | null) => {
+    registry.set(ticketChoiceAtom, { agentId, ticketKey });
+    openAgentPanel(registry, agentId);
+  });
+  const moveAgent = useStableHandler(
+    (agent: FreeAgent) => void moveFreeAgent(registry, project, listed, agent).then(setCardError),
+  );
+  const openAgentMenu = useStableHandler((event: MouseEvent, threadId: string) =>
+    openCardMenu(event, threadId, "Agent", false),
+  );
   const archived = useMemo(
     () => [...cards.archived, ...archivedBesideLanes(calls, callStates), ...notes.hidden],
     [cards.archived, calls, callStates, notes.hidden],
@@ -294,12 +315,20 @@ export function BoardScreen({
   ]);
   const chatSlot = useAtomValue(chatSlotAtom);
   const ticketSlot = useAtomValue(ticketSlotAtom);
-  const choice = useAtomValue(ticketChoiceAtom);
   const focused = useAtomValue(focusedCardAtom);
   const focusedId =
     focused?.boardId === board.id && forYou.views.some((view) => view.card.id === focused.cardId)
       ? focused.cardId
       : null;
+  const placeFree = useCallback(
+    (at: { x: number; y: number }) => besideLanes(at, FREE_CARD, layout),
+    [layout],
+  );
+  const cardStats = useMemo(() => ({ ...stats, forYouOpen: forYou.open }), [stats, forYou.open]);
+  const forYouLane = useMemo(
+    () => <ForYouLane project={project} listed={listed} forYou={forYou} focusedId={focusedId} />,
+    [project, listed, forYou, focusedId],
+  );
   return (
     <ArtifactsProvider value={artifacts}>
       <PrProvider value={prContext}>
@@ -354,7 +383,7 @@ export function BoardScreen({
                   <OrchestratorCard
                     project={project}
                     listed={listed}
-                    stats={{ ...stats, forYouOpen: forYou.open }}
+                    stats={cardStats}
                     builders={builders}
                     cloud={cloud}
                     hidden={hidden}
@@ -373,7 +402,7 @@ export function BoardScreen({
                     states={callStates}
                     projectCalls={projectCalls.projectCalls}
                     projectIssue={projectCalls.issue}
-                    onRecord={recordItems.main.onSelect}
+                    onRecord={record}
                     onRecordMore={recordMore}
                     onMenu={openCallMenu}
                   />
@@ -384,7 +413,7 @@ export function BoardScreen({
                   hidden={hidden}
                   calls={callSplit.finished}
                   archived={archived}
-                  onUnarchive={(card) => saveCard(card.key, card.restoreTo ?? null)}
+                  onUnarchive={unarchive}
                 />
               </div>
               <Lanes
@@ -393,20 +422,9 @@ export function BoardScreen({
                 boardId={board.id}
                 forYouOpen={forYou.open}
                 queued={builders >= stats.builderCap}
-                forYouLane={
-                  <ForYouLane
-                    project={project}
-                    listed={listed}
-                    forYou={forYou}
-                    focusedId={focusedId}
-                  />
-                }
-                choice={choice}
-                onChoose={(next) => chooseTicket(registry, next)}
-                onOpenAgent={(agentId, ticketKey) => {
-                  registry.set(ticketChoiceAtom, { agentId, ticketKey });
-                  openAgentPanel(registry, agentId);
-                }}
+                forYouLane={forYouLane}
+                onChoose={choose}
+                onOpenAgent={openAgent}
                 agents={cards.agents}
                 doneFree={cards.doneFree}
                 agentRows={agentRows}
@@ -420,11 +438,9 @@ export function BoardScreen({
                 shown={cards.free}
                 orchestratorThreadId={board.orchestratorThreadId}
                 now={now}
-                place={(at) => besideLanes(at, FREE_CARD, layout)}
-                onMove={(agent) =>
-                  void moveFreeAgent(registry, project, listed, agent).then(setCardError)
-                }
-                onMenu={(event, threadId) => openCardMenu(event, threadId, "Agent", false)}
+                place={placeFree}
+                onMove={moveAgent}
+                onMenu={openAgentMenu}
               />
             </Viewport>
             <div className="absolute bottom-3.5 left-3.5 z-10 flex max-w-[60%] flex-col gap-2">

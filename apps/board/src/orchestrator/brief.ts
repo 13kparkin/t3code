@@ -1,10 +1,8 @@
-import * as Result from "effect/Result";
-
 import { LAB_REPO } from "../domain/board";
 import { mergeForYou, openCards } from "../domain/forYou";
 import { type ReviewTemplate, templateFacts } from "../domain/reviewTemplate";
 import { type OversizeFile, oversizeNotices } from "../domain/storeRead";
-import { parseTickets, type TicketStage } from "../domain/ticket";
+import type { Ticket, TicketStage } from "../domain/ticket";
 import { type UsageReading, usageFacts } from "../usage/usageNotice";
 import template from "./brief.md?raw";
 import { ROLES, rolesTable } from "./roles";
@@ -75,10 +73,10 @@ export interface OrchestratorStats {
  * open while its latest line says so, because the orchestrator resolves an item by appending a line.
  */
 export function orchestratorStats(
-  files: Pick<StoreFiles, "tickets" | "forYou" | "decisions" | "oversize"> & Partial<StoreFiles>,
+  tickets: ReadonlyArray<Ticket>,
+  files: Pick<StoreFiles, "forYou" | "decisions" | "oversize"> & Partial<StoreFiles>,
   builderCap: number,
 ): OrchestratorStats {
-  const problems: string[] = [];
   const stages = {
     todo: 0,
     planned: 0,
@@ -91,13 +89,7 @@ export function orchestratorStats(
     off_path: 0,
   };
 
-  if (files.tickets !== null) {
-    const tickets = parseTickets(files.tickets);
-    if (Result.isFailure(tickets)) problems.push(tickets.failure.message);
-    else for (const ticket of tickets.success) stages[ticket.stage] += 1;
-  }
-
-  for (const file of oversizeNotices(files)) problems.push(file.notice);
+  for (const ticket of tickets) stages[ticket.stage] += 1;
 
   const forYou = mergeForYou(files.forYou, []);
 
@@ -109,10 +101,10 @@ export function orchestratorStats(
 
   return {
     stages,
-    ticketTotal: Object.values(stages).reduce((sum, count) => sum + count, 0),
+    ticketTotal: tickets.length,
     forYouOpen: openCards(forYou.cards).length,
     builderCap,
     latestDecision: time === undefined || decision === undefined ? null : { time, decision },
-    problems,
+    problems: oversizeNotices(files).map((file) => file.notice),
   };
 }

@@ -15,30 +15,42 @@ import { mergeSkills, parseAgentSkills } from "./agentSkills";
 
 const NO_SKILLS: ReadonlyArray<ServerProviderSkill> = [];
 
-const pstackReadyVersionAtom = Atom.make(0).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("pstack-ready-version"),
-);
+const pstackCommitAtom = Atom.writable(
+  (get): string | null => {
+    get.addFinalizer(engineBridge.onPstackCommit((commit) => get.setSelf(commit)));
+    return null;
+  },
+  (context, commit: string | null) => context.setSelf(commit),
+).pipe(Atom.keepAlive, Atom.withLabel("pstack-commit"));
 
-export const markPstackReady = (registry: AtomRegistry.AtomRegistry) => {
-  registry.set(pstackReadyVersionAtom, registry.get(pstackReadyVersionAtom) + 1);
+/** Lists every project's skills again when `commit` is not the last one seen. */
+export const markPstackReady = (registry: AtomRegistry.AtomRegistry, commit: string | null) => {
+  // `update` reads the atom first, which starts its subscription. `set` would skip that.
+  registry.update(pstackCommitAtom, () => commit);
 };
 
-export const agentSkillsAtom = Atom.family((projectRoot: string) =>
-  Atom.make((get): ReadonlyArray<ServerProviderSkill> => {
-    get(pstackReadyVersionAtom);
+const skillListingAtom = Atom.family((projectRoot: string) =>
+  Atom.make((get): string => {
+    get(pstackCommitAtom);
     let current = true;
     get.addFinalizer(() => {
       current = false;
     });
     void engineBridge.listAgentSkills(projectRoot).then(
       (listing) => {
-        if (current) get.setSelf(parseAgentSkills(listing));
+        if (current) get.setSelf(listing);
       },
       () => undefined,
     );
-    return Option.getOrElse(get.self<ReadonlyArray<ServerProviderSkill>>(), () => NO_SKILLS);
-  }).pipe(Atom.keepAlive, Atom.withLabel(`agent-skills:${projectRoot}`)),
+    return Option.getOrElse(get.self<string>(), () => "");
+  }).pipe(Atom.keepAlive, Atom.withLabel(`agent-skill-listing:${projectRoot}`)),
+);
+
+export const agentSkillsAtom = Atom.family((projectRoot: string) =>
+  Atom.map(skillListingAtom(projectRoot), parseAgentSkills).pipe(
+    Atom.keepAlive,
+    Atom.withLabel(`agent-skills:${projectRoot}`),
+  ),
 );
 
 export const SkillsContext = createContext<ReadonlyArray<ServerProviderSkill>>(NO_SKILLS);

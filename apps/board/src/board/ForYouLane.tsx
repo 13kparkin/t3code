@@ -5,13 +5,11 @@ import { useCallback, useContext, useSyncExternalStore } from "react";
 import { openCardPage } from "../state/filesView";
 import type { BoardForYou } from "../foryou/forYouAtoms";
 import { focusedCardAtom } from "../foryou/forYouAtoms";
-import { boardStoreAtom } from "../state/orchestrator";
+import { storePollAtom } from "../state/storePoll";
 import type { ValidBoard } from "../store/boardFiles";
 import { type CardContext, ForYouCard } from "./ForYouCard";
 
 const FOCUS_MS = 4_000;
-/** While a card waits on the orchestrator's record, the file is read this often, not every few seconds. */
-const SENT_POLL_MS = 1_000;
 const RESOLVED_SHOWN = 3;
 const NO_UNSUBSCRIBE = () => undefined;
 
@@ -47,15 +45,13 @@ export function ForYouLane({
   const registry = useContext(RegistryContext);
   const { views, open } = forYou;
   const waitingOnFile = views.some((view) => view.state === "sent" && view.card.origin === "file");
-  const storeKey = `${project.id}/${listed.folder}`;
 
   // External timers that follow the render, which `useSyncExternalStore` starts and stops with it.
   useSyncExternalStore(
-    useCallback(() => {
-      if (!waitingOnFile) return NO_UNSUBSCRIBE;
-      const timer = setInterval(() => registry.refresh(boardStoreAtom(storeKey)), SENT_POLL_MS);
-      return () => clearInterval(timer);
-    }, [registry, storeKey, waitingOnFile]),
+    useCallback(
+      () => (waitingOnFile ? registry.get(storePollAtom).awaitAnswer() : NO_UNSUBSCRIBE),
+      [registry, waitingOnFile],
+    ),
     () => null,
   );
   useSyncExternalStore(

@@ -27,10 +27,11 @@ import {
   retargetReviewTemplate,
   updateBoard,
   type ValidBoard,
+  withFields,
 } from "../store/boardFiles";
 import { syncProjectReviewTemplates } from "../store/projectReviewTemplates";
 import { localState, localStateField } from "../store/localState";
-import { boardEngine, projectBoardsAtom } from "./boards";
+import { boardEngine, projectBoardsAtom, saveBoardChange } from "./boards";
 import { messageOrchestrator } from "./orchestratorMessage";
 import { engineEnvironmentIdAtom, environmentProjects } from "./projects";
 import { serverEnvironment } from "./server";
@@ -140,16 +141,14 @@ export async function setBoardReviewTemplate(
 ): Promise<string | null> {
   let board;
   try {
-    board = await updateBoard(
-      boardEngine(registry, project.environmentId).files,
-      project.workspaceRoot,
+    board = await saveBoardChange(
+      registry,
+      project,
       listed.folder,
-      { reviewTemplate: name },
+      withFields({ reviewTemplate: name }),
     );
   } catch (failure) {
     return failure instanceof Error ? failure.message : String(failure);
-  } finally {
-    registry.refresh(projectBoardsAtom(project.id));
   }
   const savedTemplates = (await localState.read()).reviewTemplates;
   await syncProjectReviewTemplates(
@@ -319,7 +318,7 @@ export async function setTicketSkill(
   for (const project of registry.get(environmentProjects.projectsAtom)) {
     const files = boardEngine(registry, project.environmentId).files;
     try {
-      for (const listed of await listBoards(files, project.workspaceRoot, false)) {
+      for (const listed of await listBoards(files, project.workspaceRoot)) {
         if (!listed.ok) continue;
         const board = await updateBoard(files, project.workspaceRoot, listed.folder, {
           ticketSkill: registry.get(ticketSkillAtom) ?? undefined,

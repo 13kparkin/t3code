@@ -1,5 +1,5 @@
 import { type Board } from "../domain/board";
-import { mergeForYou, type SettingChangeItem } from "../domain/forYou";
+import { decodeForYou, type SettingChangeItem } from "../domain/forYou";
 import type { ReviewTemplate } from "../domain/reviewTemplate";
 import {
   applyBoardSettingChange,
@@ -17,13 +17,7 @@ import {
   type RoleContext,
   roleTargetProblem,
 } from "../orchestrator/boardRoles";
-import {
-  changeAutoRoutingDefault,
-  listBoards,
-  type ProjectFiles,
-  loadBoard,
-  resolveSettingRequest,
-} from "./boardFiles";
+import { type ProjectFiles, loadBoard, resolveSettingRequest } from "./boardFiles";
 
 const autoApplyTimestampsByBoard = new Map<string, number[]>();
 
@@ -44,10 +38,12 @@ export const openSettingChanges = (
   text: string | null,
   settingRequests: Readonly<Record<string, string>> | undefined,
 ): ReadonlyArray<SettingChangeItem> =>
-  mergeForYou(text, [], {}, settingRequests)
-    .cards.flatMap((card) =>
-      card.origin === "file" && card.item.kind === "setting_change" && card.item.status === "open"
-        ? [card.item]
+  [...decodeForYou(text ?? "").items.values()]
+    .flatMap((item) =>
+      item.kind === "setting_change" &&
+      item.status === "open" &&
+      !Object.hasOwn(settingRequests ?? {}, item.id)
+        ? [item]
         : [],
     )
     .toSorted((a, b) => (Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0));
@@ -83,20 +79,6 @@ export function buildSettingValidationContext(params: {
     instanceExists: (instanceId) =>
       params.roleContext.instances.some((instance) => instance.instanceId === instanceId),
   };
-}
-
-export async function changeAutoRoutingDefaults(
-  files: ProjectFiles,
-  cwd: string,
-  enabled: boolean,
-): Promise<ReadonlyArray<{ readonly folder: string; readonly name: string }>> {
-  const live: Array<{ readonly folder: string; readonly name: string }> = [];
-  for (const listed of await listBoards(files, cwd, false)) {
-    if (!listed.ok) continue;
-    await changeAutoRoutingDefault(files, cwd, listed.folder, enabled);
-    if (!listed.board.archived) live.push({ folder: listed.folder, name: listed.board.name });
-  }
-  return live;
 }
 
 export interface SettingApplyOutcome {

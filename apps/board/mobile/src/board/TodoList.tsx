@@ -1,4 +1,5 @@
 import { isReviewTemplateOff } from "@agent-board/app/domain/reviewTemplate";
+import { waitingOn } from "@agent-board/app/domain/ticketOverlay";
 import { laneTickets } from "@agent-board/app/board/layout";
 import { findTicketView } from "@agent-board/app/state/cardStates";
 import { useState } from "react";
@@ -14,7 +15,7 @@ import { TicketsBanner } from "./TicketsBanner";
 import { useBoardModel } from "./useBoardModel";
 
 export function TodoList({ choice }: { choice: ShownBoard }) {
-  const { files, failure, tickets, split, now } = useBoardModel(choice);
+  const { files, failure, tickets, stages, split, now } = useBoardModel(choice);
   const [open, setOpen] = useState<string | null>(null);
   if (files === null) return <AppText style={styles.body}>Reading the board</AppText>;
   const views = split === null ? [] : laneTickets(split.model, "todo", now);
@@ -37,7 +38,11 @@ export function TodoList({ choice }: { choice: ShownBoard }) {
             onPress={() => setOpen(view.ticket.key)}
             style={styles.card}
           >
-            <RunningTicket view={view} tickets={tickets} now={now} />
+            <RunningTicket
+              view={view}
+              waiting={waitingOn(view.ticket, stages).join(", ")}
+              now={now}
+            />
           </Pressable>
         ))}
       </ScrollView>

@@ -15,11 +15,13 @@ import {
   EMPTY_ENVIRONMENT_THREAD_STATE,
   type EnvironmentThreadState,
 } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Effect from "effect/Effect";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { useCallback } from "react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
 
@@ -110,6 +112,34 @@ export const forceStopThread = orchestration.forceStopThread;
 const NO_THREAD = Atom.make(AsyncResult.success(EMPTY_ENVIRONMENT_THREAD_STATE)).pipe(
   Atom.withLabel("board-thread:none"),
 );
+
+type ThreadProjection = Option.Option.Value<EnvironmentThreadState["data"]>;
+
+/**
+ * One fact read from a thread's live state, or null before it loads. The caller renders again only
+ * when the fact changes, not on every streamed token. `read` must keep its identity.
+ */
+export function useThreadFact<T>(
+  environmentId: EnvironmentId,
+  threadId: string | null,
+  read: (projection: ThreadProjection) => T,
+): T | null {
+  return useAtomValue(
+    threadId === null
+      ? NO_THREAD
+      : environmentThreads.stateAtom(environmentId, ThreadId.make(threadId)),
+    useCallback(
+      (result: AsyncResult.AsyncResult<EnvironmentThreadState, unknown>) =>
+        Option.getOrNull(
+          Option.map(
+            AsyncResult.getOrElse(result, () => EMPTY_ENVIRONMENT_THREAD_STATE).data,
+            read,
+          ),
+        ),
+      [read],
+    ),
+  );
+}
 
 /** The thread's live state, or an empty one for a board whose orchestrator has not started. */
 export function useEnvironmentThread(

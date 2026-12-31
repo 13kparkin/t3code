@@ -181,7 +181,7 @@ export async function moveCall(
 export async function resumeMoves(ports: MovePorts, automatic = false) {
   const moves = new Map<string, [CallMove, string]>();
   const repaired = new Set<string>();
-  for (const listed of await listBoards(ports.files, ports.cwd, false)) {
+  for (const listed of await listBoards(ports.files, ports.cwd)) {
     if (listed.ok && (listed.warnings?.length ?? 0) > 0) repaired.add(listed.folder);
     if (!isLiveBoard(listed)) continue;
     for (const call of listed.board.calls ?? []) {

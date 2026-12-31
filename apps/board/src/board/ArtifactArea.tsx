@@ -1,14 +1,14 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { FileAudio, FileText, Folder, NotebookPen, Phone, X } from "lucide-react";
-import { type MouseEvent, type ReactNode, useContext, useRef, useState } from "react";
+import { type MouseEvent, type ReactNode, useContext, useMemo, useRef, useState } from "react";
 
 import { useArtifacts } from "../artifacts/ArtifactsContext";
 import { START } from "../calls/CallCards";
 import { transcribing } from "../calls/recorder";
 import { TranscriptionFailure } from "../calls/TranscriptionFailure";
 import { folderView } from "../domain/artifact";
-import type { CallEvent } from "../domain/board";
+import type { CallEvent, CardState } from "../domain/board";
 import { callNotesPath, transcriptPath } from "../domain/callNotes";
 import { PROJECT_DIR, type ProjectCall } from "../domain/projectCalls";
 import { boardArtifactsAtom, boardArtifactsKey, NO_ARTIFACTS_ATOM } from "../state/artifacts";
@@ -37,10 +37,11 @@ import { FileBox } from "./FileBox";
 import { SectionHeading } from "./SectionHeading";
 import { LANE_GAP, LANE_WIDTH, notePathOf } from "./layout";
 import { Tile } from "./Tile";
-import { useViewScale } from "./Viewport";
+import { useCanvasCamera } from "./camera";
 
 const SECTION = { width: LANE_WIDTH, height: 200 };
 const HOME = { x: 0, y: 0 };
+const NO_STATES: Readonly<Record<string, CardState>> = {};
 const NOTICE = {
   folder: "No app opens this file here, so its folder opened.",
   missing: "This take is no longer on this PC.",
@@ -63,7 +64,7 @@ export function ArtifactArea({
   calls: ReadonlyArray<ProjectCall>;
 }) {
   const registry = useContext(RegistryContext);
-  const { groups, boardDir } = useArtifacts();
+  const { index, boardFiles, boardDir } = useArtifacts();
   const boardId = listed.board.id;
   const boxes = useAtomValue(fileBoxesAtom)[boardId] ?? {};
   const snapshot = useAtomValue(recorderAtom);
@@ -71,14 +72,13 @@ export function ArtifactArea({
   const notesRequests = useAtomValue(callNotesRequestsAtom);
   const now = useAtomValue(clockAtom);
   const { projectCalls, boards, folderOf } = useBoardCalls(project.id, listed);
-  const projectFiles =
-    useAtomValue(
-      !calls.some((call) => projectCalls.has(call.id))
-        ? NO_ARTIFACTS_ATOM
-        : boardArtifactsAtom(boardArtifactsKey(project.id, PROJECT_DIR)),
-    ) ?? [];
-  const states = listed.board.cardStates ?? {};
-  const scale = useViewScale();
+  const projectIndex = useAtomValue(
+    !calls.some((call) => projectCalls.has(call.id))
+      ? NO_ARTIFACTS_ATOM
+      : boardArtifactsAtom(boardArtifactsKey(project.id, PROJECT_DIR)),
+  )?.index;
+  const states = listed.board.cardStates ?? NO_STATES;
+  const camera = useCanvasCamera();
   const anchor = useRef<HTMLDivElement>(null);
   const [menu, setMenu] = useState<{
     x: number;
@@ -90,7 +90,10 @@ export function ArtifactArea({
     items?: ReadonlyArray<PopMenuItem>;
   } | null>(null);
   const [notices, setNotices] = useState<{ readonly [key: string]: string }>({});
-  const files = groups.board.filter((file) => states[`file:${file.path}`] !== "archived");
+  const files = useMemo(
+    () => boardFiles.filter((file) => states[`file:${file.path}`] !== "archived"),
+    [boardFiles, states],
+  );
   const opened = Object.entries(boxes).flatMap(([key, box]) =>
     key !== "artifacts" && box.open === true ? [key] : [],
   );
@@ -99,6 +102,7 @@ export function ArtifactArea({
    * its left, else shifted in, so it stays inside the visible canvas.
    */
   const show = (key: string) => (event: MouseEvent<HTMLElement>) => {
+    const { k: scale } = camera.measure();
     const card = event.currentTarget.getBoundingClientRect();
     const home = anchor.current?.getBoundingClientRect() ?? card;
     const view =
@@ -172,11 +176,9 @@ export function ArtifactArea({
       .filter((take) => take.callId === callId)
       .toSorted((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
   const transcriptOf = (callId: string) =>
-    (projectCalls.has(callId) ? projectFiles : groups.board).find(
-      (file) => file.path === transcriptPath(callId),
-    );
+    (projectCalls.has(callId) ? projectIndex : index)?.byPath.get(transcriptPath(callId));
   const notesCard = (call: Pick<CallEvent, "id" | "title">, transcript: Artifact) => {
-    const notes = groups.board.find((file) => file.path === callNotesPath(call.id));
+    const notes = index.byPath.get(callNotesPath(call.id));
     if (notes === undefined || states[`file:${notes.path}`] === "archived") return [];
     return [
       archivable(
@@ -208,7 +210,7 @@ export function ArtifactArea({
       ];
     }
     const filed = notesCard(call, transcript);
-    if (filed.length > 0 || groups.board.some((file) => file.path === callNotesPath(call.id))) {
+    if (filed.length > 0 || index.byPath.has(callNotesPath(call.id))) {
       return filed;
     }
     const request = notesRequests[notesRequestKey(listed.folder, call.id)];
@@ -384,7 +386,9 @@ export function ArtifactArea({
     </button>
   );
   const heading = (name: string, note: string) => <SectionHeading name={name} note={note} />;
-  const menuFile = groups.board.find((file) => `file:${file.path}` === menu?.key);
+  const menuFile = menu?.key.startsWith("file:")
+    ? index.byPath.get(menu.key.slice("file:".length))
+    : undefined;
   const notePath = menuFile === undefined ? null : notePathOf(boardDir, menuFile.absolutePath);
   const noteShown = notePath !== null && isNoteShown(boxes, notePath);
   const menuCall = calls.find((call) => call.id === menu?.key);

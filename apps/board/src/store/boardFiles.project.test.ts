@@ -71,7 +71,7 @@ describe("project calls", () => {
       cardStates: { [SYNC.id]: "archived" },
     });
     expect(JSON.parse(store.get(`.agentboard/${folder}/board.json`) ?? "").calls).toBeUndefined();
-    expect((await listBoards(files, CWD, false)).map((listed) => listed.folder)).toEqual([folder]);
+    expect((await listBoards(files, CWD)).map((listed) => listed.folder)).toEqual([folder]);
     await removeCall(files, CWD, PROJECT_DIR, SYNC.id);
     expect(JSON.parse(store.get(PROJECT_FILE) ?? "")).toEqual({ calls: [], cardStates: {} });
   });

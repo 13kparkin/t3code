@@ -1,13 +1,12 @@
 import { RegistryContext } from "@effect/atom-react";
-import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import * as Option from "effect/Option";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Atom } from "effect/reactivity";
 import { useContext, useEffect } from "react";
 
 import { isRunLive } from "../chat/timeline";
 import { storeErrorMessage, storeErrorsToSend } from "../orchestrator/storeErrors";
 import { messageOrchestrator } from "../state/orchestratorMessage";
-import { useEnvironmentThread } from "../state/threads";
+import { useThreadFact } from "../state/threads";
 
 const NO_SENT: ReadonlySet<string> = new Set();
 
@@ -29,13 +28,7 @@ export function useStoreErrorReports({
   errors: ReadonlyArray<string>;
 }) {
   const registry = useContext(RegistryContext);
-  const projection = Option.getOrNull(
-    useEnvironmentThread(
-      environmentId,
-      orchestratorThreadId === null ? null : ThreadId.make(orchestratorThreadId),
-    ).data,
-  );
-  const live = projection !== null && isRunLive(projection);
+  const live = useThreadFact(environmentId, orchestratorThreadId, isRunLive) ?? false;
   // The board rebuilds its error list on every render, so the effect keys on the text.
   const key = errors.join("\0");
   useEffect(() => {
