@@ -1,7 +1,10 @@
 import { makeThreadRequestsResolvedAnnouncer } from "@t3tools/client-runtime/state/thread-requests";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import { AtomRegistry } from "effect/reactivity";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -15,6 +18,7 @@ import {
   submitQuestion,
   typeAnswer,
 } from "./pendingQuestion";
+import { PendingQuestions } from "./PendingQuestions";
 import { pendingQuestionProjection } from "./pendingQuestion.fixtures";
 
 function setup(failure: string | null = null) {
@@ -110,5 +114,23 @@ describe("answering a pending question", () => {
 
     announce([]);
     expect(at.registry.get(questionFormsAtom)).toEqual({});
+  });
+
+  it("shows one queued question at a time, with its place in the queue", () => {
+    const first = pendingQuestionProjection("message", "ask");
+    const second = pendingQuestionProjection("message", "ask-2");
+    const html = renderToStaticMarkup(
+      createElement(PendingQuestions, {
+        environmentId: EnvironmentId.make("environment"),
+        threadId: ThreadId.make("thread"),
+        projection: {
+          ...first,
+          runtimeRequests: [...first.runtimeRequests, ...second.runtimeRequests],
+          turnItems: [...first.turnItems, ...second.turnItems],
+        } as unknown as OrchestrationV2ThreadProjection, // the card reads only these fields
+      }),
+    );
+    expect(html.match(/data-testid="pending-question"/g)).toHaveLength(1);
+    expect(html).toContain("1 of 2");
   });
 });
