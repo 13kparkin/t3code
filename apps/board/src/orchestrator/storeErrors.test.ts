@@ -11,10 +11,10 @@ describe("store errors sent to the orchestrator", () => {
     expect([first.send, second.send]).toEqual([[BAD], []]);
   });
 
-  it("Given the orchestrator is not running, when it starts, then the error is sent then", () => {
+  it("Given the orchestrator is not running, when a parse error appears, then it is sent at once", () => {
     const idle = storeErrorsToSend(new Set(), [BAD], false);
     const started = storeErrorsToSend(idle.sent, [BAD], true);
-    expect([idle.send, started.send]).toEqual([[], [BAD]]);
+    expect([idle.send, started.send]).toEqual([[BAD], []]);
   });
 
   it("Given a sent error, when the file turns valid and breaks again, then it is sent again", () => {
