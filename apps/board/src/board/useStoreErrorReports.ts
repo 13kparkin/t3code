@@ -15,7 +15,7 @@ const sentStoreErrorsAtom = Atom.family((boardId: string) =>
   Atom.make(NO_SENT).pipe(Atom.keepAlive, Atom.withLabel(`store-errors-sent:${boardId}`)),
 );
 
-/** Sends each new store error to the board's orchestrator while its run is live. */
+/** Sends each new store error to the board's orchestrator as soon as it is seen. */
 export function useStoreErrorReports({
   environmentId,
   orchestratorThreadId,
@@ -33,7 +33,7 @@ export function useStoreErrorReports({
   const key = errors.join("\0");
   useEffect(() => {
     const atom = sentStoreErrorsAtom(boardId);
-    const next = storeErrorsToSend(registry.get(atom), key === "" ? [] : key.split("\0"), live);
+    const next = storeErrorsToSend(registry.get(atom), key === "" ? [] : key.split("\0"));
     registry.set(atom, next.sent);
     for (const error of next.send) {
       void messageOrchestrator(registry, environmentId, orchestratorThreadId, async () =>
@@ -45,5 +45,6 @@ export function useStoreErrorReports({
         registry.set(atom, sent);
       });
     }
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Retry a failed send when the next run starts.
   }, [registry, environmentId, orchestratorThreadId, boardId, key, live]);
 }

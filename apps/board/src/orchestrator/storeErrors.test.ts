@@ -6,21 +6,21 @@ const BAD = "tickets.json is invalid: 90.worktreePath Expected string";
 
 describe("store errors sent to the orchestrator", () => {
   it("Given a parse error, when the store is polled twice, then one message is sent", () => {
-    const first = storeErrorsToSend(new Set(), [BAD], true);
-    const second = storeErrorsToSend(first.sent, [BAD], true);
+    const first = storeErrorsToSend(new Set(), [BAD]);
+    const second = storeErrorsToSend(first.sent, [BAD]);
     expect([first.send, second.send]).toEqual([[BAD], []]);
   });
 
   it("Given the orchestrator is not running, when a parse error appears, then it is sent at once", () => {
-    const idle = storeErrorsToSend(new Set(), [BAD], false);
-    const started = storeErrorsToSend(idle.sent, [BAD], true);
+    const idle = storeErrorsToSend(new Set(), [BAD]);
+    const started = storeErrorsToSend(idle.sent, [BAD]);
     expect([idle.send, started.send]).toEqual([[BAD], []]);
   });
 
   it("Given a sent error, when the file turns valid and breaks again, then it is sent again", () => {
-    const sent = storeErrorsToSend(new Set(), [BAD], true).sent;
-    const valid = storeErrorsToSend(sent, [], true);
-    expect(storeErrorsToSend(valid.sent, [BAD], true).send).toEqual([BAD]);
+    const sent = storeErrorsToSend(new Set(), [BAD]).sent;
+    const valid = storeErrorsToSend(sent, []);
+    expect(storeErrorsToSend(valid.sent, [BAD]).send).toEqual([BAD]);
   });
 
   it("Given a parse error, when it is sent, then the error is fenced as data", () => {
