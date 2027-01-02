@@ -2,7 +2,6 @@ import { timelineSource } from "@agent-board/app/chat/projectionSource";
 import { isBrief, timelineRows } from "@agent-board/app/chat/timeline";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
-import { type NavigationProp, useNavigation } from "@react-navigation/native";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
@@ -11,7 +10,6 @@ import { useContext } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
-import { openBrowserTab, useThreadPreviewTabCount } from "../browser";
 import { createDriverLookup, resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import { shouldRetryHistory } from "../chat/chat";
 import { ChatRow } from "../chat/ChatRow";
@@ -19,7 +17,6 @@ import { KeyboardFrame } from "../chat/KeyboardFrame";
 import { PendingQuestions } from "../chat/PendingQuestions";
 import { engineProvidersAtom } from "../connection/engine";
 import { useOnScreen } from "../notifications/routing";
-import { useWide } from "../shell/useWide";
 import { environmentThreads, loadEarlier } from "../state/threads";
 import { AppText } from "../AppText";
 import { styles } from "../styles";
@@ -29,19 +26,14 @@ export function ThreadActivity({
   threadId,
   title,
   onClose,
-  onOpenBrowser,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   /** A tapped notification knows only the thread, so the title then comes from the thread. */
   title?: string | undefined;
   onClose: () => void;
-  onOpenBrowser?: (() => void) | undefined;
 }) {
   const registry = useContext(RegistryContext);
-  const wide = useWide();
-  const navigation = useNavigation<NavigationProp<{ Browser: undefined }>>();
-  const previewTabs = useThreadPreviewTabCount(environmentId, threadId, true);
   useOnScreen("agent", threadId);
   const state = AsyncResult.getOrElse(
     useAtomValue(environmentThreads.stateAtom(environmentId, threadId)),
@@ -75,29 +67,6 @@ export function ThreadActivity({
                 </AppText>
               )}
             </View>
-            {previewTabs.count > 0 && previewTabs.firstTabId !== null && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Open thread browser"
-                onPress={() => {
-                  const firstTabId = previewTabs.firstTabId;
-                  if (firstTabId === null) return;
-                  openBrowserTab(registry, { threadId, tabId: firstTabId }, wide);
-                  if (wide) {
-                    onClose();
-                    navigation.navigate("Browser");
-                  } else if (onOpenBrowser !== undefined) {
-                    onOpenBrowser();
-                  } else {
-                    onClose();
-                  }
-                }}
-              >
-                <AppText style={styles.link}>
-                  Browser{previewTabs.count > 1 ? ` (${previewTabs.count})` : ""}
-                </AppText>
-              </Pressable>
-            )}
             <Pressable accessibilityRole="button" onPress={onClose}>
               <AppText style={styles.link}>Close</AppText>
             </Pressable>

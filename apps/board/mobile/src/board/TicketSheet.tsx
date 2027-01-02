@@ -264,14 +264,6 @@ export function TicketSheet({
           threadId={ThreadId.make(agent.threadId)}
           title={agent.title}
           onClose={() => setAgent(null)}
-          onOpenBrowser={
-            presentation === "sheet"
-              ? () => {
-                  setAgent(null);
-                  onClose();
-                }
-              : undefined
-          }
         />
       )}
     </>
