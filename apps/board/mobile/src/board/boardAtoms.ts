@@ -20,10 +20,11 @@ const STORE_FILE_NAMES = {
   decisions: "decisions.tsv",
   forYou: "foryou.jsonl",
   cloudRuns: CLOUD_RUNS_FILE,
+  additions: "additions.json",
 };
 const NAMES = Object.values(STORE_FILE_NAMES);
 /** Read every round. The decisions and For you files only grow, so their size shows every change. */
-const EDITED_IN_PLACE = ["tickets", "cloudRuns"] as const;
+const EDITED_IN_PLACE = ["tickets", "cloudRuns", "additions"] as const;
 const FULL_READ_MS = 30_000;
 /** Engine reads in flight at once. */
 export const READ_BATCH = 8;
@@ -45,6 +46,7 @@ export interface StoreFiles {
   readonly decisions: string | null;
   readonly forYou: string | null;
   readonly cloudRuns: string | null;
+  readonly additions: string | null;
   readonly oversize: ReadonlyArray<OversizeFile>;
 }
 
@@ -98,6 +100,7 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
   left.decisions === right.decisions &&
   left.forYou === right.forYou &&
   left.cloudRuns === right.cloudRuns &&
+  left.additions === right.additions &&
   sameOversize(left.oversize, right.oversize);
 
 /**

@@ -12,7 +12,7 @@ import {
 import { useTicketNotes } from "../state/prStatus";
 import type { Artifact } from "../store/artifacts";
 import { CardLine } from "./CardLine";
-import { edgeScrollStep, type StageLane } from "./layout";
+import { edgeScrollStep, type LaneId } from "./layout";
 import { useCanvasDrag } from "./useCanvasDrag";
 
 const DRAG_THRESHOLD_PX = 4;
@@ -23,8 +23,8 @@ export interface TicketActions {
   readonly open: (key: string) => void;
   readonly menu: (event: MouseEvent, key: string) => void;
   /** Keeps a drag among its lane's frames, wherever they are by now. */
-  readonly clamp: (lane: StageLane, key: string, dy: number) => number;
-  readonly drop: (lane: StageLane, key: string, dy: number) => void;
+  readonly clamp: (lane: Exclude<LaneId, "for_you">, key: string, dy: number) => number;
+  readonly drop: (lane: Exclude<LaneId, "for_you">, key: string, dy: number) => void;
 }
 
 /**
@@ -50,7 +50,7 @@ export const TicketFrame = memo(function TicketFrame({
 }: {
   project: EnvironmentProject;
   ticket: Ticket;
-  lane: StageLane;
+  lane: Exclude<LaneId, "for_you">;
   x: number;
   y: number;
   width: number;

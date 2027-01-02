@@ -2,11 +2,15 @@ import {
   agentsKey,
   forYouHeight,
   hiddenFilters,
+  isBuiltInLane,
   LANE_GAP,
+  laneCount,
   LANE_HEAD,
   LANE_PAD,
+  laneTags,
   LANE_WIDTH,
   layoutBoard,
+  newLanesOf,
   ORCHESTRATOR_BOX,
   sectionFilterId,
 } from "@agent-board/app/board/layout";
@@ -66,7 +70,17 @@ const SECTION_LEFT = ORCHESTRATOR_BOX.x + ORCHESTRATOR_BOX.width + LANE_GAP;
 export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   const registry = useContext(RegistryContext);
   const { board } = choice.listed;
-  const { files, tickets, stages: stageOf, split, builders, cloud, now } = useBoardModel(choice);
+  const {
+    files,
+    tickets,
+    additions,
+    stages: stageOf,
+    split,
+    builders,
+    cloud,
+    now,
+  } = useBoardModel(choice);
+  const customLanes = useMemo(() => newLanesOf(additions), [additions]);
   const { views, target } = useForYouViews(choice);
   const flips = useAtomValue(canvasFlipsAtom(choice.key));
   const entries = useAtomValue(boardEntriesAtom(choice.key));
@@ -84,7 +98,10 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   }, []);
   const routedTicket = useRoutedId(choice, "ticket");
   const routedAgent = useRoutedId(choice, "agent");
-  const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
+  const hidden = useMemo(
+    () => hiddenFilters(new Set(flips.split(",")), customLanes),
+    [flips, customLanes],
+  );
   const sections = useMemo(
     () =>
       [
@@ -105,12 +122,12 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
             {},
             forYouHeight(views),
             hidden,
-            [],
+            customLanes,
             topRowHeight,
             agentRowCounts(split),
             now,
           ),
-    [split, views, hidden, topRowHeight, now],
+    [split, views, hidden, customLanes, topRowHeight, now],
   );
   if (files === null || split === null || layout === null) {
     return <AppText style={styles.body}>Reading the board</AppText>;
@@ -126,11 +143,8 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
       view,
     ]),
   );
-  // SAFETY: the entries map every stage in TICKET_STAGES, so each key is present.
-  const stages = Object.fromEntries(
-    TICKET_STAGES.map((stage) => [stage, split.model.lanes[stage].length]),
-  ) as Record<(typeof TICKET_STAGES)[number], number>;
   const rows = agentRowCounts(split);
+  const tags = laneTags(split.model, shownViews.length, rows, customLanes, now);
   const openTicket =
     (routedTicket === null ? undefined : ticketViews.get(routedTicket)) ??
     (ticketKey === null ? undefined : ticketViews.get(ticketKey));
@@ -160,10 +174,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
             cloud={cloud}
             name={board.name}
             started={board.orchestratorThreadId !== null}
-            stages={stages}
-            todoAgents={rows.todo}
-            doneCount={rows.done + stages.merged + stages.off_path}
-            forYouOpen={shownViews.length}
+            tags={tags}
             hidden={hidden}
             onToggle={toggle}
             onHeight={onOrchestratorHeight}
@@ -317,9 +328,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
               <CanvasLane
                 key={lane.id}
                 lane={lane}
-                count={
-                  lane.frames.filter((frame) => ticketViews.has(frame.key)).length + rows[stage]
-                }
+                count={laneCount(lane, ticketViews, shownViews.length, rows)}
               >
                 <View
                   style={{
@@ -358,7 +367,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
                         </Pressable>
                       );
                     }
-                    if (frame.key !== agentsKey(stage)) return null;
+                    if (!isBuiltInLane(stage) || frame.key !== agentsKey(stage)) return null;
                     return (
                       <View key={frame.key} style={[styles.frameCard, place]}>
                         {split.agents[stage].map((entry) => {

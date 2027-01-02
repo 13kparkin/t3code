@@ -1,4 +1,5 @@
 import { newestAgent, ticketStatus } from "@agent-board/app/board/ticketStatus";
+import { type Addition, parseAdditions } from "@agent-board/app/domain/additions";
 import { type CloudRun, parseCloudRuns } from "@agent-board/app/domain/cloudRun";
 import { parseTickets, type Ticket } from "@agent-board/app/domain/ticket";
 import { stageByKey } from "@agent-board/app/domain/ticketOverlay";
@@ -24,6 +25,7 @@ const clockAtom = Atom.make((get): number => {
 
 const NO_TICKETS: ReadonlyArray<Ticket> = [];
 const NO_RUNS: ReadonlyArray<CloudRun> = [];
+const NO_ADDITIONS: ReadonlyArray<Addition> = [];
 const NO_CLOUD = { live: 0, unknown: 0 };
 
 /** The board the desktop draws, from the files and the orchestrator's thread family, with the last valid tickets kept. */
@@ -45,6 +47,16 @@ export function useBoardModel(choice: BoardChoice) {
   const [lastRuns, setLastRuns] = useState(NO_RUNS);
   if (parsedRuns !== null && parsedRuns !== lastRuns) setLastRuns(parsedRuns);
   const cloudRuns = parsedRuns ?? lastRuns;
+  const additionsText = files?.additions ?? null;
+  const parsedAdditions = useMemo(
+    () => (additionsText === null ? NO_ADDITIONS : parseAdditions(additionsText).items),
+    [additionsText],
+  );
+  const [lastAdditions, setLastAdditions] = useState(NO_ADDITIONS);
+  if (parsedAdditions !== null && parsedAdditions !== lastAdditions) {
+    setLastAdditions(parsedAdditions);
+  }
+  const additions = parsedAdditions ?? lastAdditions;
   const board = choice.listed.ok ? choice.listed.board : null;
   const rootId = board?.orchestratorThreadId ?? null;
   useFamilyMount(rootId);
@@ -85,6 +97,7 @@ export function useBoardModel(choice: BoardChoice) {
     files,
     failure: Result.isFailure(parsed) ? parsed.failure : null,
     tickets,
+    additions,
     stages,
     split,
     builders,

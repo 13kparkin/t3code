@@ -94,6 +94,59 @@ describe("additions.json", () => {
       { ids: [], problems: ['additions.json "a" frame needs both x and y, or neither'] },
     ],
     [
+      "an added lane by stage, by ticket, or both",
+      json([
+        {
+          id: "review-lane",
+          title: "Review",
+          asOf: AS_OF,
+          place: "new_lane",
+          stages: ["reviewing"],
+        },
+        { id: "pinned-lane", title: "Pinned", asOf: AS_OF, place: "new_lane", tickets: ["T-1"] },
+        {
+          id: "both-lane",
+          title: "Both",
+          asOf: AS_OF,
+          place: "new_lane",
+          stages: ["pr"],
+          tickets: ["T-2"],
+        },
+      ]),
+      { ids: ["review-lane", "pinned-lane", "both-lane"], problems: [] },
+    ],
+    [
+      "an added lane with neither stages nor tickets",
+      json([{ id: "empty-lane", title: "Empty", asOf: AS_OF, place: "new_lane" }]),
+      { ids: [], problems: ['additions.json "empty-lane" (item) needs stages or tickets'] },
+    ],
+    [
+      "an added lane with an unknown stage",
+      json([{ id: "bad-stage", title: "Bad", asOf: AS_OF, place: "new_lane", stages: ["bogus"] }]),
+      {
+        ids: [],
+        problems: [
+          'additions.json "bad-stage" stages.0 Expected "todo" | "planned" | "building" | "reviewing" | "verifying" | "pr" | "awaiting_approval" | "merged" | "off_path"',
+        ],
+      },
+    ],
+    [
+      "5 added lanes, past the cap of 4",
+      json(
+        Array.from({ length: 5 }, (_, at) => ({
+          id: `l${at}`,
+          title: `Lane ${at}`,
+          asOf: AS_OF,
+          place: "new_lane",
+          tickets: [`T-${at}`],
+        })),
+      ),
+      {
+        ids: ["l0", "l1", "l2", "l3"],
+        problems: ['additions.json "l4" place is past the cap of 4 new_lane items'],
+      },
+    ],
+    [
       "a duplicate id",
       json([canvas("a", [text()]), canvas("a", [text("again")])]),
       { ids: ["a"], problems: ['additions.json "a" id is used by an earlier item'] },
@@ -356,7 +409,9 @@ describe("resolveBlock", () => {
           }),
         ]),
       ).items ?? [];
-    expect(entry === undefined ? null : lineText(entry, tickets)).toBe("1");
+    expect(
+      entry === undefined || entry.place === "new_lane" ? null : lineText(entry, tickets),
+    ).toBe("1");
   });
 });
 

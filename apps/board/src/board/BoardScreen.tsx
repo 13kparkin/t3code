@@ -65,10 +65,10 @@ import { ForYouPage } from "./ForYouPage";
 import { Lanes } from "./Lanes";
 import {
   besideLanes,
+  boardFilterState,
   canvasNotes,
   draggedNotes,
   forYouHeight,
-  hiddenFilters,
   LANE_GAP,
   layoutBoard,
   ORCHESTRATOR_BOX,
@@ -237,7 +237,6 @@ export function BoardScreen({
   const forYou = useBoardForYou(project, listed);
   const artifacts = useBoardArtifacts(project, listed, fullModel);
   const flips = useAtomValue(filterFlipsAtom(board.id));
-  const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
   const agentRows = useMemo(() => agentRowCounts(cards), [cards]);
   const cloud = useMemo(() => countCloud(fullModel, now), [fullModel, now]);
   const [topRowHeight, setTopRowHeight] = useState(0);
@@ -251,23 +250,28 @@ export function BoardScreen({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const layout = useMemo(() => {
+  const { hidden, tags, layout } = useMemo(() => {
+    const state = boardFilterState(model, forYou.open, agentRows, additions, flips, now);
     const laid = layoutBoard(
       model,
       order,
       forYouHeight(forYou.views),
-      hidden,
+      state.hidden,
       draggedNotes(additions, savedBoxes),
       topRowHeight,
       agentRows,
       now,
     );
-    return { ...laid, content: withCards(laid.content, cards.free, FREE_CARD) };
+    return {
+      ...state,
+      layout: { ...laid, content: withCards(laid.content, cards.free, FREE_CARD) },
+    };
   }, [
     model,
     order,
+    forYou.open,
     forYou.views,
-    hidden,
+    flips,
     additions,
     savedBoxes,
     topRowHeight,
@@ -334,7 +338,6 @@ export function BoardScreen({
     (at: { x: number; y: number }) => besideLanes(at, FREE_CARD, layout),
     [layout],
   );
-  const cardStats = useMemo(() => ({ ...stats, forYouOpen: forYou.open }), [stats, forYou.open]);
   const forYouLane = useMemo(
     () => <ForYouLane project={project} listed={listed} forYou={forYou} focusedId={focusedId} />,
     [project, listed, forYou, focusedId],
@@ -394,15 +397,12 @@ export function BoardScreen({
                   <OrchestratorCard
                     project={project}
                     listed={listed}
-                    stats={cardStats}
+                    stats={stats}
                     builders={builders}
                     cloud={cloud}
                     hidden={hidden}
                     docs={docs}
-                    doneCount={
-                      agentRows.done + model.lanes.merged.length + model.lanes.off_path.length
-                    }
-                    todoAgents={agentRows.todo}
+                    tags={tags}
                     archived={archived}
                   />
                   <CallCards

@@ -123,7 +123,7 @@ const Frame = Schema.Struct({
 );
 const OneLine = Schema.Array(LineBlock).check(Schema.isMinLength(1), Schema.isMaxLength(1));
 
-/** `canvas` is a note of its own, after the stage lanes unless its `frame` places it. */
+/** `canvas` is a note of its own, after the stage lanes unless its `frame` places it. `new_lane` adds a lane to the canvas. */
 const Addition = Schema.Union([
   Schema.Struct({
     ...Base,
@@ -137,18 +137,33 @@ const Addition = Schema.Union([
     lane: Schema.Literals(TICKET_STAGES.filter((stage) => stage !== "off_path")),
     blocks: PlainBlocks,
   }),
+  Schema.Struct({
+    ...Base,
+    place: Schema.Literal("new_lane"),
+    stages: Schema.optionalKey(Stages),
+    tickets: Schema.optionalKey(
+      Schema.Array(Str(40)).check(Schema.isMinLength(1), Schema.isMaxLength(40)),
+    ),
+  }).check(
+    Schema.makeFilter((item) => item.stages !== undefined || item.tickets !== undefined, {
+      message: "needs stages or tickets",
+    }),
+  ),
   Schema.Struct({ ...Base, place: Schema.Literal("ticket"), ticket: Str(40), blocks: PlainBlocks }),
   Schema.Struct({ ...Base, place: Schema.Literal("glance"), ticket: Str(40), blocks: OneLine }),
   Schema.Struct({ ...Base, place: Schema.Literal("orchestrator"), blocks: OneLine }),
 ]);
 export type Addition = typeof Addition.Type;
 export type CanvasAddition = Extract<Addition, { place: "canvas" }>;
+export type NewLaneAddition = Extract<Addition, { place: "new_lane" }>;
+export type BlockAddition = Exclude<Addition, NewLaneAddition>;
 
 const MAX_ITEMS = 12;
 const MAX_PROBLEMS = 5;
 const PLACE_CAP = {
   canvas: 4,
   lane: MAX_ITEMS,
+  new_lane: 4,
   ticket: MAX_ITEMS,
   glance: MAX_ITEMS,
   orchestrator: 3,
@@ -217,7 +232,7 @@ const isLive = (block: Block) =>
   ((block.type === "stat" || block.type === "list") && block.stages !== undefined);
 
 /** An item whose blocks are all live has no snapshot to date. */
-export const hasSnapshot = (item: Addition) => !item.blocks.every(isLive);
+export const hasSnapshot = (item: BlockAddition) => !item.blocks.every(isLive);
 
 export interface DrawnRow {
   readonly text: string;
@@ -284,7 +299,7 @@ export function resolveBlock(block: Block, tickets: ReadonlyArray<Ticket>): Draw
 }
 
 /** The one-line text of a glance or orchestrator item. */
-export function lineText(item: Addition, tickets: ReadonlyArray<Ticket>): string {
+export function lineText(item: BlockAddition, tickets: ReadonlyArray<Ticket>): string {
   const [block] = item.blocks;
   if (block === undefined) return "";
   const drawn = resolveBlock(block, tickets);
