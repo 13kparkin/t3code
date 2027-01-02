@@ -302,7 +302,7 @@ export const styles = StyleSheet.create({
     paddingTop: 8,
   },
   builderRow: { alignItems: "center", flexDirection: "row", gap: 8, minHeight: 32 },
-  builderPicker: { flex: 1, minWidth: 0 },
+  builderPicker: { flex: 1, minWidth: 120 },
   alignEnd: { textAlign: "right" },
   stepButton: {
     alignItems: "center",

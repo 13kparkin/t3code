@@ -162,7 +162,7 @@ export function BuilderControls({
         />
       </View>
       <View style={styles.builderRow}>
-        <AppText numberOfLines={1}>Review template</AppText>
+        <AppText style={styles.shrink}>Review template</AppText>
         <View style={styles.builderPicker}>
           <SelectSheet
             label="Review template"
