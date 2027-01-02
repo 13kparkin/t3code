@@ -80,10 +80,10 @@ describe("the orchestrator's standing rules and board facts", () => {
       })
       .join(",")}]`;
     const parsed = parseAdditions(file);
-    expect([parsed.problems, parsed.items?.map((item) => item.blocks[0]?.type)]).toEqual([
-      [],
-      ["text", "stat", "list", "table", "link", "file"],
-    ]);
+    expect([
+      parsed.problems,
+      parsed.items?.map((item) => (item.place === "new_lane" ? null : item.blocks[0]?.type)),
+    ]).toEqual([[], ["text", "stat", "list", "table", "link", "file"]]);
   });
 
   it("Given the rules, when they render, then the file block is pinned and a hidden note stays hidden", () => {

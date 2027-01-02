@@ -141,7 +141,7 @@ export const Lanes = memo(function Lanes({
     const added = box.key.startsWith(ADDITION_KEY)
       ? additions.get(box.key.slice(ADDITION_KEY.length))
       : undefined;
-    if (added !== undefined) {
+    if (added !== undefined && added.place !== "new_lane") {
       return (
         <section
           key={box.key}

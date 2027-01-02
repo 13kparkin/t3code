@@ -438,7 +438,10 @@ describe("file notes", () => {
       }),
       { "add:gone": "archived", "add:shown": "done" },
     );
-    expect([notes.shown.map((item) => [item.id, item.blocks]), notes.hidden]).toEqual([
+    expect([
+      notes.shown.map((item) => [item.id, item.place === "new_lane" ? null : item.blocks]),
+      notes.hidden,
+    ]).toEqual([
       [
         ["shown", [{ type: "file", path: "shown.md" }]],
         ["md:artifacts/a.md", [{ type: "file", path: "artifacts/a.md" }]],

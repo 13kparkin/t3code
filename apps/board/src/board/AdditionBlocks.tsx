@@ -1,9 +1,9 @@
-import { type Addition, hasSnapshot, resolveBlock } from "../domain/additions";
+import { type BlockAddition, hasSnapshot, resolveBlock } from "../domain/additions";
 import { usePrContext } from "../state/prStatus";
 import { ago } from "../domain/ago";
 import { DrawnBlockView } from "./DrawnBlockView";
 
-export function AdditionBlocks({ item }: { item: Addition }) {
+export function AdditionBlocks({ item }: { item: BlockAddition }) {
   const tickets = usePrContext().tickets.map((view) => view.ticket);
   return (
     <div data-testid="addition-blocks" data-addition={item.id} className="flex flex-col gap-2">
