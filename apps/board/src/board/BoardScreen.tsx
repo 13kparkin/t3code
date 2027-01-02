@@ -70,7 +70,9 @@ import {
   forYouHeight,
   hiddenFilters,
   LANE_GAP,
+  laneTags,
   layoutBoard,
+  newLanesOf,
   ORCHESTRATOR_BOX,
   pinnedPaths,
   withCards,
@@ -237,8 +239,16 @@ export function BoardScreen({
   const forYou = useBoardForYou(project, listed);
   const artifacts = useBoardArtifacts(project, listed, fullModel);
   const flips = useAtomValue(filterFlipsAtom(board.id));
-  const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
+  const customLanes = useMemo(() => newLanesOf(additions), [additions]);
+  const hidden = useMemo(
+    () => hiddenFilters(new Set(flips.split(",")), customLanes),
+    [flips, customLanes],
+  );
   const agentRows = useMemo(() => agentRowCounts(cards), [cards]);
+  const tags = useMemo(
+    () => laneTags(model, forYou.open, agentRows, customLanes, now),
+    [model, forYou.open, agentRows, customLanes, now],
+  );
   const cloud = useMemo(() => countCloud(fullModel, now), [fullModel, now]);
   const [topRowHeight, setTopRowHeight] = useState(0);
   const topRowRef = useCallback((element: HTMLDivElement | null) => {
@@ -399,10 +409,7 @@ export function BoardScreen({
                     cloud={cloud}
                     hidden={hidden}
                     docs={docs}
-                    doneCount={
-                      agentRows.done + model.lanes.merged.length + model.lanes.off_path.length
-                    }
-                    todoAgents={agentRows.todo}
+                    tags={tags}
                     archived={archived}
                   />
                   <CallCards

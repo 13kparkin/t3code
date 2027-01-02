@@ -7,7 +7,6 @@ import { memo, useContext } from "react";
 import { useArtifacts } from "../artifacts/ArtifactsContext";
 import { lineText } from "../domain/additions";
 import type { Doc } from "../domain/board";
-import { STAGE_LABEL, TICKET_STAGES } from "../domain/ticket";
 import type { OrchestratorStats } from "../orchestrator/brief";
 import { baseInstanceId } from "../domain/orchestratorInstanceId";
 import { laneKey, toggleFolded } from "./boardUi";
@@ -22,11 +21,9 @@ import type { ArchivedCard } from "../state/cardStates";
 import {
   BOARD_SECTIONS,
   type BoardSectionId,
-  DONE_TAG,
+  type LaneTag,
   ORCHESTRATOR_BOX,
   sectionFilterId,
-  stageTagCount,
-  stageTagId,
 } from "./layout";
 
 const SECTION_ICON = {
@@ -49,8 +46,7 @@ export const OrchestratorCard = memo(function OrchestratorCard({
   cloud,
   hidden,
   docs,
-  doneCount,
-  todoAgents,
+  tags,
   archived,
 }: {
   project: EnvironmentProject;
@@ -63,10 +59,8 @@ export const OrchestratorCard = memo(function OrchestratorCard({
   hidden: ReadonlySet<string>;
   /** The orchestrator's `docs.json` entries. */
   docs: ReadonlyArray<Doc>;
-  /** Cards in the Done lane, shown or not. */
-  doneCount: number;
-  /** Agent rows in the To do lane, which its tag counts. */
-  todoAgents: number;
+  /** Each lane's filter tag and count in display order. */
+  tags: ReadonlyArray<LaneTag>;
   archived: ReadonlyArray<ArchivedCard>;
 }) {
   const { board } = listed;
@@ -84,15 +78,6 @@ export const OrchestratorCard = memo(function OrchestratorCard({
   const tickets = context.tickets.map((view) => view.ticket);
   const shown = context.additions;
   const lines = shown.filter((item) => item.place === "orchestrator");
-  const filters: ReadonlyArray<{ id: string; label: string; count: number | null }> = [
-    ...TICKET_STAGES.map((stage) => ({
-      id: stageTagId(stage),
-      label: STAGE_LABEL[stage],
-      count: stageTagCount(stage, stats.stages, todoAgents),
-    })),
-    { id: DONE_TAG, label: "Done", count: doneCount },
-    { id: "for_you", label: "For you", count: stats.forYouOpen },
-  ];
   const sectionCount = {
     artifacts: boardFiles.length,
     archived: archived.length,
@@ -166,7 +151,7 @@ export const OrchestratorCard = memo(function OrchestratorCard({
         className="mt-2.5 flex flex-wrap gap-1"
         onPointerDown={(event) => event.stopPropagation()}
       >
-        {filters.map(({ id, label, count }) => {
+        {tags.map(({ id, label, count }) => {
           const on = !hidden.has(id);
           return (
             <button
@@ -178,7 +163,7 @@ export const OrchestratorCard = memo(function OrchestratorCard({
               className={`inline-flex max-w-full items-center gap-1 rounded-full border px-2 text-[11px] leading-5 hover:bg-hover ${on ? "border-line text-fg" : "border-transparent text-faint"}`}
             >
               <span className="truncate">{label}</span>
-              {count !== null && <span className="tabular-nums">{count}</span>}
+              <span className="tabular-nums">{count}</span>
             </button>
           );
         })}

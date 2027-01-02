@@ -31,12 +31,12 @@ import {
   agentsKey,
   clampDrag,
   type FrameBox,
+  isBuiltInLane,
   type LaneBox,
+  type LaneId,
   type Layout,
   LANE_BORDER,
   LANE_HEAD,
-  LANE_LABEL,
-  LANE_TONE,
   LANE_MAX_HEIGHT,
   laneCardsHeight,
   laneCount,
@@ -114,7 +114,8 @@ export const Lanes = memo(function Lanes({
     latest.current = { layout, openTicket, onCardMenu };
   });
   const [actions] = useState((): TicketActions => {
-    const laneOf = (id: StageLane) => latest.current.layout.lanes.find((lane) => lane.id === id);
+    const laneOf = (id: Exclude<LaneId, "for_you">) =>
+      latest.current.layout.lanes.find((lane) => lane.id === id);
     return {
       open: (key) => latest.current.openTicket(key),
       menu: (event, key) => latest.current.onCardMenu(event, key, key, true),
@@ -163,7 +164,7 @@ export const Lanes = memo(function Lanes({
         </section>
       );
     }
-    if (lane.id !== "for_you" && box.key === agentsKey(lane.id)) {
+    if (isBuiltInLane(lane.id) && box.key === agentsKey(lane.id)) {
       const rows = [
         ...agents[lane.id].map((agent) => ({
           threadId: agent.threadId,
@@ -182,7 +183,7 @@ export const Lanes = memo(function Lanes({
       return (
         <section
           key={box.key}
-          aria-label={`${LANE_LABEL[lane.id]} agents`}
+          aria-label={`${lane.label} agents`}
           data-testid="lane-agents"
           className="absolute rounded-lg border border-line bg-panel shadow-panel"
           style={{ left: box.x, top: box.y, width: box.width, height: box.height }}
@@ -266,7 +267,7 @@ export const Lanes = memo(function Lanes({
       {layout.lanes.map((lane) => (
         <section
           key={lane.id}
-          aria-label={`${LANE_LABEL[lane.id]} lane`}
+          aria-label={`${lane.label} lane`}
           data-testid="lane"
           data-lane={lane.id}
           className="absolute flex flex-col rounded-xl border border-dashed border-line"
@@ -281,10 +282,8 @@ export const Lanes = memo(function Lanes({
           }}
         >
           <header className="flex shrink-0 items-center gap-1.5 px-3" style={{ height: LANE_HEAD }}>
-            <span
-              className={`rounded-md px-2 text-[11px] leading-5 font-semibold ${LANE_TONE[lane.id]}`}
-            >
-              {LANE_LABEL[lane.id]}
+            <span className={`rounded-md px-2 text-[11px] leading-5 font-semibold ${lane.tone}`}>
+              {lane.label}
               {lane.id === "todo" && queued ? " · queued" : ""}
             </span>
             <span className="text-[11px] text-faint">

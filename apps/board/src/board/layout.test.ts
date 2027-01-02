@@ -1,4 +1,3 @@
-import * as Record from "effect/Record";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Addition } from "../domain/additions";
@@ -23,9 +22,11 @@ import {
   hiddenFilters,
   layoutBoard,
   laneCount,
-  stageTagCount,
+  laneTags,
+  newLaneId,
   orderedKeys,
   reorderByDrag,
+  resolveTicketLane,
   ticketLane,
   besideLanes,
   draggedNotes,
@@ -160,8 +161,9 @@ describe("laying out the lanes", () => {
   it.each([
     { flipped: [], hidden: ["done", "section:archived", "section:review"] },
     {
+      // Old stage:* flips from earlier versions have no effect (AC3).
       flipped: ["for_you", "done", "stage:building", "section:artifacts", "section:review"],
-      hidden: ["for_you", "stage:building", "section:artifacts", "section:archived"],
+      hidden: ["for_you", "section:artifacts", "section:archived"],
     },
   ])(
     "Given the flips $flipped, when the filters resolve, then $hidden hide",
@@ -170,7 +172,7 @@ describe("laying out the lanes", () => {
     },
   );
 
-  it("Given the Done lane shown and ticketless agents in To do, Running and Done, when laid out, then each agents frame leads its lane, and each header counts its tickets and its agents, as the Done tag does", () => {
+  it("Given the Done lane shown and ticketless agents in To do, Running and Done, when laid out, then each agents frame leads its lane, and each header and tag count matches", () => {
     const agents = { todo: 1, running: 1, waiting: 0, done: 2 };
     const shown = layoutBoard(model, {}, 0, hiddenFilters(new Set(["done"])), [], 0, agents);
     expect([
@@ -187,34 +189,95 @@ describe("laying out the lanes", () => {
     const views = new Map(
       Object.values(model.lanes).flatMap((all) => all.map((v) => [v.ticket.key, v])),
     );
-    expect(
-      (["todo", "running", "waiting", "done"] as const).map((id) =>
-        laneCount(lane(id, shown)!, views, 0, agents),
-      ),
-    ).toEqual([2, 3, 1, 4]);
-    const stages = Record.map(model.lanes, (views) => views.length);
-    expect(
-      [stageTagCount("todo", stages, agents.todo), stageTagCount("planned", stages, agents.todo)],
-      "the To do and planned tags add up to the To do header",
-    ).toEqual([1, 1]);
-  });
-
-  it("Given a hidden tag, when laid out, then its cards leave the lane and the lane stays", () => {
-    const hidden = layoutBoard(model, {}, 0, new Set(["stage:planned", "stage:building"]));
-    expect([keys("todo", hidden), keys("running", hidden), keys("done", hidden)]).toEqual([
-      [],
-      [],
-      ["T-6", "T-5"],
+    const headerCounts = (["todo", "running", "waiting", "done"] as const).map((id) =>
+      laneCount(lane(id, shown)!, views, 0, agents),
+    );
+    expect(headerCounts).toEqual([2, 3, 1, 4]);
+    const tags = laneTags(model, 0, agents);
+    expect(tags.map((tag) => [tag.id, tag.label, tag.count])).toEqual([
+      ["for_you", "For you", 0],
+      ["todo", "To do", 2],
+      ["running", "Running", 3],
+      ["waiting", "Waiting", 1],
+      ["done", "Done", 4],
     ]);
   });
 
-  it("Given the For you lane hidden, when laid out, then the lanes after it pack left", () => {
+  it("Given an old saved stage flip, when laid out, then no ticket is hidden because of it", () => {
+    const laid = layoutBoard(
+      model,
+      {},
+      0,
+      hiddenFilters(new Set(["stage:planned", "stage:building"])),
+    );
+    expect([keys("todo", laid), keys("running", laid), keys("waiting", laid)]).toEqual([
+      ["T-3"],
+      ["T-2", "T-1"],
+      ["T-4"],
+    ]);
+  });
+
+  it("Given a hidden lane tag, when laid out, then that lane leaves and later lanes pack left", () => {
     const hidden = layoutBoard(model, {}, 0, new Set(["for_you", ...defaults]));
     expect(hidden.lanes.map((entry) => [entry.id, entry.x])).toEqual([
       ["todo", 40],
       ["running", 40 + LANE_WIDTH + LANE_GAP],
       ["waiting", 40 + 2 * (LANE_WIDTH + LANE_GAP)],
     ]);
+  });
+
+  it("Given added lanes, then tags order For you, To do, Running, Waiting, added lanes, Done; first lane wins overlaps; hiding an added lane keeps its tickets claimed; removing returns them", () => {
+    const reviewLane: Addition = {
+      id: "review-lane",
+      title: "In review",
+      asOf: "2026-11-23T09:40:00Z",
+      place: "new_lane",
+      stages: ["building"],
+    };
+    const secondLane: Addition = {
+      id: "second-lane",
+      title: "Second",
+      asOf: "2026-11-23T09:40:00Z",
+      place: "new_lane",
+      tickets: ["T-1", "T-3"],
+    };
+    const custom = [reviewLane, secondLane];
+    expect(resolveTicketLane({ key: "T-1", stage: "building" }, true, custom)).toBe(
+      newLaneId("review-lane"),
+    );
+    expect(resolveTicketLane({ key: "T-3", stage: "planned" }, false, custom)).toBe(
+      newLaneId("second-lane"),
+    );
+    const noAgents = { todo: 0, running: 0, waiting: 0, done: 0 };
+    expect(
+      laneTags(model, 1, noAgents, custom).map((tag) => [tag.id, tag.label, tag.count]),
+    ).toEqual([
+      ["for_you", "For you", 1],
+      ["todo", "To do", 0],
+      ["running", "Running", 0],
+      ["waiting", "Waiting", 0],
+      ["lane:review-lane", "In review", 3],
+      ["lane:second-lane", "Second", 1],
+      ["done", "Done", 2],
+    ]);
+    const shown = layoutBoard(model, {}, 0, hiddenFilters(new Set(), custom), custom);
+    expect(keys("lane:review-lane", shown)).toEqual(["T-4", "T-2", "T-1"]);
+    expect(keys("running", shown)).toEqual([]);
+    expect(keys("waiting", shown)).toEqual([]);
+    expect(keys("lane:second-lane", shown)).toEqual(["T-3"]);
+    // AC5: hiding the added lane removes the lane without returning its tickets to built-in lanes.
+    const hidden = layoutBoard(
+      model,
+      {},
+      0,
+      hiddenFilters(new Set(["lane:review-lane"]), custom),
+      custom,
+    );
+    expect(lane("lane:review-lane", hidden)).toBeUndefined();
+    expect([keys("running", hidden), keys("waiting", hidden)]).toEqual([[], []]);
+    // AC6: removing the added lane returns its tickets to the built-in lanes.
+    const removed = layoutBoard(model, {}, 0, hiddenFilters(new Set()), []);
+    expect([keys("running", removed), keys("waiting", removed)]).toEqual([["T-2", "T-1"], ["T-4"]]);
   });
 
   const farNote: Addition = {

@@ -1,4 +1,4 @@
-import { LANE_HEAD, LANE_LABEL, LANE_TONE, type LaneBox } from "@agent-board/app/board/layout";
+import { LANE_HEAD, type LaneBox } from "@agent-board/app/board/layout";
 import { toneStyle } from "@agent-board/app/theme/tokens";
 import type { ReactNode } from "react";
 import { ScrollView, View } from "react-native";
@@ -18,16 +18,14 @@ export function CanvasLane({
 }) {
   return (
     <View
-      accessibilityLabel={`${LANE_LABEL[lane.id]} lane`}
+      accessibilityLabel={`${lane.label} lane`}
       style={[
         styles.canvasFrame,
         { left: lane.x, top: lane.y, width: lane.width, height: lane.height },
       ]}
     >
       <View style={[styles.laneHead, { height: LANE_HEAD }]}>
-        <AppText style={[styles.laneTag, toneStyle(LANE_TONE[lane.id])]}>
-          {LANE_LABEL[lane.id]}
-        </AppText>
+        <AppText style={[styles.laneTag, toneStyle(lane.tone)]}>{lane.label}</AppText>
         <AppText style={[styles.small, styles.faint]}>{count}</AppText>
       </View>
       <ScrollView nestedScrollEnabled style={styles.fill}>

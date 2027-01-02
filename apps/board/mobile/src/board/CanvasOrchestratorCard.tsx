@@ -1,12 +1,9 @@
 import {
   BOARD_SECTIONS,
-  DONE_TAG,
+  type LaneTag,
   ORCHESTRATOR_BOX,
   sectionFilterId,
-  stageTagCount,
-  stageTagId,
 } from "@agent-board/app/board/layout";
-import { STAGE_LABEL, TICKET_STAGES, type TicketStage } from "@agent-board/app/domain/ticket";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
@@ -15,17 +12,14 @@ import type { ShownBoard } from "./BoardFrame";
 import { BuilderControls } from "./BuilderControls";
 import { useThreadAsking } from "./family";
 
-/** The desktop's orchestrator card: the board, its section toggles, the tags that show or hide lanes and stages, and the builder controls. */
+/** The desktop's orchestrator card: the board, its section toggles, the tags that show or hide lanes, and the builder controls. */
 export function CanvasOrchestratorCard({
   choice,
   builders,
   cloud,
   name,
   started,
-  stages,
-  todoAgents,
-  doneCount,
-  forYouOpen,
+  tags,
   hidden,
   onToggle,
   onHeight,
@@ -35,10 +29,7 @@ export function CanvasOrchestratorCard({
   cloud: { readonly live: number; readonly unknown: number };
   name: string;
   started: boolean;
-  stages: Readonly<Record<TicketStage, number>>;
-  todoAgents: number;
-  doneCount: number;
-  forYouOpen: number;
+  tags: ReadonlyArray<LaneTag>;
   hidden: ReadonlySet<string>;
   onToggle: (filterId: string) => void;
   onHeight?: (height: number) => void;
@@ -47,15 +38,6 @@ export function CanvasOrchestratorCard({
     choice.project.environmentId,
     choice.listed.board.orchestratorThreadId,
   );
-  const tags = [
-    ...TICKET_STAGES.map((stage) => ({
-      id: stageTagId(stage),
-      label: STAGE_LABEL[stage],
-      count: stageTagCount(stage, stages, todoAgents),
-    })),
-    { id: DONE_TAG, label: "Done", count: doneCount },
-    { id: "for_you", label: "For you", count: forYouOpen },
-  ];
   return (
     <View
       accessibilityLabel="Orchestrator card"

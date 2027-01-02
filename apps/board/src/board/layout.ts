@@ -1,7 +1,12 @@
-import { type Addition, type CanvasAddition, isNotePath } from "../domain/additions";
+import {
+  type Addition,
+  type CanvasAddition,
+  isNotePath,
+  type NewLaneAddition,
+} from "../domain/additions";
 import type { CardState } from "../domain/board";
 import type { CardView } from "../domain/forYou";
-import { TICKET_STAGES, type TicketStage } from "../domain/ticket";
+import type { Ticket, TicketStage } from "../domain/ticket";
 import type { BoardModel } from "../state/boardModel";
 import { isWorking } from "./ticketStatus";
 import type { Rect } from "./viewport";
@@ -10,8 +15,21 @@ import type { Rect } from "./viewport";
 export type FrameOrder = Readonly<Record<string, ReadonlyArray<string>>>;
 
 export type StageLane = "todo" | "running" | "waiting" | "done";
-export type LaneId = "for_you" | StageLane;
-const LANE_IDS: ReadonlyArray<LaneId> = ["for_you", "todo", "running", "waiting", "done"];
+export type NewLaneId = `lane:${string}`;
+export type LaneId = "for_you" | StageLane | NewLaneId;
+type BuiltInLaneId = "for_you" | StageLane;
+const BEFORE_CUSTOM: ReadonlyArray<Exclude<BuiltInLaneId, "done">> = [
+  "for_you",
+  "todo",
+  "running",
+  "waiting",
+];
+
+export const newLaneId = (id: string): NewLaneId => `lane:${id}`;
+export const isBuiltInLane = (id: LaneId): id is StageLane =>
+  id === "todo" || id === "running" || id === "waiting" || id === "done";
+export const newLanesOf = (additions: ReadonlyArray<Addition>): ReadonlyArray<NewLaneAddition> =>
+  additions.filter((item): item is NewLaneAddition => item.place === "new_lane");
 
 export const LANE_LABEL = {
   for_you: "For you",
@@ -19,7 +37,7 @@ export const LANE_LABEL = {
   running: "Running",
   waiting: "Waiting",
   done: "Done",
-} as const satisfies Record<LaneId, string>;
+} as const satisfies Record<BuiltInLaneId, string>;
 
 /** Each lane's header tag, as Tailwind classes the phone reads through `toneStyle`. */
 export const LANE_TONE = {
@@ -28,7 +46,34 @@ export const LANE_TONE = {
   running: "bg-blue-600 text-white",
   waiting: "bg-amber-700 text-white",
   done: "bg-emerald-700 text-white",
-} as const satisfies Record<LaneId, string>;
+} as const satisfies Record<BuiltInLaneId, string>;
+
+const NEW_LANE_TONE = "bg-zinc-700 text-violet-300";
+
+export interface BoardLane {
+  readonly id: LaneId;
+  readonly label: string;
+  readonly tone: string;
+}
+
+export interface LaneTag extends BoardLane {
+  readonly count: number;
+}
+
+/** All board lanes in display order: built-in lanes, added lanes in file order, then Done. */
+export function boardLanes(
+  customLanes: ReadonlyArray<NewLaneAddition> = [],
+): ReadonlyArray<BoardLane> {
+  return [
+    ...BEFORE_CUSTOM.map((id) => ({ id, label: LANE_LABEL[id], tone: LANE_TONE[id] })),
+    ...customLanes.map((lane) => ({
+      id: newLaneId(lane.id),
+      label: lane.title,
+      tone: NEW_LANE_TONE,
+    })),
+    { id: "done" as const, label: LANE_LABEL.done, tone: LANE_TONE.done },
+  ];
+}
 
 /** A ticket sits in Running only while one of its agents is live, and an open ticket with none waits. */
 export function ticketLane(stage: TicketStage, live: boolean): StageLane {
@@ -37,29 +82,50 @@ export function ticketLane(stage: TicketStage, live: boolean): StageLane {
   return stage === "todo" || stage === "planned" ? "todo" : "waiting";
 }
 
-/** A stage tag's count. The To do tag also counts the agent rows in the To do lane, as its header does. */
-export const stageTagCount = (
-  stage: TicketStage,
-  stages: Readonly<Record<TicketStage, number>>,
-  todoAgents: number,
-) => stages[stage] + (stage === "todo" ? todoAgents : 0);
+/** The lane that owns a ticket. The first added lane matching its key or stage claims it, hidden or not. */
+export function resolveTicketLane(
+  ticket: Pick<Ticket, "key" | "stage">,
+  live: boolean,
+  customLanes: ReadonlyArray<NewLaneAddition> = [],
+): StageLane | NewLaneId {
+  const claimed = customLanes.find(
+    (lane) =>
+      lane.tickets?.includes(ticket.key) === true || lane.stages?.includes(ticket.stage) === true,
+  );
+  return claimed !== undefined ? newLaneId(claimed.id) : ticketLane(ticket.stage, live);
+}
 
-/** The filter id of the Done lane, which starts hidden. */
-export const DONE_TAG = "done";
-export const stageTagId = (stage: TicketStage) => `stage:${stage}`;
-
-/** The tickets in one lane, newest first, from each stage's tickets and whether an agent works them now. */
+/** The tickets in one lane, newest first, from each ticket's owner lane and whether an agent works it now. */
 export const laneTickets = (
   model: Pick<BoardModel, "lanes">,
-  lane: StageLane,
+  lane: StageLane | NewLaneId,
   now: number,
-  stages: ReadonlyArray<TicketStage> = TICKET_STAGES,
+  customLanes: ReadonlyArray<NewLaneAddition> = [],
 ) =>
-  stages
-    .flatMap((stage) =>
-      model.lanes[stage].filter((view) => ticketLane(stage, isWorking(view.agents, now)) === lane),
+  Object.values(model.lanes)
+    .flat()
+    .filter(
+      (view) => resolveTicketLane(view.ticket, isWorking(view.agents, now), customLanes) === lane,
     )
     .toSorted((a, b) => b.position - a.position);
+
+/** Every lane in display order with its header count, shared by lane headers and the orchestrator card tags. */
+export function laneTags(
+  model: Pick<BoardModel, "lanes">,
+  forYouOpen: number,
+  agentRows: Readonly<Record<StageLane, number>>,
+  customLanes: ReadonlyArray<NewLaneAddition> = [],
+  now = 0,
+): ReadonlyArray<LaneTag> {
+  return boardLanes(customLanes).map((lane) => ({
+    ...lane,
+    count:
+      lane.id === "for_you"
+        ? forYouOpen
+        : laneTickets(model, lane.id, now, customLanes).length +
+          (isBuiltInLane(lane.id) ? agentRows[lane.id] : 0),
+  }));
+}
 export const additionLaneId = (id: string) => `add:${id}`;
 export const noteBoxKey = (id: string) => `note:${id}`;
 /** The orchestrator's place for a note, kept with a drag so a new place from the orchestrator wins over it. */
@@ -174,14 +240,15 @@ export type BoardSectionId = (typeof BOARD_SECTIONS)[number]["id"];
 export const sectionFilterId = (id: BoardSectionId) => `section:${id}`;
 
 /**
- * The filter ids that hide their cards, lane or section: the For you and Done lanes, each stage's
- * tag, and each board section. The saved set holds the ids the user flipped from their default.
+ * The filter ids that hide their lane or section: each lane (Done starts hidden) and each board
+ * section. The saved set holds the ids the user flipped from their default; old `stage:*` flips are ignored.
  */
-export function hiddenFilters(flipped: ReadonlySet<string>): ReadonlySet<string> {
+export function hiddenFilters(
+  flipped: ReadonlySet<string>,
+  customLanes: ReadonlyArray<NewLaneAddition> = [],
+): ReadonlySet<string> {
   const filters = [
-    { id: "for_you", starts: false },
-    { id: DONE_TAG, starts: true },
-    ...TICKET_STAGES.map((stage) => ({ id: stageTagId(stage), starts: false })),
+    ...boardLanes(customLanes).map(({ id }) => ({ id, starts: id === "done" })),
     ...BOARD_SECTIONS.map((section) => ({
       id: sectionFilterId(section.id),
       starts: section.startsHidden,
@@ -237,8 +304,7 @@ export interface FrameBox extends Rect {
   readonly key: string;
 }
 
-export interface LaneBox extends Rect {
-  readonly id: LaneId;
+export interface LaneBox extends Rect, BoardLane {
   readonly frames: ReadonlyArray<FrameBox>;
 }
 
@@ -300,21 +366,24 @@ export function layoutBoard(
   now = 0,
 ): Layout {
   const top = lanesTop(topRowHeight);
+  const customLanes = newLanesOf(additions);
   const lanes: LaneBox[] = [];
-  LANE_IDS.forEach((id) => {
+  boardLanes(customLanes).forEach((meta) => {
+    const { id } = meta;
     if (hidden.has(id)) return;
     const x = LEFT + lanes.length * (LANE_WIDTH + LANE_GAP);
     const items: Array<{ key: string; height: number }> = [];
     if (id !== "for_you") {
-      for (const card of additions) {
-        if (card.place === "lane" && ticketLane(card.lane, false) === id) {
-          items.push({ key: ADDITION_KEY + card.id, height: ADDITION_FRAME });
+      if (isBuiltInLane(id)) {
+        for (const card of additions) {
+          if (card.place === "lane" && ticketLane(card.lane, false) === id) {
+            items.push({ key: ADDITION_KEY + card.id, height: ADDITION_FRAME });
+          }
         }
+        if (agentRows[id] > 0)
+          items.push({ key: agentsKey(id), height: agentsHeight(agentRows[id]) });
       }
-      if (agentRows[id] > 0)
-        items.push({ key: agentsKey(id), height: agentsHeight(agentRows[id]) });
-      const shown = TICKET_STAGES.filter((stage) => !hidden.has(stageTagId(stage)));
-      const keys = laneTickets(model, id, now, shown).map((view) => view.ticket.key);
+      const keys = laneTickets(model, id, now, customLanes).map((view) => view.ticket.key);
       for (const key of orderedKeys(keys, order[id])) items.push({ key, height: CARD_HEIGHT });
     }
     let y = top + LANE_HEAD;
@@ -326,7 +395,7 @@ export function layoutBoard(
     const empty = id === "for_you" ? LANE_HEAD + forYouRows + LANE_PAD : LANE_MIN_HEIGHT;
     const bottom = frames.length === 0 ? top + empty : y - FRAME_GAP + LANE_PAD;
     lanes.push({
-      id,
+      ...meta,
       x,
       y: top,
       width: LANE_WIDTH,
@@ -478,7 +547,7 @@ export function laneCount(
   const id = lane.id;
   if (id === "for_you") return forYouOpen;
   const rows = (key: string) => {
-    if (key === agentsKey(id)) return agentRows[id];
+    if (isBuiltInLane(id) && key === agentsKey(id)) return agentRows[id];
     return views.has(key) ? 1 : 0;
   };
   return lane.frames.reduce((count, frame) => count + rows(frame.key), 0);
