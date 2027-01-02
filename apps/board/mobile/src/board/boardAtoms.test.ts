@@ -118,6 +118,7 @@ describe("createBoardStore", () => {
       ".agentboard/board/decisions.tsv",
       ".agentboard/board/foryou.jsonl",
       ".agentboard/board/cloud-runs.json",
+      ".agentboard/board/additions.json",
     ]);
     // The first tick has sizes to compare with later ones, so it reads everything once more.
     await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
@@ -128,6 +129,7 @@ describe("createBoardStore", () => {
       ".agentboard/board/tickets.json",
       ".agentboard/board/foryou.jsonl",
       ".agentboard/board/cloud-runs.json",
+      ".agentboard/board/additions.json",
     ]);
   });
 
@@ -143,11 +145,18 @@ describe("createBoardStore", () => {
   it("keeps the last files when a read fails and after polling stops", async () => {
     using board = setup();
     await vi.advanceTimersByTimeAsync(0);
-    const loaded = { tickets: "[]", decisions: null, forYou: null, cloudRuns: null, oversize: [] };
+    const loaded = {
+      tickets: "[]",
+      decisions: null,
+      forYou: null,
+      cloudRuns: null,
+      additions: null,
+      oversize: [],
+    };
     expect(board.registry.get(board.store)).toEqual(loaded);
     board.failReads();
     await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
-    expect(board.reads).toHaveLength(8);
+    expect(board.reads).toHaveLength(10);
     expect(board.registry.get(board.store)).toEqual(loaded);
     board.unmount();
     expect(board.registry.get(board.store)).toEqual(loaded);
@@ -160,7 +169,9 @@ describe("createBoardStore", () => {
         throw new FileTooLargeError("decisions.tsv", 1_100_000);
       }
       if (path.endsWith("/decisions.tsv")) return "time\tdecision\n";
-      return path.endsWith("/cloud-runs.json") ? null : `round ${round}`;
+      return path.endsWith("/cloud-runs.json") || path.endsWith("/additions.json")
+        ? null
+        : `round ${round}`;
     });
     await vi.advanceTimersByTimeAsync(0);
     round = 2;
@@ -170,6 +181,7 @@ describe("createBoardStore", () => {
       decisions: "time\tdecision\n",
       forYou: "round 2",
       cloudRuns: null,
+      additions: null,
       oversize: [{ name: "decisions.tsv", byteLength: 1_100_000 }],
     });
   });
