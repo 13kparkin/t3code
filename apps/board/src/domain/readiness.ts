@@ -9,6 +9,7 @@ import {
   sameCommit,
 } from "./quality";
 import { QUALITY_CHECKS, type QualityGate } from "./reviewTemplate";
+import { SUPERVISOR_ROLE } from "./roleRegistry";
 import type { Ticket } from "./ticket";
 
 export type ConditionKey = (typeof MERGE_CONDITIONS)[number]["key"];
@@ -17,6 +18,65 @@ export type ConditionKey = (typeof MERGE_CONDITIONS)[number]["key"];
 export const CI_LOCAL_FILE = "ci-local.txt";
 export const SMOKE_FILE = "smoke.txt";
 export const README_CHECK = /readmes?[-_ ]?(check|pass|lint)/i;
+export const REVIEW_EVIDENCE_FILE = /^review-([a-z0-9-]+)-r(\d+)\.md$/i;
+
+export function reviewEvidenceFileInfo(
+  path: string,
+): { readonly lane: string; readonly round: number } | null {
+  if (isCloudCopy(path)) return null;
+  const base = path.slice(path.lastIndexOf("/") + 1);
+  const match = REVIEW_EVIDENCE_FILE.exec(base);
+  if (match?.[1] === undefined || match[2] === undefined) return null;
+  return { lane: match[1].toLowerCase(), round: Number(match[2]) };
+}
+
+export type ReviewEvidence =
+  | {
+      readonly kind: "read";
+      readonly lane: string;
+      readonly headSha: string;
+      readonly round: number;
+      readonly p0: number;
+      readonly p1: number;
+      readonly p2: number;
+      readonly p3: number;
+    }
+  | { readonly kind: "unreadable"; readonly lane: string; readonly reason: string };
+
+/** Reads one `review-<lane>-r<n>.md` file's 3-line machine header (`Head:`, `Round:`, `Findings:`). */
+export function parseReviewEvidence(lane: string, text: string): ReviewEvidence {
+  const head = /^Head:\s*([0-9a-f]{7,40})\b/im.exec(text)?.[1];
+  const roundRaw = /^Round:\s*(\d+)\s*$/im.exec(text)?.[1];
+  const findingsLine = /^Findings:\s*(.+)$/im.exec(text)?.[1];
+  if (head === undefined || roundRaw === undefined || findingsLine === undefined) {
+    return {
+      kind: "unreadable",
+      lane,
+      reason: `review-${lane} is missing Head:, Round:, or Findings: header`,
+    };
+  }
+  const p0 = /\bP0\s*=\s*(\d+)/i.exec(findingsLine)?.[1];
+  const p1 = /\bP1\s*=\s*(\d+)/i.exec(findingsLine)?.[1];
+  const p2 = /\bP2\s*=\s*(\d+)/i.exec(findingsLine)?.[1];
+  const p3 = /\bP3\s*=\s*(\d+)/i.exec(findingsLine)?.[1];
+  if (p0 === undefined || p1 === undefined) {
+    return {
+      kind: "unreadable",
+      lane,
+      reason: `review-${lane} Findings: line must include P0=<n> and P1=<n>`,
+    };
+  }
+  return {
+    kind: "read",
+    lane,
+    headSha: head,
+    round: Number(roundRaw),
+    p0: Number(p0),
+    p1: Number(p1),
+    p2: p2 === undefined ? 0 : Number(p2),
+    p3: p3 === undefined ? 0 : Number(p3),
+  };
+}
 
 /** A check that has run longer than this is flagged as stuck. */
 export const STUCK_AFTER_MS = 20 * 60_000;
@@ -155,6 +215,10 @@ export interface ReadinessInput {
   readonly quality?: Quality | null | undefined;
   /** The ticket's `blind.txt`. Null when there is none, undefined until read. */
   readonly blind?: Blind | null | undefined;
+  /** True when a supervisor ran this ticket, requiring `review-*-r*.md` files at the PR head. */
+  readonly supervised?: boolean;
+  /** Parsed `review-<lane>-r<n>.md` files for supervised tickets. Undefined while loading. */
+  readonly reviewEvidence?: ReadonlyArray<ReviewEvidence> | undefined;
   /** The orchestrator's note on the merge order, which only a parent that is ready and not yet merged needs. */
   readonly mergeOrderNote: string | null;
   /** The names of the roles that review, whose threads re-review a fix round. */
@@ -295,15 +359,69 @@ function qualityVerdict(input: ReadinessInput) {
   };
 }
 
+function supervisedReviewsState(input: ReadinessInput): Verdict {
+  if (input.evidence === null || input.reviewEvidence === undefined) return undefined;
+  const verdictProblem = reviewsState(input.ticket);
+  if (verdictProblem !== null && verdictProblem !== "No reviews yet") return verdictProblem;
+  const files = input.reviewEvidence;
+  if (files.length === 0) return "No review-*-r*.md files in the evidence";
+  const unreadable = files.find((entry) => entry.kind === "unreadable");
+  if (unreadable !== undefined) return unreadable.reason;
+
+  const latestByLane = new Map<string, Extract<ReviewEvidence, { readonly kind: "read" }>>();
+  for (const entry of files) {
+    if (entry.kind !== "read") continue;
+    const prev = latestByLane.get(entry.lane);
+    if (prev === undefined || entry.round >= prev.round) latestByLane.set(entry.lane, entry);
+  }
+  const head = input.live?.headSha ?? input.ticket.headSha ?? null;
+  if (head === null) return "The pull request's head is unknown";
+  const stale = [...latestByLane.values()].filter((entry) => !sameCommit(entry.headSha, head));
+  if (stale.length > 0) {
+    return `review-${stale[0]!.lane} ran on ${stale[0]!.headSha.slice(0, 7)}, not ${head.slice(0, 7)}`;
+  }
+  const open = [...latestByLane.values()].filter((entry) => entry.p0 + entry.p1 > 0);
+  if (open.length > 0) {
+    return `Unresolved P0 or P1 in ${open.map((entry) => `review-${entry.lane}`).join(", ")}`;
+  }
+  return null;
+}
+
+function supervisedDeltaState(input: ReadinessInput): Verdict {
+  const rounds = input.ticket.fixRounds ?? 0;
+  if (rounds === 0) return null;
+  if (input.evidence === null || input.reviewEvidence === undefined) return undefined;
+  const head = input.live?.headSha ?? input.ticket.headSha ?? null;
+  if (head === null) return "The pull request's head is unknown";
+  const matched = input.reviewEvidence.some(
+    (entry) => entry.kind === "read" && entry.round >= rounds && sameCommit(entry.headSha, head),
+  );
+  return matched
+    ? null
+    : `Fix round ${rounds} has no review-*-r${rounds}.md at ${head.slice(0, 7)}`;
+}
+
 /** The merge-ready conditions, in a card's order, each with what is missing. */
 export function evaluateReadiness(input: ReadinessInput): ReadonlyArray<ConditionState> {
   const reviewEnabled = input.reviewEnabled ?? true;
+  const supervised =
+    input.supervised ??
+    input.ticket.threads?.some((entry) => entry.role === SUPERVISOR_ROLE) ??
+    false;
   const checks = input.checks ?? [];
   const quality = qualityVerdict(input);
   const missing = {
     ci_green: ciState(input),
-    reviews_fixed: reviewsState(input.ticket),
-    delta_rereviewed: deltaState(input.ticket, input.reviewRoles),
+    reviews_fixed: !reviewEnabled
+      ? null
+      : supervised
+        ? supervisedReviewsState(input)
+        : reviewsState(input.ticket),
+    delta_rereviewed: !reviewEnabled
+      ? null
+      : supervised
+        ? supervisedDeltaState(input)
+        : deltaState(input.ticket, input.reviewRoles),
     readmes_pass: evidenceState(input.evidence, README_CHECK, "No README check in the evidence"),
     parent_ready: parentState(input),
     smoke_named:

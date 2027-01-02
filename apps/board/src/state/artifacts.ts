@@ -22,11 +22,15 @@ import { fileBoxesAtom } from "../board/boardUi";
 import { ticketChoiceAtom } from "../browser/panel";
 import { engineBridge } from "../connection/bridge";
 import { connectionAtomRuntime } from "../connection/runtime";
+import { inBatches } from "../domain/batches";
 import {
   type CiLocal,
   localCiState,
   parseCiLocal,
+  parseReviewEvidence,
   parseSmoke,
+  type ReviewEvidence,
+  reviewEvidenceFileInfo,
   SMOKE_FILE,
   smokeState,
 } from "../domain/readiness";
@@ -338,6 +342,65 @@ export const blindAtom = evidenceFileAtom(
   BLIND_FILE,
   parseBlind,
   (blind) => blind?.kind === "read",
+);
+
+const decodeReviewKey = Schema.decodeUnknownSync(
+  Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.Array(Schema.String)])),
+);
+
+export const reviewEvidenceKey = (
+  environmentId: EnvironmentId,
+  cwd: string,
+  paths: ReadonlyArray<string>,
+) => JSON.stringify([environmentId, cwd, [...paths].toSorted()]);
+
+/** Batches and caches `review-<lane>-r<n>.md` reads for a supervised ticket. */
+export const reviewEvidenceAtom = Atom.family((key: string) =>
+  Atom.make<ReadonlyArray<ReviewEvidence> | undefined>((get) => {
+    const [environmentId, cwd, paths] = decodeReviewKey(key);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const read = async () => {
+      const next = await inBatches(paths, 6, async (path): Promise<ReviewEvidence> => {
+        const lane = reviewEvidenceFileInfo(path)?.lane ?? path;
+        try {
+          const contents = await readArtifact(
+            get.registry,
+            EnvironmentId.make(environmentId),
+            cwd,
+            path,
+          );
+          if (contents.kind === "missing") {
+            return { kind: "unreadable", lane, reason: `review-${lane} is missing` };
+          }
+          if (contents.kind === "binary") {
+            return { kind: "unreadable", lane, reason: `review-${lane} is not text` };
+          }
+          return parseReviewEvidence(lane, contents.contents);
+        } catch (error) {
+          return {
+            kind: "unreadable",
+            lane,
+            reason: `review-${lane} could not be read: ${error instanceof Error ? error.message : String(error)}`,
+          };
+        }
+      });
+      const before = Option.getOrUndefined(get.self<ReadonlyArray<ReviewEvidence> | undefined>());
+      if (!stopped && (before === undefined || JSON.stringify(next) !== JSON.stringify(before))) {
+        get.setSelf(next);
+      }
+      if (!stopped) {
+        const settled = next.every((entry) => entry.kind === "read");
+        timer = setTimeout(() => void read(), settled ? SETTLED_POLL_MS : CI_LOCAL_POLL_MS);
+      }
+    };
+    void read();
+    get.addFinalizer(() => {
+      stopped = true;
+      clearTimeout(timer);
+    });
+    return Option.getOrElse(get.self<ReadonlyArray<ReviewEvidence> | undefined>(), () => undefined);
+  }).pipe(Atom.withLabel(`board-review-evidence:${key}`)),
 );
 
 const NOTE_LOADING: NoteContents = { kind: "loading" };

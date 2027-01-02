@@ -11,7 +11,9 @@ import {
   mergeTicketKey,
   namesKey,
   parseCiLocal,
+  parseReviewEvidence,
   parseSmoke,
+  reviewEvidenceFileInfo,
   SMOKE_FILE,
 } from "../../src/domain/readiness";
 import {
@@ -82,6 +84,12 @@ export function checkClaims(boardDir: string): string[] {
     const qualityText = readText(NodePath.join(folder, QUALITY_FILE));
     const quality = qualityText === null ? null : parseQuality(qualityText);
     const blindText = readText(NodePath.join(folder, BLIND_FILE));
+    const reviewEvidence = listed.flatMap((name) => {
+      const path = `artifacts/${ticket.key}/${name}`;
+      if (reviewEvidenceFileInfo(path) === null) return [];
+      const text = readText(NodePath.join(folder, name));
+      return text === null ? [] : [parseReviewEvidence(path, text)];
+    });
     const gate = evaluateReadiness({
       ticket,
       tickets,
@@ -98,6 +106,7 @@ export function checkClaims(boardDir: string): string[] {
       },
       ciLocal: ciLocal === null ? null : parseCiLocal(ciLocal),
       smoke: smoke === null ? null : parseSmoke(smoke),
+      reviewEvidence,
       // A frozen folder has no template, so a card that claims quality is judged on the checks its files ran.
       checks:
         card.conditions.quality_passes === undefined

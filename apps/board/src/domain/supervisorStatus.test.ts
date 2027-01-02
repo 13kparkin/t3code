@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { CloudRun } from "./cloudRun";
+import {
+  evaluateReadiness,
+  missingKeys,
+  parseReviewEvidence,
+  reviewEvidenceFileInfo,
+  type PrLive,
+} from "./readiness";
 import type { Ticket } from "./ticket";
 import {
   applySupervisorOverlay,
@@ -326,5 +333,138 @@ describe("runStopSupervisor", () => {
     ]);
     expect(notices[0]).toContain("Do not auto-resume.");
     expect(notices[0]).toContain("T-288-task-1");
+  });
+});
+
+describe("supervised merge gate review evidence (AC10)", () => {
+  const greenLive: PrLive = {
+    state: "open",
+    checksState: "passing",
+    mergeability: "mergeable",
+    headSha: "abcdef1234567",
+    checks: [
+      {
+        name: "test",
+        status: "success",
+        description: null,
+        url: null,
+        required: false,
+        placeholder: false,
+        runningSince: null,
+      },
+    ],
+    url: "https://github.com/acme/app/pull/42",
+    size: null,
+  };
+  const baseTicket: Ticket = {
+    key: "T-288",
+    title: "Supervised",
+    stage: "pr",
+    pr: 42,
+    headSha: "abcdef1234567",
+    threads: [{ threadId: "th-sup-1", role: "supervisor" }],
+    verdicts: [{ role: "reviewer", p0: 0, p1: 0 }],
+    fixRounds: 1,
+  };
+  const evalSupervised = (fields: Partial<Parameters<typeof evaluateReadiness>[0]>) =>
+    evaluateReadiness({
+      ticket: baseTicket,
+      tickets: [baseTicket],
+      evidence: ["artifacts/T-288/readme-check.txt", "artifacts/T-288/review-ponytail-r1.md"],
+      live: greenLive,
+      ciLocal: null,
+      smoke: { kind: "read", surface: "T3 browser", flagged: [] },
+      reviewEnabled: true,
+      supervised: true,
+      reviewEvidence: [],
+      mergeOrderNote: null,
+      reviewRoles: new Set(["reviewer", "security-reviewer"]),
+      now: Date.parse("2027-01-02T12:00:00Z"),
+      ...fields,
+    });
+
+  it("parses review-<lane>-r<n>.md headers and ignores cloud copies", () => {
+    expect(reviewEvidenceFileInfo("artifacts/T-288/review-ponytail-review-r1.md")).toEqual({
+      lane: "ponytail-review",
+      round: 1,
+    });
+    expect(
+      reviewEvidenceFileInfo("artifacts/T-288/cloud/T-288-rev-1/files/review-ponytail-r1.md"),
+    ).toBeNull();
+    expect(
+      parseReviewEvidence(
+        "ponytail-review",
+        "Head: abcdef1234567\nRound: 1\nFindings: P0=0 P1=0 P2=2 P3=1\n\nAll clear.",
+      ),
+    ).toEqual({
+      kind: "read",
+      lane: "ponytail-review",
+      headSha: "abcdef1234567",
+      round: 1,
+      p0: 0,
+      p1: 0,
+      p2: 2,
+      p3: 1,
+    });
+    expect(parseReviewEvidence("ponytail-review", "No header here").kind).toBe("unreadable");
+  });
+
+  it("blocks merge when a supervised ticket lacks review files, has stale head, or has unresolved P1", () => {
+    expect(missingKeys(evalSupervised({ reviewEvidence: [] }))).toEqual([
+      "reviews_fixed",
+      "delta_rereviewed",
+    ]);
+    const stale = parseReviewEvidence(
+      "ponytail-review",
+      "Head: 1111111\nRound: 1\nFindings: P0=0 P1=0",
+    );
+    expect(missingKeys(evalSupervised({ reviewEvidence: [stale] }))).toEqual([
+      "reviews_fixed",
+      "delta_rereviewed",
+    ]);
+    const dirty = parseReviewEvidence(
+      "ponytail-review",
+      "Head: abcdef1234567\nRound: 1\nFindings: P0=0 P1=1",
+    );
+    expect(missingKeys(evalSupervised({ reviewEvidence: [dirty] }))).toEqual(["reviews_fixed"]);
+  });
+
+  it("passes with clean review files at PR head even when another lane was skipped and when fix round was cloud-reviewed", () => {
+    // Only ponytail-review ran (e.g. security-audit and test-evidence-review were skipped by rule); r0 had P1, r1 is clean at PR head.
+    const r0 = parseReviewEvidence(
+      "ponytail-review",
+      "Head: 9999999\nRound: 0\nFindings: P0=0 P1=1",
+    );
+    const r1 = parseReviewEvidence(
+      "ponytail-review",
+      "Head: abcdef1234567\nRound: 1\nFindings: P0=0 P1=0 P2=1",
+    );
+    expect(missingKeys(evalSupervised({ reviewEvidence: [r0, r1] }))).toEqual([]);
+  });
+
+  it("omits reviews_fixed, delta_rereviewed, and quality_passes on a supervised ticket when review templates are off, while still checking smoke_named", () => {
+    const conditions = evalSupervised({
+      ticket: { ...baseTicket, verdicts: [], fixRounds: 0 },
+      reviewEnabled: false,
+      checks: ["crap", "blind"],
+      quality: null,
+      blind: null,
+      reviewEvidence: [],
+    });
+    expect(conditions.map((c) => c.key)).toEqual([
+      "ci_green",
+      "readmes_pass",
+      "parent_ready",
+      "smoke_named",
+    ]);
+    expect(missingKeys(conditions)).toEqual([]);
+
+    const noSmoke = evalSupervised({
+      ticket: { ...baseTicket, verdicts: [], fixRounds: 0 },
+      reviewEnabled: false,
+      reviewEvidence: [],
+      smoke: null,
+    });
+    expect(missingKeys(noSmoke)).toEqual(["smoke_named"]);
   });
 });

@@ -20,11 +20,14 @@ import {
   type ConditionState,
   evaluateReadiness,
   type PrLive,
+  type ReviewEvidence,
+  reviewEvidenceFileInfo,
   SMOKE_FILE,
   type Smoke,
 } from "../domain/readiness";
 import { BLIND_FILE, type Blind, type Quality, QUALITY_FILE } from "../domain/quality";
 import type { QualityGate } from "../domain/reviewTemplate";
+import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
 import { connectionAtomRuntime } from "../connection/runtime";
 import { noteText } from "../domain/ticket";
 import type { Overlay } from "../domain/ticketOverlay";
@@ -41,6 +44,8 @@ import {
   type LoadedArtifact,
   blindAtom,
   qualityAtom,
+  reviewEvidenceAtom,
+  reviewEvidenceKey,
   smokeAtom,
 } from "./artifacts";
 import { threadFamilies } from "./family";
@@ -168,6 +173,10 @@ const NO_QUALITY = Atom.make<Quality | null | undefined>(null).pipe(
   Atom.withLabel("board-quality:none"),
 );
 const NO_BLIND = Atom.make<Blind | null | undefined>(null).pipe(Atom.withLabel("board-blind:none"));
+const EMPTY_REVIEWS: ReadonlyArray<ReviewEvidence> = [];
+const NO_REVIEW_EVIDENCE = Atom.make<ReadonlyArray<ReviewEvidence> | undefined>(EMPTY_REVIEWS).pipe(
+  Atom.withLabel("board-review-evidence:none"),
+);
 
 export interface PrContextValue {
   readonly project: EnvironmentProject;
@@ -263,6 +272,36 @@ function useTicketBlind(view: TicketView | null, wanted: boolean): Blind | null 
   return useAtomValue(key === null || !wanted ? NO_BLIND : blindAtom(key));
 }
 
+function useTicketReviewEvidence(
+  view: TicketView | null,
+  wanted: boolean,
+): ReadonlyArray<ReviewEvidence> | undefined {
+  const { index, files, loaded } = useArtifacts();
+  const key = useMemo(() => {
+    if (!wanted || !loaded || view === null) return null;
+    const artifacts = index.byTicket.get(view.ticket.key) ?? [];
+    const located = artifacts
+      .filter((artifact) => reviewEvidenceFileInfo(artifact.path) !== null)
+      .flatMap((artifact) => {
+        const at = locate(files.roots, artifact.absolutePath);
+        return at === null ? [] : [at];
+      });
+    const first = located[0];
+    if (first === undefined) return "";
+    return reviewEvidenceKey(
+      files.environmentId,
+      first.root.cwd,
+      located.map((entry) => entry.path),
+    );
+  }, [wanted, loaded, view, index, files]);
+  const value = useAtomValue(
+    key === null || key === "" ? NO_REVIEW_EVIDENCE : reviewEvidenceAtom(key),
+  );
+  if (!wanted) return EMPTY_REVIEWS;
+  if (key === null) return undefined;
+  return key === "" ? EMPTY_REVIEWS : value;
+}
+
 const NO_NOTE = Atom.make<LoadedArtifact>({ status: "loading" }).pipe(
   Atom.withLabel("board-note:none"),
 );
@@ -322,6 +361,11 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
     checks.some((check) => check !== "blind"),
   );
   const blind = useTicketBlind(view, checks.includes("blind"));
+  const supervised =
+    view !== null &&
+    (view.supervisor != null ||
+      (view.ticket.threads?.some((entry) => entry.role === SUPERVISOR_ROLE) ?? false));
+  const reviewEvidence = useTicketReviewEvidence(view, supervised && reviewEnabled);
   return useMemo(
     () =>
       view === null
@@ -337,6 +381,8 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
             checks,
             quality,
             blind,
+            supervised,
+            reviewEvidence,
             mergeOrderNote: mergeOrderNotes.get(view.ticket.key) ?? null,
             reviewRoles: REVIEW_ROLES,
             now,
@@ -353,6 +399,8 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
       checks,
       quality,
       blind,
+      supervised,
+      reviewEvidence,
       mergeOrderNotes,
       now,
     ],
