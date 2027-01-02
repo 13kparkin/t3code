@@ -34,7 +34,7 @@ import { agentRowCounts } from "@agent-board/app/state/cardStates";
 import { toneStyle } from "@agent-board/app/theme/tokens";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { useContext, useMemo, useState } from "react";
+import { useCallback, useContext, useMemo, useState } from "react";
 import { Pressable, View } from "react-native";
 
 import { AppText } from "../AppText";
@@ -77,9 +77,24 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   const [card, setCard] = useState<ForYouCard | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [savingReview, setSavingReview] = useState(false);
+  const [orchestratorHeight, setOrchestratorHeight] = useState(0);
+  const onOrchestratorHeight = useCallback((height: number) => {
+    const next = Math.ceil(height);
+    setOrchestratorHeight((prev) => (prev === next ? prev : next));
+  }, []);
   const routedTicket = useRoutedId(choice, "ticket");
   const routedAgent = useRoutedId(choice, "agent");
   const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
+  const sections = useMemo(
+    () =>
+      [
+        !hidden.has(sectionFilterId("artifacts")) && "artifacts",
+        !hidden.has(sectionFilterId("archived")) && "archived",
+        !hidden.has(sectionFilterId("review")) && "review",
+      ].filter((id) => id !== false),
+    [hidden],
+  );
+  const topRowHeight = Math.max(orchestratorHeight, sections.length > 0 ? SECTION_HEIGHT : 0);
   const shownViews = useMemo(() => views.filter((view) => view.state !== "resolved"), [views]);
   const layout = useMemo(
     () =>
@@ -91,11 +106,11 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
             forYouHeight(views),
             hidden,
             [],
-            0,
+            topRowHeight,
             agentRowCounts(split),
             now,
           ),
-    [split, views, hidden, now],
+    [split, views, hidden, topRowHeight, now],
   );
   if (files === null || split === null || layout === null) {
     return <AppText style={styles.body}>Reading the board</AppText>;
@@ -121,11 +136,6 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
     (ticketKey === null ? undefined : ticketViews.get(ticketKey));
   const shownAgent = routedAgent === null ? agent : { threadId: routedAgent, title: undefined };
   const openCard = views.find((view) => view.card.id === card?.id) ?? null;
-  const sections = [
-    !hidden.has(sectionFilterId("artifacts")) && "artifacts",
-    !hidden.has(sectionFilterId("archived")) && "archived",
-    !hidden.has(sectionFilterId("review")) && "review",
-  ].filter((id) => id !== false);
   // Sections sit right of the orchestrator card, outside `layout.content`, so Fit has to reach them too.
   const sectionsRight = SECTION_LEFT + sections.length * (LANE_WIDTH + LANE_GAP) - LANE_GAP;
   const content = {
@@ -156,6 +166,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
             forYouOpen={shownViews.length}
             hidden={hidden}
             onToggle={toggle}
+            onHeight={onOrchestratorHeight}
           />
           {sections.map((id, index) => {
             const place = {

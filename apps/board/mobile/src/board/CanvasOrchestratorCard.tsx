@@ -28,6 +28,7 @@ export function CanvasOrchestratorCard({
   forYouOpen,
   hidden,
   onToggle,
+  onHeight,
 }: {
   choice: ShownBoard;
   builders: number;
@@ -40,6 +41,7 @@ export function CanvasOrchestratorCard({
   forYouOpen: number;
   hidden: ReadonlySet<string>;
   onToggle: (filterId: string) => void;
+  onHeight?: (height: number) => void;
 }) {
   const asking = useThreadAsking(
     choice.project.environmentId,
@@ -57,6 +59,9 @@ export function CanvasOrchestratorCard({
   return (
     <View
       accessibilityLabel="Orchestrator card"
+      onLayout={
+        onHeight === undefined ? undefined : (event) => onHeight(event.nativeEvent.layout.height)
+      }
       style={[
         styles.orchestratorCard,
         { left: ORCHESTRATOR_BOX.x, top: ORCHESTRATOR_BOX.y, width: ORCHESTRATOR_BOX.width },
