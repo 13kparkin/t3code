@@ -25,8 +25,10 @@ export function CanvasLane({
       ]}
     >
       <View style={[styles.laneHead, { height: LANE_HEAD }]}>
-        <AppText style={[styles.laneTag, toneStyle(lane.tone)]}>{lane.label}</AppText>
-        <AppText style={[styles.small, styles.faint]}>{count}</AppText>
+        <AppText style={[styles.laneTag, styles.shrink, toneStyle(lane.tone)]} numberOfLines={1}>
+          {lane.label}
+        </AppText>
+        <AppText style={[styles.small, styles.faint, styles.noShrink]}>{count}</AppText>
       </View>
       <ScrollView nestedScrollEnabled style={styles.fill}>
         {children}

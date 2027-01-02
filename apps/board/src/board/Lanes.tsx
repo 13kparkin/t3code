@@ -282,11 +282,13 @@ export const Lanes = memo(function Lanes({
           }}
         >
           <header className="flex shrink-0 items-center gap-1.5 px-3" style={{ height: LANE_HEAD }}>
-            <span className={`rounded-md px-2 text-[11px] leading-5 font-semibold ${lane.tone}`}>
+            <span
+              className={`min-w-0 truncate rounded-md px-2 text-[11px] leading-5 font-semibold ${lane.tone}`}
+            >
               {lane.label}
               {lane.id === "todo" && queued ? " · queued" : ""}
             </span>
-            <span className="text-[11px] text-faint">
+            <span className="shrink-0 text-[11px] text-faint">
               {laneCount(lane, views, forYouOpen, agentRows)}
             </span>
             <span className="flex-1" />
