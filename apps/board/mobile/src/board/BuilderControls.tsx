@@ -162,14 +162,16 @@ export function BuilderControls({
         />
       </View>
       <View style={styles.builderRow}>
-        <AppText style={styles.fill}>Review template</AppText>
-        <SelectSheet
-          label="Review template"
-          value={reviewValue}
-          options={reviewOptions}
-          disabled={saving}
-          onChange={(value) => void saveReview(value)}
-        />
+        <AppText numberOfLines={1}>Review template</AppText>
+        <View style={styles.builderPicker}>
+          <SelectSheet
+            label="Review template"
+            value={reviewValue}
+            options={reviewOptions}
+            disabled={saving}
+            onChange={(value) => void saveReview(value)}
+          />
+        </View>
       </View>
       {host._tag === "Success" && (
         <AppText style={[styles.small, styles.faint, styles.alignEnd]}>
