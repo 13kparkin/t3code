@@ -19,6 +19,7 @@ import {
   laneCardsHeight,
   LANE_WIDTH,
   LANES_TOP,
+  lanesTop,
   hiddenFilters,
   layoutBoard,
   laneCount,
@@ -313,14 +314,46 @@ describe("laying out additions", () => {
   const building = (layout: ReturnType<typeof layoutBoard>) =>
     layout.lanes.find((entry) => entry.id === "running");
 
-  it("Given two orchestrator lines, when laid out, then the lanes start 36px lower", () => {
-    const moved = building(layoutBoard(model, {}, 0, new Set(), [line("a"), line("b")]));
-    expect([moved?.y, moved?.frames[0]?.y]).toEqual([476, 510]);
+  it("Given a top row 500px tall (bottom at 540), when laid out, then the lanes, unframed notes, content, and free cards move below it with a 40px gap while framed notes stay put", () => {
+    const framed: Addition = { ...wait, id: "framed", frame: { x: 2400, y: 80 } };
+    const tall = layoutBoard(model, {}, 0, new Set(), [framed, wait], 500);
+    const running = building(tall)!;
+    const placed = tall.additionLanes.find((note) => note.key === "framed");
+    const unframed = tall.additionLanes.find((note) => note.key === "wait");
+    expect([
+      running.y,
+      running.frames[0]?.y,
+      unframed?.y,
+      placed?.x,
+      placed?.y,
+      tall.content.height,
+      besideLanes({ x: 100, y: running.y }, { width: 320, height: 380 }, tall).y,
+    ]).toEqual([
+      580,
+      580 + LANE_HEAD,
+      580,
+      2400,
+      80,
+      Math.max(...[...tall.lanes, ...tall.additionLanes].map((box) => box.y + box.height)) + 40,
+      running.y + running.height + 40,
+    ]);
   });
 
-  it("Given one orchestrator line and two problem lines, when laid out, then the lanes start 54px lower", () => {
-    const moved = building(layoutBoard(model, {}, 0, new Set(), [line("a")], 2));
-    expect([moved?.y, moved?.frames[0]?.y]).toEqual([494, 528]);
+  it("Given a top row that fits or shrinks back below the default height, then lanes stay at LANES_TOP, and fractional heights round up", () => {
+    expect([lanesTop(0), lanesTop(300), lanesTop(360), lanesTop(420.2)]).toEqual([
+      LANES_TOP,
+      LANES_TOP,
+      LANES_TOP,
+      501,
+    ]);
+    const grown = building(layoutBoard(model, {}, 0, new Set(), [], 500));
+    const shrunk = building(layoutBoard(model, {}, 0, new Set(), [], 360));
+    expect([grown?.y, shrunk?.y]).toEqual([580, LANES_TOP]);
+  });
+
+  it("Given orchestrator lines without a measured top row height, when laid out, then lanes stay at LANES_TOP instead of double-counting an estimate", () => {
+    const laid = building(layoutBoard(model, {}, 0, new Set(), [line("a"), line("b")]));
+    expect([laid?.y, laid?.frames[0]?.y]).toEqual([LANES_TOP, LANES_TOP + LANE_HEAD]);
   });
 
   it("Given a lane card for the building stage, when laid out, then it leads the Waiting lane, because no agent runs it", () => {

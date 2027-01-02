@@ -196,8 +196,6 @@ export function hiddenFilters(flipped: ReadonlySet<string>): ReadonlySet<string>
 export const agentsKey = (lane: StageLane) => `__agents:${lane}`;
 /** A lane card's frame key is this and the addition's id. */
 export const ADDITION_KEY = "__add:";
-/** Each orchestrator line and problem line is one 18px row on the orchestrator card, so the lanes start that much lower. */
-export const ADDITION_LINE = 18;
 const ADDITION_FRAME = 140;
 const ADDITION_LANE = 280;
 
@@ -230,6 +228,10 @@ const LEFT = 40;
 export const ORCHESTRATOR_BOX: Rect = { x: LEFT, y: LEFT, width: 340, height: 360 };
 /** Where the lanes start, below the orchestrator card. */
 export const LANES_TOP = ORCHESTRATOR_BOX.y + ORCHESTRATOR_BOX.height + LEFT;
+
+/** Where the lanes start: at least `LANES_TOP`, or below a taller top row by the same gap. */
+export const lanesTop = (topRowHeight = 0): number =>
+  Math.max(LANES_TOP, ORCHESTRATOR_BOX.y + Math.ceil(topRowHeight) + LEFT);
 
 export interface FrameBox extends Rect {
   readonly key: string;
@@ -293,12 +295,11 @@ export function layoutBoard(
   forYouRows = 0,
   hidden: ReadonlySet<string> = NO_HIDDEN,
   additions: ReadonlyArray<Addition> = [],
-  problemLines = 0,
+  topRowHeight = 0,
   agentRows: Readonly<Record<StageLane, number>> = NO_AGENTS,
   now = 0,
 ): Layout {
-  const lines = additions.filter((item) => item.place === "orchestrator").length + problemLines;
-  const top = LANES_TOP + lines * ADDITION_LINE;
+  const top = lanesTop(topRowHeight);
   const lanes: LaneBox[] = [];
   LANE_IDS.forEach((id) => {
     if (hidden.has(id)) return;

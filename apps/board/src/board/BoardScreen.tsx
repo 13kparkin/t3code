@@ -240,7 +240,17 @@ export function BoardScreen({
   const hidden = useMemo(() => hiddenFilters(new Set(flips.split(","))), [flips]);
   const agentRows = useMemo(() => agentRowCounts(cards), [cards]);
   const cloud = useMemo(() => countCloud(fullModel, now), [fullModel, now]);
-  const cardLines = stats.problems.length;
+  const [topRowHeight, setTopRowHeight] = useState(0);
+  const topRowRef = useCallback((element: HTMLDivElement | null) => {
+    if (element === null) return;
+    const measure = (h: number) => setTopRowHeight((p) => (p === Math.ceil(h) ? p : Math.ceil(h)));
+    measure(element.offsetHeight);
+    const observer = new ResizeObserver(([e]) =>
+      measure(e?.borderBoxSize?.[0]?.blockSize ?? element.offsetHeight),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const layout = useMemo(() => {
     const laid = layoutBoard(
       model,
@@ -248,7 +258,7 @@ export function BoardScreen({
       forYouHeight(forYou.views),
       hidden,
       draggedNotes(additions, savedBoxes),
-      cardLines,
+      topRowHeight,
       agentRows,
       now,
     );
@@ -260,7 +270,7 @@ export function BoardScreen({
     hidden,
     additions,
     savedBoxes,
-    cardLines,
+    topRowHeight,
     agentRows,
     cards.free,
     now,
@@ -376,6 +386,7 @@ export function BoardScreen({
               }
             >
               <div
+                ref={topRowRef}
                 className="absolute flex items-start"
                 style={{ left: ORCHESTRATOR_BOX.x, top: ORCHESTRATOR_BOX.y, gap: LANE_GAP }}
               >
