@@ -1,5 +1,4 @@
 .expo/
-.generated/
 expo-env.d.ts
 /android
 /ios

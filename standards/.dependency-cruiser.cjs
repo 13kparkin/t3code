@@ -68,16 +68,6 @@ module.exports = {
       to: { path: "^apps/board/src/routing/", pathNot: "^apps/board/src/routing/index\\.ts$" },
     },
     {
-      name: "mobile-browser-barrel-only",
-      comment: "Code outside apps/board/mobile/src/browser imports only its public barrel.",
-      severity: "error",
-      from: { path: "^apps/board/", pathNot: "^apps/board/mobile/src/browser/" },
-      to: {
-        path: "^apps/board/mobile/src/browser/",
-        pathNot: "^apps/board/mobile/src/browser/index\\.ts$",
-      },
-    },
-    {
       name: "no-circular",
       severity: "error",
       from: { path: "^(apps|packages)/" },
