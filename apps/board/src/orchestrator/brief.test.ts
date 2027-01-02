@@ -86,6 +86,19 @@ describe("the orchestrator's standing rules and board facts", () => {
     ]).toEqual([[], ["text", "stat", "list", "table", "link", "file"]]);
   });
 
+  it("Given the rules, when they describe added lanes, then the example parses and names the five built-in lanes", () => {
+    const rules = renderRules();
+    expect(rules).toContain(
+      "The built-in lanes are For you, To do (`todo`, `planned`), Running (any open stage with a live agent), Waiting (any other open stage with no live agent), and Done (`merged`, `off_path`, hidden at first).",
+    );
+    expect(rules).toContain("Only add one when the user asks for it; never add lanes unasked.");
+    const example = /`(\{ "id": "in-review".*? \})`/.exec(rules)?.[1] ?? "";
+    expect(parseAdditions(`[${example}]`)).toMatchObject({
+      items: [{ id: "in-review", place: "new_lane", stages: ["reviewing"], tickets: ["T-1"] }],
+      problems: [],
+    });
+  });
+
   it("Given the rules, when they render, then the file block is pinned and a hidden note stays hidden", () => {
     const rules = renderRules();
     expect(rules).toContain(

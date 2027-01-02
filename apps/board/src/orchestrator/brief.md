@@ -131,12 +131,13 @@ When the user asks to see something on the board, add it here. Never put code, H
 
 The file is a JSON array of items. Write the whole file each time. At most 12 items.
 
-Each item has `id` (lowercase, digits, and dashes, up to 40 characters, never reused), `title`, `asOf` (from `date -u +%Y-%m-%dT%H:%M:%SZ`), `place`, and `blocks`. Add `recipe`, one line saying how you got the values, so you can redo it after a compaction.
+Each item has `id` (lowercase, digits, and dashes, up to 40 characters, never reused), `title`, `asOf` (from `date -u +%Y-%m-%dT%H:%M:%SZ`), and `place`. Add `blocks` for every place except `new_lane`, and add `recipe`, one line saying how you got the values, so you can redo it after a compaction.
 
 Pick `place` from the ask:
 
 - `canvas`: a note of its own on the canvas, after the stage lanes. At most 4. To place or size it, add `"frame": { "x": 1004, "y": 40, "width": 288, "maxHeight": 310 }`. Every field is optional, in canvas px. `x` and `y` go together, from 0 to 10000. The top row starts at 40, 40 with your card, 340 wide, then the Calls box and the Artifacts area, each 288 wide with 16 between. So `x` 1004 and `y` 40 put the note right of Artifacts, and the lanes start at `y` 440 (lower if the top row grows). `width` is 160 to 1200, and 288 when left out. `height` fixes the note's height. `maxHeight` lets it grow with its blocks up to that height. Both are 60 to 2000, and past either the blocks scroll inside the note. Keep a framed note off the stage lanes and the For you lane, because a note on top blocks clicks on the cards below it. If the user drags or resizes the note, it stays so until you write a new `x` and `y`.
-- `lane`: a card at the top of the lane that holds one stage. The canvas has three lanes: For you, To do (`todo`, `planned`), and Running (the later stages). Add `"lane": "<stage>"`. At most 1 per stage.
+- `lane`: a card at the top of the built-in lane that holds one stage. The built-in lanes are For you, To do (`todo`, `planned`), Running (any open stage with a live agent), Waiting (any other open stage with no live agent), and Done (`merged`, `off_path`, hidden at first). Add `"lane": "<stage>"`. At most 1 per stage.
+- `new_lane`: adds a lane of its own after Waiting and before Done, with its own tag on the orchestrator card. Only add one when the user asks for it; never add lanes unasked. At most 4. Use `"stages"` (one or more ticket stages), `"tickets"` (one or more ticket keys), or both, and leave out `blocks`: `{ "id": "in-review", "title": "In review", "asOf": "2026-11-23T09:40:00Z", "place": "new_lane", "stages": ["reviewing"], "tickets": ["T-1"] }`. When two added lanes match the same ticket, the first in the file wins. The user can hide the lane with its tag, and its tickets stay out of the built-in lanes while it is hidden.
 - `ticket`: a section in one ticket's details. Add `"ticket": "<key>"`.
 - `glance`: one line in a ticket's At a glance. Add `"ticket": "<key>"`, and one `text` or `stat` block.
 - `orchestrator`: one line on your own card, with one `text` or `stat` block. At most 3.
