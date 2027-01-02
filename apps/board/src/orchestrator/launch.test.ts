@@ -12,6 +12,7 @@ import {
   readLaunchSignal,
 } from "./launch";
 import { ROLES } from "./roles";
+import { rolesForBoard } from "./roleSpecs";
 
 const CWD = "/work/project";
 const BOARD: Board = {
@@ -90,9 +91,10 @@ describe("launching an orchestrator", () => {
     expect(board.orchestratorThreadId).toBe("thread-1");
     expect(boardJson(store)?.orchestratorThreadId).toBe("thread-1");
     expect(boardJson(store)?.ticketSkill).toEqual(ticketSkill);
-    for (const role of ROLES) {
+    for (const role of rolesForBoard(ROLES, false)) {
       expect(store.has(`.agentboard/claude-connector/roles/${role.file}`)).toBe(true);
     }
+    expect(store.has(".agentboard/claude-connector/roles/supervisor.md")).toBe(false);
     expect(launched).toHaveLength(1);
     expect(launched[0]).toMatchObject({
       instanceId: "board-orchestrator-claudeAgent",

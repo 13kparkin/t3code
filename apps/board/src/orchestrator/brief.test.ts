@@ -345,7 +345,12 @@ describe("orchestrator stats", () => {
 
 describe("off-board AC2 baseline (origin/main)", () => {
   it("Given a board with supervisors off, when rules and facts render, then they match the pre-supervisor baseline", () => {
-    const rulesHash = NodeCrypto.createHash("sha256").update(renderRules()).digest("hex");
+    const rules = renderRules();
+    expect(rules).toContain("`cloudBuilderCap`, `supervisors`, `antigravityProject`");
+    // Only the allowlisted `supervisors` key in the `setting_change` board list may differ from origin/main.
+    const rulesHash = NodeCrypto.createHash("sha256")
+      .update(rules.replace(", `supervisors`", ""))
+      .digest("hex");
     expect(rulesHash).toMatchInlineSnapshot(
       `"11c501099453f81e0c25dbe4cf700ebccef5ae2ef0b01325fa9db2c889993333"`,
     );
