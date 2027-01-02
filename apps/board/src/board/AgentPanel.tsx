@@ -6,11 +6,14 @@ import { useContext } from "react";
 
 import { chooseTicket } from "../browser/panel";
 import type { FreeAgent } from "../domain/board";
+import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
 import { iconButton } from "../browser/styles";
 import { agentPanelAtom, closeAgentPanel } from "./agentPanel";
 import { resolveAgentModelTag } from "../providers/modelTag";
 import { allAgents, type BoardModel } from "../state/boardModel";
+import { usePrContext } from "../state/prStatus";
 import { engineProvidersAtom } from "../state/server";
+import { stopResultByTicketAtom, stopSupervisor } from "../state/supervisorWatch";
 import { Tooltip } from "../ui/Tooltip";
 import { Conversation } from "../chat/Conversation";
 import { AgentLog } from "./AgentLog";
@@ -27,11 +30,24 @@ export function AgentPanel({
   freeAgents: ReadonlyArray<FreeAgent>;
 }) {
   const registry = useContext(RegistryContext);
+  const { orchestratorThreadId } = usePrContext();
   const agentId = useAtomValue(agentPanelAtom);
   const providers = useAtomValue(engineProvidersAtom);
+  const stopResults = useAtomValue(stopResultByTicketAtom);
   const agent = allAgents(model).find((entry) => entry.id === agentId);
   if (agentId === null) return null;
   const free = agent === undefined && freeAgents.some((entry) => entry.threadId === agentId);
+  const ticketView =
+    agent?.ticketKey == null
+      ? null
+      : (Object.values(model.lanes)
+          .flat()
+          .find((view) => view.ticket.key === agent.ticketKey) ?? null);
+  const isLiveSupervisor =
+    agent?.source === "thread" &&
+    agent.role === SUPERVISOR_ROLE &&
+    (agent.runState === "working" || agent.runState === "waiting");
+  const stopResult = agent?.ticketKey == null ? undefined : stopResults.get(agent.ticketKey);
   const tag =
     agent === undefined
       ? null
@@ -58,6 +74,24 @@ export function AgentPanel({
             </span>
           </Tooltip>
         )}
+        {isLiveSupervisor && ticketView !== null && (
+          <button
+            type="button"
+            data-testid="agent-panel-stop-supervisor"
+            onClick={() =>
+              void stopSupervisor(registry, {
+                environmentId: project.environmentId,
+                orchestratorThreadId: orchestratorThreadId || null,
+                ticketKey: ticketView.ticket.key,
+                supervisor: agent,
+                agents: ticketView.agents,
+              })
+            }
+            className="shrink-0 rounded border border-red-400/50 px-1.5 text-[11px] leading-5 text-red-300 hover:bg-red-500/15"
+          >
+            Stop
+          </button>
+        )}
         {agent?.ticketKey != null && (
           <button
             type="button"
@@ -78,6 +112,20 @@ export function AgentPanel({
           <X className="size-4" aria-hidden />
         </button>
       </header>
+      {stopResult !== undefined && stopResult.unstopped.length > 0 && (
+        <div
+          role="status"
+          data-testid="agent-panel-unstopped"
+          className="border-b border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200"
+        >
+          Stopped supervisor
+          {stopResult.stoppedLocalCount > 0
+            ? ` & ${stopResult.stoppedLocalCount} local worker${stopResult.stoppedLocalCount === 1 ? "" : "s"}`
+            : ""}
+          . Could not stop:{" "}
+          {stopResult.unstopped.map((worker) => `${worker.id} (${worker.role})`).join(", ")}.
+        </div>
+      )}
       {free ? (
         <Conversation
           key={agentId}

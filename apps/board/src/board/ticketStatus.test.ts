@@ -100,6 +100,17 @@ describe("which agents the board stops", () => {
   ])("Given $name, then stop is $stop", ({ agent: subject, stop }) => {
     expect(shouldAutoStop(subject, "orch", now)).toBe(stop);
   });
+
+  it("never auto-stops a supervisor on an unfinished ticket or before its stage is known, and allows auto-stop once finished", () => {
+    const sup = agent("sup-1", "idle", { ...ran, role: "supervisor", ticketKey: "T-288" });
+    expect(shouldAutoStop(sup, "orch", now)).toBe(false);
+    expect(shouldAutoStop(sup, "orch", now, null)).toBe(false);
+    expect(shouldAutoStop(sup, "orch", now, "building")).toBe(false);
+    expect(shouldAutoStop(sup, "orch", now, "reviewing")).toBe(false);
+    expect(shouldAutoStop(sup, "orch", now, "pr")).toBe(false);
+    expect(shouldAutoStop(sup, "orch", now, "awaiting_approval")).toBe(true);
+    expect(shouldAutoStop(sup, "orch", now, "merged")).toBe(true);
+  });
 });
 
 describe("the orchestrator's status", () => {

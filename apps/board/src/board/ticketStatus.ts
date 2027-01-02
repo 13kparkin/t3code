@@ -1,4 +1,6 @@
 import { isUnknown } from "../domain/cloudRun";
+import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
+import type { TicketStage } from "../domain/ticket";
 import type { AgentView } from "../state/boardModel";
 
 export interface CardStatus {
@@ -38,12 +40,25 @@ export function hasFinished(agent: AgentView, now: number): boolean {
   return agent.latestRunId !== null && (activity === "stopped" || activity === "failed");
 }
 
-/** Whether the board ends this agent's session: a finished run, never the orchestrator's. */
+const FINISHED_TICKET_STAGES: ReadonlySet<TicketStage> = new Set([
+  "awaiting_approval",
+  "merged",
+  "off_path",
+]);
+
+/** Whether the board ends this agent's session: a finished run, never the orchestrator's or an unfinished ticket's supervisor. */
 export function shouldAutoStop(
   agent: AgentView,
   orchestratorThreadId: string | null,
   now: number,
+  ticketStage?: TicketStage | null,
 ): boolean {
+  if (
+    agent.role === SUPERVISOR_ROLE &&
+    (ticketStage == null || !FINISHED_TICKET_STAGES.has(ticketStage))
+  ) {
+    return false;
+  }
   return (
     agent.id !== orchestratorThreadId &&
     hasFinished(agent, now) &&

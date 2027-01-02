@@ -32,6 +32,7 @@ import { lastOpenedBoardAtom, openBoard } from "./state/boards";
 import { cloudWatchAtom } from "./state/cloudWatch";
 import { connectionWatchAtom } from "./state/engine";
 import { phonePushAtom } from "./state/phonePush";
+import { supervisorWatchAtom } from "./state/supervisorWatch";
 import { agentPanelAtom } from "./board/agentPanel";
 import { autoTranscribeAtom, callSweepAtom, recorderAtom, routeCallsAtom } from "./calls/callAtoms";
 import { resumeMovesAtom } from "./calls/moveMenu";
@@ -59,6 +60,7 @@ export function App() {
   useAtomMount(resumeMovesAtom);
   useAtomMount(phonePushAtom);
   useAtomMount(cloudWatchAtom);
+  useAtomMount(supervisorWatchAtom);
   const bindCycleShortcut = useCallback(
     (node: HTMLDivElement | null) => {
       if (node === null) return;

@@ -26,6 +26,7 @@ import { failureText } from "../settings/failureText";
 import { newId } from "../state/boards";
 import { engineConnectionAtom } from "../state/projects";
 import { engineProvidersAtom, serverEnvironment } from "../state/server";
+import { stopSupervisorForThread } from "../state/supervisorWatch";
 import { cancelQueued, interruptTurn, steerQueued } from "../state/threads";
 import type { ChatSubject } from "./chatSubject";
 import { attachmentInputs, pastedFiles } from "./attachments";
@@ -319,6 +320,11 @@ export function Composer({
 
   const stop = async () => {
     setError(null);
+    const supervised = await stopSupervisorForThread(registry, project, threadId);
+    if (supervised.handled) {
+      if (supervised.error !== null) setError(supervised.error);
+      return;
+    }
     const result = await runAtomCommand(
       registry,
       interruptTurn,

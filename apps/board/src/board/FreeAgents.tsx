@@ -3,6 +3,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { memo, type MouseEvent, useMemo } from "react";
 
 import type { FreeAgent } from "../domain/board";
+import type { TicketStage } from "../domain/ticket";
 import { agentOf, type AgentView, allAgents, type BoardModel } from "../state/boardModel";
 import { useDriverOf } from "../state/family";
 import { environmentSnapshotAtom } from "../state/projects";
@@ -51,7 +52,14 @@ export const FreeAgents = memo(function FreeAgents({
     );
   }, [shells, all, driverOf]);
   const agents = useMemo(() => [...allAgents(model), ...views.values()], [model, views]);
-  useAutoStop(environmentId, agents, orchestratorThreadId, now);
+  const ticketStages = useMemo(() => {
+    const map = new Map<string, TicketStage>();
+    for (const lane of Object.values(model.lanes)) {
+      for (const view of lane) map.set(view.ticket.key, view.ticket.stage);
+    }
+    return map;
+  }, [model]);
+  useAutoStop(environmentId, agents, orchestratorThreadId, now, ticketStages);
   return shown.map((agent) => {
     const view = views.get(agent.threadId);
     const { x, y } = place(agent);

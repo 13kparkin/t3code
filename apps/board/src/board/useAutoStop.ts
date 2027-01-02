@@ -3,6 +3,7 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { type EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useContext, useEffect, useRef } from "react";
 
+import type { TicketStage } from "../domain/ticket";
 import type { AgentView } from "../state/boardModel";
 import { forceStopThread } from "../state/threads";
 import { shouldAutoStop } from "./ticketStatus";
@@ -16,15 +17,17 @@ export function useAutoStop(
   agents: ReadonlyArray<AgentView>,
   orchestratorThreadId: string | null,
   now: number,
+  ticketStages?: ReadonlyMap<string, TicketStage>,
 ) {
   const registry = useContext(RegistryContext);
   const stopped = useRef(new Set<string>());
   useEffect(() => {
     for (const agent of agents) {
+      const stage = agent.ticketKey === null ? null : (ticketStages?.get(agent.ticketKey) ?? null);
       if (
         agent.source !== "thread" ||
         agent.latestRunId === null ||
-        !shouldAutoStop(agent, orchestratorThreadId, now)
+        !shouldAutoStop(agent, orchestratorThreadId, now, stage)
       ) {
         continue;
       }
@@ -47,5 +50,5 @@ export function useAutoStop(
         { reportFailure: false },
       );
     }
-  }, [registry, environmentId, agents, orchestratorThreadId, now]);
+  }, [registry, environmentId, agents, orchestratorThreadId, now, ticketStages]);
 }

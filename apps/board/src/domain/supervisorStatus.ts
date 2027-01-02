@@ -4,7 +4,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
 import { Instant, Text } from "./board";
-import { CloudRun } from "./cloudRun";
+import { CloudRun, cloudRunDriver, cloudRunLink, UNKNOWN_AFTER_MS } from "./cloudRun";
 import { SUPERVISOR_ROLE } from "./roleRegistry";
 import type { Ticket, TicketStage } from "./ticket";
 
@@ -217,13 +217,12 @@ export function applySupervisorOverlay(
 export const supervisorStatusRelativePath = (ticketKey: string) =>
   `artifacts/${ticketKey}/${SUPERVISOR_STATUS_FILE}`;
 
-/** Active tickets whose `supervisor-status.json` should be read. Returns empty on off boards with no supervisors. */
-export function supervisorStatusTargets(
+export const supervisorStatusTargets = (
   tickets: ReadonlyArray<Pick<Ticket, "key" | "stage" | "threads">>,
   supervisorsEnabled: boolean,
   supervisorTicketKeys?: ReadonlySet<string>,
-): ReadonlyArray<string> {
-  return tickets
+): ReadonlyArray<string> =>
+  tickets
     .filter(
       (ticket) =>
         SUPERVISOR_OVERLAY_STAGES.has(ticket.stage) &&
@@ -232,4 +231,246 @@ export function supervisorStatusTargets(
           (supervisorTicketKeys?.has(ticket.key) ?? false)),
     )
     .map((ticket) => ticket.key);
+
+/** Quiet limit matching a cloud run's Unknown threshold (25 minutes). */
+export const SUPERVISOR_QUIET_MS = UNKNOWN_AFTER_MS;
+/** Grace window after writing `handoff` before flagging that the ticket did not advance. */
+export const SUPERVISOR_HANDOFF_GRACE_MS = 5 * 60_000;
+
+export const userStoppedKey = (threadId: string, latestRunId: string | null) =>
+  `${threadId}:${latestRunId ?? ""}`;
+
+export const isUserStoppedSupervisor = (
+  stopped: ReadonlySet<string>,
+  threadId: string,
+  latestRunId: string | null,
+): boolean => stopped.has(userStoppedKey(threadId, latestRunId));
+
+export interface SupervisorStuckInput {
+  readonly ticketStage: TicketStage;
+  readonly supervisor: {
+    readonly threadId: string;
+    readonly runState: "working" | "waiting" | "idle" | "failed" | "stopped";
+    readonly pendingRequest: boolean;
+    readonly updatedAt: string;
+  };
+  readonly workers: ReadonlyArray<{
+    readonly source: "thread" | "cloud";
+    readonly runState: "working" | "waiting" | "idle" | "failed" | "stopped";
+    readonly unknown?: boolean;
+    readonly updatedAt: string;
+  }>;
+  readonly status: SupervisorStatus | null;
+  readonly userStopped: boolean;
+  readonly now: number;
+}
+
+const isLiveState = (state: SupervisorStuckInput["supervisor"]["runState"]) =>
+  state === "working" || state === "waiting";
+
+/**
+ * Returns why a supervisor is stuck, or null when it is healthy, waiting on the user, blocked,
+ * or explicitly stopped by the user. Engine interruptions (`stopped` without `userStopped`)
+ * still count as stuck.
+ */
+export function supervisorStuckReason(input: SupervisorStuckInput): string | null {
+  const { ticketStage, supervisor, workers, status, userStopped, now } = input;
+  if (userStopped) return null;
+  if (!SUPERVISOR_OVERLAY_STAGES.has(ticketStage)) return null;
+  if (supervisor.pendingRequest) return null;
+  if (status?.phase === "blocked") return null;
+
+  if (status?.phase === "handoff") {
+    const handoffAgeMs = now - Date.parse(status.updatedAt);
+    return handoffAgeMs > SUPERVISOR_HANDOFF_GRACE_MS
+      ? "Handoff did not move the ticket after 5m"
+      : null;
+  }
+
+  const liveLocal = workers.some((w) => w.source === "thread" && isLiveState(w.runState));
+  const freshCloud = workers.some(
+    (w) => w.source === "cloud" && isLiveState(w.runState) && w.unknown !== true,
+  );
+  const lastActivityMs = Math.max(
+    Date.parse(supervisor.updatedAt) || 0,
+    status === null ? 0 : Date.parse(status.updatedAt) || 0,
+    ...workers.map((w) => Date.parse(w.updatedAt) || 0),
+  );
+  const quiet = now - lastActivityMs > SUPERVISOR_QUIET_MS;
+
+  if (!isLiveState(supervisor.runState)) {
+    if (status === null) return "Stopped before writing supervisor-status.json";
+    const roundSuffix = status.fixRound > 0 ? ` (r${status.fixRound})` : "";
+    if (supervisor.runState === "failed" || supervisor.runState === "stopped") {
+      return `Stopped at ${status.phase}${roundSuffix} without handoff`;
+    }
+    if (!liveLocal && !freshCloud) {
+      return `Ended at ${status.phase}${roundSuffix} without handoff`;
+    }
+    return quiet ? `Quiet for 25m+ after ending at ${status.phase}${roundSuffix}` : null;
+  }
+
+  if (!liveLocal && !freshCloud && quiet) {
+    return status === null
+      ? "Never wrote supervisor-status.json (25m+)"
+      : `No update for 25m+ at ${status.phase}`;
+  }
+  return null;
+}
+
+export const supervisorStuckKey = (params: {
+  readonly threadId: string;
+  readonly latestRunId: string | null;
+  readonly statusUpdatedAt: string | null;
+  readonly reason: string;
+}) =>
+  `${params.threadId}|${params.latestRunId ?? ""}|${params.statusUpdatedAt ?? ""}|${params.reason}`;
+
+export const supervisorStuckMessage = (params: {
+  readonly ticketKey: string;
+  readonly threadId: string;
+  readonly reason: string;
+}) =>
+  `Supervisor stuck: [${params.ticketKey}] supervisor (${params.threadId}): ${params.reason}. Resume the same thread with t3_thread_send.`;
+
+export interface UnstoppedWorker {
+  readonly id: string;
+  readonly role: string;
+  readonly kind: "local" | "cloud";
+  readonly driver?: string | null;
+  readonly url?: string | null;
+  readonly reason: string;
+}
+
+export interface StopSupervisorResult {
+  readonly ticketKey: string;
+  readonly supervisorThreadId: string;
+  readonly stoppedLocalCount: number;
+  readonly unstopped: ReadonlyArray<UnstoppedWorker>;
+  readonly noticeError: string | null;
+}
+
+export const supervisorStoppedMessage = (params: {
+  readonly ticketKey: string;
+  readonly threadId: string;
+  readonly unstopped: ReadonlyArray<UnstoppedWorker>;
+}) => {
+  const extra =
+    params.unstopped.length === 0
+      ? ""
+      : ` Could not stop: ${params.unstopped.map((worker) => `${worker.id} (${worker.role}, ${worker.kind})`).join(", ")}.`;
+  return `Supervisor stopped: [${params.ticketKey}] supervisor (${params.threadId}) was stopped by the user. Do not auto-resume.${extra}`;
+};
+
+export interface StopSupervisorPorts {
+  readonly stopThread: (threadId: string) => Promise<void>;
+  readonly listLiveChildren: (
+    supervisorThreadId: string,
+  ) => Promise<ReadonlyArray<{ readonly threadId: string; readonly role: string }>>;
+  readonly listScheduledTasks?: (threadIds: ReadonlySet<string>) => Promise<ReadonlyArray<string>>;
+  readonly deleteScheduledTask?: (taskId: string) => Promise<void>;
+  readonly markUserStopped: (threadId: string, latestRunId: string | null) => void;
+  readonly notifyOrchestrator?: (message: string) => Promise<string | null>;
+}
+
+export interface StopSupervisorTarget {
+  readonly ticketKey: string;
+  readonly supervisorThreadId: string;
+  readonly latestRunId: string | null;
+  readonly initialLocalChildren: ReadonlyArray<{
+    readonly threadId: string;
+    readonly role: string;
+  }>;
+  readonly liveCloudRuns: ReadonlyArray<CloudRun>;
+}
+
+/**
+ * Stops a supervisor and its local workers, cleans bound schedules, retries any straggler local
+ * workers, names every worker it could not stop, and records the user stop so auto-resume skips it.
+ */
+export async function runStopSupervisor(
+  ports: StopSupervisorPorts,
+  target: StopSupervisorTarget,
+): Promise<StopSupervisorResult> {
+  ports.markUserStopped(target.supervisorThreadId, target.latestRunId);
+  const unstopped: UnstoppedWorker[] = [];
+  let stoppedLocalCount = 0;
+
+  const initialChildren = new Map(
+    target.initialLocalChildren.map((child) => [child.threadId, child]),
+  );
+
+  try {
+    await ports.stopThread(target.supervisorThreadId);
+  } catch (error) {
+    unstopped.push({
+      id: target.supervisorThreadId,
+      role: SUPERVISOR_ROLE,
+      kind: "local",
+      reason: error instanceof Error ? error.message : String(error),
+    });
+  }
+
+  if (ports.listScheduledTasks !== undefined && ports.deleteScheduledTask !== undefined) {
+    const familyIds = new Set([target.supervisorThreadId, ...initialChildren.keys()]);
+    const taskIds = await ports.listScheduledTasks(familyIds).catch(() => []);
+    for (const taskId of taskIds) {
+      await ports.deleteScheduledTask(taskId).catch(() => undefined);
+    }
+  }
+
+  const remaining = await ports.listLiveChildren(target.supervisorThreadId).catch(() => []);
+  const remainingIds = new Set(remaining.map((child) => child.threadId));
+  for (const childId of initialChildren.keys()) {
+    if (!remainingIds.has(childId)) stoppedLocalCount += 1;
+  }
+
+  for (const straggler of remaining) {
+    try {
+      await ports.stopThread(straggler.threadId);
+      stoppedLocalCount += 1;
+    } catch (error) {
+      unstopped.push({
+        id: straggler.threadId,
+        role: straggler.role,
+        kind: "local",
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  for (const run of target.liveCloudRuns) {
+    if (run.state !== "starting" && run.state !== "running") continue;
+    unstopped.push({
+      id: run.id,
+      role: run.role,
+      kind: "cloud",
+      driver: cloudRunDriver(run),
+      url: cloudRunLink(run)?.url ?? null,
+      reason: "External cloud run cannot be stopped from the board",
+    });
+  }
+
+  let noticeError: string | null = null;
+  if (ports.notifyOrchestrator !== undefined) {
+    try {
+      noticeError = await ports.notifyOrchestrator(
+        supervisorStoppedMessage({
+          ticketKey: target.ticketKey,
+          threadId: target.supervisorThreadId,
+          unstopped,
+        }),
+      );
+    } catch (error) {
+      noticeError = error instanceof Error ? error.message : String(error);
+    }
+  }
+
+  return {
+    ticketKey: target.ticketKey,
+    supervisorThreadId: target.supervisorThreadId,
+    stoppedLocalCount,
+    unstopped,
+    noticeError,
+  };
 }
