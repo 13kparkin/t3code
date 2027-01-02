@@ -16,6 +16,7 @@ import { useThreadAsking } from "./family";
 export function CanvasOrchestratorCard({
   choice,
   builders,
+  supervisors,
   cloud,
   name,
   started,
@@ -26,6 +27,7 @@ export function CanvasOrchestratorCard({
 }: {
   choice: ShownBoard;
   builders: number;
+  supervisors: number;
   cloud: { readonly live: number; readonly unknown: number };
   name: string;
   started: boolean;
@@ -92,7 +94,12 @@ export function CanvasOrchestratorCard({
           );
         })}
       </View>
-      <BuilderControls choice={choice} builders={builders} cloud={cloud} />
+      <BuilderControls
+        choice={choice}
+        builders={builders}
+        supervisors={supervisors}
+        cloud={cloud}
+      />
     </View>
   );
 }

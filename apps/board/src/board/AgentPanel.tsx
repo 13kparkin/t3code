@@ -9,6 +9,7 @@ import type { FreeAgent } from "../domain/board";
 import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
 import { iconButton } from "../browser/styles";
 import { agentPanelAtom, closeAgentPanel } from "./agentPanel";
+import { supervisorStopNote } from "./ticketStatus";
 import { resolveAgentModelTag } from "../providers/modelTag";
 import { allAgents, type BoardModel } from "../state/boardModel";
 import { usePrContext } from "../state/prStatus";
@@ -112,18 +113,13 @@ export function AgentPanel({
           <X className="size-4" aria-hidden />
         </button>
       </header>
-      {stopResult !== undefined && stopResult.unstopped.length > 0 && (
+      {supervisorStopNote(stopResult) !== null && (
         <div
           role="status"
           data-testid="agent-panel-unstopped"
           className="border-b border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-[11px] text-amber-200"
         >
-          Stopped supervisor
-          {stopResult.stoppedLocalCount > 0
-            ? ` & ${stopResult.stoppedLocalCount} local worker${stopResult.stoppedLocalCount === 1 ? "" : "s"}`
-            : ""}
-          . Could not stop:{" "}
-          {stopResult.unstopped.map((worker) => `${worker.id} (${worker.role})`).join(", ")}.
+          {supervisorStopNote(stopResult)}
         </div>
       )}
       {free ? (

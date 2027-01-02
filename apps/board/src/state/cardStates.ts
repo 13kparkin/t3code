@@ -1,7 +1,7 @@
 import * as Record from "effect/Record";
 
 import { laneTickets, type StageLane } from "../board/layout";
-import { agentActivity, isWorking } from "../board/ticketStatus";
+import { agentActivity, isWorking, ticketStuckReason } from "../board/ticketStatus";
 import type { CallEvent, CardState, FreeAgent } from "../domain/board";
 import { TICKET_STAGES } from "../domain/ticket";
 import type { BoardModel, ThreadAgentView, TicketView } from "./boardModel";
@@ -122,14 +122,22 @@ export type RunningItem =
   | { readonly kind: "agent"; readonly agent: ThreadAgentView }
   | { readonly kind: "ticket"; readonly view: TicketView };
 
-/** What the desktop's Running lane holds, in its order: the ticketless agents running now, then tickets with a live agent. */
+const NO_STOPPED: ReadonlySet<string> = new Set();
+
+/** What the desktop's Running lane holds, in its order: ticketless agents running now, tickets with a live agent, and stuck supervised tickets so the user can resume them on a phone. */
 export function runningItems(
   { model, agents }: Pick<CardSplit, "model" | "agents">,
   now: number,
+  userStopped: ReadonlySet<string> = NO_STOPPED,
 ): ReadonlyArray<RunningItem> {
+  const running = laneTickets(model, "running", now);
+  const stuck = laneTickets(model, "waiting", now).filter(
+    (view) => ticketStuckReason(view, userStopped, now) !== null,
+  );
   return [
     ...agents.running.map((agent) => ({ kind: "agent" as const, agent })),
-    ...laneTickets(model, "running", now).map((view) => ({ kind: "ticket" as const, view })),
+    ...running.map((view) => ({ kind: "ticket" as const, view })),
+    ...stuck.map((view) => ({ kind: "ticket" as const, view })),
   ];
 }
 

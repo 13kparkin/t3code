@@ -2,7 +2,15 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { CloudRun } from "../domain/cloudRun";
 import type { AgentView, ThreadAgentView, RunState } from "../state/boardModel";
-import { newestAgent, orchestratorStatus, shouldAutoStop, ticketStatus } from "./ticketStatus";
+import {
+  newestAgent,
+  orchestratorStatus,
+  shouldAutoStop,
+  supervisorStepLine,
+  supervisorStopNote,
+  ticketCardStatus,
+  ticketStatus,
+} from "./ticketStatus";
 
 const agent = (
   threadId: string,
@@ -123,5 +131,65 @@ describe("the orchestrator's status", () => {
     { threadId: "orch", row: agent("orch", "idle", { waitingOnChildren: true }), word: "Idle" },
   ])("Given thread $threadId, then it reads $word", ({ threadId, row, word }) => {
     expect(orchestratorStatus(threadId, row, now)).toBe(word);
+  });
+});
+
+describe("supervised card presentation", () => {
+  const now = Date.parse("2026-11-20T10:40:00.000Z");
+
+  it("shows Stuck on a card when a supervisor stops early on an unfinished ticket, and keeps Stopped when user-stopped", () => {
+    const sup = agent("sup-1", "stopped", {
+      role: "supervisor",
+      ticketKey: "T-288",
+      latestRunId: "run-1",
+      updatedAt: "2026-11-20T10:10:00.000Z",
+    });
+    const view = {
+      ticket: { key: "T-288", title: "Supervisor", stage: "building" as const },
+      agents: [sup],
+    };
+    expect(ticketCardStatus(view, new Set(), now)).toEqual({
+      word: "Stuck",
+      tone: "bg-amber-400",
+    });
+    expect(ticketCardStatus(view, new Set(["sup-1:run-1"]), now)).toEqual({
+      word: "Stopped",
+      tone: "bg-faint",
+    });
+  });
+
+  it("formats step with optional fix round and formats the unstopped workers note", () => {
+    expect(supervisorStepLine({ step: "reviewing", fixRound: 0 })).toBe("reviewing");
+    expect(supervisorStepLine({ step: "fixing P1 findings", fixRound: 2 })).toBe(
+      "fixing P1 findings · r2",
+    );
+    expect(
+      supervisorStopNote({
+        ticketKey: "T-288",
+        supervisorThreadId: "sup-1",
+        stoppedLocalCount: 1,
+        unstopped: [],
+        noticeError: null,
+      }),
+    ).toBeNull();
+    expect(
+      supervisorStopNote({
+        ticketKey: "T-288",
+        supervisorThreadId: "sup-1",
+        stoppedLocalCount: 2,
+        unstopped: [
+          {
+            id: "T-288-rev-1",
+            role: "review-security",
+            kind: "cloud",
+            reason: "cloud runs cannot be cancelled from the board",
+          },
+          { id: "child-9", role: "builder", kind: "local", reason: "stop failed" },
+        ],
+        noticeError: null,
+      }),
+    ).toBe(
+      "Stopped supervisor & 2 local workers. Could not stop: T-288-rev-1 (review-security), child-9 (builder).",
+    );
   });
 });

@@ -2,8 +2,6 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext, useState } from "react";
 
 import { chooseTicket } from "../browser/panel";
-import { isUnknown } from "../domain/cloudRun";
-import { isUserStoppedSupervisor, supervisorStuckReason } from "../domain/supervisorStatus";
 import type { AgentView } from "../state/boardModel";
 import { clockAtom, usePrContext } from "../state/prStatus";
 import {
@@ -17,6 +15,7 @@ import { openAgentPanel } from "./agentPanel";
 import { AgentCard } from "./AgentCard";
 import { CloudAgentCard } from "./CloudAgentCard";
 import type { SectionProps } from "./sectionProps";
+import { supervisorStepLine, supervisorStopNote, ticketStuckReason } from "./ticketStatus";
 
 /** The supervisor or main builder, then its live sub-agents, cloud and local mixed, then the rest folded. */
 export function TicketAgents({ view, agent }: SectionProps) {
@@ -54,29 +53,8 @@ export function TicketAgents({ view, agent }: SectionProps) {
   const supUnreadable = view.supervisor?.unreadable ?? null;
   const supLive =
     supervisor !== null && (supervisor.runState === "working" || supervisor.runState === "waiting");
-  const stuckReason =
-    supervisor === null
-      ? null
-      : supervisorStuckReason({
-          ticketStage: view.ticket.stage,
-          supervisor,
-          workers: view.agents
-            .filter((entry) => entry.id !== supervisor.id)
-            .map((entry) => ({
-              source: entry.source,
-              runState: entry.runState,
-              unknown:
-                entry.source === "cloud" && isUnknown(entry.run, now, entry.orchestratorDown),
-              updatedAt: entry.updatedAt,
-            })),
-          status: supStatus,
-          userStopped: isUserStoppedSupervisor(
-            userStopped,
-            supervisor.threadId,
-            supervisor.latestRunId,
-          ),
-          now,
-        });
+  const stuckReason = ticketStuckReason(view, userStopped, now);
+  const stopNote = supervisorStopNote(stopResult);
 
   const handleStop = async () => {
     if (supervisor === null) return;
@@ -117,14 +95,7 @@ export function TicketAgents({ view, agent }: SectionProps) {
           className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px]"
         >
           <span className="min-w-0 flex-1 truncate text-muted">
-            {supStatus !== null ? (
-              <>
-                {supStatus.step}
-                {supStatus.fixRound > 0 ? ` · r${supStatus.fixRound}` : ""}
-              </>
-            ) : (
-              "Supervisor active"
-            )}
+            {supStatus !== null ? supervisorStepLine(supStatus) : "Supervisor active"}
           </span>
           <span className="flex shrink-0 items-center gap-1.5">
             {stuckReason !== null && (
@@ -180,18 +151,13 @@ export function TicketAgents({ view, agent }: SectionProps) {
       {supUnreadable !== null && (
         <p className="px-1 text-[11px] text-faint">Status file unreadable: {supUnreadable}</p>
       )}
-      {stopResult !== undefined && stopResult.unstopped.length > 0 && (
+      {stopNote !== null && (
         <p
           role="status"
           data-testid="supervisor-unstopped"
           className="rounded border border-amber-500/40 bg-amber-500/10 px-2 py-1 text-[11px] text-amber-200"
         >
-          Stopped supervisor
-          {stopResult.stoppedLocalCount > 0
-            ? ` & ${stopResult.stoppedLocalCount} local worker${stopResult.stoppedLocalCount === 1 ? "" : "s"}`
-            : ""}
-          . Could not stop:{" "}
-          {stopResult.unstopped.map((worker) => `${worker.id} (${worker.role})`).join(", ")}.
+          {stopNote}
         </p>
       )}
       {actionError !== null && (

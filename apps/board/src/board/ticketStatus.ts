@@ -1,7 +1,14 @@
 import { isUnknown } from "../domain/cloudRun";
 import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
+import {
+  isUserStoppedSupervisor,
+  type StopSupervisorResult,
+  type SupervisorStatus,
+  supervisorStuckReason,
+} from "../domain/supervisorStatus";
 import type { TicketStage } from "../domain/ticket";
-import type { AgentView } from "../state/boardModel";
+import type { AgentView, TicketView } from "../state/boardModel";
+import { groupAgents } from "./activeAgent";
 
 export interface CardStatus {
   readonly word: string;
@@ -104,3 +111,56 @@ export const newestAgent = (agents: ReadonlyArray<AgentView>): AgentView | undef
       newest === undefined || agent.updatedAt > newest.updatedAt ? agent : newest,
     undefined,
   );
+
+/** Why a ticket's supervisor reads as Stuck, or null when healthy, finished, or unsupervised. */
+export function ticketStuckReason(
+  view: Pick<TicketView, "ticket" | "agents" | "supervisor">,
+  userStopped: ReadonlySet<string>,
+  now: number,
+): string | null {
+  const { supervisor } = groupAgents(view.agents);
+  if (supervisor === null) return null;
+  return supervisorStuckReason({
+    ticketStage: view.ticket.stage,
+    supervisor,
+    workers: view.agents
+      .filter((entry) => entry.id !== supervisor.id)
+      .map((entry) => ({
+        source: entry.source,
+        runState: entry.runState,
+        unknown: entry.source === "cloud" && isUnknown(entry.run, now, entry.orchestratorDown),
+        updatedAt: entry.updatedAt,
+      })),
+    status: view.supervisor?.status ?? null,
+    userStopped: isUserStoppedSupervisor(userStopped, supervisor.threadId, supervisor.latestRunId),
+    now,
+  });
+}
+
+/** A ticket card's status, surfacing Stuck when a supervised ticket's supervisor stalls or stops early. */
+export function ticketCardStatus(
+  view: Pick<TicketView, "ticket" | "agents" | "supervisor">,
+  userStopped: ReadonlySet<string>,
+  now: number,
+): CardStatus | null {
+  if (ticketStuckReason(view, userStopped, now) !== null) {
+    return { word: "Stuck", tone: "bg-amber-400" };
+  }
+  return ticketStatus(view.agents, now);
+}
+
+/** One short line for a supervisor's step and fix round. */
+export function supervisorStepLine(status: Pick<SupervisorStatus, "step" | "fixRound">): string {
+  return status.fixRound > 0 ? `${status.step} · r${status.fixRound}` : status.step;
+}
+
+/** The note shown after Stop when one or more workers could not be stopped. */
+export function supervisorStopNote(result: StopSupervisorResult | undefined): string | null {
+  if (result === undefined || result.unstopped.length === 0) return null;
+  const local =
+    result.stoppedLocalCount > 0
+      ? ` & ${result.stoppedLocalCount} local worker${result.stoppedLocalCount === 1 ? "" : "s"}`
+      : "";
+  const named = result.unstopped.map((worker) => `${worker.id} (${worker.role})`).join(", ");
+  return `Stopped supervisor${local}. Could not stop: ${named}.`;
+}

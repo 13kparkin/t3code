@@ -280,4 +280,31 @@ describe("the Running lane's items", () => {
     ).toEqual(["free-live", "T-3", "T-1"]);
     expect(findTicketView(split.model, "T-2")?.ticket.key).toBe("T-2");
   });
+
+  it("includes a stuck supervised ticket in runningItems so the phone can still show and resume it", () => {
+    const stuckSup = agent("sup-1", {
+      role: "supervisor",
+      runState: "stopped",
+      latestRunId: "run-1",
+      updatedAt: "2026-11-20T10:00:00.000Z",
+    });
+    const lanes = {
+      ...model.lanes,
+      building: [{ ticket: ticket("T-9"), position: 0, agents: [stuckSup] }],
+    };
+    const split = splitCards(
+      { lanes, unassigned: [] },
+      [],
+      {},
+      Date.parse("2026-11-20T10:30:00.000Z"),
+    );
+    expect(
+      runningItems(split, Date.parse("2026-11-20T10:30:00.000Z")).map((item) =>
+        item.kind === "agent" ? item.agent.threadId : item.view.ticket.key,
+      ),
+    ).toEqual(["T-9"]);
+    expect(
+      runningItems(split, Date.parse("2026-11-20T10:30:00.000Z"), new Set(["sup-1:run-1"])),
+    ).toEqual([]);
+  });
 });

@@ -25,12 +25,16 @@ export function ThreadActivity({
   environmentId,
   threadId,
   title,
+  onStopSupervisor,
+  stopBanner,
   onClose,
 }: {
   environmentId: EnvironmentId;
   threadId: ThreadId;
   /** A tapped notification knows only the thread, so the title then comes from the thread. */
   title?: string | undefined;
+  onStopSupervisor?: (() => Promise<void>) | undefined;
+  stopBanner?: string | null | undefined;
   onClose: () => void;
 }) {
   const registry = useContext(RegistryContext);
@@ -67,10 +71,24 @@ export function ThreadActivity({
                 </AppText>
               )}
             </View>
+            {onStopSupervisor !== undefined && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Stop supervisor"
+                onPress={() => void onStopSupervisor()}
+              >
+                <AppText style={[styles.error, styles.bold]}>Stop</AppText>
+              </Pressable>
+            )}
             <Pressable accessibilityRole="button" onPress={onClose}>
               <AppText style={styles.link}>Close</AppText>
             </Pressable>
           </View>
+          {stopBanner != null && (
+            <View style={styles.notice}>
+              <AppText style={[styles.small, styles.warn, styles.fill]}>{stopBanner}</AppText>
+            </View>
+          )}
           <KeyboardFrame>
             <LegendList
               data={rows}

@@ -43,6 +43,7 @@ export const OrchestratorCard = memo(function OrchestratorCard({
   listed,
   stats,
   builders,
+  supervisors,
   cloud,
   hidden,
   docs,
@@ -53,6 +54,7 @@ export const OrchestratorCard = memo(function OrchestratorCard({
   listed: ValidBoard;
   stats: OrchestratorStats;
   builders: number;
+  supervisors: number;
   /** Cloud runs starting or running, which the cloud cap limits, and how many of them read Unknown. */
   cloud: { readonly live: number; readonly unknown: number };
   /** The filter ids whose cards or lane the canvas hides. */
@@ -189,6 +191,7 @@ export const OrchestratorCard = memo(function OrchestratorCard({
         project={project}
         listed={listed}
         builders={builders}
+        supervisors={supervisors}
         cloud={cloud}
         orchestratorDriver={instanceId === null ? null : driverOf(baseInstanceId(instanceId))}
       />

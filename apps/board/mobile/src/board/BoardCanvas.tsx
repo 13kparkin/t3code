@@ -77,6 +77,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
     stages: stageOf,
     split,
     builders,
+    supervisors,
     cloud,
     now,
   } = useBoardModel(choice);
@@ -171,6 +172,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
           <CanvasOrchestratorCard
             choice={choice}
             builders={builders}
+            supervisors={supervisors}
             cloud={cloud}
             name={board.name}
             started={board.orchestratorThreadId !== null}
@@ -418,6 +420,8 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
             tickets={tickets}
             decisions={files.decisions ?? null}
             agents={openTicket.agents}
+            supervisor={openTicket.supervisor}
+            orchestratorThreadId={board.orchestratorThreadId}
             now={now}
             environmentId={choice.project.environmentId}
             reviewEnabled={!isReviewTemplateOff(board.reviewTemplate)}

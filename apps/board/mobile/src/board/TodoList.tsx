@@ -52,6 +52,8 @@ export function TodoList({ choice }: { choice: ShownBoard }) {
           tickets={tickets}
           decisions={files.decisions}
           agents={openView.agents}
+          supervisor={openView.supervisor}
+          orchestratorThreadId={choice.listed.board.orchestratorThreadId}
           now={now}
           environmentId={choice.project.environmentId}
           reviewEnabled={!isReviewTemplateOff(choice.listed.board.reviewTemplate)}

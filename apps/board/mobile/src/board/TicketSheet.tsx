@@ -1,6 +1,11 @@
 import { glanceLines } from "@agent-board/app/domain/glance";
 import { evaluateReadiness } from "@agent-board/app/domain/readiness";
 import { groupAgents } from "@agent-board/app/board/activeAgent";
+import {
+  supervisorStepLine,
+  supervisorStopNote,
+  ticketStuckReason,
+} from "@agent-board/app/board/ticketStatus";
 import { ago } from "@agent-board/app/domain/ago";
 import { cloudRunDriver, cloudRunLink, cloudStatus } from "@agent-board/app/domain/cloudRun";
 import { STAGE_LABEL, type Ticket } from "@agent-board/app/domain/ticket";
@@ -8,11 +13,12 @@ import {
   type AgentView,
   RUN_STATE_LABEL,
   type ThreadAgentView,
+  type TicketView,
 } from "@agent-board/app/state/boardModel";
 import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
-import { useAtomValue } from "@effect/atom-react";
+import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
@@ -22,6 +28,12 @@ import { engineProvidersAtom } from "../connection/engine";
 import { useOnScreen } from "../notifications/routing";
 import { styles } from "../styles";
 import { ProviderGlyph } from "./ProviderGlyph";
+import {
+  phoneStopResultByTicketAtom,
+  phoneUserStoppedAtom,
+  resumeSupervisorOnPhone,
+  stopSupervisorOnPhone,
+} from "./supervisorActions";
 import { ThreadActivity } from "./ThreadActivity";
 
 function fileReadiness(ticket: Ticket, tickets: ReadonlyArray<Ticket>, reviewEnabled: boolean) {
@@ -46,6 +58,8 @@ export function TicketSheet({
   tickets,
   decisions,
   agents,
+  supervisor,
+  orchestratorThreadId = null,
   environmentId,
   now,
   reviewEnabled = true,
@@ -56,6 +70,8 @@ export function TicketSheet({
   tickets: ReadonlyArray<Ticket>;
   decisions: string | null;
   agents: ReadonlyArray<AgentView>;
+  supervisor?: TicketView["supervisor"];
+  orchestratorThreadId?: string | null;
   environmentId: EnvironmentId;
   now: number;
   reviewEnabled?: boolean;
@@ -63,14 +79,60 @@ export function TicketSheet({
   presentation?: "sheet" | "panel";
   onClose: () => void;
 }) {
+  const registry = useContext(RegistryContext);
   const providers = useAtomValue(engineProvidersAtom);
+  const userStopped = useAtomValue(phoneUserStoppedAtom);
+  const stopResult = useAtomValue(phoneStopResultByTicketAtom).get(ticket.key);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [agentsOpen, setAgentsOpen] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   // Keyed by ticket, because the wide canvas keeps this panel when the user picks another ticket.
   const [shownFor, setShownFor] = useState<string | null>(null);
-  const { builder, running, rest } = groupAgents(agents);
+  const { supervisor: supAgent, builder, running, rest } = groupAgents(agents);
+  const top = supAgent ?? builder;
   const showRest = shownFor === ticket.key || rest.some((entry) => entry.id === agent?.id);
   const under = [...running, ...(showRest ? rest : [])];
+  const supStatus = supervisor?.status ?? null;
+  const supUnreadable = supervisor?.unreadable ?? null;
+  const supLive =
+    supAgent !== null && (supAgent.runState === "working" || supAgent.runState === "waiting");
+  const stuckReason = ticketStuckReason(
+    { ticket, agents, ...(supervisor === undefined ? {} : { supervisor }) },
+    userStopped,
+    now,
+  );
+  const stopNote = supervisorStopNote(stopResult);
+
+  const handleStopSupervisor = async () => {
+    if (supAgent === null) return;
+    setBusy(true);
+    setActionError(null);
+    const outcome = await stopSupervisorOnPhone(registry, {
+      environmentId,
+      orchestratorThreadId,
+      ticketKey: ticket.key,
+      supervisor: supAgent,
+      agents,
+    });
+    if (outcome.noticeError !== null) setActionError(outcome.noticeError);
+    setBusy(false);
+  };
+
+  const handleResumeSupervisor = async () => {
+    if (supAgent === null || stuckReason === null) return;
+    setBusy(true);
+    setActionError(null);
+    const err = await resumeSupervisorOnPhone(registry, {
+      environmentId,
+      orchestratorThreadId,
+      ticketKey: ticket.key,
+      threadId: supAgent.threadId,
+      reason: stuckReason,
+    });
+    if (err !== null) setActionError(err);
+    setBusy(false);
+  };
   const card = (entry: AgentView) => {
     const tag = resolveAgentModelTag({ model: entry.model, driver: entry.driver, providers });
     if (entry.source === "thread") {
@@ -222,11 +284,60 @@ export function TicketSheet({
             </Pressable>
             {agentsOpen && (
               <>
-                {builder !== null && card(builder)}
-                {under.length > 0 && (
-                  <View style={builder === null ? undefined : styles.subAgents}>
-                    {under.map(card)}
+                {top !== null && card(top)}
+                {supAgent !== null && (
+                  <View style={styles.card}>
+                    <View style={styles.cardRow}>
+                      <AppText style={[styles.small, styles.muted, styles.fill]} numberOfLines={1}>
+                        {supStatus !== null ? supervisorStepLine(supStatus) : "Supervisor active"}
+                      </AppText>
+                      {stuckReason !== null && (
+                        <>
+                          <AppText style={[styles.tag, styles.warn]}>Stuck</AppText>
+                          <Pressable
+                            accessibilityRole="button"
+                            disabled={busy}
+                            onPress={() => void handleResumeSupervisor()}
+                          >
+                            <AppText style={[styles.small, styles.link]}>Resume</AppText>
+                          </Pressable>
+                        </>
+                      )}
+                      {supLive && (
+                        <Pressable
+                          accessibilityRole="button"
+                          disabled={busy}
+                          onPress={() => void handleStopSupervisor()}
+                        >
+                          <AppText style={[styles.small, styles.error, styles.bold]}>Stop</AppText>
+                        </Pressable>
+                      )}
+                    </View>
+                    {stuckReason !== null && (
+                      <AppText style={[styles.small, styles.warn]}>{stuckReason}</AppText>
+                    )}
+                    {supStatus?.phase === "blocked" && supStatus.blocker !== undefined && (
+                      <AppText style={[styles.small, styles.error]}>
+                        Blocked: {supStatus.blocker}
+                      </AppText>
+                    )}
+                    {supUnreadable !== null && (
+                      <AppText style={[styles.small, styles.faint]}>
+                        Status file unreadable: {supUnreadable}
+                      </AppText>
+                    )}
+                    {stopNote !== null && (
+                      <AppText style={[styles.small, styles.warn]}>{stopNote}</AppText>
+                    )}
+                    {actionError !== null && (
+                      <AppText accessibilityRole="alert" style={[styles.small, styles.error]}>
+                        {actionError}
+                      </AppText>
+                    )}
                   </View>
+                )}
+                {under.length > 0 && (
+                  <View style={top === null ? undefined : styles.subAgents}>{under.map(card)}</View>
                 )}
                 {rest.length > 0 && (
                   <Pressable
@@ -263,6 +374,12 @@ export function TicketSheet({
           environmentId={environmentId}
           threadId={ThreadId.make(agent.threadId)}
           title={agent.title}
+          onStopSupervisor={
+            supAgent !== null && agent.id === supAgent.id && supLive
+              ? handleStopSupervisor
+              : undefined
+          }
+          stopBanner={supAgent !== null && agent.id === supAgent.id ? stopNote : null}
           onClose={() => setAgent(null)}
         />
       )}

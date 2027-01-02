@@ -50,10 +50,12 @@ import { useOrchestratorDriver } from "./useOrchestratorDriver";
 export function BuilderControls({
   choice,
   builders,
+  supervisors,
   cloud,
 }: {
   choice: ShownBoard;
   builders: number;
+  supervisors: number;
   cloud: { readonly live: number; readonly unknown: number };
 }) {
   const registry = useContext(RegistryContext);
@@ -157,6 +159,18 @@ export function BuilderControls({
         </AppText>
       )}
       <View style={styles.builderRow}>
+        <AppText style={styles.fill}>Supervisors</AppText>
+        <Switch
+          accessibilityLabel="Supervisors"
+          accessibilityRole="switch"
+          value={board.supervisors === true}
+          disabled={saving}
+          onValueChange={(next) => void save(() => ({ supervisors: next }))}
+          trackColor={{ false: COLORS.line, true: PALETTE["emerald-500"] }}
+          thumbColor={COLORS.fg}
+        />
+      </View>
+      <View style={styles.builderRow}>
         <AppText style={styles.fill}>
           Cloud builders
           {cloud.unknown > 0 && <AppText style={styles.warn}> · {cloud.unknown} unknown</AppText>}
@@ -175,7 +189,10 @@ export function BuilderControls({
         />
       </View>
       <View style={styles.builderRow}>
-        <AppText style={styles.fill}>Local builders</AppText>
+        <AppText style={styles.fill}>
+          Local builders
+          {supervisors > 0 && <AppText style={styles.faint}> · {supervisors} sup</AppText>}
+        </AppText>
         <CapStepper
           label="Local builder cap"
           count={builders}

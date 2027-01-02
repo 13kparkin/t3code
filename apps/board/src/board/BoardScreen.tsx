@@ -34,7 +34,7 @@ import { useThreadFamily } from "../state/family";
 import { clockAtom, PrProvider } from "../state/prStatus";
 import { focusedCardAtom, useBoardForYou } from "../foryou/forYouAtoms";
 import { addDocs } from "../chat/attachmentUploads";
-import { countBuilders, countCloud } from "../state/boardModel";
+import { countBuilders, countCloud, countSupervisors } from "../state/boardModel";
 import { FreeAgents } from "./FreeAgents";
 import { useBoardView } from "../state/boardView";
 import { StoreBanners } from "./StoreBanners";
@@ -284,6 +284,7 @@ export function BoardScreen({
     () => countBuilders(fullModel, board.orchestratorThreadId ?? ""),
     [fullModel, board.orchestratorThreadId],
   );
+  const supervisors = useMemo(() => countSupervisors(fullModel), [fullModel]);
   const tickets = useMemo(() => Object.values(fullModel.lanes).flat(), [fullModel]);
   const keptWorktrees = useAtomValue(keptWorktreesAtom(`${project.id}/${listed.folder}`));
   useAtomValue(projectReviewTemplatesSyncAtom(project.id));
@@ -399,6 +400,7 @@ export function BoardScreen({
                     listed={listed}
                     stats={stats}
                     builders={builders}
+                    supervisors={supervisors}
                     cloud={cloud}
                     hidden={hidden}
                     docs={docs}

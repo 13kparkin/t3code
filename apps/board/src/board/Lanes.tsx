@@ -19,11 +19,12 @@ import { stageByKey, waitingOn } from "../domain/ticketOverlay";
 import type { BoardModel, ThreadAgentView } from "../state/boardModel";
 import { freeAgentLabel } from "../state/cardStates";
 import { usePrContext } from "../state/prStatus";
+import { userStoppedSupervisorsAtom } from "../state/supervisorWatch";
 import { laneKey, saveFrameOrder, toggleFolded } from "./boardUi";
 import { Tooltip } from "../ui/Tooltip";
 import { ago } from "../domain/ago";
 import { AdditionBlocks } from "./AdditionBlocks";
-import { activeAgentOf, runningFirst } from "./activeAgent";
+import { activeAgentOf, groupAgents, runningFirst } from "./activeAgent";
 import { CanvasNote } from "./CanvasNote";
 import { CardLine } from "./CardLine";
 import {
@@ -47,7 +48,7 @@ import {
   FRAME_PAD,
 } from "./layout";
 import { type TicketActions, TicketFrame } from "./TicketFrame";
-import { newestAgent, ticketStatus } from "./ticketStatus";
+import { newestAgent, supervisorStepLine, ticketCardStatus, ticketStatus } from "./ticketStatus";
 
 const DRAG_THRESHOLD_PX = 4;
 
@@ -82,6 +83,7 @@ export const Lanes = memo(function Lanes({
 }) {
   const registry = useContext(RegistryContext);
   const choice = useAtomValue(ticketChoiceAtom);
+  const userStopped = useAtomValue(userStoppedSupervisorsAtom);
   const context = usePrContext();
   const { index, loaded } = useArtifacts();
   const additions = useMemo(
@@ -234,10 +236,17 @@ export const Lanes = memo(function Lanes({
     }
     const view = views.get(box.key);
     if (view === undefined || lane.id === "for_you") return null;
-    const { ticket, agents: workers } = view;
-    const status = ticketStatus(workers, now);
+    const { ticket, agents: workers, supervisor } = view;
+    const status = ticketCardStatus(view, userStopped, now);
     const newest = newestAgent(workers);
+    const supAgent = groupAgents(workers).supervisor;
     const closed = ticket.stage === "merged" || ticket.stage === "off_path";
+    const agentLine =
+      supAgent !== null && supervisor?.status != null
+        ? `supervisor · ${supervisorStepLine(supervisor.status)}`
+        : newest === undefined
+          ? "No agents"
+          : `${newest.role} · ${ago(newest.updatedAt, now)}`;
     return (
       <TicketFrame
         key={box.key}
@@ -251,9 +260,7 @@ export const Lanes = memo(function Lanes({
         statusWord={status?.word ?? null}
         statusTone={status?.tone ?? ""}
         waiting={closed ? "" : waitingOn(ticket, stages).join(", ")}
-        agentLine={
-          newest === undefined ? "No agents" : `${newest.role} · ${ago(newest.updatedAt, now)}`
-        }
+        agentLine={agentLine}
         evidence={index.byTicket.get(box.key)}
         evidenceListed={loaded}
         selected={choice?.ticketKey === box.key}

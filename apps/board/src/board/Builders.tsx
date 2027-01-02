@@ -16,12 +16,14 @@ export function Builders({
   project,
   listed,
   builders,
+  supervisors,
   cloud,
   orchestratorDriver,
 }: {
   project: EnvironmentProject;
   listed: ValidBoard;
   builders: number;
+  supervisors: number;
   cloud: { readonly live: number; readonly unknown: number };
   /** Null until the orchestrator's thread loads. */
   orchestratorDriver: string | null;
@@ -58,6 +60,14 @@ export function Builders({
         </p>
       )}
       <div className={row}>
+        <span className="shrink-0">Supervisors</span>
+        <Switch
+          label="Supervisors"
+          checked={board.supervisors === true}
+          onChange={(next) => void save({ supervisors: next }).then(setError)}
+        />
+      </div>
+      <div className={row}>
         <span className="shrink-0">
           Cloud builders
           {cloud.unknown > 0 && (
@@ -77,7 +87,15 @@ export function Builders({
         />
       </div>
       <div className={row}>
-        <span className="shrink-0">Local builders</span>
+        <span className="shrink-0">
+          Local builders
+          {supervisors > 0 && (
+            <span data-testid="supervisor-count" className="text-faint">
+              {" "}
+              · {supervisors} sup
+            </span>
+          )}
+        </span>
         <BuilderCap
           label="Local builder cap"
           testId="builders"

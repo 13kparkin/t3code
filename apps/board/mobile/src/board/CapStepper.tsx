@@ -40,7 +40,7 @@ export function CapStepper({
   );
   return (
     <View style={styles.cardRow} accessibilityLabel={`${label}: ${count} of ${cap}`}>
-      <AppText>{count} of</AppText>
+      <AppText style={count > cap ? styles.error : undefined}>{count} of</AppText>
       {button(less)}
       <AppText style={[styles.stepValue, styles.bold]} accessibilityLabel={`${label} ${cap}`}>
         {cap}

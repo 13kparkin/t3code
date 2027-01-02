@@ -15,6 +15,7 @@ import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { OrchestratorStrip } from "./OrchestratorStrip";
 import { RunningTicket } from "./RunningTicket";
+import { phoneUserStoppedAtom } from "./supervisorActions";
 import { ThreadActivity } from "./ThreadActivity";
 import { TicketSheet } from "./TicketSheet";
 import { StoreSizeBanner } from "./StoreSizeBanner";
@@ -25,15 +26,24 @@ const itemKey = (item: RunningItem) =>
   item.kind === "agent" ? item.agent.threadId : item.view.ticket.key;
 
 export function RunningList({ choice }: { choice: ShownBoard }) {
-  const { files, failure, tickets, stages, split, builders, cloud, now } = useBoardModel(choice);
+  const { files, failure, tickets, stages, split, builders, supervisors, cloud, now } =
+    useBoardModel(choice);
   const [open, setOpen] = useState<string | null>(null);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const registry = useContext(RegistryContext);
   const providers = useAtomValue(engineProvidersAtom);
+  const userStopped = useAtomValue(phoneUserStoppedAtom);
   const routedTicket = useRoutedId(choice, "ticket");
   const routedAgent = useRoutedId(choice, "agent");
   if (files === null) return <AppText style={styles.body}>Reading the board</AppText>;
-  const strip = <OrchestratorStrip choice={choice} builders={builders} cloud={cloud} />;
+  const strip = (
+    <OrchestratorStrip
+      choice={choice}
+      builders={builders}
+      supervisors={supervisors}
+      cloud={cloud}
+    />
+  );
   if (choice.listed.board.orchestratorThreadId === null) {
     return (
       <>
@@ -42,7 +52,7 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
       </>
     );
   }
-  const items = split === null ? [] : runningItems(split, now);
+  const items = split === null ? [] : runningItems(split, now, userStopped);
   const shownAgent = routedAgent === null ? agent : { threadId: routedAgent, title: undefined };
   const openView =
     split === null
@@ -112,6 +122,8 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
           tickets={tickets}
           decisions={files.decisions ?? null}
           agents={openView.agents}
+          supervisor={openView.supervisor}
+          orchestratorThreadId={choice.listed.board.orchestratorThreadId}
           now={now}
           environmentId={choice.project.environmentId}
           reviewEnabled={!isReviewTemplateOff(choice.listed.board.reviewTemplate)}

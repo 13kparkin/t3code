@@ -36,7 +36,7 @@ export function BuilderCap({
   return (
     <span className="inline-flex flex-col items-end">
       <span>
-        <span data-testid={testId} className="text-fg">
+        <span data-testid={testId} className={count > saved ? "text-red-400" : "text-fg"}>
           {count} of{" "}
         </span>
         <input

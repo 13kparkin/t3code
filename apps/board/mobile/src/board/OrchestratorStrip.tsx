@@ -14,10 +14,12 @@ import { useThreadAsking } from "./family";
 export function OrchestratorStrip({
   choice,
   builders,
+  supervisors,
   cloud,
 }: {
   choice: ShownBoard;
   builders: number;
+  supervisors: number;
   cloud: { readonly live: number; readonly unknown: number };
 }) {
   const [open, setOpen] = useState(false);
@@ -37,13 +39,23 @@ export function OrchestratorStrip({
         <AppText style={styles.bold}>Orchestrator</AppText>
         {asking && <AppText style={[styles.small, styles.warn]}>Waiting on you</AppText>}
         <AppText style={[styles.small, styles.muted, styles.fill]} numberOfLines={1}>
-          Local {builders}/{board.builderCap} · Cloud {cloud.live}/{settings.cloudBuilderCap}
+          Local {builders}/{board.builderCap}
+          {supervisors > 0 && ` · ${supervisors} sup`} · Cloud {cloud.live}/
+          {settings.cloudBuilderCap}
           {settings.preferCloud && " · Prefer cloud"}
+          {board.supervisors === true && " · Supervisors"}
           {isReviewTemplateOff(board.reviewTemplate) && " · Review: Off"}
         </AppText>
         <Chevron size={18} color={COLORS.muted} />
       </Pressable>
-      {open && <BuilderControls choice={choice} builders={builders} cloud={cloud} />}
+      {open && (
+        <BuilderControls
+          choice={choice}
+          builders={builders}
+          supervisors={supervisors}
+          cloud={cloud}
+        />
+      )}
     </View>
   );
 }
