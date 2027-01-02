@@ -210,6 +210,8 @@ describe("off-board AC2 board files baseline (origin/main)", () => {
     const diskMap = new Map([
       ["roles/supervisor.md", "roles/supervisor.md"],
       ["bin/supervisor-rules.md", "scripts/supervisor-rules.md"],
+      ["bin/cloud-wait.mjs", "scripts/cloud-wait.mjs"],
+      ["bin/live-test-lock.mjs", "scripts/live-test-lock.mjs"],
     ]);
     for (const asset of SUPERVISOR_BUNDLE_FILES) {
       const relative = diskMap.get(asset.path);
