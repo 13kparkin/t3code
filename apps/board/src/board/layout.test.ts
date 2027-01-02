@@ -313,6 +313,12 @@ describe("laying out additions", () => {
   const building = (layout: ReturnType<typeof layoutBoard>) =>
     layout.lanes.find((entry) => entry.id === "running");
 
+  it("Given a top row 500px tall (bottom at 540), when laid out, then the lanes start below it with a 40px gap", () => {
+    const tallRowHeight = 500;
+    const running = building(layoutBoard(model, {}, 0, new Set()));
+    expect(running?.y).toBe(40 + tallRowHeight + 40);
+  });
+
   it("Given two orchestrator lines, when laid out, then the lanes start 36px lower", () => {
     const moved = building(layoutBoard(model, {}, 0, new Set(), [line("a"), line("b")]));
     expect([moved?.y, moved?.frames[0]?.y]).toEqual([476, 510]);
