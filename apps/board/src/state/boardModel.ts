@@ -6,8 +6,14 @@ import * as DateTime from "effect/DateTime";
 import * as Equal from "effect/Equal";
 
 import { cloudRunDriver, type CloudRun, isUnknown } from "../domain/cloudRun";
+import { withMoves } from "../domain/cloudWatch";
+import {
+  applySupervisorOverlay,
+  type SupervisorStatusRecord,
+  type SupervisorSummary,
+} from "../domain/supervisorStatus";
 import { type Ticket, TICKET_STAGES, type TicketStage } from "../domain/ticket";
-import { ROLE_SPECS } from "../orchestrator/roleSpecs";
+import { ROLE_SPECS, SUPERVISOR_ROLE } from "../orchestrator/roleSpecs";
 
 /** What the board reads of a thread in the orchestrator's family, from the family read and the shell stream. */
 export type FamilyRow = Pick<
@@ -88,6 +94,8 @@ export interface TicketView {
   /** The ticket's place in `tickets.json`. The orchestrator appends, so a higher one is newer. */
   readonly position: number;
   readonly agents: ReadonlyArray<AgentView>;
+  /** Present when the ticket has a `supervisor` thread, whether the board's switch is still on or not. */
+  readonly supervisor?: SupervisorSummary | null;
 }
 
 export interface BoardModel {
@@ -161,7 +169,11 @@ const CLOUD_RUN_STATE = {
   failed: "failed",
 } as const satisfies Record<CloudRun["state"], RunState>;
 
-function cloudAgentOf(run: CloudRun, orchestratorDown: boolean): CloudAgentView {
+function cloudAgentOf(
+  run: CloudRun,
+  orchestratorDown: boolean,
+  parentThreadId: string | null = null,
+): CloudAgentView {
   return {
     source: "cloud",
     id: `cloud:${run.id}`,
@@ -179,10 +191,28 @@ function cloudAgentOf(run: CloudRun, orchestratorDown: boolean): CloudAgentView 
     waitingOnChildren: false,
     latestRunId: null,
     branch: run.branch ?? null,
-    parentThreadId: null,
+    parentThreadId,
     round: run.round ?? null,
     updatedAt: run.state === "running" ? run.activeAt : run.checkedAt,
   };
+}
+
+const isLiveRunState = (state: RunState) => state === "working" || state === "waiting";
+
+/** The ticket's active or newest supervisor thread, if any. */
+export function supervisorThreadOf(agents: ReadonlyArray<AgentView>): ThreadAgentView | null {
+  const supervisors = agents.filter(
+    (agent): agent is ThreadAgentView =>
+      agent.source === "thread" && agent.role === SUPERVISOR_ROLE,
+  );
+  if (supervisors.length === 0) return null;
+  return (
+    supervisors.toSorted(
+      (a, b) =>
+        Number(isLiveRunState(b.runState)) - Number(isLiveRunState(a.runState)) ||
+        b.updatedAt.localeCompare(a.updatedAt),
+    )[0] ?? null
+  );
 }
 
 /**
@@ -197,6 +227,8 @@ export function joinBoard(input: {
   readonly cloudRuns: ReadonlyArray<CloudRun>;
   readonly orchestratorThreadId: string;
   readonly driverOf: (instanceId: string) => string | null;
+  readonly supervisorStatuses?: ReadonlyMap<string, SupervisorStatusRecord>;
+  readonly cloudMoves?: ReadonlyMap<string, string>;
 }): BoardModel {
   const rows = new Map<string, FamilyRow>(
     input.family.filter((row) => row.id !== input.orchestratorThreadId).map((row) => [row.id, row]),
@@ -255,10 +287,45 @@ export function joinBoard(input: {
     else owner.push(entry.agent);
   }
 
+  const rendered = input.tickets.map((ticket, position): TicketView => {
+    const agents = byTicket.get(ticket.key) ?? [];
+    const supervisorThread = supervisorThreadOf(agents);
+    if (supervisorThread === null) {
+      return { ticket, position, agents, supervisor: null };
+    }
+    const record = input.supervisorStatuses?.get(ticket.key);
+    const matchingStatus =
+      record?.status !== undefined &&
+      record.status !== null &&
+      record.status.supervisorThreadId === supervisorThread.threadId
+        ? record.status
+        : null;
+    const overlaid = applySupervisorOverlay(ticket, matchingStatus, supervisorThread.threadId);
+    const rawSupRuns = matchingStatus?.cloudRuns ?? [];
+    const supRuns =
+      input.cloudMoves !== undefined && rawSupRuns.length > 0
+        ? withMoves(rawSupRuns, input.cloudMoves)
+        : rawSupRuns;
+    if (supRuns.length > 0) {
+      const existingCloudIds = new Set(
+        agents.flatMap((agent) => (agent.source === "cloud" ? [agent.run.id] : [])),
+      );
+      for (const run of supRuns) {
+        if (existingCloudIds.has(run.id)) continue;
+        existingCloudIds.add(run.id);
+        agents.push(cloudAgentOf(run, orchestratorDown, supervisorThread.threadId));
+      }
+    }
+    const supervisor: SupervisorSummary = {
+      threadId: supervisorThread.threadId,
+      status: matchingStatus,
+      unreadable: record?.unreadable ?? null,
+    };
+    return { ticket: overlaid, position, agents, supervisor };
+  });
+
   const lane = (stage: TicketStage): ReadonlyArray<TicketView> =>
-    input.tickets.flatMap((ticket, position) =>
-      ticket.stage === stage ? [{ ticket, position, agents: byTicket.get(ticket.key) ?? [] }] : [],
-    );
+    rendered.filter((view) => view.ticket.stage === stage);
   return {
     lanes: {
       todo: lane("todo"),
@@ -303,9 +370,20 @@ export function shareBoard(last: BoardModel, next: BoardModel): BoardModel {
       if (old === undefined) return view;
       const ticket = Equal.equals(old.ticket, view.ticket) ? old.ticket : view.ticket;
       const agents = sharedAgents(old.agents, view.agents);
-      return ticket === old.ticket && agents === old.agents && view.position === old.position
+      const supervisor = Equal.equals(old.supervisor, view.supervisor)
+        ? old.supervisor
+        : view.supervisor;
+      return ticket === old.ticket &&
+        agents === old.agents &&
+        supervisor === old.supervisor &&
+        view.position === old.position
         ? old
-        : { ticket, position: view.position, agents };
+        : {
+            ticket,
+            position: view.position,
+            agents,
+            ...(supervisor === undefined ? {} : { supervisor }),
+          };
     });
   const lanes = {
     todo: lane("todo"),
@@ -332,12 +410,32 @@ export const allAgents = (model: BoardModel): ReadonlyArray<AgentView> => [
   ...model.unassigned,
 ];
 
-/** Live agents the orchestrator started, of any role, which the builder cap limits. */
+/** Live local workers under the orchestrator or any supervisor; supervisors themselves take no worker slot. */
 export function countBuilders(model: BoardModel, orchestratorThreadId: string): number {
+  const agents = allAgents(model);
+  const supervisors = new Set(
+    agents
+      .filter(
+        (agent): agent is ThreadAgentView =>
+          agent.source === "thread" && agent.role === SUPERVISOR_ROLE,
+      )
+      .map((agent) => agent.threadId),
+  );
+  return agents.filter(
+    (agent) =>
+      agent.source === "thread" &&
+      agent.role !== SUPERVISOR_ROLE &&
+      isLiveRunState(agent.runState) &&
+      (agent.parentThreadId === orchestratorThreadId ||
+        (agent.parentThreadId !== null && supervisors.has(agent.parentThreadId))),
+  ).length;
+}
+
+/** Live supervisor threads on the board, shown beside the local worker count. */
+export function countSupervisors(model: BoardModel): number {
   return allAgents(model).filter(
     (agent) =>
-      agent.parentThreadId === orchestratorThreadId &&
-      (agent.runState === "working" || agent.runState === "waiting"),
+      agent.source === "thread" && agent.role === SUPERVISOR_ROLE && isLiveRunState(agent.runState),
   ).length;
 }
 

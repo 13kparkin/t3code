@@ -2,8 +2,16 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { CloudRun } from "../domain/cloudRun";
+import { parseSupervisorStatus } from "../domain/supervisorStatus";
 import type { Ticket } from "../domain/ticket";
-import { countBuilders, countCloud, type FamilyRow, joinBoard, shareBoard } from "./boardModel";
+import {
+  countBuilders,
+  countCloud,
+  countSupervisors,
+  type FamilyRow,
+  joinBoard,
+  shareBoard,
+} from "./boardModel";
 
 const ORCHESTRATOR = "th-orch";
 
@@ -377,4 +385,74 @@ it("Given one agent whose status changed, when the board is shared with the last
   ]);
   expect(after.lanes.merged).toBe(before.lanes.merged);
   expect(after.unassigned).toBe(before.unassigned);
+});
+
+describe("supervised tickets, counts, and overlay", () => {
+  it("overlays live stage, merges supervisor cloud runs under supervisorThreadId, and counts workers across supervisors without counting supervisors as builders", () => {
+    const supCloudRun: CloudRun = {
+      id: "T-10-reviewer-1",
+      ticket: "T-10",
+      role: "reviewer",
+      state: "running",
+      session: "cse_sup1",
+      lab: "run/owner-repo/board/T-10/T-10-reviewer-1",
+      startedAt: "2026-12-10T10:00:00Z",
+      checkedAt: "2026-12-10T10:01:00Z",
+      activeAt: "2026-12-10T10:01:00Z",
+    };
+    const parsed = parseSupervisorStatus(
+      JSON.stringify({
+        version: 1,
+        ticket: "T-10",
+        supervisorThreadId: "th-sup-1",
+        phase: "reviewing",
+        step: "Running review lanes (r1)",
+        fixRound: 1,
+        pr: 42,
+        cloudRuns: [supCloudRun],
+        updatedAt: "2026-12-10T10:02:00Z",
+      }),
+      "T-10",
+    );
+    if (parsed.kind !== "valid") throw new Error("expected valid status");
+    const statuses = new Map([
+      ["T-10", { status: parsed.status, unreadable: null, cloudProblems: [] }],
+    ]);
+    const model = joinBoard({
+      tickets: [
+        {
+          key: "T-10",
+          title: "Supervised",
+          stage: "building",
+          threads: [{ threadId: "th-sup-1", role: "supervisor" }],
+        },
+        { key: "T-11", title: "Direct", stage: "building" },
+      ],
+      family: [
+        row("th-sup-1", "[T-10] supervisor", { status: "running" }),
+        row("th-w1", "[T-10] task", { status: "running", parent: "th-sup-1" }),
+        row("th-w2", "[T-10] verifier", { status: "waiting", parent: "th-sup-1" }),
+        row("th-direct", "[T-11] task", { status: "running", parent: ORCHESTRATOR }),
+      ],
+      cloudRuns: [cloudRun("T-11-task-1", "T-11")],
+      orchestratorThreadId: ORCHESTRATOR,
+      driverOf,
+      supervisorStatuses: statuses,
+    });
+
+    expect(model.lanes.building.map((v) => v.ticket.key)).toEqual(["T-11"]);
+    expect(model.lanes.reviewing.map((v) => v.ticket.key)).toEqual(["T-10"]);
+    const view = model.lanes.reviewing[0]!;
+    expect(view.ticket.pr).toBe(42);
+    expect(view.ticket.fixRounds).toBe(1);
+    expect(view.supervisor?.status?.step).toBe("Running review lanes (r1)");
+    const supCloudAgent = view.agents.find((a) => a.id === "cloud:T-10-reviewer-1");
+    expect(supCloudAgent?.parentThreadId).toBe("th-sup-1");
+    expect(countBuilders(model, ORCHESTRATOR)).toBe(3);
+    expect(countSupervisors(model)).toBe(1);
+    expect(countCloud(model, Date.parse("2026-12-10T10:05:00Z"))).toEqual({
+      live: 2,
+      unknown: 0,
+    });
+  });
 });

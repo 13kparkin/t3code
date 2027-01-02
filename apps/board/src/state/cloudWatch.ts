@@ -12,23 +12,36 @@ import {
 import { boardStoreAtom } from "./orchestrator";
 import { messageOrchestrator } from "./orchestratorMessage";
 import { activeBoardsAtom } from "./roleTargets";
+import { supervisorStatusesAtom } from "./supervisorStatus";
 
 const WATCH_MS = 60_000;
 
 type LabRun = CloudRun & { readonly lab: string };
 
-/** Every board's starting or running cloud runs that name a lab branch. */
+const isLiveLabRun = (run: CloudRun): run is LabRun =>
+  (run.state === "starting" || run.state === "running") && run.lab !== undefined;
+
+/** Every board's starting or running cloud runs that name a lab branch (orchestrator and supervised). */
 const liveLabRunsAtom = Atom.make((get) =>
   get(activeBoardsAtom).flatMap(({ project, listed }) => {
-    const text = get(boardStoreAtom(`${project.id}/${listed.folder}`))?.cloudRuns ?? null;
+    const key = `${project.id}/${listed.folder}`;
+    const text = get(boardStoreAtom(key))?.cloudRuns ?? null;
     const runs = (text === null ? null : parseCloudRuns(text).runs) ?? [];
-    const live = runs.filter(
-      (run): run is LabRun =>
-        (run.state === "starting" || run.state === "running") && run.lab !== undefined,
+    const live = runs.filter(isLiveLabRun);
+    const statuses = get(supervisorStatusesAtom(key));
+    const supervised = [...statuses.values()].flatMap((record) =>
+      (record.status?.cloudRuns ?? []).filter(isLiveLabRun),
     );
-    return live.length === 0
+    return live.length === 0 && supervised.length === 0
       ? []
-      : [{ project, orchestratorThreadId: listed.board.orchestratorThreadId, runs: live }];
+      : [
+          {
+            project,
+            orchestratorThreadId: listed.board.orchestratorThreadId,
+            runs: live,
+            supervised,
+          },
+        ];
   }),
 ).pipe(Atom.withLabel("cloud-live-lab-runs"));
 
@@ -49,7 +62,14 @@ export const cloudWatchAtom = Atom.make((get) => {
   let reported: ReadonlyMap<string, number> = new Map();
   const tick = async () => {
     const boards = get.registry.get(liveLabRunsAtom);
-    const branches = boards.flatMap((board) => board.runs.map((run) => run.lab));
+    const branches = [
+      ...new Set(
+        boards.flatMap((board) => [
+          ...board.runs.map((run) => run.lab),
+          ...board.supervised.map((run) => run.lab),
+        ]),
+      ),
+    ];
     if (branches.length === 0) return;
     const stdout = await engineBridge.labHeads(branches);
     if (stdout === null) return;
@@ -65,7 +85,7 @@ export const cloudWatchAtom = Atom.make((get) => {
     }
     const moves = get.registry.get(cloudMovesAtom);
     for (const { project, orchestratorThreadId, runs } of boards) {
-      if (orchestratorThreadId === null) continue;
+      if (orchestratorThreadId === null || runs.length === 0) continue;
       const send = (text: string) =>
         messageOrchestrator(get.registry, project.environmentId, orchestratorThreadId, () =>
           Promise.resolve(text),

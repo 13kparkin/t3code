@@ -22,6 +22,7 @@ import { useSharedBoard } from "./useSharedBoard";
 import { useDriverOf, useThreadFamily } from "./family";
 import { cloudMovesAtom } from "./cloudWatch";
 import { boardStoreAtom } from "./orchestrator";
+import { supervisorStatusesAtom } from "./supervisorStatus";
 
 const NO_FILES = {
   tickets: null,
@@ -137,6 +138,7 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
   );
 
   const family = useThreadFamily(project.environmentId, board.orchestratorThreadId);
+  const supervisorStatuses = useAtomValue(supervisorStatusesAtom(`${project.id}/${listed.folder}`));
   const driverOf = useDriverOf();
   const joined = useMemo(
     () =>
@@ -146,8 +148,10 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
         cloudRuns,
         orchestratorThreadId: board.orchestratorThreadId ?? "",
         driverOf,
+        supervisorStatuses,
+        cloudMoves: moves,
       }),
-    [tickets, family, cloudRuns, board.orchestratorThreadId, driverOf],
+    [tickets, family, cloudRuns, board.orchestratorThreadId, driverOf, supervisorStatuses, moves],
   );
   const model = useSharedBoard(joined);
   const oversize = useMemo(() => oversizeNotices(files), [files]);

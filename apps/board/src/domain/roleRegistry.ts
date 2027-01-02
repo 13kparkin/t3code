@@ -1,9 +1,10 @@
 import { agentsBaseId } from "./orchestratorInstanceId";
 
 export const REGISTRY_FILE = "registry.md";
+export const SUPERVISOR_ROLE = "supervisor";
 
 /** Call roles read local recordings and supervisors coordinate locally, so they never move to cloud. */
-const LOCAL_ROLES = new Set(["call-notes", "call-router", "supervisor"]);
+const LOCAL_ROLES = new Set(["call-notes", "call-router", SUPERVISOR_ROLE]);
 
 export const CLOUD_CAPABLE_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "antigravity"]);
 

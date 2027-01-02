@@ -34,7 +34,9 @@ const spec = (
   model: ClaudeModel = DEFAULT,
 ): RoleSpec => ({ name, t3Role, isolation, readOnly, model });
 
-export const SUPERVISOR_ROLE = "supervisor";
+import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
+
+export { SUPERVISOR_ROLE };
 export const SUPERVISOR_DESCRIPTION =
   "Coordinates one multi-step ticket through build, review, fixes, and live verification without editing product code.";
 

@@ -50,7 +50,7 @@ const base = {
   ),
 };
 
-const CloudRun = Schema.Union([
+export const CloudRun = Schema.Union([
   Schema.Struct({ ...base, state: Schema.Literal("blocked"), reason: Text }),
   Schema.Struct({
     ...base,

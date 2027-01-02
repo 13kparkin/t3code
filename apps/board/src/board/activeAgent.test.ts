@@ -129,9 +129,38 @@ describe("a ticket's Agents section", () => {
   ])("$name", ({ agents, expected }) => {
     const groups = groupAgents(agents);
     expect({
+      supervisor: groups.supervisor?.id ?? null,
       builder: groups.builder?.id ?? null,
       running: groups.running.map((entry) => entry.id),
       rest: groups.rest.map((entry) => entry.id),
-    }).toEqual(expected);
+    }).toEqual({ supervisor: null, ...expected });
+  });
+
+  it("nests local and cloud workers under a ticket's supervisor", () => {
+    const sup = agent("sup-1", "working", "5", "supervisor");
+    const localWorker: AgentView = {
+      ...agent("task-1", "working", "4", "task"),
+      parentThreadId: "sup-1",
+    };
+    const cloudWorker: AgentView = {
+      ...cloud("rev-1", "working", "3", "reviewer"),
+      parentThreadId: "sup-1",
+    };
+    const doneWorker: AgentView = {
+      ...agent("sonic-1", "idle", "2", "sonic"),
+      parentThreadId: "sup-1",
+    };
+    const groups = groupAgents([doneWorker, cloudWorker, localWorker, sup]);
+    expect({
+      supervisor: groups.supervisor?.id ?? null,
+      builder: groups.builder?.id ?? null,
+      running: groups.running.map((entry) => entry.id),
+      rest: groups.rest.map((entry) => entry.id),
+    }).toEqual({
+      supervisor: "sup-1",
+      builder: null,
+      running: ["task-1", "rev-1"],
+      rest: ["sonic-1"],
+    });
   });
 });

@@ -26,7 +26,7 @@ export const connectedEnvironmentAtom = Atom.make((get) => {
   return status.kind === "connected" ? status.environmentId : null;
 }).pipe(Atom.withLabel("phone-connected-environment"));
 
-const engineFilesAtom = Atom.make((get): ProjectFiles | null => {
+export const engineFilesAtom = Atom.make((get): ProjectFiles | null => {
   const environmentId = get(connectedEnvironmentAtom);
   return environmentId === null ? null : engineFiles(get.registry, environmentId);
 }).pipe(Atom.withLabel("phone-engine-files"));

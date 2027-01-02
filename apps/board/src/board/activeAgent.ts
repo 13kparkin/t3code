@@ -1,5 +1,5 @@
-import { ROLE_SPECS } from "../orchestrator/roleSpecs";
-import type { AgentView } from "../state/boardModel";
+import { ROLE_SPECS, SUPERVISOR_ROLE } from "../orchestrator/roleSpecs";
+import type { AgentView, ThreadAgentView } from "../state/boardModel";
 
 const LIVE = new Set<AgentView["runState"]>(["working", "waiting"]);
 
@@ -24,20 +24,43 @@ const BUILDER_ROLES: ReadonlySet<string> = new Set(
 );
 
 export interface AgentGroups {
-  /** The ticket's main builder, cloud or local. A live builder wins, else the newest. Null when none ran. */
+  /** The ticket's active or newest supervisor thread, when supervised. Null on unsupervised tickets. */
+  readonly supervisor: ThreadAgentView | null;
+  /** The ticket's main builder, cloud or local. Null when supervised or when no builder ran. */
   readonly builder: AgentView | null;
-  /** The other agents that run now, listed under the builder. */
+  /** The other agents that run now, nested under the supervisor or builder. */
   readonly running: ReadonlyArray<AgentView>;
   /** The other agents that do not, which the list folds by default. */
   readonly rest: ReadonlyArray<AgentView>;
 }
 
-/** A ticket's Agents list on both clients: the main builder, then its live sub-agents, then the folded rest. */
+/** A ticket's Agents list on both clients: the supervisor (or main builder), then its live workers, then the folded rest. */
 export function groupAgents(agents: ReadonlyArray<AgentView>): AgentGroups {
   const ordered = runningFirst(agents);
+  const supervisor =
+    ordered.find(
+      (agent): agent is ThreadAgentView =>
+        agent.source === "thread" && agent.role === SUPERVISOR_ROLE,
+    ) ?? null;
+  if (supervisor !== null) {
+    const others = ordered.filter((agent) => agent !== supervisor);
+    const directFirst = (list: ReadonlyArray<AgentView>) =>
+      list.toSorted(
+        (a, b) =>
+          Number(b.parentThreadId === supervisor.threadId) -
+          Number(a.parentThreadId === supervisor.threadId),
+      );
+    return {
+      supervisor,
+      builder: null,
+      running: directFirst(others.filter((agent) => LIVE.has(agent.runState))),
+      rest: directFirst(others.filter((agent) => !LIVE.has(agent.runState))),
+    };
+  }
   const builder = ordered.find((agent) => BUILDER_ROLES.has(agent.role)) ?? null;
   const others = ordered.filter((agent) => agent !== builder);
   return {
+    supervisor: null,
     builder,
     running: others.filter((agent) => LIVE.has(agent.runState)),
     rest: others.filter((agent) => !LIVE.has(agent.runState)),
