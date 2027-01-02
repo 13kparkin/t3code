@@ -31,8 +31,9 @@ import { callNotesPath } from "../domain/callNotes";
 import { inBatches } from "../domain/batches";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
+import { SUPERVISOR_BUNDLE_FILES } from "../domain/supervisorAssets";
 import { REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
-import { rolesForBoard, SUPERVISOR_ROLE } from "../orchestrator/roleSpecs";
+import { rolesForBoard } from "../orchestrator/roleSpecs";
 import { unattended } from "./unattended";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
@@ -138,14 +139,6 @@ const BASE_APP_FILES = [
   { key: "bin/store-compact.mjs", path: "bin/store-compact.mjs", text: STORE_COMPACT_SCRIPT },
 ];
 
-const SUPERVISOR_APP_FILES = [
-  {
-    key: `${SUPERVISOR_ROLE}.md`,
-    path: `roles/${SUPERVISOR_ROLE}.md`,
-    text: roleFiles.get(`${SUPERVISOR_ROLE}.md`),
-  },
-];
-
 /**
  * Writes the app's role files and the scripts in `bin/`, replacing a copy only when it matches the hash the app recorded or is
  * empty, so a user's edit is kept. It writes the registry only when that file is missing or empty.
@@ -190,7 +183,7 @@ async function writeRoles(
 ) {
   const dir = `${BOARDS_DIR}/${folder}`;
   const supervisors = supervisorsOption ?? (await boardHasSupervisors(files, cwd, folder));
-  const appFiles = supervisors ? [...BASE_APP_FILES, ...SUPERVISOR_APP_FILES] : BASE_APP_FILES;
+  const appFiles = supervisors ? [...BASE_APP_FILES, ...SUPERVISOR_BUNDLE_FILES] : BASE_APP_FILES;
   const raw = await files.read(cwd, `${dir}/${ROLES_MANIFEST}`);
   const written = raw === null ? {} : Option.getOrElse(decodeManifest(raw), () => ({}));
   const next = { ...written };

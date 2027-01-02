@@ -40,6 +40,7 @@ import {
   isEngineSettingWrite,
 } from "@agent-board/app/settings/settingChangeEngine";
 import { nullIfTooLarge } from "@agent-board/app/domain/storeRead";
+import { SUPERVISOR_BUNDLE_FILES } from "@agent-board/app/domain/supervisorAssets";
 import { parseTickets } from "@agent-board/app/domain/ticket";
 import {
   boardRegistryText,
@@ -102,7 +103,28 @@ export function saveBoardRole(
 
 const routingService = new RoutingService();
 
-async function renderAndWriteRegistry(
+/** Writes supervisor role and bin files into the board folder when missing or empty, preserving user edits. */
+export async function syncSupervisorBundle(
+  registry: AtomRegistry.AtomRegistry,
+  boardRef: { readonly project: EnvironmentProject; readonly folder: string },
+): Promise<void> {
+  const { environmentId, workspaceRoot } = boardRef.project;
+  const files = engineFiles(registry, environmentId);
+  const dir = `${BOARDS_DIR}/${boardRef.folder}`;
+  for (const asset of SUPERVISOR_BUNDLE_FILES) {
+    const relativePath = `${dir}/${asset.path}`;
+    const current = await files.read(workspaceRoot, relativePath);
+    if (current === null || current === "") {
+      await writeEngineFile(registry, environmentId, {
+        cwd: workspaceRoot,
+        relativePath,
+        contents: asset.text,
+      });
+    }
+  }
+}
+
+export async function renderAndWriteRegistry(
   registry: AtomRegistry.AtomRegistry,
   boardRef: { readonly project: EnvironmentProject; readonly folder: string },
   updatedBoard: Board,
@@ -344,6 +366,9 @@ export function applyBoardSettingFromPhone(
         relativePath: boardPath,
         contents: serializeBoard(updated),
       });
+      if (validated.key === "supervisors" && validated.value === true) {
+        await syncSupervisorBundle(registry, boardRef);
+      }
       if (validated.key === "preferCloud" || validated.key === "supervisors") {
         await renderAndWriteRegistry(registry, boardRef, updated, context, providers);
       }
@@ -356,7 +381,8 @@ export function applyBoardSettingFromPhone(
         validated.key === "cloudBuilderCap" ||
         validated.key === "antigravityProject"
       ) {
-        followUpNote = buildersMessage(updated);
+        const boardDir = `${workspaceRoot}/${BOARDS_DIR}/${boardRef.folder}`;
+        followUpNote = buildersMessage(updated, boardDir);
       } else if (validated.key === "reviewTemplate") {
         followUpNote = templateChangeMessage(pickTemplate(updated.reviewTemplate, customTemplates));
       }

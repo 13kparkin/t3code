@@ -5,6 +5,7 @@ import * as Result from "effect/Result";
 import type { AtomRegistry } from "effect/reactivity";
 
 import {
+  BOARDS_DIR,
   buildersMessage,
   type Board,
   type CallEvent,
@@ -24,6 +25,7 @@ import {
   type ProjectFiles,
   putCall,
   markCallRecorded,
+  refreshRoles,
   removeCall,
   type ValidBoard,
   withFields,
@@ -128,19 +130,24 @@ export async function setBoardBuilders(
   registry: AtomRegistry.AtomRegistry,
   project: BoardProject,
   listed: ValidBoard,
-  fields: Partial<Pick<Board, "builderCap" | "preferCloud" | "cloudBuilderCap">>,
+  fields: Partial<Pick<Board, "builderCap" | "preferCloud" | "supervisors" | "cloudBuilderCap">>,
 ): Promise<string | null> {
+  const { files } = boardEngine(registry, project.environmentId);
   const failure = await failureOf(
-    saveBoardChange(registry, project, listed.folder, withFields(fields)).then(() =>
-      fields.preferCloud === undefined
-        ? undefined
-        : writeBoardRegistry(registry, project, listed.folder),
-    ),
+    saveBoardChange(registry, project, listed.folder, withFields(fields)).then(async () => {
+      if (fields.supervisors === true) {
+        await refreshRoles(files, project.workspaceRoot, listed.folder, { supervisors: true });
+      }
+      if (fields.preferCloud !== undefined || fields.supervisors !== undefined) {
+        await writeBoardRegistry(registry, project, listed.folder);
+      }
+    }),
   );
   const threadId = listed.board.orchestratorThreadId;
   if (failure !== null || threadId === null) return failure;
+  const boardDir = `${project.workspaceRoot}/${BOARDS_DIR}/${listed.folder}`;
   const told = await messageOrchestrator(registry, project.environmentId, threadId, async () =>
-    buildersMessage({ ...listed.board, ...fields }),
+    buildersMessage({ ...listed.board, ...fields }, boardDir),
   );
   return told === null ? null : `Saved, but the orchestrator was not told: ${told}`;
 }

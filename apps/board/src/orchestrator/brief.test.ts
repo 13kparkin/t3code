@@ -367,4 +367,11 @@ describe("off-board AC2 baseline (origin/main)", () => {
       "
     `);
   });
+
+  it("Given a board with supervisors on, when facts render, then they point to bin/supervisor-rules.md", () => {
+    const facts = renderFacts({ ...FACTS, supervisors: true });
+    expect(facts).toContain(
+      "- Supervisors are on. Read `/p/.agentboard/x/bin/supervisor-rules.md` before you start work.",
+    );
+  });
 });

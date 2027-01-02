@@ -1,6 +1,7 @@
 import { LAB_REPO } from "../domain/board";
 import { type ReviewTemplate, templateFacts } from "../domain/reviewTemplate";
 import { type OversizeFile, oversizeNotices } from "../domain/storeRead";
+import { SUPERVISOR_RULES_PATH } from "../domain/supervisorAssets";
 import { type UsageReading, usageFacts } from "../usage/usageNotice";
 import template from "./brief.md?raw";
 import { ROLES, rolesTable } from "./roles";
@@ -13,6 +14,7 @@ export interface BoardFacts {
   readonly builderCap: number;
   readonly cloudBuilderCap: number;
   readonly preferCloud: boolean;
+  readonly supervisors?: boolean;
   readonly project: string;
   /** The project's absolute path, which is the orchestrator's working folder. */
   readonly projectDir: string;
@@ -32,7 +34,7 @@ export function renderRules(): string {
 
 /** The board's folder, where agents run and both caps, project, review template, and usage. */
 export function renderFacts(input: BoardFacts): string {
-  return FACTS.replaceAll("{{boardDir}}", input.boardDir)
+  const base = FACTS.replaceAll("{{boardDir}}", input.boardDir)
     .replaceAll("{{builderCap}}", String(input.builderCap))
     .replaceAll("{{cloudBuilderCap}}", String(input.cloudBuilderCap))
     .replaceAll("{{preferCloud}}", input.preferCloud ? "on" : "off")
@@ -40,6 +42,8 @@ export function renderFacts(input: BoardFacts): string {
     .replaceAll("{{projectDir}}", input.projectDir)
     .replaceAll("{{reviewTemplate}}", templateFacts(input.reviewTemplate))
     .replaceAll("{{usage}}", usageFacts(input.usage));
+  if (input.supervisors !== true) return base;
+  return `${base.trimEnd()}\n- Supervisors are on. Read \`${input.boardDir}/${SUPERVISOR_RULES_PATH}\` before you start work.\n`;
 }
 
 export interface StoreFiles {

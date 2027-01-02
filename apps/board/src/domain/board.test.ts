@@ -66,10 +66,13 @@ describe("parseBoard", () => {
     expect(buildersMessage(on.success)).toBe(
       "Builders: prefer cloud off, cloud 5, local 2, supervisors on.",
     );
+    expect(buildersMessage(on.success, "/p/.agentboard/b")).toBe(
+      "Builders: prefer cloud off, cloud 5, local 2, supervisors on. Read /p/.agentboard/b/bin/supervisor-rules.md before you start work.",
+    );
 
     const off = parseBoard(JSON.stringify({ ...valid, supervisors: false }));
     if (!Result.isSuccess(off)) throw new Error("expected board");
-    expect(buildersMessage(off.success)).toBe(
+    expect(buildersMessage(off.success, "/p/.agentboard/b")).toBe(
       "Builders: prefer cloud off, cloud 5, local 2, supervisors off.",
     );
 

@@ -202,3 +202,33 @@ it("allows Claude and Antigravity orchestrators and blocks other known drivers",
   expect(cannotOrchestrateCloud("antigravity")).toBe(false);
   expect(cannotOrchestrateCloud(null)).toBe(false);
 });
+
+it("turning supervisors on from phone writes supervisor files and rewrites registry before messaging the orchestrator with the rules path", async () => {
+  const order: string[] = [];
+  const base = setup();
+  const failure = await updateBuilders(
+    {
+      ...base.io,
+      boardDir: "/work/.agentboard/main",
+      syncSupervisorFiles: async () => {
+        order.push("sync-files");
+      },
+      rewriteRegistry: async (saved) => {
+        order.push(`rewrite-registry:${String(saved.supervisors)}`);
+      },
+      tell: async (threadId, message) => {
+        order.push(`tell:${threadId}`);
+        return base.io.tell(threadId, message);
+      },
+    },
+    () => ({ supervisors: true }),
+  );
+  expect(failure).toBeNull();
+  expect(order).toEqual(["sync-files", "rewrite-registry:true", "tell:thread-1"]);
+  expect(base.sent).toEqual([
+    [
+      "thread-1",
+      "Builders: prefer cloud off, cloud 5, local 2, supervisors on. Read /work/.agentboard/main/bin/supervisor-rules.md before you start work.",
+    ],
+  ]);
+});

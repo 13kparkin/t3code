@@ -10,6 +10,7 @@ import { normalizeSkillPath, parseAgentSkillRecords } from "../chat/agentSkills"
 import { engineBridge } from "../connection/bridge";
 import {
   assertLedgerReadable,
+  BOARDS_DIR,
   type Board,
   buildersMessage,
   effectiveAutoRouting,
@@ -38,6 +39,7 @@ import {
 import {
   projectSkillNames,
   readBoard,
+  refreshRoles,
   resolveSettingRequest,
   withAutoRouting,
 } from "../store/boardFiles";
@@ -301,6 +303,9 @@ export async function applyApprovedSettingChange(params: {
     const mutate = boardMutationForSetting(validated);
     await resolveSettingRequest(files, project.workspaceRoot, folder, itemId, summary, mutate);
     const updated = await readBoard(files, project.workspaceRoot, folder);
+    if (validated.key === "supervisors" && validated.value === true) {
+      await refreshRoles(files, project.workspaceRoot, folder, { supervisors: true });
+    }
     if (
       validated.key === "preferCloud" ||
       validated.key === "supervisors" ||
@@ -318,7 +323,8 @@ export async function applyApprovedSettingChange(params: {
       validated.key === "cloudBuilderCap" ||
       validated.key === "antigravityProject"
     ) {
-      followUpNote = buildersMessage(updated);
+      const boardDir = `${project.workspaceRoot}/${BOARDS_DIR}/${folder}`;
+      followUpNote = buildersMessage(updated, boardDir);
     } else if (validated.key === "reviewTemplate") {
       const template = pickTemplate(
         updated.reviewTemplate,

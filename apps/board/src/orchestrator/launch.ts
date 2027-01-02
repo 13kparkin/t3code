@@ -104,6 +104,7 @@ export async function launchOrchestrator(
     boardDir: `${cwd}/${boardPath}`,
     builderCap: board.builderCap,
     ...cloudSettings(board),
+    ...(board.supervisors === true ? { supervisors: true } : {}),
     project,
     projectDir: cwd,
     reviewTemplate,

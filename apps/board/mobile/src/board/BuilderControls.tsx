@@ -17,14 +17,25 @@ import {
   MAX_CLOUD_BUILDER_CAP,
   suggestedBuilders,
 } from "@agent-board/app/domain/builderCap";
+import { roleContext } from "@agent-board/app/orchestrator/boardRoles";
 import { COLORS, PALETTE } from "@agent-board/app/theme/tokens";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext, useState } from "react";
 import { Switch, View } from "react-native";
 
 import { AppText } from "../AppText";
-import { engineFiles, serverEnvironment, writeEngineFile } from "../connection/engine";
-import { saveBoardReviewTemplate } from "../settings/roles/writeRoles";
+import {
+  engineFiles,
+  engineProvidersAtom,
+  environmentSnapshot,
+  serverEnvironment,
+  writeEngineFile,
+} from "../connection/engine";
+import {
+  renderAndWriteRegistry,
+  saveBoardReviewTemplate,
+  syncSupervisorBundle,
+} from "../settings/roles/writeRoles";
 import { SelectSheet } from "../settings/ui/SelectSheet";
 import { forYouEngine } from "../state/threads";
 import { styles } from "../styles";
@@ -52,6 +63,8 @@ export function BuilderControls({
   const driver = useOrchestratorDriver(choice);
   const host = useAtomValue(serverEnvironment.hostResources({ environmentId, input: {} }));
   const providers = useAtomValue(serverEnvironment.configValueAtom(environmentId))?.providers;
+  const engineProviders = useAtomValue(engineProvidersAtom);
+  const threads = useAtomValue(environmentSnapshot(environmentId))?.threads;
   const customTemplates = useAtomValue(projectReviewTemplatesAtom(cwd));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +110,17 @@ export function BuilderControls({
       readRegistry: () => files.read(cwd, registryPath),
       writeRegistry: (contents) =>
         writeEngineFile(registry, environmentId, { cwd, relativePath: registryPath, contents }),
+      boardDir: `${cwd}/${BOARDS_DIR}/${folder}`,
+      syncSupervisorFiles: () =>
+        syncSupervisorBundle(registry, { project: choice.project, folder }),
+      rewriteRegistry: (saved) =>
+        renderAndWriteRegistry(
+          registry,
+          { project: choice.project, folder },
+          saved,
+          roleContext(engineProviders, threads, saved.orchestratorThreadId),
+          engineProviders,
+        ),
       drivers:
         providers === undefined
           ? null

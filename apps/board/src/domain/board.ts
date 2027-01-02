@@ -3,6 +3,7 @@ import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
 import { MAX_BUILDER_CAP, MAX_CLOUD_BUILDER_CAP, MIN_BUILDER_CAP } from "./builderCap";
+import { SUPERVISOR_RULES_PATH } from "./supervisorAssets";
 import { TicketSkill } from "./ticketSkill";
 
 export const BOARDS_DIR = ".agentboard";
@@ -406,13 +407,17 @@ export const supervisorsEnabled = (board: Pick<Board, "supervisors">): boolean =
 /** What the app tells the orchestrator after the user changes where agents run or a cap. */
 export const BUILDERS_MESSAGE = "Builders:";
 
-export function buildersMessage(board: Board): string {
+export function buildersMessage(board: Board, boardDir?: string): string {
   const cloud = cloudSettings(board);
   const project =
     cloud.antigravityProject === null ? "" : `, agy project ${cloud.antigravityProject}`;
   const supervisors =
     board.supervisors === undefined ? "" : `, supervisors ${board.supervisors ? "on" : "off"}`;
-  return `${BUILDERS_MESSAGE} prefer cloud ${cloud.preferCloud ? "on" : "off"}, cloud ${cloud.cloudBuilderCap}, local ${board.builderCap}${project}${supervisors}.`;
+  const readRules =
+    board.supervisors === true && boardDir !== undefined
+      ? ` Read ${boardDir}/${SUPERVISOR_RULES_PATH} before you start work.`
+      : "";
+  return `${BUILDERS_MESSAGE} prefer cloud ${cloud.preferCloud ? "on" : "off"}, cloud ${cloud.cloudBuilderCap}, local ${board.builderCap}${project}${supervisors}.${readRules}`;
 }
 
 export function serializeBoard(board: Board): string {

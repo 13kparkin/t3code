@@ -1,7 +1,11 @@
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import { PROJECT_DIR, PROJECT_FILE } from "../domain/projectCalls";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
+import { SUPERVISOR_BUNDLE_FILES, SUPERVISOR_RULES_PATH } from "../domain/supervisorAssets";
 import { REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
 import {
   changeCardState,
@@ -192,10 +196,26 @@ describe("off-board AC2 board files baseline (origin/main)", () => {
     await updateBoard(files, CWD, created.folder, { supervisors: true });
     await seedBoard(files, CWD, created.folder);
     const supPath = `.agentboard/${created.folder}/roles/supervisor.md`;
+    const rulesPath = `.agentboard/${created.folder}/${SUPERVISOR_RULES_PATH}`;
     expect(store.get(supPath)).toBe(roleFiles.get("supervisor.md"));
+    expect(store.get(rulesPath)).toContain("# Supervisor mode rules");
 
     store.set(supPath, "custom supervisor rules");
     await refreshRoles(files, CWD, created.folder);
     expect(store.get(supPath)).toBe("custom supervisor rules");
+  });
+
+  it("keeps the Metro-safe supervisor bundle byte-identical to the files on disk", () => {
+    const boardRoot = NodePath.resolve(import.meta.dirname, "../..");
+    const diskMap = new Map([
+      ["roles/supervisor.md", "roles/supervisor.md"],
+      ["bin/supervisor-rules.md", "scripts/supervisor-rules.md"],
+    ]);
+    for (const asset of SUPERVISOR_BUNDLE_FILES) {
+      const relative = diskMap.get(asset.path);
+      expect(relative).toBeDefined();
+      const onDisk = NodeFS.readFileSync(NodePath.join(boardRoot, relative!), "utf8");
+      expect(asset.text).toBe(onDisk);
+    }
   });
 });
