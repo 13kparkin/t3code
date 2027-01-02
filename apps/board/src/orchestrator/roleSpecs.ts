@@ -34,6 +34,10 @@ const spec = (
   model: ClaudeModel = DEFAULT,
 ): RoleSpec => ({ name, t3Role, isolation, readOnly, model });
 
+export const SUPERVISOR_ROLE = "supervisor";
+export const SUPERVISOR_DESCRIPTION =
+  "Coordinates one multi-step ticket through build, review, fixes, and live verification without editing product code.";
+
 /** The registry's roles without their files, which Metro can load as well as Vite. */
 export const ROLE_SPECS: ReadonlyArray<RoleSpec> = [
   spec("task", "implementation", "worktree", false, TASK),
@@ -46,6 +50,7 @@ export const ROLE_SPECS: ReadonlyArray<RoleSpec> = [
   spec("blind-mutator", "test", "shared", false, TASK),
   spec("comment-sicko", "review", "shared", true),
   spec("poteto-agent", "general", "worktree", false),
+  spec(SUPERVISOR_ROLE, "general", "shared", false, DESIGN),
   spec("egm-bootstrap-orchestrator", "general", "worktree", false),
   spec("egm-codebase-details", "review", "shared", true),
   spec("egm-comprehension", "review", "shared", true),
@@ -58,3 +63,10 @@ export const ROLE_SPECS: ReadonlyArray<RoleSpec> = [
   spec("call-notes", "research", "shared", true, SCOUT),
   spec("call-router", "research", "shared", true, SCOUT),
 ];
+
+/** Hides the supervisor role whenever a board has supervisor mode off (AC2). */
+export const rolesForBoard = <T extends { readonly name: string }>(
+  roles: ReadonlyArray<T>,
+  supervisors: boolean,
+): ReadonlyArray<T> =>
+  supervisors ? roles : roles.filter((role) => role.name !== SUPERVISOR_ROLE);

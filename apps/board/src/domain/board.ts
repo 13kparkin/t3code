@@ -118,6 +118,8 @@ export const Board = Schema.Struct({
   ),
   /** Cloud-capable roles run as cloud runs. Missing: off. Only the app writes this. */
   preferCloud: Schema.optionalKey(Schema.Boolean),
+  /** Multi-step tickets run under one local supervisor. Missing: off. Only the app writes this. */
+  supervisors: Schema.optionalKey(Schema.Boolean),
   /** Optional Antigravity remote project override. Missing: defaults to `<owner>/<repo>`. Only the app writes this. */
   antigravityProject: Schema.optionalKey(AntigravityProject),
   /** Missing: `DEFAULT_CLOUD_BUILDER_CAP`. Only the app writes this. */
@@ -398,6 +400,9 @@ export const effectiveAutoRouting = (
   localDefault = false,
 ): boolean => board.autoRouting ?? board.autoRoutingDefault ?? localDefault;
 
+export const supervisorsEnabled = (board: Pick<Board, "supervisors">): boolean =>
+  board.supervisors === true;
+
 /** What the app tells the orchestrator after the user changes where agents run or a cap. */
 export const BUILDERS_MESSAGE = "Builders:";
 
@@ -405,7 +410,9 @@ export function buildersMessage(board: Board): string {
   const cloud = cloudSettings(board);
   const project =
     cloud.antigravityProject === null ? "" : `, agy project ${cloud.antigravityProject}`;
-  return `${BUILDERS_MESSAGE} prefer cloud ${cloud.preferCloud ? "on" : "off"}, cloud ${cloud.cloudBuilderCap}, local ${board.builderCap}${project}.`;
+  const supervisors =
+    board.supervisors === undefined ? "" : `, supervisors ${board.supervisors ? "on" : "off"}`;
+  return `${BUILDERS_MESSAGE} prefer cloud ${cloud.preferCloud ? "on" : "off"}, cloud ${cloud.cloudBuilderCap}, local ${board.builderCap}${project}${supervisors}.`;
 }
 
 export function serializeBoard(board: Board): string {

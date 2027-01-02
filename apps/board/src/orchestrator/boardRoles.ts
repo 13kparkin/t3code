@@ -3,11 +3,19 @@ import type { ServerProvider } from "@t3tools/contracts/server";
 
 import { type Board, type RoleOverride } from "../domain/board";
 import { agentsInstanceId, baseInstanceId } from "../domain/orchestratorInstanceId";
-import { runsIn } from "../domain/roleRegistry";
+import { isCloudCapableDriver, pickWaitCapableDefault, runsIn } from "../domain/roleRegistry";
 import { defaultPick, pickableInstances } from "../providers/providers";
 import { limitHits, type RunEvidence, withLimitHits } from "../usage/limitHits";
 import { formatReset } from "../usage/usage";
-import { ROLE_SPECS, type RoleSpec } from "./roleSpecs";
+import {
+  ROLE_SPECS,
+  rolesForBoard,
+  type RoleSpec,
+  SUPERVISOR_DESCRIPTION,
+  SUPERVISOR_ROLE,
+} from "./roleSpecs";
+
+export { rolesForBoard, SUPERVISOR_ROLE };
 
 export interface Role extends RoleSpec {
   /** One line, from the role file's front matter. */
@@ -175,6 +183,31 @@ export function resolveRoles(
     const id = context.boardInstanceId;
     const instance = find(id);
     const driver = id === null ? null : (context.drivers[id] ?? null);
+    if (role.name === SUPERVISOR_ROLE && !isCloudCapableDriver(driver)) {
+      const picked = pickWaitCapableDefault(
+        context.instances.map((entry) => ({
+          ...entry,
+          driver: context.drivers[entry.instanceId] ?? null,
+        })),
+        role.model,
+      );
+      if (picked !== null) {
+        return {
+          ...role,
+          source: "built-in",
+          target: targetOn(context, picked.instanceId, picked.slug, picked.effort),
+          driver: picked.driver,
+          note: null,
+        };
+      }
+      return {
+        ...role,
+        source: "built-in",
+        target: id === null ? {} : { providerInstanceId: childInstanceId(context, id) },
+        driver,
+        note: `${id ?? "This provider"} cannot hold a background wait; pick a Claude or Antigravity target for supervisor`,
+      };
+    }
     if (id !== null && instance?.offered.includes(role.model.slug) === true) {
       return {
         ...role,
@@ -217,18 +250,25 @@ function targetsTable(roles: ReadonlyArray<ResolvedRole>, preferCloud: boolean):
 export const registryText = (
   roles: ReadonlyArray<ResolvedRole>,
   preferCloud: boolean,
-) => `# Role registry
+  supervisors = false,
+) => {
+  const visible = rolesForBoard(roles, supervisors);
+  const runsRule = supervisors
+    ? "- `Runs` says where the role runs. The orchestrator and a `supervisor` start a `cloud` row as a cloud run, never with `delegate_task`. Any other agent starts only `local` rows, and names a `cloud` child it needs in its final reply instead."
+    : "- `Runs` says where the role runs. The orchestrator starts a `cloud` row as a cloud run, never with `delegate_task`. Any other agent starts only `local` rows, and names a `cloud` child it needs in its final reply instead.";
+  return `# Role registry
 
 The app writes this file whenever the user changes a role, and replaces any edit. Start a child only as a role below, with \`delegate_task\`, and only when a skill step you run names one.
 - Read this file again right before each call. \`role\`, \`isolation\`, and \`target\`: copy the row as written. \`title\`: \`[<ticket key>] <role>\`. \`task\`: start with \`Read <this folder>/<role>.md and act as that role.\`
 - A target with no \`model\` runs the child on your model. A note below that says a role uses the orchestrator's model explains such a row.
 - Any other note below means the user's pick for that role cannot run now. Copy the row anyway. If \`delegate_task\` refuses it, or the child fails on usage or quota, never switch its provider or model. Put the blocker in your final reply.
 - A \`providerInstanceId\` that does not start with \`board-agents-\` loads no plugin. Name the pstack-t3 folder in that child's task. It is the entry of \`printenv CLAUDE_CODE_PLUGIN_DIRS\` that holds \`skills/pstack-t3/SKILL.md\`, or the folder your own task names.
-- \`Runs\` says where the role runs. The orchestrator starts a \`cloud\` row as a cloud run, never with \`delegate_task\`. Any other agent starts only \`local\` rows, and names a \`cloud\` child it needs in its final reply instead.
+${runsRule}
 - A skill step may name a pstack role, such as \`watcher\`, \`explorer\`, or \`researcher\`, or no role. Map it with the Role map in \`skills/pstack-t3/SKILL.md\` under the entry of \`printenv CLAUDE_CODE_PLUGIN_DIRS\` that holds it, or, when that variable is unset, the pstack-t3 folder your task names.
 
-${targetsTable(roles, preferCloud)}
+${targetsTable(visible, preferCloud)}
 `;
+};
 
 export function instanceTargetProblem(
   instanceId: string,
@@ -289,19 +329,25 @@ export const rolesWithDescriptions = (
   ROLE_SPECS.map((role) => ({
     ...role,
     file: `${role.name}.md`,
-    description: descriptions.get(role.name) ?? role.name,
+    description:
+      descriptions.get(role.name) ??
+      (role.name === SUPERVISOR_ROLE ? SUPERVISOR_DESCRIPTION : role.name),
   }));
 
 /** Resolves and renders a board's `roles/registry.md` without Vite `?raw` imports. */
 export function boardRegistryText(
-  board: Pick<Board, "roleTargets" | "roleDefaults" | "preferCloud" | "cloudBuilderCap">,
+  board: Pick<
+    Board,
+    "roleTargets" | "roleDefaults" | "preferCloud" | "cloudBuilderCap" | "supervisors"
+  >,
   context: RoleContext,
   roles: ReadonlyArray<Role>,
 ): string {
+  const supervisors = board.supervisors === true;
   const resolved = resolveRoles(
-    roles,
+    rolesForBoard(roles, supervisors),
     { board: board.roleTargets, allBoards: board.roleDefaults },
     context,
   );
-  return registryText(resolved, board.preferCloud ?? false);
+  return registryText(resolved, board.preferCloud ?? false, supervisors);
 }

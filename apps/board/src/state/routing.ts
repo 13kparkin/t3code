@@ -303,6 +303,7 @@ export async function applyApprovedSettingChange(params: {
     const updated = await readBoard(files, project.workspaceRoot, folder);
     if (
       validated.key === "preferCloud" ||
+      validated.key === "supervisors" ||
       validated.key === "roleTarget" ||
       validated.key === "autoRouting"
     ) {
@@ -313,6 +314,7 @@ export async function applyApprovedSettingChange(params: {
     if (
       validated.key === "builderCap" ||
       validated.key === "preferCloud" ||
+      validated.key === "supervisors" ||
       validated.key === "cloudBuilderCap" ||
       validated.key === "antigravityProject"
     ) {

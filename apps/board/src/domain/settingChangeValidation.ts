@@ -166,6 +166,12 @@ export const SettingChangeWrite = Schema.Union([
   }),
   Schema.Struct({
     scope: Schema.Literal("board"),
+    key: Schema.Literal("supervisors"),
+    value: Schema.Boolean,
+    reason: Schema.optionalKey(Schema.String),
+  }),
+  Schema.Struct({
+    scope: Schema.Literal("board"),
     key: Schema.Literal("cloudBuilderCap"),
     value: Schema.Int.check(
       Schema.isGreaterThanOrEqualTo(MIN_BUILDER_CAP),

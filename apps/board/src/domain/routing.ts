@@ -1,3 +1,4 @@
+import { isCloudCapableDriver, pickWaitCapableDefault } from "./roleRegistry";
 import {
   CATALOG_MAX_AGE_DAYS,
   catalogAgeDays,
@@ -108,6 +109,10 @@ function pickAutomatic(
   for (const instance of input.instances) {
     if (policy.needsPlugin && instance.driver !== "claudeAgent") {
       excluded.push(`${instance.instanceId} (claude-only role)`);
+      continue;
+    }
+    if (policy.needsBackgroundWait && !isCloudCapableDriver(instance.driver)) {
+      excluded.push(`${instance.instanceId} (cannot hold background wait)`);
       continue;
     }
     const deniedByProvider = matchingDenies.find(
@@ -295,6 +300,27 @@ function resolveStatic(input: RoutingInput, freshness: CatalogFreshness): Routin
   const id = input.boardInstanceId;
   const instance = find(id);
   const driver = id === null ? null : (input.drivers[id] ?? null);
+  if (roleRoutingPolicy(input.role.name).needsBackgroundWait && !isCloudCapableDriver(driver)) {
+    const picked = pickWaitCapableDefault(input.instances, input.role.model);
+    if (picked !== null) {
+      return {
+        status: "ok",
+        layer: { layer: 0, kind: "built-in" },
+        target: targetOn(
+          input.instances,
+          input.drivers,
+          picked.instanceId,
+          picked.slug,
+          picked.effort,
+        ),
+        driver: picked.driver,
+        reason: "built-in wait-capable default",
+        alternatives: [],
+        freshness,
+        stalenessNote: null,
+      };
+    }
+  }
   if (id !== null && instance?.offered.includes(input.role.model.slug) === true) {
     return {
       status: "ok",

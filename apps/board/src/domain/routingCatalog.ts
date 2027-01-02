@@ -41,6 +41,7 @@ export interface RoleRoutingPolicy {
   readonly minTier: CapabilityTier;
   readonly maxTier: CapabilityTier;
   readonly needsPlugin: boolean;
+  readonly needsBackgroundWait?: boolean;
 }
 
 export const LiveCatalogModel = Schema.Struct({
@@ -253,6 +254,13 @@ export const ROLE_ROUTING_POLICIES = {
     minTier: "balanced",
     maxTier: "frontier",
     needsPlugin: false,
+  },
+  supervisor: {
+    name: "supervisor",
+    minTier: "balanced",
+    maxTier: "strong",
+    needsPlugin: false,
+    needsBackgroundWait: true,
   },
   designer: { name: "designer", minTier: "strong", maxTier: "frontier", needsPlugin: false },
   "egm-bootstrap-orchestrator": {

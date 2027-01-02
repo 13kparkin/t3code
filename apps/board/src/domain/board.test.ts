@@ -59,6 +59,28 @@ describe("parseBoard", () => {
     expect(buildersMessage(result.success)).toBe("Builders: prefer cloud off, cloud 5, local 2.");
   });
 
+  it("Given supervisors on or off, when decoded or repaired, then boolean values roundtrip, bad values drop with a warning, and buildersMessage includes the state only when set", () => {
+    const on = parseBoard(JSON.stringify({ ...valid, supervisors: true }));
+    if (!Result.isSuccess(on)) throw new Error("expected board");
+    expect(on.success.supervisors).toBe(true);
+    expect(buildersMessage(on.success)).toBe(
+      "Builders: prefer cloud off, cloud 5, local 2, supervisors on.",
+    );
+
+    const off = parseBoard(JSON.stringify({ ...valid, supervisors: false }));
+    if (!Result.isSuccess(off)) throw new Error("expected board");
+    expect(buildersMessage(off.success)).toBe(
+      "Builders: prefer cloud off, cloud 5, local 2, supervisors off.",
+    );
+
+    const repaired = parseBoardForLoad(JSON.stringify({ ...valid, supervisors: "yes" }));
+    expect(repaired.ok).toBe(true);
+    if (repaired.ok) {
+      expect(repaired.board.supervisors).toBeUndefined();
+      expect(repaired.warnings?.map((warning) => warning.field)).toEqual(["supervisors"]);
+    }
+  });
+
   it("Given the cloud fields, when decoded, then they are kept, and a cloud cap of 0 or over 100 is a bad field", () => {
     const cloud = { preferCloud: true, cloudBuilderCap: 100, antigravityProject: "My Project" };
     const result = parseBoard(JSON.stringify({ ...valid, ...cloud }));

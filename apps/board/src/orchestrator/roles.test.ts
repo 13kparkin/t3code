@@ -1,3 +1,4 @@
+import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
@@ -9,6 +10,7 @@ import { withRuns } from "../domain/roleRegistry";
 import { pickableInstances } from "../providers/providers";
 import { PSTACK_FILES } from "./orchestratorInstance";
 import {
+  REGISTRY_TEXT,
   registryText,
   type RoleContext,
   type RolePicks,
@@ -90,7 +92,7 @@ const DRIVERS = Object.fromEntries(PROVIDERS.map((entry) => [entry.instanceId, e
 const rolesDir = NodePath.resolve(import.meta.dirname, "../../roles");
 
 describe("the role registry", () => {
-  it("Given the registry, when it is read, then it is these 21 roles on these models", () => {
+  it("Given the registry, when it is read, then it is these 22 roles on these models", () => {
     const SONNET = ["claude-sonnet-5-5", "medium"];
     const OPUS = ["claude-opus-5-5", "medium"];
     expect(
@@ -112,6 +114,7 @@ describe("the role registry", () => {
       ["blind-mutator", "test", "shared", ...SONNET],
       ["comment-sicko", "review", "shared", ...OPUS],
       ["poteto-agent", "general", "worktree", ...OPUS],
+      ["supervisor", "general", "shared", "claude-opus-5-5", "high"],
       ["egm-bootstrap-orchestrator", "general", "worktree", ...OPUS],
       ["egm-codebase-details", "review", "shared", ...OPUS],
       ["egm-comprehension", "review", "shared", ...OPUS],
@@ -463,5 +466,56 @@ describe("checking a role target", () => {
     const resolved = resolveRoles(ROLES, { board: { reviewer: pick } }, expiredContext);
     const reviewer = resolved.find((entry) => entry.name === "reviewer");
     expect(reviewer?.note).toBeNull();
+  });
+});
+
+describe("off-board AC2 registry baseline (origin/main)", () => {
+  it("Given a board with supervisors off, when REGISTRY_TEXT and resolved registry render, then they match the pre-supervisor baseline", () => {
+    const context: RoleContext = {
+      instances: INSTANCES,
+      drivers: DRIVERS,
+      boardInstanceId: "claudeAgent",
+      nowMs: NOW,
+    };
+    const sha = (text: string) => NodeCrypto.createHash("sha256").update(text).digest("hex");
+    expect(sha(REGISTRY_TEXT)).toMatchInlineSnapshot(
+      `"0aa1f9375ca69daa16f5be1d000081f91ebed85b98a4c6b9b324bb76eef820a6"`,
+    );
+    expect(sha(registryText(resolveRoles(ROLES, {}, context), false))).toMatchInlineSnapshot(
+      `"830aff47b4de49618458e502f41f1a50f9c8f97571e616bcbcc428ea76a99565"`,
+    );
+    expect(sha(registryText(resolveRoles(ROLES, {}, context), true))).toMatchInlineSnapshot(
+      `"b5bdacf525ec1ae5ddf2c6f7503489a3cf2587bcd92dc09382d91c5f80db885a"`,
+    );
+  });
+
+  it("Given supervisors on, when the registry resolves on a Claude or Codex board, then supervisor stays local and steers off Codex to Claude or Antigravity", () => {
+    const claudeCtx: RoleContext = {
+      instances: INSTANCES,
+      drivers: DRIVERS,
+      boardInstanceId: "claudeAgent",
+      nowMs: NOW,
+    };
+    const onText = registryText(resolveRoles(ROLES, {}, claudeCtx), true, true);
+    const supRow = onText.split("\n").find((line) => line.startsWith("| `supervisor` |"));
+    expect(supRow).toBeDefined();
+    expect(supRow?.endsWith(" | `local` |")).toBe(true);
+    expect(onText).toContain("The orchestrator and a `supervisor` start a `cloud` row");
+
+    const codexCtx: RoleContext = { ...claudeCtx, boardInstanceId: "codex" };
+    const supOnCodex = resolveRoles(ROLES, {}, codexCtx).find((role) => role.name === "supervisor");
+    expect(supOnCodex?.target.providerInstanceId).toBe("board-agents-claudeAgent");
+    expect(supOnCodex?.note).toBeNull();
+
+    const agyOnlyCtx: RoleContext = {
+      instances: INSTANCES.filter((entry) => entry.instanceId !== "claudeAgent"),
+      drivers: DRIVERS,
+      boardInstanceId: "codex",
+      nowMs: NOW,
+    };
+    const supOnAgy = resolveRoles(ROLES, {}, agyOnlyCtx).find((role) => role.name === "supervisor");
+    expect(supOnAgy?.target.providerInstanceId).toBe("antigravity");
+    expect(supOnAgy?.target.model).toBe("gemini-4-neon");
+    expect(supOnAgy?.note).toBeNull();
   });
 });

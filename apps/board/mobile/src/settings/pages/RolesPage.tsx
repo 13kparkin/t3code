@@ -2,6 +2,7 @@ import { effectiveAutoRouting, type RoleOverride } from "@agent-board/app/domain
 import {
   resolveRoles,
   roleContext,
+  rolesForBoard,
   rolesWithDescriptions,
 } from "@agent-board/app/orchestrator/boardRoles";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
@@ -64,7 +65,11 @@ export function RolesPage({ environmentId, settings }: EnginePageProps) {
   const choice = boards.find((entry) => entry.key === scope);
   const board = choice?.board;
   const context = roleContext(providers, threads, board?.orchestratorThreadId ?? null);
-  const roles = rolesWithDescriptions(new Map());
+  const showSupervisor =
+    board === undefined
+      ? boards.some((entry) => entry.board.supervisors === true)
+      : board.supervisors === true;
+  const roles = rolesForBoard(rolesWithDescriptions(new Map()), showSupervisor);
   const allBoards =
     board?.roleDefaults ?? (boards.length === 1 ? boards[0]?.board.roleDefaults : undefined);
   const resolved = resolveRoles(roles, { board: board?.roleTargets, allBoards }, context);

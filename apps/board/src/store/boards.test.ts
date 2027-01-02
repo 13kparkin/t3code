@@ -20,7 +20,7 @@ import {
 import { unattended } from "./unattended";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
 import { REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
-import { ROLE_SPECS } from "../orchestrator/roleSpecs";
+import { ROLE_SPECS, rolesForBoard } from "../orchestrator/roleSpecs";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
 import CLOUD_COPY_SCRIPT from "../../scripts/cloud-copy.mjs?raw";
@@ -139,7 +139,10 @@ describe("boards in a project", () => {
     expect(store.get(`${roles}/scout.md`)).toBe(roleFiles.get("scout.md"));
 
     const registry = store.get(`${roles}/${REGISTRY_FILE}`) ?? "";
-    expect(ROLE_SPECS.filter((role) => !registry.includes(`| \`${role.name}\` |`))).toEqual([]);
+    expect(
+      rolesForBoard(ROLE_SPECS, false).filter((role) => !registry.includes(`| \`${role.name}\` |`)),
+    ).toEqual([]);
+    expect(registry).not.toContain("| `supervisor` |");
     expect(registry).toMatch(/\| `comment-sicko` \|.*"model":"claude-opus-5-5"/);
     expect(registry).not.toContain(`"providerInstanceId"`);
 
@@ -166,7 +169,7 @@ describe("boards in a project", () => {
       seedBoard(counted, CWD, created.folder),
     ]);
     const roleWrites = writes.filter((path) => path.endsWith(".md"));
-    expect(roleWrites).toHaveLength(roleFiles.size + 1);
+    expect(roleWrites).toHaveLength(rolesForBoard(ROLE_SPECS, false).length + 1);
   });
 
   it("Given a board with no usable record of written roles, when the board is seeded, then copies matching the app are recorded without a rewrite and a differing copy is kept", async () => {

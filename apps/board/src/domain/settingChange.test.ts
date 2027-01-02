@@ -34,6 +34,7 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
     expect(SETTING_TRUST_TIER["board.builderCap"]).toBe("approve");
     expect(SETTING_TRUST_TIER["board.reviewTemplate"]).toBe("approve");
     expect(SETTING_TRUST_TIER["board.preferCloud"]).toBe("approve");
+    expect(SETTING_TRUST_TIER["board.supervisors"]).toBe("approve");
     expect(SETTING_TRUST_TIER["board.cloudBuilderCap"]).toBe("approve");
     expect(SETTING_TRUST_TIER["board.antigravityProject"]).toBe("approve");
     expect(SETTING_TRUST_TIER["app.ticketSkill"]).toBe("approve");
@@ -212,13 +213,37 @@ describe("settingChange trust tiers (AC8 & q-T-243-design)", () => {
     ).toBe(true);
   });
 
-  it("exposes all 23 policy keys with Tier 1 strictly limited to board.roleTarget and board.autoRouting", () => {
-    expect(Object.keys(SETTING_META)).toHaveLength(23);
+  it("exposes all 24 policy keys with Tier 1 strictly limited to board.roleTarget and board.autoRouting", () => {
+    expect(Object.keys(SETTING_META)).toHaveLength(24);
     const autoKeys = Object.entries(SETTING_META)
       .filter(([, meta]) => meta.tier === "auto")
       .map(([key]) => key)
       .toSorted();
     expect(autoKeys).toEqual(["board.autoRouting", "board.roleTarget"]);
+  });
+
+  it("validates, describes, and applies board.supervisors at Tier 2 on desktop and mobile", () => {
+    const onWrite = parseRawSettingWrite({ scope: "board", key: "supervisors", value: true });
+    expect(settingTrustTier(onWrite)).toBe("approve");
+    expect(describeSettingChange(onWrite)).toBe("board.supervisors -> on");
+    expect(isApprovableOnMobile(onWrite, [])).toBe(true);
+    const validated = validateSettingChange(onWrite, ctx);
+    expect(validated.ok).toBe(true);
+    if (validated.ok && validated.write.scope === "board") {
+      const baseBoard: Board = {
+        id: "b1",
+        slug: "b",
+        name: "Board",
+        projectId: "p1",
+        orchestratorThreadId: null,
+        createdAt: "2026-12-27T00:00:00Z",
+        archived: false,
+        builderCap: 2,
+      };
+      expect(applyBoardSettingChange(baseBoard, validated.write).supervisors).toBe(true);
+    }
+    const badWrite = parseRawSettingWrite({ scope: "board", key: "supervisors", value: "yes" });
+    expect(settingTrustTier(badWrite)).toBe("forbidden");
   });
 
   it("normalizes board.reviewTemplate Off case-insensitively and preserves mobile approvability rules", () => {

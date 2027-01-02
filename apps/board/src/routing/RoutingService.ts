@@ -16,6 +16,7 @@ import {
   type RoleContext,
   resolveRoles,
 } from "../orchestrator/boardRoles";
+import { rolesForBoard } from "../orchestrator/roleSpecs";
 import { buildCandidateInstances } from "./paceLine";
 import {
   formatAutoRegistry,
@@ -26,7 +27,12 @@ import {
 export interface RoutingBoardInput {
   readonly board: Pick<
     Board,
-    "roleTargets" | "roleDefaults" | "preferCloud" | "autoRouting" | "autoRoutingDefault"
+    | "roleTargets"
+    | "roleDefaults"
+    | "preferCloud"
+    | "supervisors"
+    | "autoRouting"
+    | "autoRoutingDefault"
   >;
   readonly roles: ReadonlyArray<Role>;
   readonly context: RoleContext;
@@ -50,10 +56,12 @@ export class RoutingService {
   }
 
   resolveBoard(input: RoutingBoardInput): RoutingBoardResult {
+    const supervisors = input.board.supervisors === true;
+    const activeRoles = rolesForBoard(input.roles, supervisors);
     const autoOn = effectiveAutoRouting(input.board);
     if (!autoOn) {
       const resolved = resolveRoles(
-        input.roles,
+        activeRoles,
         { board: input.board.roleTargets, allBoards: input.board.roleDefaults },
         input.context,
       );
@@ -65,7 +73,7 @@ export class RoutingService {
       }
       return {
         autoRouting: false,
-        registryMarkdown: registryText(resolved, input.board.preferCloud ?? false),
+        registryMarkdown: registryText(resolved, input.board.preferCloud ?? false, supervisors),
         usedInstanceIds,
       };
     }
@@ -86,7 +94,7 @@ export class RoutingService {
     }
 
     const usedInstanceIds = new Set<string>();
-    const roleDecisions: RoleTierDecisions[] = input.roles.map((role) => {
+    const roleDecisions: RoleTierDecisions[] = activeRoles.map((role) => {
       const resolveComplexity = (complexity: TicketComplexity): RoutingDecision => {
         const decision = pickRoleTarget({
           role,
@@ -122,7 +130,7 @@ export class RoutingService {
     const activeTickets = input.tickets.filter(
       (ticket) => ticket.stage !== "merged" && ticket.stage !== "off_path",
     );
-    const knownRoles = new Set(input.roles.map((role) => role.name));
+    const knownRoles = new Set(activeRoles.map((role) => role.name));
     const ticketOverrides: TicketOverrideRow[] = [];
     const seenTicketRoles = new Set<string>();
     const addTicketOverrideRow = (
@@ -135,7 +143,7 @@ export class RoutingService {
       if (seenTicketRoles.has(key)) return;
       seenTicketRoles.add(key);
       const role =
-        roleName === "*" ? input.roles[0] : input.roles.find((entry) => entry.name === roleName);
+        roleName === "*" ? activeRoles[0] : activeRoles.find((entry) => entry.name === roleName);
       if (role === undefined) return;
       const decision = pickRoleTarget({
         role,
@@ -195,7 +203,7 @@ export class RoutingService {
             ? rule.match.roles.filter((name) => knownRoles.has(name))
             : rule.kind === "pin"
               ? ["*"]
-              : input.roles.map((role) => role.name);
+              : activeRoles.map((role) => role.name);
         for (const roleName of targetRoles) {
           addTicketOverrideRow(ticket, roleName, roleName === "*" ? wideOnly : override);
         }
@@ -214,6 +222,7 @@ export class RoutingService {
         catalog: this.catalog,
         freshness,
         preferCloud: input.board.preferCloud ?? false,
+        supervisors,
         nowMs: input.context.nowMs,
       }),
       usedInstanceIds,

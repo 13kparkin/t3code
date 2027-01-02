@@ -6,6 +6,7 @@ import { ModelPicker } from "../chat/ModelPicker";
 import { DefaultOrchestratorSection } from "./DefaultOrchestratorSection";
 import { effectiveAutoRouting, type RoleOverride } from "../domain/board";
 import { resolveRoles, ROLES } from "../orchestrator/roles";
+import { rolesForBoard } from "../orchestrator/roleSpecs";
 import { environmentSnapshotAtom } from "../state/projects";
 import {
   activeBoardsAtom,
@@ -51,7 +52,15 @@ export function RolesPage({ environmentId }: { environmentId: EnvironmentId }) {
   const board = choice?.listed.board;
   const context = roleContext(providers, threads, board?.orchestratorThreadId ?? null);
   const allBoards = board?.roleDefaults ?? defaults;
-  const resolved = resolveRoles(ROLES, { board: board?.roleTargets, allBoards }, context);
+  const showSupervisor =
+    board === undefined
+      ? boards.some((entry) => entry.listed.board.supervisors === true)
+      : board.supervisors === true;
+  const resolved = resolveRoles(
+    rolesForBoard(ROLES, showSupervisor),
+    { board: board?.roleTargets, allBoards },
+    context,
+  );
   const autoChecked = board === undefined ? autoDefault : effectiveAutoRouting(board, autoDefault);
   const autoOwn = choice === undefined ? undefined : board?.autoRouting;
 

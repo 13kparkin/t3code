@@ -1,3 +1,5 @@
+import * as NodeCrypto from "node:crypto";
+
 import { describe, expect, it } from "vite-plus/test";
 
 import { parseAdditions } from "../domain/additions";
@@ -6,6 +8,7 @@ import { parseCloudRuns } from "../domain/cloudRun";
 import { SYSTEM_TEMPLATE } from "../domain/reviewTemplate";
 import { orchestratorStats, renderFacts, renderRules } from "./brief";
 import { ROLES } from "./roles";
+import { rolesForBoard } from "./roleSpecs";
 
 const FACTS = {
   boardDir: "/p/.agentboard/x",
@@ -130,7 +133,10 @@ describe("the orchestrator's standing rules and board facts", () => {
     expect(rules).toContain(
       "| `scout` | MUST be used for exploratory codebase research, rapid code analysis, and broad pattern searches. | `research` | `shared` | yes |",
     );
-    expect(ROLES.filter((role) => !rules.includes(`| \`${role.name}\` |`))).toEqual([]);
+    expect(
+      rolesForBoard(ROLES, false).filter((role) => !rules.includes(`| \`${role.name}\` |`)),
+    ).toEqual([]);
+    expect(rules).not.toContain("| `supervisor` |");
   });
 
   it("Given the rules, when they render, then targets come from registry.md, a pick that cannot run becomes a question, and changes go through role_target items", () => {
@@ -334,5 +340,31 @@ describe("orchestrator stats", () => {
   it("Given only the decisions header, when the stats are counted, then there is no latest decision", () => {
     const header = "time\tdecision\talternatives\treason\tevidence\n";
     expect(orchestratorStats({ decisions: header, oversize: [] }, 2).latestDecision).toBeNull();
+  });
+});
+
+describe("off-board AC2 baseline (origin/main)", () => {
+  it("Given a board with supervisors off, when rules and facts render, then they match the pre-supervisor baseline", () => {
+    const rulesHash = NodeCrypto.createHash("sha256").update(renderRules()).digest("hex");
+    expect(rulesHash).toMatchInlineSnapshot(
+      `"11c501099453f81e0c25dbe4cf700ebccef5ae2ef0b01325fa9db2c889993333"`,
+    );
+    expect(renderFacts(FACTS)).toMatchInlineSnapshot(`
+      "# Board facts
+
+      - The board folder is \`/p/.agentboard/x\`.
+      - Run at most 2 local builders and 5 cloud builders at once. Prefer cloud is on. After a \`Builders:\` message, \`board.json\` holds the current values.
+      - The project is \`slugkit\`, at \`/p\`.
+      - The review template is \`Review loop\`. Run it on every ticket, with the review-loop skill's rules.
+        - Author checks, which the builder runs before it reports code-ready: \`simplify\`, \`no-comments\`, \`unslop\`, \`pre-pr-reviewer\`.
+        - Reviewer lanes, which you start after it, each as its own child:
+          - \`ponytail-review\`: always.
+          - \`test-evidence-review\`: when the diff adds or changes tests.
+          - \`security-audit\` in guidance mode: when the diff renders outside content, handles a key or token, or writes outside the app.
+          - \`receipts\`: when the work claims test runs, screenshots, principles read, or other evidence; check each claim against its file.
+      - Your ticket skill is \`ticketSkill\` in \`board.json\`. Read it again before each ticket you write, as "Writing a ticket" says.
+      - Your provider reports no usage windows.
+      "
+    `);
   });
 });

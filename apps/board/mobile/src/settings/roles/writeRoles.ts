@@ -344,7 +344,7 @@ export function applyBoardSettingFromPhone(
         relativePath: boardPath,
         contents: serializeBoard(updated),
       });
-      if (validated.key === "preferCloud") {
+      if (validated.key === "preferCloud" || validated.key === "supervisors") {
         await renderAndWriteRegistry(registry, boardRef, updated, context, providers);
       }
       registry.refresh(boardListAtom);
@@ -352,6 +352,7 @@ export function applyBoardSettingFromPhone(
       if (
         validated.key === "builderCap" ||
         validated.key === "preferCloud" ||
+        validated.key === "supervisors" ||
         validated.key === "cloudBuilderCap" ||
         validated.key === "antigravityProject"
       ) {

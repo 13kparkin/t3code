@@ -2,13 +2,55 @@ import { agentsBaseId } from "./orchestratorInstanceId";
 
 export const REGISTRY_FILE = "registry.md";
 
-/** Call roles read recordings only this machine has and serve no ticket, so they stay here (operator, 2026-12-10). */
-const LOCAL_ROLES = new Set(["call-notes", "call-router"]);
+/** Call roles read local recordings and supervisors coordinate locally, so they never move to cloud. */
+const LOCAL_ROLES = new Set(["call-notes", "call-router", "supervisor"]);
 
 export const CLOUD_CAPABLE_DRIVERS: ReadonlySet<string> = new Set(["claudeAgent", "antigravity"]);
 
 export const isCloudCapableDriver = (driver: string | null): boolean =>
   driver !== null && CLOUD_CAPABLE_DRIVERS.has(driver);
+
+export interface WaitCapableCandidate {
+  readonly instanceId: string;
+  readonly driver: string | null;
+  readonly unavailable: string | null;
+  readonly signIn: string;
+  readonly offered: ReadonlyArray<string>;
+}
+
+/** Picks a wait-capable (Claude or Antigravity) default target when a role needs background wait. */
+export function pickWaitCapableDefault(
+  candidates: ReadonlyArray<WaitCapableCandidate>,
+  preferred: { readonly slug: string; readonly effort: string },
+): {
+  readonly instanceId: string;
+  readonly driver: string | null;
+  readonly slug: string;
+  readonly effort: string | undefined;
+} | null {
+  const usable = candidates.filter(
+    (entry) =>
+      isCloudCapableDriver(entry.driver) &&
+      entry.unavailable === null &&
+      entry.signIn !== "signed-out" &&
+      entry.offered.length > 0,
+  );
+  const chosen =
+    usable.find(
+      (entry) => entry.driver === "claudeAgent" && entry.offered.includes(preferred.slug),
+    ) ??
+    usable.find((entry) => entry.driver === "claudeAgent") ??
+    usable.find((entry) => entry.driver === "antigravity");
+  if (chosen === undefined) return null;
+  const slug = chosen.offered.includes(preferred.slug)
+    ? preferred.slug
+    : chosen.offered.includes("gemini-4-neon")
+      ? "gemini-4-neon"
+      : chosen.offered[0]!;
+  const effort =
+    slug === preferred.slug ? preferred.effort : slug === "gemini-4-neon" ? "high" : undefined;
+  return { instanceId: chosen.instanceId, driver: chosen.driver, slug, effort };
+}
 
 export const cannotOrchestrateCloud = (driver: string | null): boolean =>
   driver !== null && !isCloudCapableDriver(driver);

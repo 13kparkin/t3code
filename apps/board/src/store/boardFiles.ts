@@ -32,6 +32,7 @@ import { inBatches } from "../domain/batches";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
 import { REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
+import { rolesForBoard, SUPERVISOR_ROLE } from "../orchestrator/roleSpecs";
 import { unattended } from "./unattended";
 import QUALITY_SCRIPT from "../../scripts/quality.mjs?raw";
 import BLIND_SCRIPT from "../../scripts/quality-blind.mjs?raw";
@@ -123,8 +124,8 @@ export const sha256 = async (text: string) =>
 
 const refreshing = new Map<string, Promise<void>>();
 
-const APP_FILES = [
-  ...ROLES.map((role) => ({
+const BASE_APP_FILES = [
+  ...rolesForBoard(ROLES, false).map((role) => ({
     key: role.file,
     path: `roles/${role.file}`,
     text: roleFiles.get(role.file),
@@ -137,28 +138,65 @@ const APP_FILES = [
   { key: "bin/store-compact.mjs", path: "bin/store-compact.mjs", text: STORE_COMPACT_SCRIPT },
 ];
 
+const SUPERVISOR_APP_FILES = [
+  {
+    key: `${SUPERVISOR_ROLE}.md`,
+    path: `roles/${SUPERVISOR_ROLE}.md`,
+    text: roleFiles.get(`${SUPERVISOR_ROLE}.md`),
+  },
+];
+
 /**
  * Writes the app's role files and the scripts in `bin/`, replacing a copy only when it matches the hash the app recorded or is
  * empty, so a user's edit is kept. It writes the registry only when that file is missing or empty.
  * A second call for the same board joins the running one, because the engine fails a read that races
  * a write creating the same file.
  */
-export function refreshRoles(files: ProjectFiles, cwd: string, folder: string): Promise<void> {
+export function refreshRoles(
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  options?: { readonly supervisors?: boolean },
+): Promise<void> {
   const key = `${cwd}/${BOARDS_DIR}/${folder}`;
+  const includeSupervisors = options?.supervisors;
+  const run = () => writeRoles(files, cwd, folder, includeSupervisors);
+  const existing = refreshing.get(key);
   const running =
-    refreshing.get(key) ?? writeRoles(files, cwd, folder).finally(() => refreshing.delete(key));
+    existing !== undefined && includeSupervisors !== true
+      ? existing
+      : (existing ?? Promise.resolve())
+          .catch(() => undefined)
+          .then(run)
+          .finally(() => {
+            if (refreshing.get(key) === running) refreshing.delete(key);
+          });
   refreshing.set(key, running);
   return running;
 }
 
-async function writeRoles(files: ProjectFiles, cwd: string, folder: string) {
+async function boardHasSupervisors(files: ProjectFiles, cwd: string, folder: string) {
+  const text = await files.read(cwd, boardPath(folder));
+  if (text === null) return false;
+  const loaded = parseBoardForLoad(text);
+  return loaded.ok && loaded.board.supervisors === true;
+}
+
+async function writeRoles(
+  files: ProjectFiles,
+  cwd: string,
+  folder: string,
+  supervisorsOption?: boolean,
+) {
   const dir = `${BOARDS_DIR}/${folder}`;
+  const supervisors = supervisorsOption ?? (await boardHasSupervisors(files, cwd, folder));
+  const appFiles = supervisors ? [...BASE_APP_FILES, ...SUPERVISOR_APP_FILES] : BASE_APP_FILES;
   const raw = await files.read(cwd, `${dir}/${ROLES_MANIFEST}`);
   const written = raw === null ? {} : Option.getOrElse(decodeManifest(raw), () => ({}));
   const next = { ...written };
   const registryPath = `${dir}/roles/${REGISTRY_FILE}`;
   if (!(await files.read(cwd, registryPath))) await files.write(cwd, registryPath, REGISTRY_TEXT);
-  for (const { key, path: file, text } of APP_FILES) {
+  for (const { key, path: file, text } of appFiles) {
     if (text === undefined) throw new Error(`The board file ${file} is missing from the app.`);
     const path = `${dir}/${file}`;
     const current = await files.read(cwd, path);

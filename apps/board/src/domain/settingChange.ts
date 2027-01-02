@@ -55,6 +55,7 @@ export const SETTING_META = {
   "board.autoRouting": { tier: "auto", owner: "board" },
   "board.builderCap": { tier: "approve", owner: "board" },
   "board.preferCloud": { tier: "approve", owner: "board" },
+  "board.supervisors": { tier: "approve", owner: "board" },
   "board.cloudBuilderCap": { tier: "approve", owner: "board" },
   "board.antigravityProject": { tier: "approve", owner: "board" },
   "board.reviewTemplate": { tier: "approve", owner: "board" },
@@ -84,6 +85,7 @@ export const SETTING_TRUST_TIER = {
   "board.autoRouting": SETTING_META["board.autoRouting"].tier,
   "board.builderCap": SETTING_META["board.builderCap"].tier,
   "board.preferCloud": SETTING_META["board.preferCloud"].tier,
+  "board.supervisors": SETTING_META["board.supervisors"].tier,
   "board.cloudBuilderCap": SETTING_META["board.cloudBuilderCap"].tier,
   "board.antigravityProject": SETTING_META["board.antigravityProject"].tier,
   "board.reviewTemplate": SETTING_META["board.reviewTemplate"].tier,
@@ -235,6 +237,8 @@ export function describeSettingChange(write: AnySettingChangeWrite): string {
       return `board.builderCap -> ${write.value}`;
     case "preferCloud":
       return `board.preferCloud -> ${write.value ? "on" : "off"}`;
+    case "supervisors":
+      return `board.supervisors -> ${write.value ? "on" : "off"}`;
     case "cloudBuilderCap":
       return `board.cloudBuilderCap -> ${write.value}`;
     case "antigravityProject":
@@ -488,6 +492,8 @@ export function applyBoardSettingChange(
       return { ...board, builderCap: write.value };
     case "preferCloud":
       return { ...board, preferCloud: write.value };
+    case "supervisors":
+      return { ...board, supervisors: write.value };
     case "cloudBuilderCap":
       return { ...board, cloudBuilderCap: write.value };
     case "antigravityProject":

@@ -9,7 +9,7 @@ import {
   resolveRoles,
   roleTargetProblem,
 } from "./boardRoles";
-import { ROLE_SPECS } from "./roleSpecs";
+import { ROLE_SPECS, rolesForBoard } from "./roleSpecs";
 
 export {
   registryText,
@@ -49,7 +49,7 @@ export const ROLES: ReadonlyArray<Role> = ROLE_SPECS.map((role) => ({
 }));
 
 /** The registry with each role on its own model, before any instance is known. */
-const DEFAULT_ROLES: ReadonlyArray<ResolvedRole> = ROLES.map((role) => ({
+const DEFAULT_ROLES: ReadonlyArray<ResolvedRole> = rolesForBoard(ROLES, false).map((role) => ({
   ...role,
   source: "built-in",
   target: { model: role.model.slug, options: { effort: role.model.effort } },
@@ -65,7 +65,7 @@ export function rolesTable(roles: ReadonlyArray<Role>): string {
   return [
     "| Role | Use for | `role` | `isolation` | Read-only |",
     "| --- | --- | --- | --- | --- |",
-    ...roles.map(
+    ...rolesForBoard(roles, false).map(
       (role) =>
         `| \`${role.name}\` | ${useFor(role)} | \`${role.t3Role}\` | \`${role.isolation}\` | ${role.readOnly ? "yes" : "no"} |`,
     ),

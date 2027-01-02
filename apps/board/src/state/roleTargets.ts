@@ -28,6 +28,7 @@ import {
   ROLES,
   roleTargetProblem,
 } from "../orchestrator/roles";
+import { rolesForBoard } from "../orchestrator/roleSpecs";
 import { RoutingService } from "../routing";
 import { listBoards, readBoard, updateBoard, writeRegistry } from "../store/boardFiles";
 import { unattended } from "../store/unattended";
@@ -161,9 +162,11 @@ export async function writeBoardRegistry(
 
   let markdown: string;
   let used: ReadonlySet<string>;
+  const supervisors = board.supervisors === true;
+  const boardRoles = rolesForBoard(ROLES, supervisors);
   if (!effectiveAutoRouting(board, savedLocal.autoRouting)) {
     const resolved = resolveRoles(
-      ROLES,
+      boardRoles,
       { board: board.roleTargets, allBoards: board.roleDefaults },
       context,
     );
@@ -172,7 +175,7 @@ export async function writeBoardRegistry(
         role.target.providerInstanceId === undefined ? [] : [role.target.providerInstanceId],
       ),
     );
-    markdown = registryText(resolved, cloudSettings(board).preferCloud);
+    markdown = registryText(resolved, cloudSettings(board).preferCloud, supervisors);
   } else {
     const [ticketsText, preferencesMd, cachedPricing] = await Promise.all([
       nullIfTooLarge(files.read(project.workspaceRoot, `${BOARDS_DIR}/${folder}/tickets.json`)),
@@ -189,7 +192,7 @@ export async function writeBoardRegistry(
         ...board,
         autoRoutingDefault: board.autoRoutingDefault ?? savedLocal.autoRouting,
       },
-      roles: ROLES,
+      roles: boardRoles,
       context,
       providers,
       tickets,
