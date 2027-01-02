@@ -3,29 +3,30 @@ import { supervisorStepLine, ticketCardStatus } from "@agent-board/app/board/tic
 import { ago } from "@agent-board/app/domain/ago";
 import { missingPlan } from "@agent-board/app/domain/ticket";
 import type { TicketView } from "@agent-board/app/state/boardModel";
-import { useAtomValue } from "@effect/atom-react";
 import { memo } from "react";
 
 import { AppText } from "../AppText";
 import { styles } from "../styles";
 import { CardLine } from "./CardLine";
-import { phoneUserStoppedAtom } from "./supervisorActions";
 import { cardStatus } from "./useBoardModel";
+
+const NO_STOPPED: ReadonlySet<string> = new Set();
 
 export const RunningTicket = memo(function RunningTicket({
   view,
   waiting,
+  stoppedSupervisors = NO_STOPPED,
   now,
 }: {
   view: TicketView;
   /** The unmerged tickets this one waits on, or an empty string. */
   waiting: string;
+  stoppedSupervisors?: ReadonlySet<string>;
   now: number;
 }) {
-  const userStopped = useAtomValue(phoneUserStoppedAtom);
   const { ticket } = view;
   const card = cardStatus(view.agents, now);
-  const status = ticketCardStatus(view, userStopped, now);
+  const status = ticketCardStatus(view, stoppedSupervisors, now);
   const supAgent = groupAgents(view.agents).supervisor;
   const supStatus = view.supervisor?.status ?? null;
   const agentLine =

@@ -12,7 +12,10 @@ import {
 
 const firstFiles = async (path: string) => (path.endsWith("/tickets.json") ? "[]" : null);
 
-function setup(answer: (path: string) => Promise<string | null> = firstFiles) {
+function setup(
+  answer: (path: string) => Promise<string | null> = firstFiles,
+  onBoardChange?: (registry: AtomRegistry.AtomRegistry, key: string) => void,
+) {
   vi.useFakeTimers();
   const reads: Array<string> = [];
   let fail = false;
@@ -28,7 +31,7 @@ function setup(answer: (path: string) => Promise<string | null> = firstFiles) {
   };
   const active = Atom.make(true);
   const key = boardKey("/repo", "board");
-  const board = createBoardStore(Atom.make<ProjectFiles | null>(files), active);
+  const board = createBoardStore(Atom.make<ProjectFiles | null>(files), active, onBoardChange);
   const store = board.files(key);
   const registry = AtomRegistry.make();
   const unmount = registry.mount(board.poll(key));
@@ -184,5 +187,17 @@ describe("createBoardStore", () => {
       additions: null,
       oversize: [{ name: "decisions.tsv", byteLength: 1_100_000 }],
     });
+  });
+
+  it("notifies when board.json changes size so desktop stop state syncs to the phone", async () => {
+    const changed: string[] = [];
+    using board = setup(firstFiles, (_registry, key) => changed.push(key));
+    board.sizes.set("/repo/.agentboard/board/board.json", 120);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
+    expect(changed).toEqual([]);
+    board.sizes.set("/repo/.agentboard/board/board.json", 160);
+    await vi.advanceTimersByTimeAsync(STORE_POLL_MS);
+    expect(changed).toEqual(["/repo/.agentboard/board"]);
   });
 });

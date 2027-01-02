@@ -169,6 +169,7 @@ describe("supervised card presentation", () => {
         supervisorThreadId: "sup-1",
         stoppedLocalCount: 1,
         unstopped: [],
+        stopSaveError: null,
         noticeError: null,
       }),
     ).toBeNull();
@@ -186,6 +187,7 @@ describe("supervised card presentation", () => {
           },
           { id: "child-9", role: "builder", kind: "local", reason: "stop failed" },
         ],
+        stopSaveError: null,
         noticeError: null,
       }),
     ).toBe(

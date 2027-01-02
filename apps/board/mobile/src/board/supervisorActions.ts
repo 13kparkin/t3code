@@ -1,4 +1,12 @@
 import {
+  type Board,
+  BOARD_FILE,
+  BOARDS_DIR,
+  parseBoardForLoad,
+  serializeBoard,
+  withStoppedSupervisor,
+} from "@agent-board/app/domain/board";
+import {
   runStopSupervisor,
   type StopSupervisorResult,
   supervisorStuckMessage,
@@ -10,14 +18,12 @@ import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { type EnvironmentId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
-import { serverEnvironment } from "../connection/engine";
+import { engineFiles, serverEnvironment, writeEngineFile } from "../connection/engine";
 import { forYouEngine, stopTurn } from "../state/threads";
+import type { ShownBoard } from "./BoardFrame";
+import { boardQueueKey, serializePerBoard } from "./boardWrites";
 import { familyThreadsAtom } from "./family";
-
-export const phoneUserStoppedAtom = Atom.make<ReadonlySet<string>>(new Set<string>()).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("phone-user-stopped-supervisors"),
-);
+import { showWhileSaving } from "./files";
 
 export const phoneStopResultByTicketAtom = Atom.make<ReadonlyMap<string, StopSupervisorResult>>(
   new Map(),
@@ -26,14 +32,15 @@ export const phoneStopResultByTicketAtom = Atom.make<ReadonlyMap<string, StopSup
 export async function stopSupervisorOnPhone(
   registry: AtomRegistry.AtomRegistry,
   params: {
-    readonly environmentId: EnvironmentId;
-    readonly orchestratorThreadId: string | null;
+    readonly choice: ShownBoard;
     readonly ticketKey: string;
     readonly supervisor: Pick<ThreadAgentView, "threadId" | "latestRunId">;
     readonly agents: ReadonlyArray<AgentView>;
   },
 ): Promise<StopSupervisorResult> {
-  const { environmentId, orchestratorThreadId, ticketKey, supervisor, agents } = params;
+  const { choice, ticketKey, supervisor, agents } = params;
+  const { environmentId, workspaceRoot: cwd } = choice.project;
+  const orchestratorThreadId = choice.listed.board.orchestratorThreadId;
   const initialLocalChildren = agents
     .filter(
       (agent): agent is ThreadAgentView =>
@@ -83,14 +90,30 @@ export async function stopSupervisorOnPhone(
           { reportFailure: false },
         );
       },
-      markUserStopped: (threadId, latestRunId) => {
+      markUserStopped: async (threadId, latestRunId) => {
         const key = userStoppedKey(threadId, latestRunId);
-        registry.update(phoneUserStoppedAtom, (current) => {
-          if (current.has(key)) return current;
-          const next = new Set(current);
-          next.add(key);
-          return next;
-        });
+        const relativePath = `${BOARDS_DIR}/${choice.listed.folder}/${BOARD_FILE}`;
+        const apply = (board: Board): Board => withStoppedSupervisor(board, key);
+        const save = async () => {
+          const text = await engineFiles(registry, environmentId).read(cwd, relativePath);
+          const loaded = parseBoardForLoad(text ?? "");
+          if (!loaded.ok) throw new Error(loaded.issue.message);
+          const contents = serializeBoard(apply(loaded.board));
+          await writeEngineFile(registry, environmentId, { cwd, relativePath, contents });
+          return contents;
+        };
+        try {
+          await showWhileSaving(registry, choice, apply, () =>
+            serializePerBoard(
+              boardQueueKey({ project: choice.project, folder: choice.listed.folder }),
+              save,
+            ),
+          );
+          return null;
+        } catch (failure) {
+          const reason = failure instanceof Error ? failure.message : String(failure);
+          return `Could not save stop state to board.json: ${reason}`;
+        }
       },
       ...(orchestratorThreadId === null
         ? {}

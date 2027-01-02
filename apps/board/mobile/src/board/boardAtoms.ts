@@ -11,7 +11,7 @@ import {
   sameOversize,
 } from "@agent-board/app/domain/storeRead";
 import { inBatches } from "@agent-board/app/domain/batches";
-import { Atom } from "effect/reactivity";
+import { Atom, type AtomRegistry } from "effect/reactivity";
 
 export const STORE_POLL_MS = 3_000;
 
@@ -110,6 +110,7 @@ const sameFiles = (left: StoreFiles | null, right: StoreFiles) =>
 export function createBoardStore(
   filesAtom: Atom.Atom<ProjectFiles | null>,
   activeAtom: Atom.Atom<boolean>,
+  onBoardChange?: (registry: AtomRegistry.AtomRegistry, key: string) => void,
 ) {
   const files = Atom.family((key: string) =>
     Atom.make<StoreFiles | null>(null).pipe(
@@ -127,10 +128,20 @@ export function createBoardStore(
       const readStore = createStoreReader(STORE_FILE_NAMES, (name) =>
         project.read(cwd, `${dir}/${name}`),
       );
-      const paths = NAMES.map((name) => `${key}/${name}`);
+      const boardPath = `${key}/${BOARD_FILE}`;
+      const paths = [...NAMES.map((name) => `${key}/${name}`), boardPath];
+      let boardSize: number | null | undefined;
       const sizesNow = () =>
         project.sizes(paths).then(
-          (sizes) => new Map(NAMES.map((name, at) => [name, sizes[at] ?? null])),
+          (sizes) => {
+            const nextBoardSize = sizes[NAMES.length] ?? null;
+            if (boardSize === undefined) boardSize = nextBoardSize;
+            else if (nextBoardSize !== boardSize) {
+              boardSize = nextBoardSize;
+              onBoardChange?.(get.registry, key);
+            }
+            return new Map(NAMES.map((name, at) => [name, sizes[at] ?? null]));
+          },
           () => null,
         );
       let current = true;

@@ -18,8 +18,7 @@ import type { FreeAgent } from "../domain/board";
 import { stageByKey, waitingOn } from "../domain/ticketOverlay";
 import type { BoardModel, ThreadAgentView } from "../state/boardModel";
 import { freeAgentLabel } from "../state/cardStates";
-import { usePrContext } from "../state/prStatus";
-import { userStoppedSupervisorsAtom } from "../state/supervisorWatch";
+import { usePrContext, useStoppedSupervisors } from "../state/prStatus";
 import { laneKey, saveFrameOrder, toggleFolded } from "./boardUi";
 import { Tooltip } from "../ui/Tooltip";
 import { ago } from "../domain/ago";
@@ -83,8 +82,8 @@ export const Lanes = memo(function Lanes({
 }) {
   const registry = useContext(RegistryContext);
   const choice = useAtomValue(ticketChoiceAtom);
-  const userStopped = useAtomValue(userStoppedSupervisorsAtom);
   const context = usePrContext();
+  const userStopped = useStoppedSupervisors();
   const { index, loaded } = useArtifacts();
   const additions = useMemo(
     () => new Map(context.additions.map((item) => [item.id, item])),

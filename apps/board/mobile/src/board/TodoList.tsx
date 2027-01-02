@@ -1,8 +1,9 @@
+import { stoppedSupervisorsSet } from "@agent-board/app/domain/board";
 import { isReviewTemplateOff } from "@agent-board/app/domain/reviewTemplate";
 import { waitingOn } from "@agent-board/app/domain/ticketOverlay";
 import { laneTickets } from "@agent-board/app/board/layout";
 import { findTicketView } from "@agent-board/app/state/cardStates";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, ScrollView } from "react-native";
 
 import { AppText } from "../AppText";
@@ -17,6 +18,10 @@ import { useBoardModel } from "./useBoardModel";
 export function TodoList({ choice }: { choice: ShownBoard }) {
   const { files, failure, tickets, stages, split, now } = useBoardModel(choice);
   const [open, setOpen] = useState<string | null>(null);
+  const userStopped = useMemo(
+    () => stoppedSupervisorsSet(choice.listed.board),
+    [choice.listed.board],
+  );
   if (files === null) return <AppText style={styles.body}>Reading the board</AppText>;
   const views = split === null ? [] : laneTickets(split.model, "todo", now);
   const openView = split === null ? undefined : findTicketView(split.model, open);
@@ -41,6 +46,7 @@ export function TodoList({ choice }: { choice: ShownBoard }) {
             <RunningTicket
               view={view}
               waiting={waitingOn(view.ticket, stages).join(", ")}
+              stoppedSupervisors={userStopped}
               now={now}
             />
           </Pressable>
@@ -48,12 +54,12 @@ export function TodoList({ choice }: { choice: ShownBoard }) {
       </ScrollView>
       {openView !== undefined && (
         <TicketSheet
+          choice={choice}
           ticket={openView.ticket}
           tickets={tickets}
           decisions={files.decisions}
           agents={openView.agents}
           supervisor={openView.supervisor}
-          orchestratorThreadId={choice.listed.board.orchestratorThreadId}
           now={now}
           environmentId={choice.project.environmentId}
           reviewEnabled={!isReviewTemplateOff(choice.listed.board.reviewTemplate)}

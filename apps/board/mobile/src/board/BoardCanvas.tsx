@@ -15,6 +15,7 @@ import {
   sectionFilterId,
 } from "@agent-board/app/board/layout";
 import { classifyArtifact, KIND_LABEL } from "@agent-board/app/domain/artifact";
+import { stoppedSupervisorsSet } from "@agent-board/app/domain/board";
 import {
   CARD_STATE,
   cardKindLabel,
@@ -82,6 +83,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
     now,
   } = useBoardModel(choice);
   const customLanes = useMemo(() => newLanesOf(additions), [additions]);
+  const userStopped = useMemo(() => stoppedSupervisorsSet(board), [board]);
   const { views, target } = useForYouViews(choice);
   const flips = useAtomValue(canvasFlipsAtom(choice.key));
   const entries = useAtomValue(boardEntriesAtom(choice.key));
@@ -364,6 +366,7 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
                           <RunningTicket
                             view={view}
                             waiting={waitingOn(view.ticket, stageOf).join(", ")}
+                            stoppedSupervisors={userStopped}
                             now={now}
                           />
                         </Pressable>
@@ -416,12 +419,12 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
         {openTicket !== undefined && (
           <TicketSheet
             presentation="panel"
+            choice={choice}
             ticket={openTicket.ticket}
             tickets={tickets}
             decisions={files.decisions ?? null}
             agents={openTicket.agents}
             supervisor={openTicket.supervisor}
-            orchestratorThreadId={board.orchestratorThreadId}
             now={now}
             environmentId={choice.project.environmentId}
             reviewEnabled={!isReviewTemplateOff(board.reviewTemplate)}

@@ -268,6 +268,8 @@ export interface SupervisorStuckInput {
 const isLiveState = (state: SupervisorStuckInput["supervisor"]["runState"]) =>
   state === "working" || state === "waiting";
 
+export const SUPERVISOR_HANDOFF_LATE_REASON = "Handoff did not move the ticket after 5m";
+
 /**
  * Returns why a supervisor is stuck, or null when it is healthy, waiting on the user, blocked,
  * or explicitly stopped by the user. Engine interruptions (`stopped` without `userStopped`)
@@ -282,9 +284,7 @@ export function supervisorStuckReason(input: SupervisorStuckInput): string | nul
 
   if (status?.phase === "handoff") {
     const handoffAgeMs = now - Date.parse(status.updatedAt);
-    return handoffAgeMs > SUPERVISOR_HANDOFF_GRACE_MS
-      ? "Handoff did not move the ticket after 5m"
-      : null;
+    return handoffAgeMs > SUPERVISOR_HANDOFF_GRACE_MS ? SUPERVISOR_HANDOFF_LATE_REASON : null;
   }
 
   const liveLocal = workers.some((w) => w.source === "thread" && isLiveState(w.runState));
@@ -331,7 +331,9 @@ export const supervisorStuckMessage = (params: {
   readonly threadId: string;
   readonly reason: string;
 }) =>
-  `Supervisor stuck: [${params.ticketKey}] supervisor (${params.threadId}): ${params.reason}. Resume the same thread with t3_thread_send.`;
+  params.reason === SUPERVISOR_HANDOFF_LATE_REASON
+    ? `Supervisor handoff pending: [${params.ticketKey}] supervisor (${params.threadId}): ${params.reason}. Take the handoff now: check the evidence files and move the ticket.`
+    : `Supervisor stuck: [${params.ticketKey}] supervisor (${params.threadId}): ${params.reason}. Resume the same thread with t3_thread_send.`;
 
 export interface UnstoppedWorker {
   readonly id: string;
@@ -347,6 +349,7 @@ export interface StopSupervisorResult {
   readonly supervisorThreadId: string;
   readonly stoppedLocalCount: number;
   readonly unstopped: ReadonlyArray<UnstoppedWorker>;
+  readonly stopSaveError: string | null;
   readonly noticeError: string | null;
 }
 
@@ -369,7 +372,10 @@ export interface StopSupervisorPorts {
   ) => Promise<ReadonlyArray<{ readonly threadId: string; readonly role: string }>>;
   readonly listScheduledTasks?: (threadIds: ReadonlySet<string>) => Promise<ReadonlyArray<string>>;
   readonly deleteScheduledTask?: (taskId: string) => Promise<void>;
-  readonly markUserStopped: (threadId: string, latestRunId: string | null) => void;
+  readonly markUserStopped: (
+    threadId: string,
+    latestRunId: string | null,
+  ) => Promise<string | null> | string | null | Promise<void> | void;
   readonly notifyOrchestrator?: (message: string) => Promise<string | null>;
 }
 
@@ -392,7 +398,13 @@ export async function runStopSupervisor(
   ports: StopSupervisorPorts,
   target: StopSupervisorTarget,
 ): Promise<StopSupervisorResult> {
-  ports.markUserStopped(target.supervisorThreadId, target.latestRunId);
+  let stopSaveError: string | null = null;
+  try {
+    const saved = await ports.markUserStopped(target.supervisorThreadId, target.latestRunId);
+    if (saved != null && saved !== "") stopSaveError = saved;
+  } catch (error) {
+    stopSaveError = error instanceof Error ? error.message : String(error);
+  }
   const unstopped: UnstoppedWorker[] = [];
   let stoppedLocalCount = 0;
 
@@ -471,6 +483,7 @@ export async function runStopSupervisor(
     supervisorThreadId: target.supervisorThreadId,
     stoppedLocalCount,
     unstopped,
+    stopSaveError,
     noticeError,
   };
 }

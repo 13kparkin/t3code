@@ -25,6 +25,7 @@ import {
   SMOKE_FILE,
   type Smoke,
 } from "../domain/readiness";
+import { stoppedSupervisorsSet } from "../domain/board";
 import { BLIND_FILE, type Blind, type Quality, QUALITY_FILE } from "../domain/quality";
 import type { QualityGate } from "../domain/reviewTemplate";
 import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
@@ -36,6 +37,7 @@ import { locate, trimSlashes } from "../files/target";
 import { ROLES } from "../orchestrator/roles";
 import type { Artifact } from "../store/artifacts";
 import type { FamilyRow, TicketView } from "./boardModel";
+import { projectBoardsAtom } from "./boards";
 import {
   artifactContentsAtom,
   artifactContentsKey,
@@ -198,6 +200,8 @@ export interface PrContextValue {
   readonly checks: ReadonlyArray<QualityGate>;
 }
 
+const NO_STOPPED: ReadonlySet<string> = new Set();
+
 const PrContext = createContext<PrContextValue | null>(null);
 export const PrProvider = PrContext.Provider;
 
@@ -205,6 +209,17 @@ export function usePrContext(): PrContextValue {
   const value = useContext(PrContext);
   if (value === null) throw new Error("A pull request hook needs a PrProvider");
   return value;
+}
+
+/** User-stopped supervisor keys from the current board's `board.json`. */
+export function useStoppedSupervisors(): ReadonlySet<string> {
+  const { project, folder } = usePrContext();
+  const listing = useAtomValue(projectBoardsAtom(project.id));
+  return useMemo(() => {
+    if (listing.status !== "ready") return NO_STOPPED;
+    const match = listing.boards.find((entry) => entry.folder === folder);
+    return match !== undefined && match.ok ? stoppedSupervisorsSet(match.board) : NO_STOPPED;
+  }, [listing, folder]);
 }
 
 export interface TicketPr {

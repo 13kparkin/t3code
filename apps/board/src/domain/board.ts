@@ -154,6 +154,8 @@ export const Board = Schema.Struct({
   freeAgents: Schema.optionalKey(Schema.Array(FreeAgent)),
   /** Cards the user moved to To do or Done, or archived, by ticket key, thread id, or call id. Only the app writes this. */
   cardStates: Schema.optionalKey(Schema.Record(Text, CardState)),
+  /** `${threadId}:${latestRunId}` supervisor runs the user explicitly stopped, shared across desktop and phone. Only the app writes this. */
+  stoppedSupervisors: Schema.optionalKey(Schema.Array(Text)),
   /** Call events the user entered by hand. Their Done and Archive states live in `cardStates` by call id. Only the app writes this. */
   calls: Schema.optionalKey(Schema.Array(CallEvent)),
 });
@@ -237,6 +239,7 @@ const ARRAY_ENTRIES = new Map<string, (entry: unknown) => boolean>([
   ["freeAgents", Schema.is(FreeAgent)],
   ["docs", Schema.is(Doc)],
   ["hiddenAdditions", Schema.is(Text)],
+  ["stoppedSupervisors", Schema.is(Text)],
 ]);
 const RECORD_ENTRIES = new Map<string, (entry: unknown) => boolean>([
   ["roleTargets", Schema.is(RoleOverride)],
@@ -364,6 +367,19 @@ export function withCardState<
   const { [key]: _replaced, ...others } = store.cardStates ?? {};
   return { ...store, cardStates: state === null ? others : { ...others, [key]: state } };
 }
+
+export const MAX_STOPPED_SUPERVISORS = 100;
+
+/** The board with one user-stopped supervisor key recorded, capped at the newest 100 entries. */
+export function withStoppedSupervisor(board: Board, key: string): Board {
+  const current = board.stoppedSupervisors ?? [];
+  if (current.includes(key)) return board;
+  return { ...board, stoppedSupervisors: [...current, key].slice(-MAX_STOPPED_SUPERVISORS) };
+}
+
+export const stoppedSupervisorsSet = (
+  board: Pick<Board, "stoppedSupervisors"> | null | undefined,
+): ReadonlySet<string> => new Set(board?.stoppedSupervisors ?? []);
 
 /** A role-pick map with one role set; null removes it. */
 export function withPick(

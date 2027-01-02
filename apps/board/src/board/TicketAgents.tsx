@@ -3,13 +3,8 @@ import { useContext, useState } from "react";
 
 import { chooseTicket } from "../browser/panel";
 import type { AgentView } from "../state/boardModel";
-import { clockAtom, usePrContext } from "../state/prStatus";
-import {
-  resumeSupervisor,
-  stopResultByTicketAtom,
-  stopSupervisor,
-  userStoppedSupervisorsAtom,
-} from "../state/supervisorWatch";
+import { clockAtom, usePrContext, useStoppedSupervisors } from "../state/prStatus";
+import { resumeSupervisor, stopResultByTicketAtom, stopSupervisor } from "../state/supervisorWatch";
 import { groupAgents } from "./activeAgent";
 import { openAgentPanel } from "./agentPanel";
 import { AgentCard } from "./AgentCard";
@@ -20,9 +15,9 @@ import { supervisorStepLine, supervisorStopNote, ticketStuckReason } from "./tic
 /** The supervisor or main builder, then its live sub-agents, cloud and local mixed, then the rest folded. */
 export function TicketAgents({ view, agent }: SectionProps) {
   const registry = useContext(RegistryContext);
-  const { project, orchestratorThreadId } = usePrContext();
+  const { project, folder, orchestratorThreadId } = usePrContext();
+  const stoppedSupervisors = useStoppedSupervisors();
   const now = useAtomValue(clockAtom);
-  const userStopped = useAtomValue(userStoppedSupervisorsAtom);
   const stopResult = useAtomValue(stopResultByTicketAtom).get(view.ticket.key);
   // Keyed by ticket, because the panel keeps this component when the user picks another ticket.
   const [shownFor, setShownFor] = useState<string | null>(null);
@@ -53,7 +48,7 @@ export function TicketAgents({ view, agent }: SectionProps) {
   const supUnreadable = view.supervisor?.unreadable ?? null;
   const supLive =
     supervisor !== null && (supervisor.runState === "working" || supervisor.runState === "waiting");
-  const stuckReason = ticketStuckReason(view, userStopped, now);
+  const stuckReason = ticketStuckReason(view, stoppedSupervisors, now);
   const stopNote = supervisorStopNote(stopResult);
 
   const handleStop = async () => {
@@ -61,13 +56,15 @@ export function TicketAgents({ view, agent }: SectionProps) {
     setBusy(true);
     setActionError(null);
     const outcome = await stopSupervisor(registry, {
-      environmentId: project.environmentId,
+      project,
+      folder,
       orchestratorThreadId: orchestratorThreadId || null,
       ticketKey: view.ticket.key,
       supervisor,
       agents: view.agents,
     });
-    if (outcome.noticeError !== null) setActionError(outcome.noticeError);
+    const err = outcome.stopSaveError ?? outcome.noticeError;
+    if (err !== null) setActionError(err);
     setBusy(false);
   };
 

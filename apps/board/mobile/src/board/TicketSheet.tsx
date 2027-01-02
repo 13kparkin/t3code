@@ -1,3 +1,4 @@
+import { stoppedSupervisorsSet } from "@agent-board/app/domain/board";
 import { glanceLines } from "@agent-board/app/domain/glance";
 import { evaluateReadiness } from "@agent-board/app/domain/readiness";
 import { groupAgents } from "@agent-board/app/board/activeAgent";
@@ -18,7 +19,7 @@ import {
 import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { useContext, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { Linking, Modal, Pressable, ScrollView, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
@@ -27,10 +28,10 @@ import { ChatMarkdown } from "../chat/ChatMarkdown";
 import { engineProvidersAtom } from "../connection/engine";
 import { useOnScreen } from "../notifications/routing";
 import { styles } from "../styles";
+import type { ShownBoard } from "./BoardFrame";
 import { ProviderGlyph } from "./ProviderGlyph";
 import {
   phoneStopResultByTicketAtom,
-  phoneUserStoppedAtom,
   resumeSupervisorOnPhone,
   stopSupervisorOnPhone,
 } from "./supervisorActions";
@@ -54,24 +55,24 @@ function fileReadiness(ticket: Ticket, tickets: ReadonlyArray<Ticket>, reviewEna
 }
 
 export function TicketSheet({
+  choice,
   ticket,
   tickets,
   decisions,
   agents,
   supervisor,
-  orchestratorThreadId = null,
   environmentId,
   now,
   reviewEnabled = true,
   presentation = "sheet",
   onClose,
 }: {
+  choice: ShownBoard;
   ticket: Ticket;
   tickets: ReadonlyArray<Ticket>;
   decisions: string | null;
   agents: ReadonlyArray<AgentView>;
   supervisor?: TicketView["supervisor"];
-  orchestratorThreadId?: string | null;
   environmentId: EnvironmentId;
   now: number;
   reviewEnabled?: boolean;
@@ -81,7 +82,11 @@ export function TicketSheet({
 }) {
   const registry = useContext(RegistryContext);
   const providers = useAtomValue(engineProvidersAtom);
-  const userStopped = useAtomValue(phoneUserStoppedAtom);
+  const orchestratorThreadId = choice.listed.board.orchestratorThreadId;
+  const userStopped = useMemo(
+    () => stoppedSupervisorsSet(choice.listed.board),
+    [choice.listed.board],
+  );
   const stopResult = useAtomValue(phoneStopResultByTicketAtom).get(ticket.key);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [agentsOpen, setAgentsOpen] = useState(true);
@@ -109,13 +114,13 @@ export function TicketSheet({
     setBusy(true);
     setActionError(null);
     const outcome = await stopSupervisorOnPhone(registry, {
-      environmentId,
-      orchestratorThreadId,
+      choice,
       ticketKey: ticket.key,
       supervisor: supAgent,
       agents,
     });
-    if (outcome.noticeError !== null) setActionError(outcome.noticeError);
+    const err = outcome.stopSaveError ?? outcome.noticeError;
+    if (err !== null) setActionError(err);
     setBusy(false);
   };
 
@@ -379,7 +384,9 @@ export function TicketSheet({
               ? handleStopSupervisor
               : undefined
           }
-          stopBanner={supAgent !== null && agent.id === supAgent.id ? stopNote : null}
+          stopBanner={
+            supAgent !== null && agent.id === supAgent.id ? (actionError ?? stopNote) : null
+          }
           onClose={() => setAgent(null)}
         />
       )}

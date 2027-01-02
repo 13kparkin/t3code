@@ -7,12 +7,15 @@ import {
   cloudSettings,
   isArchivedBoard,
   ledgerLost,
+  MAX_STOPPED_SUPERVISORS,
   parseBoard,
   parseBoardForLoad,
   parseDocs,
   serializeBoard,
   slugify,
+  stoppedSupervisorsSet,
   uniqueSlug,
+  withStoppedSupervisor,
 } from "./board";
 
 const valid = {
@@ -330,5 +333,27 @@ describe("isArchivedBoard", () => {
     ["a broken board of an archived project", "2026-11-20T06:00:00.000Z", broken, true],
   ])("Given %s", (_name, archivedAt, board, expected) => {
     expect(isArchivedBoard({ archivedAt }, board)).toBe(expected);
+  });
+});
+
+describe("stoppedSupervisors in board.json", () => {
+  it("persists user-stopped supervisor keys in board.json so desktop and phone share the same store", () => {
+    const loaded = parseBoardForLoad(
+      JSON.stringify({ ...valid, stoppedSupervisors: ["sup-1:run-1"] }),
+    );
+    expect(loaded.ok).toBe(true);
+    if (!loaded.ok) return;
+    expect(loaded.board.stoppedSupervisors).toEqual(["sup-1:run-1"]);
+    expect(stoppedSupervisorsSet(loaded.board).has("sup-1:run-1")).toBe(true);
+
+    let next = withStoppedSupervisor(loaded.board, "sup-1:run-1");
+    expect(next).toBe(loaded.board);
+    for (let i = 0; i < MAX_STOPPED_SUPERVISORS + 5; i += 1) {
+      next = withStoppedSupervisor(next, `sup-${i}:run-${i}`);
+    }
+    expect(next.stoppedSupervisors).toHaveLength(MAX_STOPPED_SUPERVISORS);
+    expect(next.stoppedSupervisors?.at(-1)).toBe(
+      `sup-${MAX_STOPPED_SUPERVISORS + 4}:run-${MAX_STOPPED_SUPERVISORS + 4}`,
+    );
   });
 });

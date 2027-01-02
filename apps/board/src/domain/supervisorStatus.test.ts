@@ -467,4 +467,33 @@ describe("supervised merge gate review evidence (AC10)", () => {
     });
     expect(missingKeys(noSmoke)).toEqual(["smoke_named"]);
   });
+
+  it("tells the orchestrator to take a late handoff instead of resuming the finished supervisor", () => {
+    const lateMessage = supervisorStuckMessage({
+      ticketKey: "T-288",
+      threadId: "sup-1",
+      reason: "Handoff did not move the ticket after 5m",
+    });
+    expect(lateMessage).toContain("Take the handoff now");
+    expect(lateMessage).not.toContain("t3_thread_send");
+  });
+
+  it("reports a board.json write failure in stopSaveError while still stopping the supervisor", async () => {
+    const stopped: string[] = [];
+    const result = await runStopSupervisor(
+      {
+        stopThread: async (id) => void stopped.push(id),
+        listLiveChildren: async () => [],
+        markUserStopped: async () => "disk full",
+      },
+      {
+        ticketKey: "T-288",
+        supervisorThreadId: "sup-1",
+        latestRunId: "run-1",
+        initialLocalChildren: [],
+        liveCloudRuns: [],
+      },
+    );
+    expect([stopped, result.stopSaveError]).toEqual([["sup-1"], "disk full"]);
+  });
 });

@@ -1,3 +1,4 @@
+import { stoppedSupervisorsSet } from "@agent-board/app/domain/board";
 import { isReviewTemplateOff } from "@agent-board/app/domain/reviewTemplate";
 import { waitingOn } from "@agent-board/app/domain/ticketOverlay";
 import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
@@ -5,7 +6,7 @@ import type { ThreadAgentView } from "@agent-board/app/state/boardModel";
 import { findTicketView, type RunningItem, runningItems } from "@agent-board/app/state/cardStates";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
-import { useContext, useState } from "react";
+import { useContext, useMemo, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { AppText } from "../AppText";
@@ -15,7 +16,6 @@ import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { OrchestratorStrip } from "./OrchestratorStrip";
 import { RunningTicket } from "./RunningTicket";
-import { phoneUserStoppedAtom } from "./supervisorActions";
 import { ThreadActivity } from "./ThreadActivity";
 import { TicketSheet } from "./TicketSheet";
 import { StoreSizeBanner } from "./StoreSizeBanner";
@@ -32,7 +32,10 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const registry = useContext(RegistryContext);
   const providers = useAtomValue(engineProvidersAtom);
-  const userStopped = useAtomValue(phoneUserStoppedAtom);
+  const userStopped = useMemo(
+    () => stoppedSupervisorsSet(choice.listed.board),
+    [choice.listed.board],
+  );
   const routedTicket = useRoutedId(choice, "ticket");
   const routedAgent = useRoutedId(choice, "agent");
   if (files === null) return <AppText style={styles.body}>Reading the board</AppText>;
@@ -82,6 +85,7 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
                 <RunningTicket
                   view={item.view}
                   waiting={waitingOn(item.view.ticket, stages).join(", ")}
+                  stoppedSupervisors={userStopped}
                   now={now}
                 />
               </Pressable>
@@ -118,12 +122,12 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
       </ScrollView>
       {openView !== undefined && (
         <TicketSheet
+          choice={choice}
           ticket={openView.ticket}
           tickets={tickets}
           decisions={files.decisions ?? null}
           agents={openView.agents}
           supervisor={openView.supervisor}
-          orchestratorThreadId={choice.listed.board.orchestratorThreadId}
           now={now}
           environmentId={choice.project.environmentId}
           reviewEnabled={!isReviewTemplateOff(choice.listed.board.reviewTemplate)}

@@ -39,7 +39,9 @@ export const appActiveAtom = Atom.make((get) => {
   return AppState.currentState === "active";
 }).pipe(Atom.withLabel("phone-app-active"));
 
-const boardStore = createBoardStore(engineFilesAtom, appActiveAtom);
+const boardStore = createBoardStore(engineFilesAtom, appActiveAtom, (registry) => {
+  registry.refresh(boardListAtom);
+});
 export const boardFilesAtom = boardStore.files;
 export const boardPollAtom = boardStore.poll;
 

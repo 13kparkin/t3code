@@ -31,7 +31,7 @@ export function AgentPanel({
   freeAgents: ReadonlyArray<FreeAgent>;
 }) {
   const registry = useContext(RegistryContext);
-  const { orchestratorThreadId } = usePrContext();
+  const { folder, orchestratorThreadId } = usePrContext();
   const agentId = useAtomValue(agentPanelAtom);
   const providers = useAtomValue(engineProvidersAtom);
   const stopResults = useAtomValue(stopResultByTicketAtom);
@@ -81,7 +81,8 @@ export function AgentPanel({
             data-testid="agent-panel-stop-supervisor"
             onClick={() =>
               void stopSupervisor(registry, {
-                environmentId: project.environmentId,
+                project,
+                folder,
                 orchestratorThreadId: orchestratorThreadId || null,
                 ticketKey: ticketView.ticket.key,
                 supervisor: agent,
@@ -122,6 +123,16 @@ export function AgentPanel({
           {supervisorStopNote(stopResult)}
         </div>
       )}
+      {stopResult !== undefined &&
+        (stopResult.stopSaveError ?? stopResult.noticeError) !== null && (
+          <div
+            role="alert"
+            data-testid="agent-panel-stop-error"
+            className="border-b border-red-500/40 bg-red-500/10 px-3 py-1.5 text-[11px] text-red-300"
+          >
+            {stopResult.stopSaveError ?? stopResult.noticeError}
+          </div>
+        )}
       {free ? (
         <Conversation
           key={agentId}

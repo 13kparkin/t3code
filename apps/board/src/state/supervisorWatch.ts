@@ -1,11 +1,10 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { type EnvironmentId, ScheduledTaskId } from "@t3tools/contracts/baseSchemas";
-import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
+import { stoppedSupervisorsSet, withStoppedSupervisor } from "../domain/board";
 import { isUnknown } from "../domain/cloudRun";
 import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
 import {
@@ -27,7 +26,7 @@ import {
   supervisorThreadOf,
   type ThreadAgentView,
 } from "./boardModel";
-import { boardEngine, projectBoardsAtom } from "./boards";
+import { boardEngine, projectBoardsAtom, reloadBoard, saveBoardChange } from "./boards";
 import { cloudMovesAtom } from "./cloudWatch";
 import { threadFamilies } from "./family";
 import { boardStoreAtom } from "./orchestrator";
@@ -37,57 +36,11 @@ import { engineProvidersAtom, serverEnvironment } from "./server";
 import { supervisorStatusesAtom } from "./supervisorStatus";
 
 const WATCH_MS = 30_000;
-const STOPPED_STORE = "board:user-stopped-supervisors";
-const MAX_STOPPED_ENTRIES = 100;
-
-const decodeStopped = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Array(Schema.String)),
-);
-
-function loadUserStopped(): ReadonlySet<string> {
-  try {
-    const raw = globalThis.localStorage?.getItem(STOPPED_STORE);
-    if (!raw) return new Set();
-    return new Set(Option.getOrElse(decodeStopped(raw), () => []));
-  } catch {
-    return new Set();
-  }
-}
-
-function persistUserStopped(entries: ReadonlySet<string>) {
-  try {
-    const kept = [...entries].slice(-MAX_STOPPED_ENTRIES);
-    globalThis.localStorage?.setItem(STOPPED_STORE, JSON.stringify(kept));
-  } catch {
-    // Storage may be unavailable in restricted contexts.
-  }
-}
-
-/** `${threadId}:${latestRunId}` keys the user explicitly stopped, so auto-resume never restarts them. */
-export const userStoppedSupervisorsAtom = Atom.make<ReadonlySet<string>>(loadUserStopped()).pipe(
-  Atom.keepAlive,
-  Atom.withLabel("user-stopped-supervisors"),
-);
 
 /** Latest `stopSupervisor` outcome per ticket key, used to name unstopped workers inline. */
 export const stopResultByTicketAtom = Atom.make<ReadonlyMap<string, StopSupervisorResult>>(
   new Map(),
 ).pipe(Atom.keepAlive, Atom.withLabel("supervisor-stop-results"));
-
-export function markSupervisorUserStopped(
-  registry: AtomRegistry.AtomRegistry,
-  threadId: string,
-  latestRunId: string | null,
-) {
-  const key = userStoppedKey(threadId, latestRunId);
-  registry.update(userStoppedSupervisorsAtom, (current) => {
-    if (current.has(key)) return current;
-    const next = new Set(current);
-    next.add(key);
-    persistUserStopped(next);
-    return next;
-  });
-}
 
 export function clearStopResult(registry: AtomRegistry.AtomRegistry, ticketKey: string) {
   registry.update(stopResultByTicketAtom, (current) => {
@@ -98,8 +51,11 @@ export function clearStopResult(registry: AtomRegistry.AtomRegistry, ticketKey: 
   });
 }
 
+type BoardProject = Pick<EnvironmentProject, "id" | "environmentId" | "workspaceRoot">;
+
 export interface StopSupervisorParams {
-  readonly environmentId: EnvironmentId;
+  readonly project: BoardProject;
+  readonly folder: string;
   readonly orchestratorThreadId: string | null;
   readonly ticketKey: string;
   readonly supervisor: Pick<ThreadAgentView, "threadId" | "latestRunId">;
@@ -108,13 +64,15 @@ export interface StopSupervisorParams {
 
 /**
  * The single desktop Stop action for a supervisor: called from the ticket, the agent panel, and
- * the chat composer's Stop button.
+ * the chat composer's Stop button. Persists the user stop into `board.json` so desktop and phone
+ * share it across restarts.
  */
 export async function stopSupervisor(
   registry: AtomRegistry.AtomRegistry,
   params: StopSupervisorParams,
 ): Promise<StopSupervisorResult> {
-  const { environmentId, orchestratorThreadId, ticketKey, supervisor, agents } = params;
+  const { project, folder, orchestratorThreadId, ticketKey, supervisor, agents } = params;
+  const { environmentId } = project;
   const { threads } = boardEngine(registry, environmentId);
   const initialLocalChildren = agents
     .filter(
@@ -162,8 +120,18 @@ export async function stopSupervisor(
           { reportFailure: false },
         );
       },
-      markUserStopped: (threadId, latestRunId) =>
-        markSupervisorUserStopped(registry, threadId, latestRunId),
+      markUserStopped: async (threadId, latestRunId) => {
+        const key = userStoppedKey(threadId, latestRunId);
+        try {
+          await saveBoardChange(registry, project, folder, (board) =>
+            withStoppedSupervisor(board, key),
+          );
+          return null;
+        } catch (failure) {
+          const reason = failure instanceof Error ? failure.message : String(failure);
+          return `Could not save stop state to board.json: ${reason}`;
+        }
+      },
       ...(orchestratorThreadId === null
         ? {}
         : {
@@ -196,7 +164,7 @@ export async function stopSupervisor(
 /** Routes a chat Composer Stop click through `stopSupervisor` whenever `threadId` is a supervisor thread. */
 export async function stopSupervisorForThread(
   registry: AtomRegistry.AtomRegistry,
-  project: Pick<EnvironmentProject, "id" | "environmentId">,
+  project: BoardProject,
   threadId: string,
 ): Promise<{ readonly handled: boolean; readonly error: string | null }> {
   const boards = registry.get(projectBoardsAtom(project.id));
@@ -228,20 +196,21 @@ export async function stopSupervisorForThread(
         const sup = supervisorThreadOf(view.agents);
         if (sup?.threadId !== threadId) continue;
         const outcome = await stopSupervisor(registry, {
-          environmentId: project.environmentId,
+          project,
+          folder: listed.folder,
           orchestratorThreadId: listed.board.orchestratorThreadId,
           ticketKey: view.ticket.key,
           supervisor: sup,
           agents: view.agents,
         });
-        return { handled: true, error: outcome.noticeError };
+        return { handled: true, error: outcome.stopSaveError ?? outcome.noticeError };
       }
     }
   }
   return { handled: false, error: null };
 }
 
-/** Sends one resume notice to the orchestrator for a stuck supervisor on the same thread. */
+/** Sends one resume or late-handoff notice to the orchestrator for a stuck supervisor. */
 export async function resumeSupervisor(
   registry: AtomRegistry.AtomRegistry,
   params: {
@@ -267,18 +236,29 @@ export async function resumeSupervisor(
   );
 }
 
+function freshStoppedSupervisors(
+  registry: AtomRegistry.AtomRegistry,
+  projectId: string,
+  folder: string,
+): ReadonlySet<string> | null {
+  const listing = registry.get(projectBoardsAtom(projectId));
+  if (listing.status !== "ready") return null;
+  const match = listing.boards.find((entry) => entry.folder === folder);
+  return match !== undefined && match.ok ? stoppedSupervisorsSet(match.board) : null;
+}
+
 /**
- * Watches active boards for stuck supervisors and sends one deduplicated resume notice per case.
+ * Watches active boards for stuck supervisors and sends one deduplicated notice per case.
+ * Re-reads `board.json` before messaging so a Stop written from the phone is never undone.
  * Does zero work on boards that have no supervisor threads.
  */
 export const supervisorWatchAtom = Atom.make((get) => {
   const notified = new Set<string>();
-  const tick = () => {
+  const tick = async () => {
     const boards = get.registry.get(activeBoardsAtom);
     const providers = get.registry.get(engineProvidersAtom);
     const driverOf = createDriverLookup(providers);
     const moves = get.registry.get(cloudMovesAtom);
-    const stopped = get.registry.get(userStoppedSupervisorsAtom);
     const now = Date.now();
 
     for (const { project, listed } of boards) {
@@ -309,6 +289,15 @@ export const supervisorWatchAtom = Atom.make((get) => {
         cloudMoves: moves,
       });
 
+      const initialStopped = stoppedSupervisorsSet(listed.board);
+      const candidates: Array<{
+        readonly ticketKey: string;
+        readonly threadId: string;
+        readonly latestRunId: string | null;
+        readonly statusUpdatedAt: string | null;
+        readonly reason: string;
+      }> = [];
+
       for (const lane of Object.values(model.lanes)) {
         for (const view of lane) {
           const sup = supervisorThreadOf(view.agents);
@@ -328,31 +317,42 @@ export const supervisorWatchAtom = Atom.make((get) => {
             supervisor: sup,
             workers,
             status,
-            userStopped: isUserStoppedSupervisor(stopped, sup.threadId, sup.latestRunId),
+            userStopped: isUserStoppedSupervisor(initialStopped, sup.threadId, sup.latestRunId),
             now,
           });
           if (reason === null) continue;
-          const dedupeKey = supervisorStuckKey({
+          candidates.push({
+            ticketKey: view.ticket.key,
             threadId: sup.threadId,
             latestRunId: sup.latestRunId,
             statusUpdatedAt: status?.updatedAt ?? null,
             reason,
           });
-          if (notified.has(dedupeKey)) continue;
-          notified.add(dedupeKey);
-          void messageOrchestrator(get.registry, project.environmentId, orchId, async () =>
-            supervisorStuckMessage({
-              ticketKey: view.ticket.key,
-              threadId: sup.threadId,
-              reason,
-            }),
-          ).then((failure) => {
-            if (failure !== null) notified.delete(dedupeKey);
-          });
         }
+      }
+
+      if (candidates.length === 0) continue;
+      await reloadBoard(get.registry, project, listed.folder).catch(() => undefined);
+      const currentStopped =
+        freshStoppedSupervisors(get.registry, project.id, listed.folder) ?? initialStopped;
+
+      for (const item of candidates) {
+        if (isUserStoppedSupervisor(currentStopped, item.threadId, item.latestRunId)) continue;
+        const dedupeKey = supervisorStuckKey(item);
+        if (notified.has(dedupeKey)) continue;
+        notified.add(dedupeKey);
+        void messageOrchestrator(get.registry, project.environmentId, orchId, async () =>
+          supervisorStuckMessage({
+            ticketKey: item.ticketKey,
+            threadId: item.threadId,
+            reason: item.reason,
+          }),
+        ).then((failure) => {
+          if (failure !== null) notified.delete(dedupeKey);
+        });
       }
     }
   };
-  const timer = setInterval(tick, WATCH_MS);
+  const timer = setInterval(() => void tick(), WATCH_MS);
   get.addFinalizer(() => clearInterval(timer));
 }).pipe(Atom.withLabel("supervisor-watch"));
