@@ -4,7 +4,6 @@ import { parseAdditions } from "../domain/additions";
 import { callNotesMessage } from "../domain/callNotes";
 import { parseCloudRuns } from "../domain/cloudRun";
 import { SYSTEM_TEMPLATE } from "../domain/reviewTemplate";
-import type { Ticket } from "../domain/ticket";
 import { orchestratorStats, renderFacts, renderRules } from "./brief";
 import { ROLES } from "./roles";
 
@@ -314,71 +313,26 @@ describe("the review template and usage rules", () => {
 });
 
 describe("orchestrator stats", () => {
-  const tickets: ReadonlyArray<Ticket> = [
-    { key: "T-1", title: "a", stage: "todo" },
-    { key: "T-2", title: "b", stage: "building" },
-    { key: "T-3", title: "c", stage: "building" },
-    { key: "T-4", title: "d", stage: "reviewing" },
-    { key: "T-5", title: "e", stage: "merged" },
-  ];
-  const item = (id: string, kind: string, status: string) =>
-    JSON.stringify({ id, kind, title: id, body: "", status, createdAt: "2026-11-20T10:00:00Z" });
-  const forYou = [
-    item("a", "question", "open"),
-    item("b", "gate", "open"),
-    '{"id":"a","status":"resolved"}',
-    item("c", "read", "held"),
-  ].join("\n");
   const decisions =
     "time\tdecision\talternatives\treason\tevidence\n2026-11-20\tSplit into five tickets\t-\tindependent\ttickets.json\n2026-11-21\tResearch T-1 first\t-\tunknown area\t-\n";
 
   it("Given a fixed store, when the stats are counted, then each number matches", () => {
-    const stats = orchestratorStats(tickets, { forYou, decisions, oversize: [] }, 2);
+    const stats = orchestratorStats({ decisions, oversize: [] }, 2);
     expect(stats).toEqual({
-      stages: {
-        todo: 1,
-        planned: 0,
-        building: 2,
-        reviewing: 1,
-        verifying: 0,
-        pr: 0,
-        awaiting_approval: 0,
-        merged: 1,
-        off_path: 0,
-      },
-      ticketTotal: 5,
-      forYouOpen: 1,
       builderCap: 2,
       latestDecision: { time: "2026-11-21", decision: "Research T-1 first" },
       problems: [],
     });
   });
 
-  it("Given no store files yet, when the stats are counted, then everything is zero and nothing is a problem", () => {
-    const stats = orchestratorStats([], { forYou: null, decisions: null, oversize: [] }, 2);
-    expect(stats.ticketTotal).toBe(0);
-    expect(stats.forYouOpen).toBe(0);
+  it("Given no store files yet, when the stats are counted, then nothing is a problem", () => {
+    const stats = orchestratorStats({ decisions: null, oversize: [] }, 2);
     expect(stats.latestDecision).toBeNull();
     expect(stats.problems).toEqual([]);
   });
 
   it("Given only the decisions header, when the stats are counted, then there is no latest decision", () => {
     const header = "time\tdecision\talternatives\treason\tevidence\n";
-    expect(
-      orchestratorStats([], { forYou: null, decisions: header, oversize: [] }, 2).latestDecision,
-    ).toBeNull();
-  });
-
-  it("Given a bad for-you line, when the stats are counted, then the good lines count", () => {
-    const stats = orchestratorStats(
-      [],
-      {
-        forYou: `${item("a", "question", "open")}\n\nnot json\n`,
-        decisions: null,
-        oversize: [],
-      },
-      2,
-    );
-    expect(stats.forYouOpen).toBe(1);
+    expect(orchestratorStats({ decisions: header, oversize: [] }, 2).latestDecision).toBeNull();
   });
 });

@@ -25,7 +25,7 @@ const BEFORE_CUSTOM: ReadonlyArray<Exclude<BuiltInLaneId, "done">> = [
   "waiting",
 ];
 
-export const newLaneId = (id: string): NewLaneId => `lane:${id}`;
+const newLaneId = (id: string): NewLaneId => `lane:${id}`;
 export const isBuiltInLane = (id: LaneId): id is StageLane =>
   id === "todo" || id === "running" || id === "waiting" || id === "done";
 export const newLanesOf = (additions: ReadonlyArray<Addition>): ReadonlyArray<NewLaneAddition> =>
@@ -61,9 +61,7 @@ export interface LaneTag extends BoardLane {
 }
 
 /** All board lanes in display order: built-in lanes, added lanes in file order, then Done. */
-export function boardLanes(
-  customLanes: ReadonlyArray<NewLaneAddition> = [],
-): ReadonlyArray<BoardLane> {
+function boardLanes(customLanes: ReadonlyArray<NewLaneAddition> = []): ReadonlyArray<BoardLane> {
   return [
     ...BEFORE_CUSTOM.map((id) => ({ id, label: LANE_LABEL[id], tone: LANE_TONE[id] })),
     ...customLanes.map((lane) => ({

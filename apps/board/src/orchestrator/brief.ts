@@ -1,8 +1,6 @@
 import { LAB_REPO } from "../domain/board";
-import { mergeForYou, openCards } from "../domain/forYou";
 import { type ReviewTemplate, templateFacts } from "../domain/reviewTemplate";
 import { type OversizeFile, oversizeNotices } from "../domain/storeRead";
-import type { Ticket, TicketStage } from "../domain/ticket";
 import { type UsageReading, usageFacts } from "../usage/usageNotice";
 import template from "./brief.md?raw";
 import { ROLES, rolesTable } from "./roles";
@@ -58,9 +56,6 @@ export interface StoreFiles {
 }
 
 export interface OrchestratorStats {
-  readonly stages: Readonly<Record<TicketStage, number>>;
-  readonly ticketTotal: number;
-  readonly forYouOpen: number;
   readonly builderCap: number;
   /** The newest line of `decisions.tsv`: its time and its decision. */
   readonly latestDecision: { readonly time: string; readonly decision: string } | null;
@@ -68,31 +63,11 @@ export interface OrchestratorStats {
   readonly problems: ReadonlyArray<string>;
 }
 
-/**
- * What the orchestrator card shows. A building agent is one ticket in `building`, and an item is
- * open while its latest line says so, because the orchestrator resolves an item by appending a line.
- */
+/** What the orchestrator card shows from `decisions.tsv`, builder cap, and store errors. */
 export function orchestratorStats(
-  tickets: ReadonlyArray<Ticket>,
-  files: Pick<StoreFiles, "forYou" | "decisions" | "oversize"> & Partial<StoreFiles>,
+  files: Pick<StoreFiles, "decisions" | "oversize"> & Partial<StoreFiles>,
   builderCap: number,
 ): OrchestratorStats {
-  const stages = {
-    todo: 0,
-    planned: 0,
-    building: 0,
-    reviewing: 0,
-    verifying: 0,
-    pr: 0,
-    awaiting_approval: 0,
-    merged: 0,
-    off_path: 0,
-  };
-
-  for (const ticket of tickets) stages[ticket.stage] += 1;
-
-  const forYou = mergeForYou(files.forYou, []);
-
   const decisionRows = (files.decisions ?? "")
     .split("\n")
     .filter((line) => line.trim() !== "")
@@ -100,9 +75,6 @@ export function orchestratorStats(
   const [time, decision] = decisionRows.length > 1 ? (decisionRows.at(-1) ?? []) : [];
 
   return {
-    stages,
-    ticketTotal: tickets.length,
-    forYouOpen: openCards(forYou.cards).length,
     builderCap,
     latestDecision: time === undefined || decision === undefined ? null : { time, decision },
     problems: oversizeNotices(files).map((file) => file.notice),

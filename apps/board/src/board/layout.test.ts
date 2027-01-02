@@ -23,7 +23,6 @@ import {
   layoutBoard,
   laneCount,
   laneTags,
-  newLaneId,
   orderedKeys,
   reorderByDrag,
   resolveTicketLane,
@@ -239,10 +238,10 @@ describe("laying out the lanes", () => {
     };
     const custom = [reviewLane, secondLane];
     expect(resolveTicketLane({ key: "T-1", stage: "building" }, true, custom)).toBe(
-      newLaneId("review-lane"),
+      "lane:review-lane",
     );
     expect(resolveTicketLane({ key: "T-3", stage: "planned" }, false, custom)).toBe(
-      newLaneId("second-lane"),
+      "lane:second-lane",
     );
     const noAgents = { todo: 0, running: 0, waiting: 0, done: 0 };
     expect(

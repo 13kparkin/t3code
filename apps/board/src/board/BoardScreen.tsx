@@ -338,7 +338,6 @@ export function BoardScreen({
     (at: { x: number; y: number }) => besideLanes(at, FREE_CARD, layout),
     [layout],
   );
-  const cardStats = useMemo(() => ({ ...stats, forYouOpen: forYou.open }), [stats, forYou.open]);
   const forYouLane = useMemo(
     () => <ForYouLane project={project} listed={listed} forYou={forYou} focusedId={focusedId} />,
     [project, listed, forYou, focusedId],
@@ -398,7 +397,7 @@ export function BoardScreen({
                   <OrchestratorCard
                     project={project}
                     listed={listed}
-                    stats={cardStats}
+                    stats={stats}
                     builders={builders}
                     cloud={cloud}
                     hidden={hidden}

@@ -97,8 +97,8 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
     setLastDocs(parsedDocs.success);
   }
   const stats = useMemo(
-    () => orchestratorStats(rawTickets, files, board.builderCap),
-    [rawTickets, files, board.builderCap],
+    () => orchestratorStats(files, board.builderCap),
+    [files, board.builderCap],
   );
 
   const parsedCloud = useMemo(
