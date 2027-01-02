@@ -65,14 +65,12 @@ import { ForYouPage } from "./ForYouPage";
 import { Lanes } from "./Lanes";
 import {
   besideLanes,
+  boardFilterState,
   canvasNotes,
   draggedNotes,
   forYouHeight,
-  hiddenFilters,
   LANE_GAP,
-  laneTags,
   layoutBoard,
-  newLanesOf,
   ORCHESTRATOR_BOX,
   pinnedPaths,
   withCards,
@@ -239,16 +237,7 @@ export function BoardScreen({
   const forYou = useBoardForYou(project, listed);
   const artifacts = useBoardArtifacts(project, listed, fullModel);
   const flips = useAtomValue(filterFlipsAtom(board.id));
-  const customLanes = useMemo(() => newLanesOf(additions), [additions]);
-  const hidden = useMemo(
-    () => hiddenFilters(new Set(flips.split(",")), customLanes),
-    [flips, customLanes],
-  );
   const agentRows = useMemo(() => agentRowCounts(cards), [cards]);
-  const tags = useMemo(
-    () => laneTags(model, forYou.open, agentRows, customLanes, now),
-    [model, forYou.open, agentRows, customLanes, now],
-  );
   const cloud = useMemo(() => countCloud(fullModel, now), [fullModel, now]);
   const [topRowHeight, setTopRowHeight] = useState(0);
   const topRowRef = useCallback((element: HTMLDivElement | null) => {
@@ -261,23 +250,28 @@ export function BoardScreen({
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
-  const layout = useMemo(() => {
+  const { hidden, tags, layout } = useMemo(() => {
+    const state = boardFilterState(model, forYou.open, agentRows, additions, flips, now);
     const laid = layoutBoard(
       model,
       order,
       forYouHeight(forYou.views),
-      hidden,
+      state.hidden,
       draggedNotes(additions, savedBoxes),
       topRowHeight,
       agentRows,
       now,
     );
-    return { ...laid, content: withCards(laid.content, cards.free, FREE_CARD) };
+    return {
+      ...state,
+      layout: { ...laid, content: withCards(laid.content, cards.free, FREE_CARD) },
+    };
   }, [
     model,
     order,
+    forYou.open,
     forYou.views,
-    hidden,
+    flips,
     additions,
     savedBoxes,
     topRowHeight,

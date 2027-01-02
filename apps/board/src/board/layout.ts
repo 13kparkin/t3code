@@ -126,6 +126,22 @@ export function laneTags(
           (isBuiltInLane(lane.id) ? agentRows[lane.id] : 0),
   }));
 }
+
+/** Hidden filter ids and ordered lane tags for one board render. */
+export function boardFilterState(
+  model: Pick<BoardModel, "lanes">,
+  forYouOpen: number,
+  agentRows: Readonly<Record<StageLane, number>>,
+  additions: ReadonlyArray<Addition>,
+  flips: string,
+  now = 0,
+) {
+  const custom = newLanesOf(additions);
+  return {
+    hidden: hiddenFilters(new Set(flips.split(",")), custom),
+    tags: laneTags(model, forYouOpen, agentRows, custom, now),
+  };
+}
 export const additionLaneId = (id: string) => `add:${id}`;
 export const noteBoxKey = (id: string) => `note:${id}`;
 /** The orchestrator's place for a note, kept with a drag so a new place from the orchestrator wins over it. */
