@@ -61,6 +61,27 @@ export const qualityGates = (template: ReviewTemplate | null): ReadonlyArray<Qua
         ...(template.lanes.some((lane) => lane.skill === BLIND_LANE) ? (["blind"] as const) : []),
       ];
 
+/** Always-run non-blind review lanes required by the template, excluding missing project skills. */
+export function requiredTemplateLanes(
+  template: ReviewTemplate | null,
+  projectSkillSet?: ReadonlySet<string>,
+): ReadonlyArray<string> {
+  if (template === null) return [];
+  const projectSkills = new Set(template.projectSkills ?? []);
+  return template.lanes.flatMap((lane) => {
+    const when = lane.runsWhen.trim().toLowerCase();
+    if (lane.skill === BLIND_LANE || (when !== "always" && when !== EVERY_TICKET)) return [];
+    if (
+      projectSkills.has(lane.skill) &&
+      projectSkillSet !== undefined &&
+      !projectSkillSet.has(lane.skill)
+    ) {
+      return [];
+    }
+    return [lane.skill.slice(lane.skill.lastIndexOf(":") + 1).toLowerCase()];
+  });
+}
+
 export const EVERY_TICKET = "on every ticket";
 
 /** The `review-loop` skill as written. Every board starts on it, and nobody can edit or delete it. */

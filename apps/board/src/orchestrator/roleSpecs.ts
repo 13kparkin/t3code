@@ -35,10 +35,9 @@ const spec = (
 ): RoleSpec => ({ name, t3Role, isolation, readOnly, model });
 
 import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
+import { SUPERVISOR_DESCRIPTION } from "../domain/supervisorAssets";
 
-export { SUPERVISOR_ROLE };
-export const SUPERVISOR_DESCRIPTION =
-  "Coordinates one multi-step ticket through build, review, fixes, and live verification without editing product code.";
+export { SUPERVISOR_DESCRIPTION, SUPERVISOR_ROLE };
 
 /** The registry's roles without their files, which Metro can load as well as Vite. */
 export const ROLE_SPECS: ReadonlyArray<RoleSpec> = [

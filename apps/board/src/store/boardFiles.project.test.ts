@@ -5,7 +5,12 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { PROJECT_DIR, PROJECT_FILE } from "../domain/projectCalls";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
-import { SUPERVISOR_BUNDLE_FILES, SUPERVISOR_RULES_PATH } from "../domain/supervisorAssets";
+import {
+  ROLES_MANIFEST,
+  SUPERVISOR_BUNDLE_FILES,
+  SUPERVISOR_RULES_PATH,
+  syncManifestFiles,
+} from "../domain/supervisorAssets";
 import { REGISTRY_TEXT, roleFiles } from "../orchestrator/roles";
 import {
   changeCardState,
@@ -18,6 +23,7 @@ import {
   refreshRoles,
   removeCall,
   seedBoard,
+  sha256,
   updateBoard,
 } from "./boardFiles";
 import { syncProjectReviewTemplates } from "./projectReviewTemplates";
@@ -219,5 +225,25 @@ describe("off-board AC2 board files baseline (origin/main)", () => {
       const onDisk = NodeFS.readFileSync(NodePath.join(boardRoot, relative!), "utf8");
       expect(asset.text).toBe(onDisk);
     }
+  });
+
+  it("syncManifestFiles records written supervisor bundle files in roles/.app-written.json and preserves user edits", async () => {
+    const { files, store } = fakeFiles();
+    const dir = ".agentboard/phone-board";
+    const ports = {
+      dir,
+      assets: SUPERVISOR_BUNDLE_FILES,
+      read: (path: string) => files.read(CWD, path),
+      write: (path: string, contents: string) => files.write(CWD, path, contents),
+      sha256,
+    };
+    await syncManifestFiles(ports);
+    const manifest = JSON.parse(store.get(`${dir}/${ROLES_MANIFEST}`) ?? "{}");
+    expect(Object.keys(manifest).toSorted()).toEqual(
+      SUPERVISOR_BUNDLE_FILES.map((file) => file.key).toSorted(),
+    );
+    store.set(`${dir}/${SUPERVISOR_RULES_PATH}`, "custom rules");
+    await syncManifestFiles(ports);
+    expect(store.get(`${dir}/${SUPERVISOR_RULES_PATH}`)).toBe("custom rules");
   });
 });

@@ -9,9 +9,11 @@ import { cloudRunDriver, type CloudRun, isUnknown } from "../domain/cloudRun";
 import { withMoves } from "../domain/cloudWatch";
 import {
   applySupervisorOverlay,
+  type StopSupervisorTarget,
   type SupervisorStatusRecord,
   type SupervisorSummary,
 } from "../domain/supervisorStatus";
+import { isThreadWorking } from "../domain/threadWork";
 import { type Ticket, TICKET_STAGES, type TicketStage } from "../domain/ticket";
 import { ROLE_SPECS, SUPERVISOR_ROLE } from "../orchestrator/roleSpecs";
 
@@ -313,11 +315,13 @@ export function joinBoard(input: {
       for (const run of supRuns) {
         if (existingCloudIds.has(run.id)) continue;
         existingCloudIds.add(run.id);
-        agents.push(cloudAgentOf(run, orchestratorDown, supervisorThread.threadId));
+        const supervisorDown = !isLiveRunState(supervisorThread.runState);
+        agents.push(cloudAgentOf(run, supervisorDown, supervisorThread.threadId));
       }
     }
     const supervisor: SupervisorSummary = {
       threadId: supervisorThread.threadId,
+      rawStage: ticket.stage,
       status: matchingStatus,
       unreadable: record?.unreadable ?? null,
     };
@@ -447,4 +451,82 @@ export function countCloud(model: BoardModel, now: number) {
   );
   const unknown = live.filter((agent) => isUnknown(agent.run, now, agent.orchestratorDown)).length;
   return { live: live.length, unknown };
+}
+
+/** Single shared definition of which local and cloud workers a supervisor Stop covers. */
+export function supervisorStopTarget(
+  ticketKey: string,
+  supervisor: Pick<ThreadAgentView, "threadId">,
+  agents: ReadonlyArray<AgentView>,
+): StopSupervisorTarget {
+  return {
+    ticketKey,
+    supervisorThreadId: supervisor.threadId,
+    initialLocalChildren: agents
+      .filter(
+        (a): a is ThreadAgentView =>
+          a.source === "thread" &&
+          a.threadId !== supervisor.threadId &&
+          a.parentThreadId === supervisor.threadId &&
+          isLiveRunState(a.runState),
+      )
+      .map((a) => ({ threadId: a.threadId, role: a.role })),
+    liveCloudRuns: agents
+      .filter(
+        (a): a is CloudAgentView =>
+          a.source === "cloud" &&
+          (a.run.state === "starting" || a.run.state === "running") &&
+          (a.parentThreadId === supervisor.threadId || a.parentThreadId === null),
+      )
+      .map((a) => a.run),
+  };
+}
+
+/** Live non-archived descendant threads under a supervisor, walking all nesting levels. */
+export function liveDescendantThreads(
+  family: ReadonlyArray<
+    FamilyRow & { readonly archivedAt?: unknown; readonly deletedAt?: unknown }
+  >,
+  supervisorThreadId: string,
+): ReadonlyArray<{ readonly threadId: string; readonly role: string }> {
+  const live = family.filter((row) => row.archivedAt == null && row.deletedAt == null);
+  const seen = new Set<string>([supervisorThreadId]);
+  let grew = true;
+  while (grew) {
+    grew = false;
+    for (const row of live) {
+      if (
+        row.lineage.parentThreadId !== null &&
+        seen.has(row.lineage.parentThreadId) &&
+        !seen.has(row.id)
+      ) {
+        seen.add(row.id);
+        grew = true;
+      }
+    }
+  }
+  return live
+    .filter((row) => row.id !== supervisorThreadId && seen.has(row.id) && isThreadWorking(row))
+    .map((row) => {
+      const role = TITLE.exec(row.title)?.[2]?.trim();
+      return {
+        threadId: row.id,
+        role: role !== undefined && ROLE_NAMES.has(role) ? role : "worker",
+      };
+    });
+}
+
+/** Ticket keys claimed by non-archived `supervisor` threads in a board's thread family. */
+export function supervisorTicketKeysFromFamily(
+  family: ReadonlyArray<
+    Pick<FamilyRow, "title"> & { readonly archivedAt?: unknown; readonly deletedAt?: unknown }
+  >,
+): ReadonlySet<string> {
+  const keys = new Set<string>();
+  for (const row of family) {
+    if (row.archivedAt != null || row.deletedAt != null) continue;
+    const match = TITLE.exec(row.title);
+    if (match?.[1] !== undefined && match[2]?.trim() === SUPERVISOR_ROLE) keys.add(match[1]);
+  }
+  return keys;
 }

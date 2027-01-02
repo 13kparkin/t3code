@@ -4,30 +4,113 @@ import {
   BOARDS_DIR,
   parseBoardForLoad,
   serializeBoard,
+  stoppedSupervisorsMap,
   withStoppedSupervisor,
 } from "@agent-board/app/domain/board";
 import {
   runStopSupervisor,
   type StopSupervisorResult,
   supervisorStuckMessage,
-  userStoppedKey,
 } from "@agent-board/app/domain/supervisorStatus";
-import { isThreadWorking } from "@agent-board/app/domain/threadWork";
-import type { AgentView, CloudAgentView, ThreadAgentView } from "@agent-board/app/state/boardModel";
-import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
+import {
+  type AgentView,
+  liveDescendantThreads,
+  supervisorStopTarget,
+  supervisorThreadOf,
+  type ThreadAgentView,
+  type TicketView,
+} from "@agent-board/app/state/boardModel";
+import { createEnvironmentRpcCommand, runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import { type EnvironmentId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
-import { engineFiles, serverEnvironment, writeEngineFile } from "../connection/engine";
+import {
+  commandError,
+  engineFiles,
+  serverEnvironment,
+  writeEngineFile,
+} from "../connection/engine";
+import { connectionAtomRuntime } from "../connection/runtime";
 import { forYouEngine, stopTurn } from "../state/threads";
 import type { ShownBoard } from "./BoardFrame";
 import { boardQueueKey, serializePerBoard } from "./boardWrites";
-import { familyThreadsAtom } from "./family";
 import { showWhileSaving } from "./files";
+
+const getThreadFamilyCommand = createEnvironmentRpcCommand(connectionAtomRuntime, {
+  label: "phone:thread:family",
+  tag: ORCHESTRATION_V2_WS_METHODS.getThreadFamily,
+});
+
+export const phoneStopResultKey = (boardKey: string, ticketKey: string) =>
+  `${boardKey}/${ticketKey}`;
 
 export const phoneStopResultByTicketAtom = Atom.make<ReadonlyMap<string, StopSupervisorResult>>(
   new Map(),
 ).pipe(Atom.keepAlive, Atom.withLabel("phone-supervisor-stop-results"));
+
+/** In-memory fallback stops per boardKey when saving `board.json` fails. */
+export const phoneSessionStoppedAtom = Atom.make<ReadonlyMap<string, ReadonlyMap<string, string>>>(
+  new Map(),
+).pipe(Atom.keepAlive, Atom.withLabel("phone-supervisor-session-stopped"));
+
+function markPhoneSessionStopped(
+  registry: AtomRegistry.AtomRegistry,
+  boardKey: string,
+  threadId: string,
+  stoppedAt: string,
+) {
+  registry.update(phoneSessionStoppedAtom, (current) => {
+    const next = new Map(current);
+    const boardMap = new Map(current.get(boardKey));
+    boardMap.set(threadId, stoppedAt);
+    next.set(boardKey, boardMap);
+    return next;
+  });
+}
+
+function clearPhoneSessionStopped(
+  registry: AtomRegistry.AtomRegistry,
+  boardKey: string,
+  threadId: string,
+) {
+  registry.update(phoneSessionStoppedAtom, (current) => {
+    const existing = current.get(boardKey);
+    if (existing === undefined || !existing.has(threadId)) return current;
+    const next = new Map(current);
+    const boardMap = new Map(existing);
+    boardMap.delete(threadId);
+    if (boardMap.size === 0) next.delete(boardKey);
+    else next.set(boardKey, boardMap);
+    return next;
+  });
+}
+
+export function mergePhoneStopped(
+  board: Board,
+  session: ReadonlyMap<string, ReadonlyMap<string, string>>,
+  boardKey: string,
+): ReadonlyMap<string, string> {
+  const fromDisk = stoppedSupervisorsMap(board);
+  const extra = session.get(boardKey);
+  if (extra === undefined || extra.size === 0) return fromDisk;
+  return new Map([...fromDisk, ...extra]);
+}
+
+export function findSupervisorTicketForThread(
+  lanes: Readonly<Record<string, ReadonlyArray<TicketView>>>,
+  threadId: string,
+): { readonly view: TicketView; readonly supervisor: ThreadAgentView } | null {
+  for (const views of Object.values(lanes)) {
+    for (const view of views) {
+      const supervisor = supervisorThreadOf(view.agents);
+      if (supervisor !== null && supervisor.threadId === threadId) {
+        return { view, supervisor };
+      }
+    }
+  }
+  return null;
+}
 
 export async function stopSupervisorOnPhone(
   registry: AtomRegistry.AtomRegistry,
@@ -41,23 +124,7 @@ export async function stopSupervisorOnPhone(
   const { choice, ticketKey, supervisor, agents } = params;
   const { environmentId, workspaceRoot: cwd } = choice.project;
   const orchestratorThreadId = choice.listed.board.orchestratorThreadId;
-  const initialLocalChildren = agents
-    .filter(
-      (agent): agent is ThreadAgentView =>
-        agent.source === "thread" &&
-        agent.threadId !== supervisor.threadId &&
-        agent.parentThreadId === supervisor.threadId &&
-        (agent.runState === "working" || agent.runState === "waiting"),
-    )
-    .map((agent) => ({ threadId: agent.threadId, role: agent.role }));
-  const liveCloudRuns = agents
-    .filter(
-      (agent): agent is CloudAgentView =>
-        agent.source === "cloud" &&
-        (agent.run.state === "starting" || agent.run.state === "running") &&
-        (agent.parentThreadId === supervisor.threadId || agent.parentThreadId === null),
-    )
-    .map((agent) => agent.run);
+  const target = supervisorStopTarget(ticketKey, supervisor, agents);
 
   const result = await runStopSupervisor(
     {
@@ -66,12 +133,15 @@ export async function stopSupervisorOnPhone(
         if (failure !== null) throw new Error(failure);
       },
       listLiveChildren: async (supervisorThreadId) => {
-        const threads = registry.get(familyThreadsAtom(environmentId)) ?? [];
-        return threads
-          .filter(
-            (row) => row.lineage.parentThreadId === supervisorThreadId && isThreadWorking(row),
-          )
-          .map((row) => ({ threadId: row.id, role: row.title }));
+        const rootThreadId = orchestratorThreadId ?? supervisorThreadId;
+        const response = await runAtomCommand(
+          registry,
+          getThreadFamilyCommand,
+          { environmentId, input: { threadId: ThreadId.make(rootThreadId) } },
+          { reportFailure: false },
+        );
+        if (response._tag === "Failure") throw commandError(response);
+        return liveDescendantThreads(response.value.threads, supervisorThreadId);
       },
       listScheduledTasks: async (threadIds) => {
         const live = registry.get(
@@ -90,10 +160,9 @@ export async function stopSupervisorOnPhone(
           { reportFailure: false },
         );
       },
-      markUserStopped: async (threadId, latestRunId) => {
-        const key = userStoppedKey(threadId, latestRunId);
+      markUserStopped: async (threadId, stoppedAt) => {
         const relativePath = `${BOARDS_DIR}/${choice.listed.folder}/${BOARD_FILE}`;
-        const apply = (board: Board): Board => withStoppedSupervisor(board, key);
+        const apply = (board: Board): Board => withStoppedSupervisor(board, threadId, stoppedAt);
         const save = async () => {
           const text = await engineFiles(registry, environmentId).read(cwd, relativePath);
           const loaded = parseBoardForLoad(text ?? "");
@@ -109,8 +178,10 @@ export async function stopSupervisorOnPhone(
               save,
             ),
           );
+          clearPhoneSessionStopped(registry, choice.key, threadId);
           return null;
         } catch (failure) {
+          markPhoneSessionStopped(registry, choice.key, threadId, stoppedAt);
           const reason = failure instanceof Error ? failure.message : String(failure);
           return `Could not save stop state to board.json: ${reason}`;
         }
@@ -124,18 +195,12 @@ export async function stopSupervisorOnPhone(
               ),
           }),
     },
-    {
-      ticketKey,
-      supervisorThreadId: supervisor.threadId,
-      latestRunId: supervisor.latestRunId,
-      initialLocalChildren,
-      liveCloudRuns,
-    },
+    target,
   );
 
   registry.update(phoneStopResultByTicketAtom, (current) => {
     const next = new Map(current);
-    next.set(ticketKey, result);
+    next.set(phoneStopResultKey(choice.key, ticketKey), result);
     return next;
   });
   return result;
@@ -145,6 +210,7 @@ export async function resumeSupervisorOnPhone(
   registry: AtomRegistry.AtomRegistry,
   params: {
     readonly environmentId: EnvironmentId;
+    readonly boardKey: string;
     readonly orchestratorThreadId: string | null;
     readonly ticketKey: string;
     readonly threadId: string;
@@ -152,12 +218,14 @@ export async function resumeSupervisorOnPhone(
   },
 ): Promise<string | null> {
   if (params.orchestratorThreadId === null) return "Start this board's orchestrator first.";
+  const key = phoneStopResultKey(params.boardKey, params.ticketKey);
   registry.update(phoneStopResultByTicketAtom, (current) => {
-    if (!current.has(params.ticketKey)) return current;
+    if (!current.has(key)) return current;
     const next = new Map(current);
-    next.delete(params.ticketKey);
+    next.delete(key);
     return next;
   });
+  clearPhoneSessionStopped(registry, params.boardKey, params.threadId);
   return forYouEngine(registry, params.environmentId, params.orchestratorThreadId).message(
     async () =>
       supervisorStuckMessage({

@@ -92,6 +92,17 @@ NodeTest.test("CLI exits 75 when another supervisor holds the lease", () => {
       "sup-1",
     ]);
     NodeAssert.equal(rel.status, 0);
+
+    const badTtl = NodeChildProcess.spawnSync(process.execPath, [
+      SCRIPT,
+      "acquire",
+      dir,
+      "T-1",
+      "sup-1",
+      "--ttl",
+      "3601",
+    ]);
+    NodeAssert.equal(badTtl.status, 1);
   } finally {
     cleanup();
   }

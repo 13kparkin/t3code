@@ -25,7 +25,7 @@ import {
   SMOKE_FILE,
   type Smoke,
 } from "../domain/readiness";
-import { stoppedSupervisorsSet } from "../domain/board";
+import { stoppedSupervisorsMap } from "../domain/board";
 import { BLIND_FILE, type Blind, type Quality, QUALITY_FILE } from "../domain/quality";
 import type { QualityGate } from "../domain/reviewTemplate";
 import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
@@ -52,6 +52,8 @@ import {
 } from "./artifacts";
 import { threadFamilies } from "./family";
 import { buildLive, sameRef, ticketPrRef, trackRunning } from "./prLive";
+import { useRequiredLanes } from "./reviews";
+import { sessionStoppedSupervisorsAtom } from "./supervisorStatus";
 
 export const pullRequestEnvironment = createPullRequestEnvironmentAtoms(connectionAtomRuntime);
 const summaryOf = createLinkedPullRequestSummaryAtomFamily(connectionAtomRuntime);
@@ -200,7 +202,7 @@ export interface PrContextValue {
   readonly checks: ReadonlyArray<QualityGate>;
 }
 
-const NO_STOPPED: ReadonlySet<string> = new Set();
+const NO_STOPPED: ReadonlyMap<string, string> = new Map();
 
 const PrContext = createContext<PrContextValue | null>(null);
 export const PrProvider = PrContext.Provider;
@@ -211,15 +213,18 @@ export function usePrContext(): PrContextValue {
   return value;
 }
 
-/** User-stopped supervisor keys from the current board's `board.json`. */
-export function useStoppedSupervisors(): ReadonlySet<string> {
+/** User-stopped supervisor map from `board.json` merged with any unsaved session stops. */
+export function useStoppedSupervisors(): ReadonlyMap<string, string> {
   const { project, folder } = usePrContext();
   const listing = useAtomValue(projectBoardsAtom(project.id));
+  const session = useAtomValue(sessionStoppedSupervisorsAtom).get(`${project.id}/${folder}`);
   return useMemo(() => {
-    if (listing.status !== "ready") return NO_STOPPED;
-    const match = listing.boards.find((entry) => entry.folder === folder);
-    return match !== undefined && match.ok ? stoppedSupervisorsSet(match.board) : NO_STOPPED;
-  }, [listing, folder]);
+    const match =
+      listing.status === "ready" ? listing.boards.find((entry) => entry.folder === folder) : null;
+    const fromDisk = match != null && match.ok ? stoppedSupervisorsMap(match.board) : NO_STOPPED;
+    if (session === undefined || session.size === 0) return fromDisk;
+    return new Map([...fromDisk, ...session]);
+  }, [listing, folder, session]);
 }
 
 export interface TicketPr {
@@ -360,7 +365,12 @@ export const useTicketNotes = (
  * checks. A null view has none.
  */
 export function useTicketReadiness(view: TicketView | null): ReadonlyArray<ConditionState> | null {
-  const { tickets, mergeOrderNotes, reviewEnabled, checks } = usePrContext();
+  const { project, folder, tickets, mergeOrderNotes, reviewEnabled, checks } = usePrContext();
+  const listing = useAtomValue(projectBoardsAtom(project.id));
+  const match =
+    listing.status === "ready" ? listing.boards.find((entry) => entry.folder === folder) : null;
+  const reviewTemplate = match != null && match.ok ? match.board.reviewTemplate : undefined;
+  const requiredLanes = useRequiredLanes(reviewTemplate, project.workspaceRoot);
   const { index, loaded } = useArtifacts();
   const { live, now } = useTicketPr(view);
   const evidence = view === null ? undefined : index.byTicket.get(view.ticket.key);
@@ -398,6 +408,7 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
             blind,
             supervised,
             reviewEvidence,
+            requiredLanes,
             mergeOrderNote: mergeOrderNotes.get(view.ticket.key) ?? null,
             reviewRoles: REVIEW_ROLES,
             now,
@@ -416,6 +427,7 @@ export function useTicketReadiness(view: TicketView | null): ReadonlyArray<Condi
       blind,
       supervised,
       reviewEvidence,
+      requiredLanes,
       mergeOrderNotes,
       now,
     ],

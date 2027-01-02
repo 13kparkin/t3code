@@ -14,7 +14,7 @@ import { resolveAgentModelTag } from "../providers/modelTag";
 import { allAgents, type BoardModel } from "../state/boardModel";
 import { usePrContext } from "../state/prStatus";
 import { engineProvidersAtom } from "../state/server";
-import { stopResultByTicketAtom, stopSupervisor } from "../state/supervisorWatch";
+import { stopResultByTicketAtom, stopResultKey, stopSupervisor } from "../state/supervisorWatch";
 import { Tooltip } from "../ui/Tooltip";
 import { Conversation } from "../chat/Conversation";
 import { AgentLog } from "./AgentLog";
@@ -39,16 +39,19 @@ export function AgentPanel({
   if (agentId === null) return null;
   const free = agent === undefined && freeAgents.some((entry) => entry.threadId === agentId);
   const ticketView =
-    agent?.ticketKey == null
+    agent === undefined
       ? null
       : (Object.values(model.lanes)
           .flat()
-          .find((view) => view.ticket.key === agent.ticketKey) ?? null);
+          .find((view) => view.agents.some((entry) => entry.id === agent.id)) ?? null);
   const isLiveSupervisor =
     agent?.source === "thread" &&
     agent.role === SUPERVISOR_ROLE &&
     (agent.runState === "working" || agent.runState === "waiting");
-  const stopResult = agent?.ticketKey == null ? undefined : stopResults.get(agent.ticketKey);
+  const stopResult =
+    ticketView === null
+      ? undefined
+      : stopResults.get(stopResultKey(`${project.id}/${folder}`, ticketView.ticket.key));
   const tag =
     agent === undefined
       ? null

@@ -122,16 +122,16 @@ export type RunningItem =
   | { readonly kind: "agent"; readonly agent: ThreadAgentView }
   | { readonly kind: "ticket"; readonly view: TicketView };
 
-const NO_STOPPED: ReadonlySet<string> = new Set();
+const NO_STOPPED: ReadonlyMap<string, string> = new Map();
 
-/** What the desktop's Running lane holds, in its order: ticketless agents running now, tickets with a live agent, and stuck supervised tickets so the user can resume them on a phone. */
+/** What the desktop's Running lane holds, in its order: ticketless agents running now, tickets with a live agent, and stuck supervised tickets (in waiting or todo) so the user can resume them on a phone. */
 export function runningItems(
   { model, agents }: Pick<CardSplit, "model" | "agents">,
   now: number,
-  userStopped: ReadonlySet<string> = NO_STOPPED,
+  userStopped: ReadonlyMap<string, string> = NO_STOPPED,
 ): ReadonlyArray<RunningItem> {
   const running = laneTickets(model, "running", now);
-  const stuck = laneTickets(model, "waiting", now).filter(
+  const stuck = [...laneTickets(model, "waiting", now), ...laneTickets(model, "todo", now)].filter(
     (view) => ticketStuckReason(view, userStopped, now) !== null,
   );
   return [

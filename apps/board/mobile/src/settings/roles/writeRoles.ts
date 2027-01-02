@@ -40,7 +40,11 @@ import {
   isEngineSettingWrite,
 } from "@agent-board/app/settings/settingChangeEngine";
 import { nullIfTooLarge } from "@agent-board/app/domain/storeRead";
-import { SUPERVISOR_BUNDLE_FILES } from "@agent-board/app/domain/supervisorAssets";
+import {
+  SUPERVISOR_BUNDLE_FILES,
+  syncManifestFiles,
+} from "@agent-board/app/domain/supervisorAssets";
+import * as ExpoCrypto from "expo-crypto";
 import { parseTickets } from "@agent-board/app/domain/ticket";
 import {
   boardRegistryText,
@@ -103,25 +107,21 @@ export function saveBoardRole(
 
 const routingService = new RoutingService();
 
-/** Writes supervisor role and bin files into the board folder when missing or empty, preserving user edits. */
+/** Writes supervisor role and bin files using the same `roles/.app-written.json` manifest rule as desktop. */
 export async function syncSupervisorBundle(
   registry: AtomRegistry.AtomRegistry,
   boardRef: { readonly project: EnvironmentProject; readonly folder: string },
 ): Promise<void> {
   const { environmentId, workspaceRoot } = boardRef.project;
   const files = engineFiles(registry, environmentId);
-  const dir = `${BOARDS_DIR}/${boardRef.folder}`;
-  for (const asset of SUPERVISOR_BUNDLE_FILES) {
-    const relativePath = `${dir}/${asset.path}`;
-    const current = await files.read(workspaceRoot, relativePath);
-    if (current === null || current === "") {
-      await writeEngineFile(registry, environmentId, {
-        cwd: workspaceRoot,
-        relativePath,
-        contents: asset.text,
-      });
-    }
-  }
+  await syncManifestFiles({
+    dir: `${BOARDS_DIR}/${boardRef.folder}`,
+    assets: SUPERVISOR_BUNDLE_FILES,
+    read: (relativePath) => files.read(workspaceRoot, relativePath),
+    write: (relativePath, contents) =>
+      writeEngineFile(registry, environmentId, { cwd: workspaceRoot, relativePath, contents }),
+    sha256: (text) => ExpoCrypto.digestStringAsync(ExpoCrypto.CryptoDigestAlgorithm.SHA256, text),
+  });
 }
 
 export async function renderAndWriteRegistry(

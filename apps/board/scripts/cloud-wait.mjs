@@ -20,11 +20,15 @@ export function parseLsRemote(stdout) {
 
 export function readHeads(repo, branches) {
   const refs = branches.map((branch) => `refs/heads/${branch}`);
-  const stdout = NodeChildProcess.execFileSync("git", ["ls-remote", "--heads", repo, ...refs], {
-    env: GIT_ENV,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const stdout = NodeChildProcess.execFileSync(
+    "git",
+    ["ls-remote", "--heads", "--", repo, ...refs],
+    {
+      env: GIT_ENV,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
   return parseLsRemote(stdout);
 }
 

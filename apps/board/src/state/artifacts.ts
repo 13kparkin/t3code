@@ -362,7 +362,8 @@ export const reviewEvidenceAtom = Atom.family((key: string) =>
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = async () => {
       const next = await inBatches(paths, 6, async (path): Promise<ReviewEvidence> => {
-        const lane = reviewEvidenceFileInfo(path)?.lane ?? path;
+        const info = reviewEvidenceFileInfo(path);
+        const lane = info?.lane ?? path;
         try {
           const contents = await readArtifact(
             get.registry,
@@ -376,7 +377,14 @@ export const reviewEvidenceAtom = Atom.family((key: string) =>
           if (contents.kind === "binary") {
             return { kind: "unreadable", lane, reason: `review-${lane} is not text` };
           }
-          return parseReviewEvidence(lane, contents.contents);
+          if (contents.truncated) {
+            return {
+              kind: "unreadable",
+              lane,
+              reason: `review-${lane} is too large to verify (truncated)`,
+            };
+          }
+          return parseReviewEvidence(lane, contents.contents, info?.round);
         } catch (error) {
           return {
             kind: "unreadable",

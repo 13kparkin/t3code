@@ -1,6 +1,4 @@
-import * as Option from "effect/Option";
 import * as Result from "effect/Result";
-import * as Schema from "effect/Schema";
 
 import {
   type Board,
@@ -31,7 +29,7 @@ import { callNotesPath } from "../domain/callNotes";
 import { inBatches } from "../domain/batches";
 import type { TicketSkill } from "../domain/ticketSkill";
 import { REGISTRY_FILE } from "../domain/roleRegistry";
-import { SUPERVISOR_BUNDLE_FILES } from "../domain/supervisorAssets";
+import { SUPERVISOR_BUNDLE_FILES, syncManifestFiles } from "../domain/supervisorAssets";
 import { REGISTRY_TEXT, ROLES, roleFiles } from "../orchestrator/roles";
 import { rolesForBoard } from "../orchestrator/roleSpecs";
 import { unattended } from "./unattended";
@@ -113,11 +111,6 @@ async function seedStoreFiles(files: ProjectFiles, cwd: string, folder: string) 
   }
 }
 
-const ROLES_MANIFEST = "roles/.app-written.json";
-const decodeManifest = Schema.decodeUnknownOption(
-  Schema.fromJsonString(Schema.Record(Schema.String, Schema.String)),
-);
-
 export const sha256 = async (text: string) =>
   Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))))
     .map((byte) => byte.toString(16).padStart(2, "0"))
@@ -184,28 +177,15 @@ async function writeRoles(
   const dir = `${BOARDS_DIR}/${folder}`;
   const supervisors = supervisorsOption ?? (await boardHasSupervisors(files, cwd, folder));
   const appFiles = supervisors ? [...BASE_APP_FILES, ...SUPERVISOR_BUNDLE_FILES] : BASE_APP_FILES;
-  const raw = await files.read(cwd, `${dir}/${ROLES_MANIFEST}`);
-  const written = raw === null ? {} : Option.getOrElse(decodeManifest(raw), () => ({}));
-  const next = { ...written };
   const registryPath = `${dir}/roles/${REGISTRY_FILE}`;
   if (!(await files.read(cwd, registryPath))) await files.write(cwd, registryPath, REGISTRY_TEXT);
-  for (const { key, path: file, text } of appFiles) {
-    if (text === undefined) throw new Error(`The board file ${file} is missing from the app.`);
-    const path = `${dir}/${file}`;
-    const current = await files.read(cwd, path);
-    const appHash = await sha256(text);
-    if (current !== text) {
-      // An empty copy is a write the disk lost, not an edit, with or without a record of it.
-      if (current && (await sha256(current)) !== written[key]) {
-        continue;
-      }
-      await files.write(cwd, path, text);
-    }
-    next[key] = appHash;
-  }
-  if (JSON.stringify(next) !== JSON.stringify(written)) {
-    await files.write(cwd, `${dir}/${ROLES_MANIFEST}`, JSON.stringify(next, null, 2));
-  }
+  await syncManifestFiles({
+    dir,
+    assets: appFiles,
+    read: (path) => files.read(cwd, path),
+    write: (path, contents) => files.write(cwd, path, contents),
+    sha256,
+  });
 }
 
 /** Writes the board's `roles/registry.md` when its text differs. It is generated routing, so an edit is replaced. */

@@ -1,9 +1,11 @@
 import { newestAgent, ticketStatus } from "@agent-board/app/board/ticketStatus";
 import { type Addition, parseAdditions } from "@agent-board/app/domain/additions";
 import { type CloudRun, parseCloudRuns } from "@agent-board/app/domain/cloudRun";
+import { FileTooLargeError } from "@agent-board/app/domain/storeRead";
 import {
-  mergeSupervisorRecord,
-  parseSupervisorStatus,
+  MAX_STATUS_BYTES,
+  nextSupervisorRecords,
+  type SupervisorStatusRead,
   type SupervisorStatusRecord,
   supervisorStatusRelativePath,
   supervisorStatusTargets,
@@ -15,6 +17,7 @@ import {
   countCloud,
   countSupervisors,
   joinBoard,
+  supervisorTicketKeysFromFamily,
 } from "@agent-board/app/state/boardModel";
 import { createDriverLookup } from "@agent-board/app/providers/modelTag";
 import { splitCards } from "@agent-board/app/state/cardStates";
@@ -44,6 +47,7 @@ const NO_RUNS: ReadonlyArray<CloudRun> = [];
 const NO_ADDITIONS: ReadonlyArray<Addition> = [];
 const NO_CLOUD = { live: 0, unknown: 0 };
 const NO_SUPERVISORS: ReadonlyMap<string, SupervisorStatusRecord> = new Map();
+const FULL_SUPERVISOR_READ_MS = 30_000;
 
 /** The board the desktop draws, from the files and the orchestrator's thread family, with the last valid tickets kept. */
 export function useBoardModel(choice: BoardChoice) {
@@ -83,12 +87,16 @@ export function useBoardModel(choice: BoardChoice) {
   const providers = useAtomValue(engineProvidersAtom);
   const driverOf = useMemo(() => createDriverLookup(providers), [providers]);
   const now = useAtomValue(clockAtom);
+  const family = useMemo(
+    () => (rootId === null ? [] : (threads ?? []).filter((thread) => inFamily(thread, rootId))),
+    [rootId, threads],
+  );
   const supervisorTargetsKey = useMemo(
     () =>
-      supervisorStatusTargets(tickets, board?.supervisors === true)
+      supervisorStatusTargets(tickets, supervisorTicketKeysFromFamily(family))
         .toSorted()
         .join("\n"),
-    [tickets, board?.supervisors],
+    [tickets, family],
   );
   const [supervisorStatuses, setSupervisorStatuses] =
     useState<ReadonlyMap<string, SupervisorStatusRecord>>(NO_SUPERVISORS);
@@ -100,37 +108,70 @@ export function useBoardModel(choice: BoardChoice) {
     const split = choice.key.lastIndexOf(`/${BOARDS_DIR}/`);
     const cwd = choice.key.slice(0, split);
     const dir = choice.key.slice(split + 1);
+    const lastSize = new Map<string, number | null>();
+    const lastText = new Map<string, string | null>();
+    let lastFullAt = 0;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const poll = async () => {
-      const reads = await inBatches(targets, 6, async (ticketKey) => ({
-        ticketKey,
-        text: await engineFiles
-          .read(cwd, `${dir}/${supervisorStatusRelativePath(ticketKey)}`)
-          .catch(() => undefined),
-      }));
+      const nowMs = Date.now();
+      const fullDue = nowMs - lastFullAt >= FULL_SUPERVISOR_READ_MS;
+      const absPaths = targets.map(
+        (ticketKey) => `${cwd}/${dir}/${supervisorStatusRelativePath(ticketKey)}`,
+      );
+      const sizes = await engineFiles.sizes(absPaths).catch(() => null);
       if (!active) return;
-      setSupervisorStatuses((prev) => {
-        const next = new Map<string, SupervisorStatusRecord>();
-        for (const ticketKey of targets) {
-          const existing = prev.get(ticketKey);
-          if (existing !== undefined) next.set(ticketKey, existing);
-        }
-        let changed = next.size !== prev.size;
-        for (const { ticketKey, text } of reads) {
-          if (text === undefined) continue;
-          const before = next.get(ticketKey);
-          const merged = mergeSupervisorRecord(
-            before,
-            text === null ? null : parseSupervisorStatus(text, ticketKey),
-          );
-          if (merged === null) {
-            if (next.delete(ticketKey)) changed = true;
-          } else {
-            if (JSON.stringify(before) !== JSON.stringify(merged)) changed = true;
-            next.set(ticketKey, merged);
+      if (fullDue) lastFullAt = nowMs;
+      const reads = await inBatches(
+        targets.map((ticketKey, index) => ({ ticketKey, index })),
+        6,
+        async ({ ticketKey, index }): Promise<SupervisorStatusRead | undefined> => {
+          const size = sizes?.[index];
+          if (sizes !== null && size === null && lastSize.get(ticketKey) === null) {
+            return undefined;
           }
-        }
+          if (size != null && size > MAX_STATUS_BYTES) {
+            lastSize.set(ticketKey, size);
+            lastText.delete(ticketKey);
+            return {
+              ticketKey,
+              kind: "unreadable",
+              reason: "Supervisor status file exceeds 64 KB limit.",
+            };
+          }
+          if (
+            !fullDue &&
+            sizes !== null &&
+            lastSize.has(ticketKey) &&
+            lastSize.get(ticketKey) === size
+          ) {
+            return undefined;
+          }
+          try {
+            const text = await engineFiles.read(
+              cwd,
+              `${dir}/${supervisorStatusRelativePath(ticketKey)}`,
+            );
+            if (sizes !== null) lastSize.set(ticketKey, size ?? null);
+            if (lastText.has(ticketKey) && lastText.get(ticketKey) === text) return undefined;
+            lastText.set(ticketKey, text);
+            return text === null
+              ? { ticketKey, kind: "missing" }
+              : { ticketKey, kind: "text", text };
+          } catch (error) {
+            if (error instanceof FileTooLargeError) {
+              if (sizes !== null) lastSize.set(ticketKey, size ?? null);
+              lastText.delete(ticketKey);
+              return { ticketKey, kind: "unreadable", reason: error.message };
+            }
+            return undefined;
+          }
+        },
+      );
+      if (!active) return;
+      const updates = reads.filter((entry): entry is SupervisorStatusRead => entry !== undefined);
+      setSupervisorStatuses((prev) => {
+        const { next, changed } = nextSupervisorRecords(prev, targets, updates);
         return changed ? next : prev;
       });
       if (active) timer = setTimeout(() => void poll(), STORE_POLL_MS);
@@ -150,14 +191,13 @@ export function useBoardModel(choice: BoardChoice) {
         ? null
         : joinBoard({
             tickets,
-            family:
-              rootId === null ? [] : (threads ?? []).filter((thread) => inFamily(thread, rootId)),
+            family,
             cloudRuns,
             orchestratorThreadId: rootId ?? "",
             driverOf,
             supervisorStatuses: activeSupervisorStatuses,
           }),
-    [tickets, threads, cloudRuns, rootId, driverOf, activeSupervisorStatuses],
+    [tickets, threads, family, cloudRuns, rootId, driverOf, activeSupervisorStatuses],
   );
   const model = useSharedBoard(joined);
   const stages = useMemo(

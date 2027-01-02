@@ -10,7 +10,7 @@ import { styles } from "../styles";
 import { CardLine } from "./CardLine";
 import { cardStatus } from "./useBoardModel";
 
-const NO_STOPPED: ReadonlySet<string> = new Set();
+const NO_STOPPED: ReadonlyMap<string, string> = new Map();
 
 export const RunningTicket = memo(function RunningTicket({
   view,
@@ -21,7 +21,7 @@ export const RunningTicket = memo(function RunningTicket({
   view: TicketView;
   /** The unmerged tickets this one waits on, or an empty string. */
   waiting: string;
-  stoppedSupervisors?: ReadonlySet<string>;
+  stoppedSupervisors?: ReadonlyMap<string, string>;
   now: number;
 }) {
   const { ticket } = view;

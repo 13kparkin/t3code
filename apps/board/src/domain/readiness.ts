@@ -18,14 +18,15 @@ export type ConditionKey = (typeof MERGE_CONDITIONS)[number]["key"];
 export const CI_LOCAL_FILE = "ci-local.txt";
 export const SMOKE_FILE = "smoke.txt";
 export const README_CHECK = /readmes?[-_ ]?(check|pass|lint)/i;
-export const REVIEW_EVIDENCE_FILE = /^review-([a-z0-9-]+)-r(\d+)\.md$/i;
+export const REVIEW_EVIDENCE_FILE = /^review-([a-z0-9_-]+)-r(\d+)\.md$/i;
 
 export function reviewEvidenceFileInfo(
   path: string,
 ): { readonly lane: string; readonly round: number } | null {
   if (isCloudCopy(path)) return null;
-  const base = path.slice(path.lastIndexOf("/") + 1);
-  const match = REVIEW_EVIDENCE_FILE.exec(base);
+  const segments = path.split("/");
+  if (segments.length !== 3 || segments[0] !== "artifacts") return null;
+  const match = REVIEW_EVIDENCE_FILE.exec(segments[2] ?? "");
   if (match?.[1] === undefined || match[2] === undefined) return null;
   return { lane: match[1].toLowerCase(), round: Number(match[2]) };
 }
@@ -43,16 +44,34 @@ export type ReviewEvidence =
     }
   | { readonly kind: "unreadable"; readonly lane: string; readonly reason: string };
 
-/** Reads one `review-<lane>-r<n>.md` file's 3-line machine header (`Head:`, `Round:`, `Findings:`). */
-export function parseReviewEvidence(lane: string, text: string): ReviewEvidence {
-  const head = /^Head:\s*([0-9a-f]{7,40})\b/im.exec(text)?.[1];
-  const roundRaw = /^Round:\s*(\d+)\s*$/im.exec(text)?.[1];
-  const findingsLine = /^Findings:\s*(.+)$/im.exec(text)?.[1];
+/** Reads `Head:`, `Round:`, and `Findings:` only from the first three non-empty lines. */
+export function parseReviewEvidence(
+  lane: string,
+  text: string,
+  expectedRound?: number,
+): ReviewEvidence {
+  const header = text
+    .replace(/\r\n/g, "\n")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .slice(0, 3);
+  const head = header.map((line) => /^Head:\s*([0-9a-f]{7,40})$/i.exec(line)?.[1]).find(Boolean);
+  const roundRaw = header.map((line) => /^Round:\s*(\d+)$/i.exec(line)?.[1]).find(Boolean);
+  const findingsLine = header.map((line) => /^Findings:\s*(.+)$/i.exec(line)?.[1]).find(Boolean);
   if (head === undefined || roundRaw === undefined || findingsLine === undefined) {
     return {
       kind: "unreadable",
       lane,
-      reason: `review-${lane} is missing Head:, Round:, or Findings: header`,
+      reason: `review-${lane} is missing Head:, Round:, or Findings: in its first 3 lines`,
+    };
+  }
+  const round = Number(roundRaw);
+  if (expectedRound !== undefined && round !== expectedRound) {
+    return {
+      kind: "unreadable",
+      lane,
+      reason: `review-${lane} Round: ${round} does not match filename r${expectedRound}`,
     };
   }
   const p0 = /\bP0\s*=\s*(\d+)/i.exec(findingsLine)?.[1];
@@ -70,7 +89,7 @@ export function parseReviewEvidence(lane: string, text: string): ReviewEvidence 
     kind: "read",
     lane,
     headSha: head,
-    round: Number(roundRaw),
+    round,
     p0: Number(p0),
     p1: Number(p1),
     p2: p2 === undefined ? 0 : Number(p2),
@@ -219,6 +238,8 @@ export interface ReadinessInput {
   readonly supervised?: boolean;
   /** Parsed `review-<lane>-r<n>.md` files for supervised tickets. Undefined while loading. */
   readonly reviewEvidence?: ReadonlyArray<ReviewEvidence> | undefined;
+  /** Always-run non-blind review lanes required by the board's active review template. */
+  readonly requiredLanes?: ReadonlyArray<string> | undefined;
   /** The orchestrator's note on the merge order, which only a parent that is ready and not yet merged needs. */
   readonly mergeOrderNote: string | null;
   /** The names of the roles that review, whose threads re-review a fix round. */
@@ -361,30 +382,46 @@ function qualityVerdict(input: ReadinessInput) {
 
 function supervisedReviewsState(input: ReadinessInput): Verdict {
   if (input.evidence === null || input.reviewEvidence === undefined) return undefined;
-  const verdictProblem = reviewsState(input.ticket);
-  if (verdictProblem !== null && verdictProblem !== "No reviews yet") return verdictProblem;
   const files = input.reviewEvidence;
   if (files.length === 0) return "No review-*-r*.md files in the evidence";
   const unreadable = files.find((entry) => entry.kind === "unreadable");
   if (unreadable !== undefined) return unreadable.reason;
 
+  const seenRounds = new Set<string>();
   const latestByLane = new Map<string, Extract<ReviewEvidence, { readonly kind: "read" }>>();
   for (const entry of files) {
     if (entry.kind !== "read") continue;
+    const roundKey = `${entry.lane}:${entry.round}`;
+    if (seenRounds.has(roundKey)) {
+      return `Duplicate review file for ${entry.lane} r${entry.round}`;
+    }
+    seenRounds.add(roundKey);
     const prev = latestByLane.get(entry.lane);
-    if (prev === undefined || entry.round >= prev.round) latestByLane.set(entry.lane, entry);
+    if (prev === undefined || entry.round > prev.round) latestByLane.set(entry.lane, entry);
+  }
+  for (const lane of input.requiredLanes ?? []) {
+    if (!latestByLane.has(lane.toLowerCase())) {
+      return `Missing required review lane: ${lane}`;
+    }
   }
   const head = input.live?.headSha ?? input.ticket.headSha ?? null;
   if (head === null) return "The pull request's head is unknown";
-  const stale = [...latestByLane.values()].filter((entry) => !sameCommit(entry.headSha, head));
-  if (stale.length > 0) {
-    return `review-${stale[0]!.lane} ran on ${stale[0]!.headSha.slice(0, 7)}, not ${head.slice(0, 7)}`;
-  }
-  const open = [...latestByLane.values()].filter((entry) => entry.p0 + entry.p1 > 0);
+  const latest = [...latestByLane.values()];
+  const open = latest.filter((entry) => entry.p0 + entry.p1 > 0);
   if (open.length > 0) {
     return `Unresolved P0 or P1 in ${open.map((entry) => `review-${entry.lane}`).join(", ")}`;
   }
-  return null;
+  const rounds = input.ticket.fixRounds ?? 0;
+  if (rounds === 0) {
+    const stale = latest.filter((entry) => !sameCommit(entry.headSha, head));
+    if (stale.length > 0) {
+      return `review-${stale[0]!.lane} ran on ${stale[0]!.headSha.slice(0, 7)}, not ${head.slice(0, 7)}`;
+    }
+    return null;
+  }
+  return latest.some((entry) => sameCommit(entry.headSha, head))
+    ? null
+    : `No review-*-r*.md ran on ${head.slice(0, 7)}`;
 }
 
 function supervisedDeltaState(input: ReadinessInput): Verdict {

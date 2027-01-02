@@ -4,7 +4,12 @@ import { useContext, useState } from "react";
 import { chooseTicket } from "../browser/panel";
 import type { AgentView } from "../state/boardModel";
 import { clockAtom, usePrContext, useStoppedSupervisors } from "../state/prStatus";
-import { resumeSupervisor, stopResultByTicketAtom, stopSupervisor } from "../state/supervisorWatch";
+import {
+  resumeSupervisor,
+  stopResultByTicketAtom,
+  stopResultKey,
+  stopSupervisor,
+} from "../state/supervisorWatch";
 import { groupAgents } from "./activeAgent";
 import { openAgentPanel } from "./agentPanel";
 import { AgentCard } from "./AgentCard";
@@ -16,9 +21,12 @@ import { supervisorStepLine, supervisorStopNote, ticketStuckReason } from "./tic
 export function TicketAgents({ view, agent }: SectionProps) {
   const registry = useContext(RegistryContext);
   const { project, folder, orchestratorThreadId } = usePrContext();
+  const boardKey = `${project.id}/${folder}`;
   const stoppedSupervisors = useStoppedSupervisors();
   const now = useAtomValue(clockAtom);
-  const stopResult = useAtomValue(stopResultByTicketAtom).get(view.ticket.key);
+  const stopResult = useAtomValue(stopResultByTicketAtom).get(
+    stopResultKey(boardKey, view.ticket.key),
+  );
   // Keyed by ticket, because the panel keeps this component when the user picks another ticket.
   const [shownFor, setShownFor] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,6 +82,7 @@ export function TicketAgents({ view, agent }: SectionProps) {
     setActionError(null);
     const err = await resumeSupervisor(registry, {
       environmentId: project.environmentId,
+      boardKey,
       orchestratorThreadId: orchestratorThreadId || null,
       ticketKey: view.ticket.key,
       threadId: supervisor.threadId,

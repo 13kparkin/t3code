@@ -1,4 +1,3 @@
-import { stoppedSupervisorsSet } from "@agent-board/app/domain/board";
 import { glanceLines } from "@agent-board/app/domain/glance";
 import { evaluateReadiness } from "@agent-board/app/domain/readiness";
 import { groupAgents } from "@agent-board/app/board/activeAgent";
@@ -31,7 +30,10 @@ import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { ProviderGlyph } from "./ProviderGlyph";
 import {
+  mergePhoneStopped,
+  phoneSessionStoppedAtom,
   phoneStopResultByTicketAtom,
+  phoneStopResultKey,
   resumeSupervisorOnPhone,
   stopSupervisorOnPhone,
 } from "./supervisorActions";
@@ -83,11 +85,14 @@ export function TicketSheet({
   const registry = useContext(RegistryContext);
   const providers = useAtomValue(engineProvidersAtom);
   const orchestratorThreadId = choice.listed.board.orchestratorThreadId;
+  const sessionStopped = useAtomValue(phoneSessionStoppedAtom);
   const userStopped = useMemo(
-    () => stoppedSupervisorsSet(choice.listed.board),
-    [choice.listed.board],
+    () => mergePhoneStopped(choice.listed.board, sessionStopped, choice.key),
+    [choice.listed.board, sessionStopped, choice.key],
   );
-  const stopResult = useAtomValue(phoneStopResultByTicketAtom).get(ticket.key);
+  const stopResult = useAtomValue(phoneStopResultByTicketAtom).get(
+    phoneStopResultKey(choice.key, ticket.key),
+  );
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [agentsOpen, setAgentsOpen] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -130,6 +135,7 @@ export function TicketSheet({
     setActionError(null);
     const err = await resumeSupervisorOnPhone(registry, {
       environmentId,
+      boardKey: choice.key,
       orchestratorThreadId,
       ticketKey: ticket.key,
       threadId: supAgent.threadId,

@@ -11,6 +11,7 @@ import { isArchivedBoard } from "../domain/board";
 import {
   pickTemplate,
   qualityGates,
+  requiredTemplateLanes,
   type ReviewTemplate,
   type ReviewTemplateSaveInput,
   skillRows,
@@ -43,6 +44,15 @@ export const reviewTemplatesAtom = reviewTemplates.atom;
 export function useQualityGates(name: string | undefined) {
   const custom = useAtomValue(reviewTemplatesAtom);
   return useMemo(() => qualityGates(pickTemplate(name, custom)), [name, custom]);
+}
+
+export function useRequiredLanes(name: string | undefined, cwd: string) {
+  const custom = useAtomValue(reviewTemplatesAtom);
+  const projectSkills = useAtomValue(projectSkillsAtom(cwd));
+  return useMemo(
+    () => requiredTemplateLanes(pickTemplate(name, custom), new Set(projectSkills)),
+    [name, custom, projectSkills],
+  );
 }
 
 const ticketSkill = localStateField("ticketSkill");

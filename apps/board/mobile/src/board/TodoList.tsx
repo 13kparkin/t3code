@@ -1,8 +1,8 @@
-import { stoppedSupervisorsSet } from "@agent-board/app/domain/board";
 import { isReviewTemplateOff } from "@agent-board/app/domain/reviewTemplate";
 import { waitingOn } from "@agent-board/app/domain/ticketOverlay";
 import { laneTickets } from "@agent-board/app/board/layout";
 import { findTicketView } from "@agent-board/app/state/cardStates";
+import { useAtomValue } from "@effect/atom-react";
 import { useMemo, useState } from "react";
 import { Pressable, ScrollView } from "react-native";
 
@@ -10,6 +10,7 @@ import { AppText } from "../AppText";
 import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { RunningTicket } from "./RunningTicket";
+import { mergePhoneStopped, phoneSessionStoppedAtom } from "./supervisorActions";
 import { TicketSheet } from "./TicketSheet";
 import { StoreSizeBanner } from "./StoreSizeBanner";
 import { TicketsBanner } from "./TicketsBanner";
@@ -18,9 +19,10 @@ import { useBoardModel } from "./useBoardModel";
 export function TodoList({ choice }: { choice: ShownBoard }) {
   const { files, failure, tickets, stages, split, now } = useBoardModel(choice);
   const [open, setOpen] = useState<string | null>(null);
+  const sessionStopped = useAtomValue(phoneSessionStoppedAtom);
   const userStopped = useMemo(
-    () => stoppedSupervisorsSet(choice.listed.board),
-    [choice.listed.board],
+    () => mergePhoneStopped(choice.listed.board, sessionStopped, choice.key),
+    [choice.listed.board, sessionStopped, choice.key],
   );
   if (files === null) return <AppText style={styles.body}>Reading the board</AppText>;
   const views = split === null ? [] : laneTickets(split.model, "todo", now);

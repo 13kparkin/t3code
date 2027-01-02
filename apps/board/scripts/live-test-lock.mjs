@@ -5,6 +5,7 @@ import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 export const DEFAULT_TTL_SEC = 30 * 60;
+export const MAX_TTL_SEC = 60 * 60;
 export const BUSY_EXIT_CODE = 75;
 
 const lockPathFor = (boardDir) => NodePath.join(boardDir, ".locks", "live-test.json");
@@ -32,15 +33,30 @@ export function readLock(boardDir) {
 
 const isExpired = (lease, nowMs) => Date.parse(lease.expiresAt) <= nowMs;
 
+const uniqueTmpPath = (lockPath) =>
+  `${lockPath}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`;
+
 const writeLeaseAtomic = (lockPath, lease) => {
-  const tmp = `${lockPath}.${process.pid}.${Date.now()}.tmp`;
-  NodeFS.writeFileSync(tmp, `${JSON.stringify(lease, null, 2)}\n`);
+  const tmp = uniqueTmpPath(lockPath);
+  NodeFS.writeFileSync(tmp, `${JSON.stringify(lease, null, 2)}\n`, { flag: "wx" });
   NodeFS.renameSync(tmp, lockPath);
+};
+
+const publishLeaseExclusive = (lockPath, lease) => {
+  const tmp = uniqueTmpPath(lockPath);
+  NodeFS.writeFileSync(tmp, `${JSON.stringify(lease, null, 2)}\n`, { flag: "wx" });
+  try {
+    NodeFS.linkSync(tmp, lockPath);
+  } finally {
+    NodeFS.rmSync(tmp, { force: true });
+  }
 };
 
 export function acquireLock(boardDir, ticket, owner, ttlSec = DEFAULT_TTL_SEC, nowMs = Date.now()) {
   if (!boardDir || !ticket || !owner) throw new Error("boardDir, ticket, and owner are required");
-  if (!Number.isFinite(ttlSec) || ttlSec <= 0) throw new Error("ttl must be a positive number");
+  if (!Number.isFinite(ttlSec) || ttlSec <= 0 || ttlSec > MAX_TTL_SEC) {
+    throw new Error(`ttl must be between 1 and ${MAX_TTL_SEC} seconds`);
+  }
   const lockPath = lockPathFor(boardDir);
   NodeFS.mkdirSync(NodePath.dirname(lockPath), { recursive: true });
   const lease = {
@@ -52,7 +68,7 @@ export function acquireLock(boardDir, ticket, owner, ttlSec = DEFAULT_TTL_SEC, n
 
   for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
-      NodeFS.writeFileSync(lockPath, `${JSON.stringify(lease, null, 2)}\n`, { flag: "wx" });
+      publishLeaseExclusive(lockPath, lease);
       return { ok: true, lease };
     } catch (error) {
       if (error?.code !== "EEXIST") throw error;
@@ -64,6 +80,7 @@ export function acquireLock(boardDir, ticket, owner, ttlSec = DEFAULT_TTL_SEC, n
         }
         return { ok: false, heldBy: existing };
       }
+      // Small race remains if two callers unlink the same expired lock at once.
       NodeFS.rmSync(lockPath, { force: true });
     }
   }

@@ -1,5 +1,5 @@
-import { ROLE_SPECS, SUPERVISOR_ROLE } from "../orchestrator/roleSpecs";
-import type { AgentView, ThreadAgentView } from "../state/boardModel";
+import { ROLE_SPECS } from "../orchestrator/roleSpecs";
+import { type AgentView, supervisorThreadOf, type ThreadAgentView } from "../state/boardModel";
 
 const LIVE = new Set<AgentView["runState"]>(["working", "waiting"]);
 
@@ -37,11 +37,7 @@ export interface AgentGroups {
 /** A ticket's Agents list on both clients: the supervisor (or main builder), then its live workers, then the folded rest. */
 export function groupAgents(agents: ReadonlyArray<AgentView>): AgentGroups {
   const ordered = runningFirst(agents);
-  const supervisor =
-    ordered.find(
-      (agent): agent is ThreadAgentView =>
-        agent.source === "thread" && agent.role === SUPERVISOR_ROLE,
-    ) ?? null;
+  const supervisor = supervisorThreadOf(agents);
   if (supervisor !== null) {
     const others = ordered.filter((agent) => agent !== supervisor);
     const directFirst = (list: ReadonlyArray<AgentView>) =>

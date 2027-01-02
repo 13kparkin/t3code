@@ -164,21 +164,23 @@ export function boardEngine(registry: AtomRegistry.AtomRegistry, environmentId: 
       ).then(() => undefined),
   };
 
+  const familyThreads = async (id: string) =>
+    (
+      await run(
+        runAtomCommand(
+          registry,
+          threadFamily,
+          { environmentId, input: { threadId: ThreadId.make(id) } },
+          { reportFailure: false },
+        ),
+      )
+    ).threads;
+
   const threads: BoardThreads = {
     stop: (id) => send("thread.stop", id),
     archive: (id) => send("thread.archive", id),
     unarchive: (id) => send("thread.unarchive", id),
-    activeFamily: async (id) =>
-      (
-        await run(
-          runAtomCommand(
-            registry,
-            threadFamily,
-            { environmentId, input: { threadId: ThreadId.make(id) } },
-            { reportFailure: false },
-          ),
-        )
-      ).threads.map(familyThread),
+    activeFamily: async (id) => (await familyThreads(id)).map(familyThread),
     archivedFamily: async (id) =>
       (
         await run(
@@ -207,7 +209,7 @@ export function boardEngine(registry: AtomRegistry.AtomRegistry, environmentId: 
       )
     ).entries.map((entry) => entry?.byteLength ?? null);
 
-  return { files, threads, run, sizes };
+  return { files, threads, familyThreads, run, sizes };
 }
 
 export type ProjectBoards =

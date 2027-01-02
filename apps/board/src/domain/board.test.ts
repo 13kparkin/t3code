@@ -13,7 +13,7 @@ import {
   parseDocs,
   serializeBoard,
   slugify,
-  stoppedSupervisorsSet,
+  stoppedSupervisorsMap,
   uniqueSlug,
   withStoppedSupervisor,
 } from "./board";
@@ -337,23 +337,23 @@ describe("isArchivedBoard", () => {
 });
 
 describe("stoppedSupervisors in board.json", () => {
-  it("persists user-stopped supervisor keys in board.json so desktop and phone share the same store", () => {
+  it("persists user-stopped supervisor timestamps in board.json so desktop and phone share the same store", () => {
+    const t0 = "2027-01-02T10:00:00.000Z";
     const loaded = parseBoardForLoad(
-      JSON.stringify({ ...valid, stoppedSupervisors: ["sup-1:run-1"] }),
+      JSON.stringify({ ...valid, stoppedSupervisors: { "sup-1": t0 } }),
     );
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
-    expect(loaded.board.stoppedSupervisors).toEqual(["sup-1:run-1"]);
-    expect(stoppedSupervisorsSet(loaded.board).has("sup-1:run-1")).toBe(true);
+    expect(loaded.board.stoppedSupervisors).toEqual({ "sup-1": t0 });
+    expect(stoppedSupervisorsMap(loaded.board).get("sup-1")).toBe(t0);
 
-    let next = withStoppedSupervisor(loaded.board, "sup-1:run-1");
+    let next = withStoppedSupervisor(loaded.board, "sup-1", t0);
     expect(next).toBe(loaded.board);
     for (let i = 0; i < MAX_STOPPED_SUPERVISORS + 5; i += 1) {
-      next = withStoppedSupervisor(next, `sup-${i}:run-${i}`);
+      const iso = new Date(Date.parse(t0) + (i + 1) * 1000).toISOString();
+      next = withStoppedSupervisor(next, `sup-${i}`, iso);
     }
-    expect(next.stoppedSupervisors).toHaveLength(MAX_STOPPED_SUPERVISORS);
-    expect(next.stoppedSupervisors?.at(-1)).toBe(
-      `sup-${MAX_STOPPED_SUPERVISORS + 4}:run-${MAX_STOPPED_SUPERVISORS + 4}`,
-    );
+    expect(Object.keys(next.stoppedSupervisors ?? {})).toHaveLength(MAX_STOPPED_SUPERVISORS);
+    expect(next.stoppedSupervisors?.[`sup-${MAX_STOPPED_SUPERVISORS + 4}`]).toBeDefined();
   });
 });

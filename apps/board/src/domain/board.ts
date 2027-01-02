@@ -154,8 +154,8 @@ export const Board = Schema.Struct({
   freeAgents: Schema.optionalKey(Schema.Array(FreeAgent)),
   /** Cards the user moved to To do or Done, or archived, by ticket key, thread id, or call id. Only the app writes this. */
   cardStates: Schema.optionalKey(Schema.Record(Text, CardState)),
-  /** `${threadId}:${latestRunId}` supervisor runs the user explicitly stopped, shared across desktop and phone. Only the app writes this. */
-  stoppedSupervisors: Schema.optionalKey(Schema.Array(Text)),
+  /** User-stopped supervisor threads (`threadId -> stoppedAt` ISO), shared across desktop and phone. Only the app writes this. */
+  stoppedSupervisors: Schema.optionalKey(Schema.Record(Text, Instant)),
   /** Call events the user entered by hand. Their Done and Archive states live in `cardStates` by call id. Only the app writes this. */
   calls: Schema.optionalKey(Schema.Array(CallEvent)),
 });
@@ -239,12 +239,12 @@ const ARRAY_ENTRIES = new Map<string, (entry: unknown) => boolean>([
   ["freeAgents", Schema.is(FreeAgent)],
   ["docs", Schema.is(Doc)],
   ["hiddenAdditions", Schema.is(Text)],
-  ["stoppedSupervisors", Schema.is(Text)],
 ]);
 const RECORD_ENTRIES = new Map<string, (entry: unknown) => boolean>([
   ["roleTargets", Schema.is(RoleOverride)],
   ["roleDefaults", Schema.is(RoleOverride)],
   ["cardStates", Schema.is(CardState)],
+  ["stoppedSupervisors", Schema.is(Instant)],
   ["roleRequests", Schema.is(Text)],
   ["settingRequests", Schema.is(Text)],
 ]);
@@ -370,16 +370,18 @@ export function withCardState<
 
 export const MAX_STOPPED_SUPERVISORS = 100;
 
-/** The board with one user-stopped supervisor key recorded, capped at the newest 100 entries. */
-export function withStoppedSupervisor(board: Board, key: string): Board {
-  const current = board.stoppedSupervisors ?? [];
-  if (current.includes(key)) return board;
-  return { ...board, stoppedSupervisors: [...current, key].slice(-MAX_STOPPED_SUPERVISORS) };
+/** The board with one user-stopped supervisor thread recorded (`threadId -> stoppedAt`), capped at 100 newest entries. */
+export function withStoppedSupervisor(board: Board, threadId: string, stoppedAt: string): Board {
+  if (board.stoppedSupervisors?.[threadId] === stoppedAt) return board;
+  const entries = Object.entries({ ...board.stoppedSupervisors, [threadId]: stoppedAt })
+    .toSorted(([, a], [, b]) => Date.parse(a) - Date.parse(b))
+    .slice(-MAX_STOPPED_SUPERVISORS);
+  return { ...board, stoppedSupervisors: Object.fromEntries(entries) };
 }
 
-export const stoppedSupervisorsSet = (
+export const stoppedSupervisorsMap = (
   board: Pick<Board, "stoppedSupervisors"> | null | undefined,
-): ReadonlySet<string> => new Set(board?.stoppedSupervisors ?? []);
+): ReadonlyMap<string, string> => new Map(Object.entries(board?.stoppedSupervisors ?? {}));
 
 /** A role-pick map with one role set; null removes it. */
 export function withPick(
@@ -416,9 +418,6 @@ export const effectiveAutoRouting = (
   board: Pick<Board, "autoRouting" | "autoRoutingDefault">,
   localDefault = false,
 ): boolean => board.autoRouting ?? board.autoRoutingDefault ?? localDefault;
-
-export const supervisorsEnabled = (board: Pick<Board, "supervisors">): boolean =>
-  board.supervisors === true;
 
 /** What the app tells the orchestrator after the user changes where agents run or a cap. */
 export const BUILDERS_MESSAGE = "Builders:";

@@ -4,11 +4,23 @@ import * as Schema from "effect/Schema";
 import * as SchemaIssue from "effect/SchemaIssue";
 
 import { Instant, Text } from "./board";
-import { CloudRun, cloudRunDriver, cloudRunLink, UNKNOWN_AFTER_MS } from "./cloudRun";
+import { CloudRun, UNKNOWN_AFTER_MS } from "./cloudRun";
 import { SUPERVISOR_ROLE } from "./roleRegistry";
+import { safeId, safeTicket } from "./supervisorStop";
 import type { Ticket, TicketStage } from "./ticket";
 
+export {
+  runStopSupervisor,
+  supervisorStoppedMessage,
+  type StopSupervisorPorts,
+  type StopSupervisorResult,
+  type StopSupervisorTarget,
+  type UnstoppedWorker,
+} from "./supervisorStop";
+
 export const SUPERVISOR_STATUS_FILE = "supervisor-status.json";
+export const MAX_STATUS_BYTES = 64 * 1024;
+export const MAX_SUPERVISOR_CLOUD_RUNS = 20;
 
 export const SUPERVISOR_PHASES = [
   "planning",
@@ -22,20 +34,22 @@ export const SUPERVISOR_PHASES = [
 export type SupervisorPhase = (typeof SUPERVISOR_PHASES)[number];
 
 const Count = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
+const PrNumber = Schema.Int.check(Schema.isGreaterThanOrEqualTo(1));
+const HeadSha = Schema.String.check(Schema.isPattern(/^[0-9a-f]{7,40}$/i));
 const optional = Schema.optionalKey;
 
 const SupervisorStatusCore = Schema.Struct({
   version: Schema.Literal(1),
-  ticket: Text,
-  supervisorThreadId: Text,
+  ticket: Text.check(Schema.isMaxLength(80)),
+  supervisorThreadId: Text.check(Schema.isMaxLength(200)),
   phase: Schema.Literals(SUPERVISOR_PHASES),
   step: Text.check(Schema.isMaxLength(160)),
   fixRound: Count,
-  pr: optional(Schema.Union([Count, Text])),
-  headSha: optional(Text),
-  branch: optional(Text),
-  worktreePath: optional(Text),
-  blocker: optional(Text),
+  pr: optional(PrNumber),
+  headSha: optional(HeadSha),
+  branch: optional(Text.check(Schema.isMaxLength(300))),
+  worktreePath: optional(Text.check(Schema.isMaxLength(500))),
+  blocker: optional(Text.check(Schema.isMaxLength(500))),
   updatedAt: Instant,
 });
 
@@ -66,6 +80,8 @@ export interface SupervisorStatusRecord {
 /** Supervisor summary exposed on `TicketView` for desktop and phone screens. */
 export interface SupervisorSummary {
   readonly threadId: string;
+  /** The ticket's own stage from `tickets.json`, before the supervisor overlay. */
+  readonly rawStage: TicketStage;
   readonly status: SupervisorStatus | null;
   readonly unreadable: string | null;
 }
@@ -88,6 +104,12 @@ export function parseSupervisorStatus(
   text: string,
   expectedTicket?: string,
 ): ParsedSupervisorStatus {
+  if (text.length > MAX_STATUS_BYTES) {
+    return {
+      kind: "unreadable",
+      reason: `${SUPERVISOR_STATUS_FILE} exceeds ${MAX_STATUS_BYTES} bytes`,
+    };
+  }
   const object = decodeJsonObject(text);
   if (Result.isFailure(object)) {
     return { kind: "unreadable", reason: `${SUPERVISOR_STATUS_FILE} is not a JSON object` };
@@ -113,6 +135,11 @@ export function parseSupervisorStatus(
   if (rawRuns !== undefined) {
     if (!Array.isArray(rawRuns)) {
       cloudProblems.push(`${SUPERVISOR_STATUS_FILE} cloudRuns is not an array`);
+    } else if (rawRuns.length > MAX_SUPERVISOR_CLOUD_RUNS) {
+      return {
+        kind: "unreadable",
+        reason: `${SUPERVISOR_STATUS_FILE} has more than ${MAX_SUPERVISOR_CLOUD_RUNS} cloudRuns`,
+      };
     } else {
       const validRuns: CloudRun[] = [];
       rawRuns.forEach((entry, index) => {
@@ -217,17 +244,51 @@ export function applySupervisorOverlay(
 export const supervisorStatusRelativePath = (ticketKey: string) =>
   `artifacts/${ticketKey}/${SUPERVISOR_STATUS_FILE}`;
 
+export type SupervisorStatusRead =
+  | { readonly ticketKey: string; readonly kind: "missing" }
+  | { readonly ticketKey: string; readonly kind: "text"; readonly text: string }
+  | { readonly ticketKey: string; readonly kind: "unreadable"; readonly reason: string };
+
+/** Merges one poll batch of status-file reads into the retained per-ticket map, shared by desktop and phone. */
+export function nextSupervisorRecords(
+  prev: ReadonlyMap<string, SupervisorStatusRecord>,
+  targets: ReadonlyArray<string>,
+  reads: ReadonlyArray<SupervisorStatusRead>,
+) {
+  const next = new Map<string, SupervisorStatusRecord>();
+  for (const ticketKey of targets) {
+    const existing = prev.get(ticketKey);
+    if (existing !== undefined) next.set(ticketKey, existing);
+  }
+  let changed = next.size !== prev.size;
+  for (const read of reads) {
+    const before = next.get(read.ticketKey);
+    const parsed: ParsedSupervisorStatus | null =
+      read.kind === "missing"
+        ? null
+        : read.kind === "unreadable"
+          ? { kind: "unreadable", reason: read.reason }
+          : parseSupervisorStatus(read.text, read.ticketKey);
+    const merged = mergeSupervisorRecord(before, parsed);
+    if (merged === null) {
+      if (next.delete(read.ticketKey)) changed = true;
+    } else {
+      if (JSON.stringify(before) !== JSON.stringify(merged)) changed = true;
+      next.set(read.ticketKey, merged);
+    }
+  }
+  return { next: changed ? next : prev, changed };
+}
+
 export const supervisorStatusTargets = (
   tickets: ReadonlyArray<Pick<Ticket, "key" | "stage" | "threads">>,
-  supervisorsEnabled: boolean,
   supervisorTicketKeys?: ReadonlySet<string>,
 ): ReadonlyArray<string> =>
   tickets
     .filter(
       (ticket) =>
         SUPERVISOR_OVERLAY_STAGES.has(ticket.stage) &&
-        (supervisorsEnabled ||
-          (ticket.threads?.some((entry) => entry.role === SUPERVISOR_ROLE) ?? false) ||
+        ((ticket.threads?.some((entry) => entry.role === SUPERVISOR_ROLE) ?? false) ||
           (supervisorTicketKeys?.has(ticket.key) ?? false)),
     )
     .map((ticket) => ticket.key);
@@ -237,14 +298,18 @@ export const SUPERVISOR_QUIET_MS = UNKNOWN_AFTER_MS;
 /** Grace window after writing `handoff` before flagging that the ticket did not advance. */
 export const SUPERVISOR_HANDOFF_GRACE_MS = 5 * 60_000;
 
-export const userStoppedKey = (threadId: string, latestRunId: string | null) =>
-  `${threadId}:${latestRunId ?? ""}`;
-
+/** Holds across run-id changes during Stop and clears once a later run updates the thread. */
 export const isUserStoppedSupervisor = (
-  stopped: ReadonlySet<string>,
-  threadId: string,
-  latestRunId: string | null,
-): boolean => stopped.has(userStoppedKey(threadId, latestRunId));
+  stopped: ReadonlyMap<string, string>,
+  supervisor: Pick<SupervisorStuckInput["supervisor"], "threadId" | "runState" | "updatedAt">,
+): boolean => {
+  const stoppedAt = stopped.get(supervisor.threadId);
+  if (stoppedAt === undefined) return false;
+  if (supervisor.runState === "working" || supervisor.runState === "waiting") return false;
+  const updatedMs = Date.parse(supervisor.updatedAt);
+  const stoppedMs = Date.parse(stoppedAt);
+  return Number.isNaN(updatedMs) || Number.isNaN(stoppedMs) || updatedMs <= stoppedMs;
+};
 
 export interface SupervisorStuckInput {
   readonly ticketStage: TicketStage;
@@ -283,6 +348,7 @@ export function supervisorStuckReason(input: SupervisorStuckInput): string | nul
   if (status?.phase === "blocked") return null;
 
   if (status?.phase === "handoff") {
+    if (isLiveState(supervisor.runState) || ticketStage === "pr") return null;
     const handoffAgeMs = now - Date.parse(status.updatedAt);
     return handoffAgeMs > SUPERVISOR_HANDOFF_GRACE_MS ? SUPERVISOR_HANDOFF_LATE_REASON : null;
   }
@@ -304,9 +370,8 @@ export function supervisorStuckReason(input: SupervisorStuckInput): string | nul
     if (supervisor.runState === "failed" || supervisor.runState === "stopped") {
       return `Stopped at ${status.phase}${roundSuffix} without handoff`;
     }
-    if (!liveLocal && !freshCloud) {
-      return `Ended at ${status.phase}${roundSuffix} without handoff`;
-    }
+    // A t3_background_wait cloud waiter keeps pendingBackgroundTasks (runState === "working"), so idle with no local worker will not wake.
+    if (!liveLocal) return `Ended at ${status.phase}${roundSuffix} without handoff`;
     return quiet ? `Quiet for 25m+ after ending at ${status.phase}${roundSuffix}` : null;
   }
 
@@ -330,160 +395,10 @@ export const supervisorStuckMessage = (params: {
   readonly ticketKey: string;
   readonly threadId: string;
   readonly reason: string;
-}) =>
-  params.reason === SUPERVISOR_HANDOFF_LATE_REASON
-    ? `Supervisor handoff pending: [${params.ticketKey}] supervisor (${params.threadId}): ${params.reason}. Take the handoff now: check the evidence files and move the ticket.`
-    : `Supervisor stuck: [${params.ticketKey}] supervisor (${params.threadId}): ${params.reason}. Resume the same thread with t3_thread_send.`;
-
-export interface UnstoppedWorker {
-  readonly id: string;
-  readonly role: string;
-  readonly kind: "local" | "cloud";
-  readonly driver?: string | null;
-  readonly url?: string | null;
-  readonly reason: string;
-}
-
-export interface StopSupervisorResult {
-  readonly ticketKey: string;
-  readonly supervisorThreadId: string;
-  readonly stoppedLocalCount: number;
-  readonly unstopped: ReadonlyArray<UnstoppedWorker>;
-  readonly stopSaveError: string | null;
-  readonly noticeError: string | null;
-}
-
-export const supervisorStoppedMessage = (params: {
-  readonly ticketKey: string;
-  readonly threadId: string;
-  readonly unstopped: ReadonlyArray<UnstoppedWorker>;
 }) => {
-  const extra =
-    params.unstopped.length === 0
-      ? ""
-      : ` Could not stop: ${params.unstopped.map((worker) => `${worker.id} (${worker.role}, ${worker.kind})`).join(", ")}.`;
-  return `Supervisor stopped: [${params.ticketKey}] supervisor (${params.threadId}) was stopped by the user. Do not auto-resume.${extra}`;
+  const ticket = safeTicket(params.ticketKey);
+  const thread = safeId(params.threadId, "supervisor");
+  return params.reason === SUPERVISOR_HANDOFF_LATE_REASON
+    ? `Supervisor handoff pending: [${ticket}] supervisor (${thread}): ${params.reason}. Take the handoff now: check the evidence files and move the ticket.`
+    : `Supervisor stuck: [${ticket}] supervisor (${thread}): ${params.reason}. Resume the same thread with t3_thread_send.`;
 };
-
-export interface StopSupervisorPorts {
-  readonly stopThread: (threadId: string) => Promise<void>;
-  readonly listLiveChildren: (
-    supervisorThreadId: string,
-  ) => Promise<ReadonlyArray<{ readonly threadId: string; readonly role: string }>>;
-  readonly listScheduledTasks?: (threadIds: ReadonlySet<string>) => Promise<ReadonlyArray<string>>;
-  readonly deleteScheduledTask?: (taskId: string) => Promise<void>;
-  readonly markUserStopped: (
-    threadId: string,
-    latestRunId: string | null,
-  ) => Promise<string | null> | string | null | Promise<void> | void;
-  readonly notifyOrchestrator?: (message: string) => Promise<string | null>;
-}
-
-export interface StopSupervisorTarget {
-  readonly ticketKey: string;
-  readonly supervisorThreadId: string;
-  readonly latestRunId: string | null;
-  readonly initialLocalChildren: ReadonlyArray<{
-    readonly threadId: string;
-    readonly role: string;
-  }>;
-  readonly liveCloudRuns: ReadonlyArray<CloudRun>;
-}
-
-/**
- * Stops a supervisor and its local workers, cleans bound schedules, retries any straggler local
- * workers, names every worker it could not stop, and records the user stop so auto-resume skips it.
- */
-export async function runStopSupervisor(
-  ports: StopSupervisorPorts,
-  target: StopSupervisorTarget,
-): Promise<StopSupervisorResult> {
-  let stopSaveError: string | null = null;
-  try {
-    const saved = await ports.markUserStopped(target.supervisorThreadId, target.latestRunId);
-    if (saved != null && saved !== "") stopSaveError = saved;
-  } catch (error) {
-    stopSaveError = error instanceof Error ? error.message : String(error);
-  }
-  const unstopped: UnstoppedWorker[] = [];
-  let stoppedLocalCount = 0;
-
-  const initialChildren = new Map(
-    target.initialLocalChildren.map((child) => [child.threadId, child]),
-  );
-
-  try {
-    await ports.stopThread(target.supervisorThreadId);
-  } catch (error) {
-    unstopped.push({
-      id: target.supervisorThreadId,
-      role: SUPERVISOR_ROLE,
-      kind: "local",
-      reason: error instanceof Error ? error.message : String(error),
-    });
-  }
-
-  if (ports.listScheduledTasks !== undefined && ports.deleteScheduledTask !== undefined) {
-    const familyIds = new Set([target.supervisorThreadId, ...initialChildren.keys()]);
-    const taskIds = await ports.listScheduledTasks(familyIds).catch(() => []);
-    for (const taskId of taskIds) {
-      await ports.deleteScheduledTask(taskId).catch(() => undefined);
-    }
-  }
-
-  const remaining = await ports.listLiveChildren(target.supervisorThreadId).catch(() => []);
-  const remainingIds = new Set(remaining.map((child) => child.threadId));
-  for (const childId of initialChildren.keys()) {
-    if (!remainingIds.has(childId)) stoppedLocalCount += 1;
-  }
-
-  for (const straggler of remaining) {
-    try {
-      await ports.stopThread(straggler.threadId);
-      stoppedLocalCount += 1;
-    } catch (error) {
-      unstopped.push({
-        id: straggler.threadId,
-        role: straggler.role,
-        kind: "local",
-        reason: error instanceof Error ? error.message : String(error),
-      });
-    }
-  }
-
-  for (const run of target.liveCloudRuns) {
-    if (run.state !== "starting" && run.state !== "running") continue;
-    unstopped.push({
-      id: run.id,
-      role: run.role,
-      kind: "cloud",
-      driver: cloudRunDriver(run),
-      url: cloudRunLink(run)?.url ?? null,
-      reason: "External cloud run cannot be stopped from the board",
-    });
-  }
-
-  let noticeError: string | null = null;
-  if (ports.notifyOrchestrator !== undefined) {
-    try {
-      noticeError = await ports.notifyOrchestrator(
-        supervisorStoppedMessage({
-          ticketKey: target.ticketKey,
-          threadId: target.supervisorThreadId,
-          unstopped,
-        }),
-      );
-    } catch (error) {
-      noticeError = error instanceof Error ? error.message : String(error);
-    }
-  }
-
-  return {
-    ticketKey: target.ticketKey,
-    supervisorThreadId: target.supervisorThreadId,
-    stoppedLocalCount,
-    unstopped,
-    stopSaveError,
-    noticeError,
-  };
-}

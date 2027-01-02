@@ -148,11 +148,11 @@ describe("supervised card presentation", () => {
       ticket: { key: "T-288", title: "Supervisor", stage: "building" as const },
       agents: [sup],
     };
-    expect(ticketCardStatus(view, new Set(), now)).toEqual({
+    expect(ticketCardStatus(view, new Map(), now)).toEqual({
       word: "Stuck",
       tone: "bg-amber-400",
     });
-    expect(ticketCardStatus(view, new Set(["sup-1:run-1"]), now)).toEqual({
+    expect(ticketCardStatus(view, new Map([["sup-1", "2026-11-20T10:10:00.000Z"]]), now)).toEqual({
       word: "Stopped",
       tone: "bg-faint",
     });

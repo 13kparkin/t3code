@@ -115,13 +115,13 @@ export const newestAgent = (agents: ReadonlyArray<AgentView>): AgentView | undef
 /** Why a ticket's supervisor reads as Stuck, or null when healthy, finished, or unsupervised. */
 export function ticketStuckReason(
   view: Pick<TicketView, "ticket" | "agents" | "supervisor">,
-  userStopped: ReadonlySet<string>,
+  userStopped: ReadonlyMap<string, string>,
   now: number,
 ): string | null {
   const { supervisor } = groupAgents(view.agents);
   if (supervisor === null) return null;
   return supervisorStuckReason({
-    ticketStage: view.ticket.stage,
+    ticketStage: view.supervisor?.rawStage ?? view.ticket.stage,
     supervisor,
     workers: view.agents
       .filter((entry) => entry.id !== supervisor.id)
@@ -132,7 +132,7 @@ export function ticketStuckReason(
         updatedAt: entry.updatedAt,
       })),
     status: view.supervisor?.status ?? null,
-    userStopped: isUserStoppedSupervisor(userStopped, supervisor.threadId, supervisor.latestRunId),
+    userStopped: isUserStoppedSupervisor(userStopped, supervisor),
     now,
   });
 }
@@ -140,7 +140,7 @@ export function ticketStuckReason(
 /** A ticket card's status, surfacing Stuck when a supervised ticket's supervisor stalls or stops early. */
 export function ticketCardStatus(
   view: Pick<TicketView, "ticket" | "agents" | "supervisor">,
-  userStopped: ReadonlySet<string>,
+  userStopped: ReadonlyMap<string, string>,
   now: number,
 ): CardStatus | null {
   if (ticketStuckReason(view, userStopped, now) !== null) {

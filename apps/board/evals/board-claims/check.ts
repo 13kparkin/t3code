@@ -86,9 +86,10 @@ export function checkClaims(boardDir: string): string[] {
     const blindText = readText(NodePath.join(folder, BLIND_FILE));
     const reviewEvidence = listed.flatMap((name) => {
       const path = `artifacts/${ticket.key}/${name}`;
-      if (reviewEvidenceFileInfo(path) === null) return [];
+      const info = reviewEvidenceFileInfo(path);
+      if (info === null) return [];
       const text = readText(NodePath.join(folder, name));
-      return text === null ? [] : [parseReviewEvidence(path, text)];
+      return text === null ? [] : [parseReviewEvidence(info.lane, text, info.round)];
     });
     const gate = evaluateReadiness({
       ticket,

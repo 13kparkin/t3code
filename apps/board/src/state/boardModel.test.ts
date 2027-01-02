@@ -10,7 +10,9 @@ import {
   countSupervisors,
   type FamilyRow,
   joinBoard,
+  liveDescendantThreads,
   shareBoard,
+  supervisorTicketKeysFromFamily,
 } from "./boardModel";
 
 const ORCHESTRATOR = "th-orch";
@@ -445,14 +447,29 @@ describe("supervised tickets, counts, and overlay", () => {
     const view = model.lanes.reviewing[0]!;
     expect(view.ticket.pr).toBe(42);
     expect(view.ticket.fixRounds).toBe(1);
+    expect(view.supervisor?.rawStage).toBe("building");
     expect(view.supervisor?.status?.step).toBe("Running review lanes (r1)");
     const supCloudAgent = view.agents.find((a) => a.id === "cloud:T-10-reviewer-1");
     expect(supCloudAgent?.parentThreadId).toBe("th-sup-1");
+    expect(supCloudAgent?.source === "cloud" && supCloudAgent.orchestratorDown).toBe(false);
     expect(countBuilders(model, ORCHESTRATOR)).toBe(3);
     expect(countSupervisors(model)).toBe(1);
     expect(countCloud(model, Date.parse("2026-12-10T10:05:00Z"))).toEqual({
       live: 2,
       unknown: 0,
     });
+    expect(
+      supervisorTicketKeysFromFamily([row("th-sup-1", "[T-10] supervisor", { status: "running" })]),
+    ).toEqual(new Set(["T-10"]));
+    expect(
+      liveDescendantThreads(
+        [
+          row("th-sup-1", "[T-10] supervisor", { status: "running" }),
+          row("th-w1", "[T-10] task", { status: "running", parent: "th-sup-1" }),
+          row("th-gc", "[T-10] scout", { status: "running", parent: "th-w1" }),
+        ],
+        "th-sup-1",
+      ).map((entry) => entry.threadId),
+    ).toEqual(["th-w1", "th-gc"]);
   });
 });
