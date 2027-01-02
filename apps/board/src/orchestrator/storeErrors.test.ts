@@ -5,16 +5,10 @@ import { storeErrorMessage, storeErrorsToSend } from "./storeErrors";
 const BAD = "tickets.json is invalid: 90.worktreePath Expected string";
 
 describe("store errors sent to the orchestrator", () => {
-  it("Given a parse error, when the store is polled twice, then one message is sent", () => {
+  it("Given a parse error, when the store is read twice, then it is sent at once and only once", () => {
     const first = storeErrorsToSend(new Set(), [BAD]);
     const second = storeErrorsToSend(first.sent, [BAD]);
     expect([first.send, second.send]).toEqual([[BAD], []]);
-  });
-
-  it("Given the orchestrator is not running, when a parse error appears, then it is sent at once", () => {
-    const idle = storeErrorsToSend(new Set(), [BAD]);
-    const started = storeErrorsToSend(idle.sent, [BAD]);
-    expect([idle.send, started.send]).toEqual([[BAD], []]);
   });
 
   it("Given a sent error, when the file turns valid and breaks again, then it is sent again", () => {

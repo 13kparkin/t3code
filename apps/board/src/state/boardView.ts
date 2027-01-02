@@ -112,12 +112,15 @@ export function useBoardView(project: EnvironmentProject, listed: ValidBoard): B
     () => withMoves(parsedCloud.runs ?? lastRuns, moves),
     [parsedCloud.runs, lastRuns, moves],
   );
+  const hasTickets =
+    files.tickets !== null && (Result.isSuccess(parsed) || lastValid !== NO_TICKETS);
   const strayRuns = useMemo(() => {
+    if (!hasTickets) return [];
     const ticketKeys = new Set(tickets.map((ticket) => ticket.key));
     return cloudRuns
       .filter((run) => !ticketKeys.has(run.ticket))
       .map((run) => `${CLOUD_RUNS_FILE} "${run.id}" names no ticket on the board: ${run.ticket}`);
-  }, [tickets, cloudRuns]);
+  }, [hasTickets, tickets, cloudRuns]);
   const shownStats = useMemo(
     () => ({
       ...stats,
