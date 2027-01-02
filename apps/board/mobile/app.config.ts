@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { COLORS } from "@agent-board/app/theme/tokens";
 import type { ExpoConfig } from "expo/config";
 import { withAppBuildGradle } from "expo/config-plugins";
