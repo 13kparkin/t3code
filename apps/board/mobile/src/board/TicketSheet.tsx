@@ -8,6 +8,7 @@ import {
 } from "@agent-board/app/board/ticketStatus";
 import { ago } from "@agent-board/app/domain/ago";
 import { cloudRunDriver, cloudRunLink, cloudStatus } from "@agent-board/app/domain/cloudRun";
+import { stopResultKey } from "@agent-board/app/domain/supervisorStatus";
 import { STAGE_LABEL, type Ticket } from "@agent-board/app/domain/ticket";
 import {
   type AgentView,
@@ -33,7 +34,6 @@ import {
   mergePhoneStopped,
   phoneSessionStoppedAtom,
   phoneStopResultByTicketAtom,
-  phoneStopResultKey,
   resumeSupervisorOnPhone,
   stopSupervisorOnPhone,
 } from "./supervisorActions";
@@ -84,14 +84,13 @@ export function TicketSheet({
 }) {
   const registry = useContext(RegistryContext);
   const providers = useAtomValue(engineProvidersAtom);
-  const orchestratorThreadId = choice.listed.board.orchestratorThreadId;
   const sessionStopped = useAtomValue(phoneSessionStoppedAtom);
   const userStopped = useMemo(
     () => mergePhoneStopped(choice.listed.board, sessionStopped, choice.key),
     [choice.listed.board, sessionStopped, choice.key],
   );
   const stopResult = useAtomValue(phoneStopResultByTicketAtom).get(
-    phoneStopResultKey(choice.key, ticket.key),
+    stopResultKey(choice.key, ticket.key),
   );
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
   const [agentsOpen, setAgentsOpen] = useState(true);
@@ -134,9 +133,7 @@ export function TicketSheet({
     setBusy(true);
     setActionError(null);
     const err = await resumeSupervisorOnPhone(registry, {
-      environmentId,
-      boardKey: choice.key,
-      orchestratorThreadId,
+      choice,
       ticketKey: ticket.key,
       threadId: supAgent.threadId,
       reason: stuckReason,

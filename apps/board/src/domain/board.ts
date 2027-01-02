@@ -154,8 +154,8 @@ export const Board = Schema.Struct({
   freeAgents: Schema.optionalKey(Schema.Array(FreeAgent)),
   /** Cards the user moved to To do or Done, or archived, by ticket key, thread id, or call id. Only the app writes this. */
   cardStates: Schema.optionalKey(Schema.Record(Text, CardState)),
-  /** User-stopped supervisor threads (`threadId -> stoppedAt` ISO), shared across desktop and phone. Only the app writes this. */
-  stoppedSupervisors: Schema.optionalKey(Schema.Record(Text, Instant)),
+  /** User-stopped supervisor threads (`threadId -> runId`, `"*"` while stopping), shared across desktop and phone. Only the app writes this. */
+  stoppedSupervisors: Schema.optionalKey(Schema.Record(Text, Schema.String)),
   /** Call events the user entered by hand. Their Done and Archive states live in `cardStates` by call id. Only the app writes this. */
   calls: Schema.optionalKey(Schema.Array(CallEvent)),
 });
@@ -244,7 +244,7 @@ const RECORD_ENTRIES = new Map<string, (entry: unknown) => boolean>([
   ["roleTargets", Schema.is(RoleOverride)],
   ["roleDefaults", Schema.is(RoleOverride)],
   ["cardStates", Schema.is(CardState)],
-  ["stoppedSupervisors", Schema.is(Instant)],
+  ["stoppedSupervisors", Schema.is(Schema.String)],
   ["roleRequests", Schema.is(Text)],
   ["settingRequests", Schema.is(Text)],
 ]);
@@ -370,12 +370,21 @@ export function withCardState<
 
 export const MAX_STOPPED_SUPERVISORS = 100;
 
-/** The board with one user-stopped supervisor thread recorded (`threadId -> stoppedAt`), capped at 100 newest entries. */
-export function withStoppedSupervisor(board: Board, threadId: string, stoppedAt: string): Board {
-  if (board.stoppedSupervisors?.[threadId] === stoppedAt) return board;
-  const entries = Object.entries({ ...board.stoppedSupervisors, [threadId]: stoppedAt })
-    .toSorted(([, a], [, b]) => Date.parse(a) - Date.parse(b))
-    .slice(-MAX_STOPPED_SUPERVISORS);
+/** The board with one user-stopped supervisor thread recorded (`threadId -> runId`, null removes it), capped at 100 newest entries. */
+export function withStoppedSupervisor(board: Board, threadId: string, runId: string | null): Board {
+  const current = board.stoppedSupervisors;
+  if (runId === null) {
+    if (current === undefined || !(threadId in current)) return board;
+    const { [threadId]: _removed, ...rest } = current;
+    if (Object.keys(rest).length === 0) {
+      const { stoppedSupervisors: _empty, ...without } = board;
+      return without;
+    }
+    return { ...board, stoppedSupervisors: rest };
+  }
+  if (current?.[threadId] === runId) return board;
+  const rest = Object.entries(current ?? {}).filter(([key]) => key !== threadId);
+  const entries = [...rest, [threadId, runId] as const].slice(-MAX_STOPPED_SUPERVISORS);
   return { ...board, stoppedSupervisors: Object.fromEntries(entries) };
 }
 

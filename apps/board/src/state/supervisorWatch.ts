@@ -1,6 +1,6 @@
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import { type EnvironmentId, ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ScheduledTaskId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Result from "effect/Result";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
@@ -9,12 +9,15 @@ import { stoppedSupervisorsMap, withStoppedSupervisor } from "../domain/board";
 import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
 import {
   isUserStoppedSupervisor,
+  mergeStoppedMaps,
   runStopSupervisor,
+  STOP_IN_FLIGHT,
+  stopResultKey,
   type StopSupervisorResult,
   supervisorStuckKey,
   supervisorStuckMessage,
 } from "../domain/supervisorStatus";
-import { parseTickets } from "../domain/ticket";
+import { parseTickets, type Ticket } from "../domain/ticket";
 import { createDriverLookup } from "../providers/modelTag";
 import {
   type AgentView,
@@ -22,6 +25,7 @@ import {
   liveDescendantThreads,
   supervisorStopTarget,
   supervisorThreadOf,
+  supervisorTicketKeysFromFamily,
   type ThreadAgentView,
 } from "./boardModel";
 import { boardEngine, projectBoardsAtom, reloadBoard, saveBoardChange } from "./boards";
@@ -32,16 +36,13 @@ import { messageOrchestrator } from "./orchestratorMessage";
 import { activeBoardsAtom } from "./roleTargets";
 import { engineProvidersAtom, serverEnvironment } from "./server";
 import {
-  clearSessionStopped,
-  markSessionStopped,
   sessionStoppedSupervisorsAtom,
+  setSessionStopped,
   supervisorStatusesAtom,
   supervisorStatusesStateAtom,
 } from "./supervisorStatus";
 
 const WATCH_MS = 30_000;
-
-export const stopResultKey = (boardKey: string, ticketKey: string) => `${boardKey}/${ticketKey}`;
 
 /** Latest `stopSupervisor` outcome per `boardKey/ticketKey`, used to name unstopped workers inline. */
 export const stopResultByTicketAtom = Atom.make<ReadonlyMap<string, StopSupervisorResult>>(
@@ -92,7 +93,11 @@ export async function stopSupervisor(
       stopThread: (threadId) => engine.threads.stop(threadId),
       listLiveChildren: async (supervisorThreadId) => {
         const family = await engine.familyThreads(orchestratorThreadId ?? supervisorThreadId);
-        return liveDescendantThreads(family, supervisorThreadId);
+        return {
+          children: liveDescendantThreads(family, supervisorThreadId),
+          supervisorLatestRunId:
+            family.find((row) => row.id === supervisorThreadId)?.latestRunId ?? null,
+        };
       },
       listScheduledTasks: async (threadIds) => {
         const live = registry.get(
@@ -111,15 +116,15 @@ export async function stopSupervisor(
           { reportFailure: false },
         );
       },
-      markUserStopped: async (threadId, stoppedAt) => {
+      markUserStopped: async (threadId, runId) => {
+        setSessionStopped(registry, boardKey, threadId, runId);
         try {
           await saveBoardChange(registry, project, folder, (board) =>
-            withStoppedSupervisor(board, threadId, stoppedAt),
+            withStoppedSupervisor(board, threadId, runId),
           );
-          clearSessionStopped(registry, boardKey, threadId);
+          if (runId !== STOP_IN_FLIGHT) setSessionStopped(registry, boardKey, threadId, null);
           return null;
         } catch (failure) {
-          markSessionStopped(registry, boardKey, threadId, stoppedAt);
           const reason = failure instanceof Error ? failure.message : String(failure);
           return `Could not save stop state to board.json: ${reason}`;
         }
@@ -203,8 +208,8 @@ export async function stopSupervisorForThread(
 export async function resumeSupervisor(
   registry: AtomRegistry.AtomRegistry,
   params: {
-    readonly environmentId: EnvironmentId;
-    readonly boardKey: string;
+    readonly project: BoardProject;
+    readonly folder: string;
     readonly orchestratorThreadId: string | null;
     readonly ticketKey: string;
     readonly threadId: string;
@@ -212,11 +217,15 @@ export async function resumeSupervisor(
   },
 ): Promise<string | null> {
   if (params.orchestratorThreadId === null) return "Start this board's orchestrator first.";
-  clearStopResult(registry, params.boardKey, params.ticketKey);
-  clearSessionStopped(registry, params.boardKey, params.threadId);
+  const boardKey = `${params.project.id}/${params.folder}`;
+  clearStopResult(registry, boardKey, params.ticketKey);
+  setSessionStopped(registry, boardKey, params.threadId, null);
+  await saveBoardChange(registry, params.project, params.folder, (board) =>
+    withStoppedSupervisor(board, params.threadId, null),
+  ).catch(() => undefined);
   return messageOrchestrator(
     registry,
-    params.environmentId,
+    params.project.environmentId,
     params.orchestratorThreadId,
     async () =>
       supervisorStuckMessage({
@@ -238,9 +247,7 @@ function mergedStoppedForBoard(
   const match =
     listing.status === "ready" ? listing.boards.find((entry) => entry.folder === folder) : null;
   const fromDisk = match != null && match.ok ? stoppedSupervisorsMap(match.board) : fallback;
-  const session = registry.get(sessionStoppedSupervisorsAtom).get(boardKey);
-  if (session === undefined || session.size === 0) return fromDisk;
-  return new Map([...fromDisk, ...session]);
+  return mergeStoppedMaps(fromDisk, registry.get(sessionStoppedSupervisorsAtom).get(boardKey));
 }
 
 /**
@@ -252,8 +259,22 @@ export const supervisorWatchAtom = Atom.make((get) => {
   const mountedFamilies = new Map<string, () => void>();
   const mountedStatuses = new Map<string, () => void>();
 
-  const syncMounts = () => {
-    const boards = get.registry.get(activeBoardsAtom);
+  const parseBoardTickets = (boards: ReturnType<typeof activeBoardsAtom.read>) => {
+    const ticketsByKey = new Map<string, ReadonlyArray<Ticket>>();
+    for (const { project, listed } of boards) {
+      const key = `${project.id}/${listed.folder}`;
+      const raw = get.registry.get(boardStoreAtom(key))?.tickets;
+      if (raw == null) continue;
+      const parsed = parseTickets(raw);
+      if (Result.isSuccess(parsed)) ticketsByKey.set(key, parsed.success);
+    }
+    return ticketsByKey;
+  };
+
+  const syncMounts = (
+    boards: ReturnType<typeof activeBoardsAtom.read>,
+    ticketsByKey: ReadonlyMap<string, ReadonlyArray<Ticket>>,
+  ) => {
     const wantedFamilies = new Set<string>();
     const wantedStatuses = new Set<string>();
 
@@ -261,25 +282,15 @@ export const supervisorWatchAtom = Atom.make((get) => {
       const orchId = listed.board.orchestratorThreadId;
       if (orchId === null) continue;
       const key = `${project.id}/${listed.folder}`;
-      const store = get.registry.get(boardStoreAtom(key));
-      const parsed = store?.tickets == null ? null : parseTickets(store.tickets);
-      const hasTicketSupervisor =
-        parsed !== null &&
-        Result.isSuccess(parsed) &&
-        parsed.success.some(
-          (ticket) => ticket.threads?.some((entry) => entry.role === SUPERVISOR_ROLE) === true,
-        );
+      const tickets = ticketsByKey.get(key) ?? [];
+      const hasTicketSupervisor = tickets.some(
+        (ticket) => ticket.threads?.some((entry) => entry.role === SUPERVISOR_ROLE) === true,
+      );
       const snapshot = get.registry.get(
         threadFamilies.snapshotAtom(project.environmentId),
       )?.threads;
-      const hasFamilySupervisor =
-        snapshot?.some(
-          (row) =>
-            row.lineage.rootThreadId === orchId &&
-            row.archivedAt === null &&
-            row.deletedAt === null &&
-            row.title.includes(SUPERVISOR_ROLE),
-        ) ?? false;
+      const boardRows = snapshot?.filter((row) => row.lineage.rootThreadId === orchId) ?? [];
+      const hasFamilySupervisor = supervisorTicketKeysFromFamily(boardRows).size > 0;
       if (listed.board.supervisors !== true && !hasTicketSupervisor && !hasFamilySupervisor) {
         continue;
       }
@@ -312,8 +323,9 @@ export const supervisorWatchAtom = Atom.make((get) => {
   };
 
   const tick = async () => {
-    syncMounts();
     const boards = get.registry.get(activeBoardsAtom);
+    const ticketsByKey = parseBoardTickets(boards);
+    syncMounts(boards, ticketsByKey);
     const providers = get.registry.get(engineProvidersAtom);
     const driverOf = createDriverLookup(providers);
     const moves = get.registry.get(cloudMovesAtom);
@@ -325,6 +337,10 @@ export const supervisorWatchAtom = Atom.make((get) => {
       const key = `${project.id}/${listed.folder}`;
       if (!mountedStatuses.has(key)) continue;
 
+      const familyResult = get.registry.get(
+        threadFamilies.familyAtom(project.environmentId, ThreadId.make(orchId)),
+      );
+      if (familyResult.waiting || !AsyncResult.isSuccess(familyResult)) continue;
       const snapshot = get.registry.get(
         threadFamilies.snapshotAtom(project.environmentId),
       )?.threads;
@@ -332,17 +348,15 @@ export const supervisorWatchAtom = Atom.make((get) => {
       const statusState = get.registry.get(supervisorStatusesStateAtom(key));
       if (!statusState.loaded) continue;
 
-      const store = get.registry.get(boardStoreAtom(key));
-      if (store?.tickets == null) continue;
-      const parsed = parseTickets(store.tickets);
-      if (Result.isFailure(parsed)) continue;
+      const tickets = ticketsByKey.get(key);
+      if (tickets === undefined) continue;
 
       const family = snapshot.filter(
         (row) =>
           row.lineage.rootThreadId === orchId && row.archivedAt === null && row.deletedAt === null,
       );
       const model = joinBoard({
-        tickets: parsed.success,
+        tickets,
         family,
         cloudRuns: [],
         orchestratorThreadId: orchId,
@@ -413,7 +427,8 @@ export const supervisorWatchAtom = Atom.make((get) => {
     }
   };
 
-  syncMounts();
+  const initialBoards = get.registry.get(activeBoardsAtom);
+  syncMounts(initialBoards, parseBoardTickets(initialBoards));
   const timer = setInterval(() => void tick(), WATCH_MS);
   get.addFinalizer(() => {
     clearInterval(timer);

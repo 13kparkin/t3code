@@ -23,7 +23,6 @@ export const REVIEW_EVIDENCE_FILE = /^review-([a-z0-9_-]+)-r(\d+)\.md$/i;
 export function reviewEvidenceFileInfo(
   path: string,
 ): { readonly lane: string; readonly round: number } | null {
-  if (isCloudCopy(path)) return null;
   const segments = path.split("/");
   if (segments.length !== 3 || segments[0] !== "artifacts") return null;
   const match = REVIEW_EVIDENCE_FILE.exec(segments[2] ?? "");
@@ -383,7 +382,11 @@ function qualityVerdict(input: ReadinessInput) {
 function supervisedReviewsState(input: ReadinessInput): Verdict {
   if (input.evidence === null || input.reviewEvidence === undefined) return undefined;
   const files = input.reviewEvidence;
-  if (files.length === 0) return "No review-*-r*.md files in the evidence";
+  if (files.length === 0) {
+    return input.requiredLanes !== undefined && input.requiredLanes.length === 0
+      ? null
+      : "No review-*-r*.md files in the evidence";
+  }
   const unreadable = files.find((entry) => entry.kind === "unreadable");
   if (unreadable !== undefined) return unreadable.reason;
 

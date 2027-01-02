@@ -21,11 +21,11 @@ import {
   evaluateReadiness,
   type PrLive,
   type ReviewEvidence,
-  reviewEvidenceFileInfo,
   SMOKE_FILE,
   type Smoke,
 } from "../domain/readiness";
 import { stoppedSupervisorsMap } from "../domain/board";
+import { mergeStoppedMaps } from "../domain/supervisorStatus";
 import { BLIND_FILE, type Blind, type Quality, QUALITY_FILE } from "../domain/quality";
 import type { QualityGate } from "../domain/reviewTemplate";
 import { SUPERVISOR_ROLE } from "../domain/roleRegistry";
@@ -45,6 +45,7 @@ import {
   ciLocalKey,
   type LoadedArtifact,
   blindAtom,
+  locateReviewEvidenceEntries,
   qualityAtom,
   reviewEvidenceAtom,
   reviewEvidenceKey,
@@ -222,8 +223,7 @@ export function useStoppedSupervisors(): ReadonlyMap<string, string> {
     const match =
       listing.status === "ready" ? listing.boards.find((entry) => entry.folder === folder) : null;
     const fromDisk = match != null && match.ok ? stoppedSupervisorsMap(match.board) : NO_STOPPED;
-    if (session === undefined || session.size === 0) return fromDisk;
-    return new Map([...fromDisk, ...session]);
+    return mergeStoppedMaps(fromDisk, session);
   }, [listing, folder, session]);
 }
 
@@ -299,20 +299,13 @@ function useTicketReviewEvidence(
   const { index, files, loaded } = useArtifacts();
   const key = useMemo(() => {
     if (!wanted || !loaded || view === null) return null;
-    const artifacts = index.byTicket.get(view.ticket.key) ?? [];
-    const located = artifacts
-      .filter((artifact) => reviewEvidenceFileInfo(artifact.path) !== null)
-      .flatMap((artifact) => {
-        const at = locate(files.roots, artifact.absolutePath);
-        return at === null ? [] : [at];
-      });
-    const first = located[0];
-    if (first === undefined) return "";
-    return reviewEvidenceKey(
-      files.environmentId,
-      first.root.cwd,
-      located.map((entry) => entry.path),
+    const located = locateReviewEvidenceEntries(
+      index.byTicket.get(view.ticket.key) ?? [],
+      files.roots,
     );
+    return located === null
+      ? ""
+      : reviewEvidenceKey(files.environmentId, located.cwd, located.entries);
   }, [wanted, loaded, view, index, files]);
   const value = useAtomValue(
     key === null || key === "" ? NO_REVIEW_EVIDENCE : reviewEvidenceAtom(key),

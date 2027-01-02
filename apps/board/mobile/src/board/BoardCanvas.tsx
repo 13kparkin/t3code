@@ -14,7 +14,6 @@ import {
   ORCHESTRATOR_BOX,
   sectionFilterId,
 } from "@agent-board/app/board/layout";
-import { supervisorStopNote } from "@agent-board/app/board/ticketStatus";
 import { classifyArtifact, KIND_LABEL } from "@agent-board/app/domain/artifact";
 import {
   CARD_STATE,
@@ -59,14 +58,7 @@ import { offerArchive } from "./archiveCard";
 import { PanZoom } from "./PanZoom";
 import { RunningTicket } from "./RunningTicket";
 import { StoreSizeBanner } from "./StoreSizeBanner";
-import {
-  findSupervisorTicketForThread,
-  mergePhoneStopped,
-  phoneSessionStoppedAtom,
-  phoneStopResultByTicketAtom,
-  phoneStopResultKey,
-  stopSupervisorOnPhone,
-} from "./supervisorActions";
+import { mergePhoneStopped, phoneSessionStoppedAtom } from "./supervisorActions";
 import { ThreadActivity } from "./ThreadActivity";
 import { TicketSheet } from "./TicketSheet";
 import { useBoardModel } from "./useBoardModel";
@@ -92,7 +84,6 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   } = useBoardModel(choice);
   const customLanes = useMemo(() => newLanesOf(additions), [additions]);
   const sessionStopped = useAtomValue(phoneSessionStoppedAtom);
-  const stopResults = useAtomValue(phoneStopResultByTicketAtom);
   const userStopped = useMemo(
     () => mergePhoneStopped(board, sessionStopped, choice.key),
     [board, sessionStopped, choice.key],
@@ -104,7 +95,6 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
   const providers = useAtomValue(engineProvidersAtom);
   const [ticketKey, setTicketKey] = useState<string | null>(null);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
-  const [stopError, setStopError] = useState<string | null>(null);
   const [card, setCard] = useState<ForYouCard | null>(null);
   const [reviewError, setReviewError] = useState<string | null>(null);
   const [savingReview, setSavingReview] = useState(false);
@@ -166,19 +156,6 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
     (routedTicket === null ? undefined : ticketViews.get(routedTicket)) ??
     (ticketKey === null ? undefined : ticketViews.get(ticketKey));
   const shownAgent = routedAgent === null ? agent : { threadId: routedAgent, title: undefined };
-  const shownSup =
-    shownAgent === null
-      ? null
-      : findSupervisorTicketForThread(split.model.lanes, shownAgent.threadId);
-  const shownSupLive =
-    shownSup !== null &&
-    (shownSup.supervisor.runState === "working" || shownSup.supervisor.runState === "waiting");
-  const shownStopNote =
-    shownSup === null
-      ? null
-      : supervisorStopNote(
-          stopResults.get(phoneStopResultKey(choice.key, shownSup.view.ticket.key)),
-        );
   const openCard = views.find((view) => view.card.id === card?.id) ?? null;
   // Sections sit right of the orchestrator card, outside `layout.content`, so Fit has to reach them too.
   const sectionsRight = SECTION_LEFT + sections.length * (LANE_WIDTH + LANE_GAP) - LANE_GAP;
@@ -464,26 +441,11 @@ export function BoardCanvas({ choice }: { choice: ShownBoard }) {
         {shownAgent !== null && (
           <ThreadActivity
             environmentId={choice.project.environmentId}
+            board={{ choice, lanes: split.model.lanes }}
             threadId={ThreadId.make(shownAgent.threadId)}
             title={shownAgent.title}
-            onStopSupervisor={
-              shownSup !== null && shownSupLive
-                ? async () => {
-                    setStopError(null);
-                    const outcome = await stopSupervisorOnPhone(registry, {
-                      choice,
-                      ticketKey: shownSup.view.ticket.key,
-                      supervisor: shownSup.supervisor,
-                      agents: shownSup.view.agents,
-                    });
-                    setStopError(outcome.stopSaveError ?? outcome.noticeError);
-                  }
-                : undefined
-            }
-            stopBanner={shownSup !== null ? (stopError ?? shownStopNote) : null}
             onClose={() => {
               setAgent(null);
-              setStopError(null);
               clearRoute(registry);
             }}
           />

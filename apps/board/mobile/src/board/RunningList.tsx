@@ -1,4 +1,3 @@
-import { supervisorStopNote } from "@agent-board/app/board/ticketStatus";
 import { isReviewTemplateOff } from "@agent-board/app/domain/reviewTemplate";
 import { waitingOn } from "@agent-board/app/domain/ticketOverlay";
 import { resolveAgentModelTag } from "@agent-board/app/providers/modelTag";
@@ -16,14 +15,7 @@ import { styles } from "../styles";
 import type { ShownBoard } from "./BoardFrame";
 import { OrchestratorStrip } from "./OrchestratorStrip";
 import { RunningTicket } from "./RunningTicket";
-import {
-  findSupervisorTicketForThread,
-  mergePhoneStopped,
-  phoneSessionStoppedAtom,
-  phoneStopResultByTicketAtom,
-  phoneStopResultKey,
-  stopSupervisorOnPhone,
-} from "./supervisorActions";
+import { mergePhoneStopped, phoneSessionStoppedAtom } from "./supervisorActions";
 import { ThreadActivity } from "./ThreadActivity";
 import { TicketSheet } from "./TicketSheet";
 import { StoreSizeBanner } from "./StoreSizeBanner";
@@ -38,11 +30,9 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
     useBoardModel(choice);
   const [open, setOpen] = useState<string | null>(null);
   const [agent, setAgent] = useState<ThreadAgentView | null>(null);
-  const [stopError, setStopError] = useState<string | null>(null);
   const registry = useContext(RegistryContext);
   const providers = useAtomValue(engineProvidersAtom);
   const sessionStopped = useAtomValue(phoneSessionStoppedAtom);
-  const stopResults = useAtomValue(phoneStopResultByTicketAtom);
   const userStopped = useMemo(
     () => mergePhoneStopped(choice.listed.board, sessionStopped, choice.key),
     [choice.listed.board, sessionStopped, choice.key],
@@ -68,19 +58,6 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
   }
   const items = split === null ? [] : runningItems(split, now, userStopped);
   const shownAgent = routedAgent === null ? agent : { threadId: routedAgent, title: undefined };
-  const shownSup =
-    shownAgent === null || split === null
-      ? null
-      : findSupervisorTicketForThread(split.model.lanes, shownAgent.threadId);
-  const shownSupLive =
-    shownSup !== null &&
-    (shownSup.supervisor.runState === "working" || shownSup.supervisor.runState === "waiting");
-  const shownStopNote =
-    shownSup === null
-      ? null
-      : supervisorStopNote(
-          stopResults.get(phoneStopResultKey(choice.key, shownSup.view.ticket.key)),
-        );
   const openView =
     split === null
       ? undefined
@@ -164,26 +141,11 @@ export function RunningList({ choice }: { choice: ShownBoard }) {
       {shownAgent !== null && (
         <ThreadActivity
           environmentId={choice.project.environmentId}
+          board={{ choice, lanes: split?.model.lanes ?? null }}
           threadId={ThreadId.make(shownAgent.threadId)}
           title={shownAgent.title}
-          onStopSupervisor={
-            shownSup !== null && shownSupLive
-              ? async () => {
-                  setStopError(null);
-                  const outcome = await stopSupervisorOnPhone(registry, {
-                    choice,
-                    ticketKey: shownSup.view.ticket.key,
-                    supervisor: shownSup.supervisor,
-                    agents: shownSup.view.agents,
-                  });
-                  setStopError(outcome.stopSaveError ?? outcome.noticeError);
-                }
-              : undefined
-          }
-          stopBanner={shownSup !== null ? (stopError ?? shownStopNote) : null}
           onClose={() => {
             setAgent(null);
-            setStopError(null);
             clearRoute(registry);
           }}
         />

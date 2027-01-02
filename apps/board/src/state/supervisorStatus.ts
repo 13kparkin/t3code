@@ -11,6 +11,7 @@ import {
   type SupervisorStatusRecord,
   supervisorStatusRelativePath,
   supervisorStatusTargets,
+  withSessionStop,
 } from "../domain/supervisorStatus";
 import { parseTickets } from "../domain/ticket";
 import { supervisorTicketKeysFromFamily } from "./boardModel";
@@ -31,41 +32,20 @@ export interface SupervisorStatusesState {
 const EMPTY_LOADED: SupervisorStatusesState = { loaded: true, records: EMPTY };
 const EMPTY_LOADING: SupervisorStatusesState = { loaded: false, records: EMPTY };
 
-/** Session fallback when saving `stoppedSupervisors` to `board.json` fails, keyed by boardKey -> threadId -> stoppedAt. */
+/** In-flight or unsaved stops per boardKey -> threadId -> runId (`"*"` while stopping). */
 export const sessionStoppedSupervisorsAtom = Atom.make<
   ReadonlyMap<string, ReadonlyMap<string, string>>
 >(new Map()).pipe(Atom.keepAlive, Atom.withLabel("session-stopped-supervisors"));
 
-export function markSessionStopped(
+export function setSessionStopped(
   registry: AtomRegistry.AtomRegistry,
   boardKey: string,
   threadId: string,
-  stoppedAt: string,
+  runId: string | null,
 ) {
-  registry.update(sessionStoppedSupervisorsAtom, (current) => {
-    const next = new Map(current);
-    const board = new Map(next.get(boardKey) ?? []);
-    board.set(threadId, stoppedAt);
-    next.set(boardKey, board);
-    return next;
-  });
-}
-
-export function clearSessionStopped(
-  registry: AtomRegistry.AtomRegistry,
-  boardKey: string,
-  threadId: string,
-) {
-  registry.update(sessionStoppedSupervisorsAtom, (current) => {
-    const existing = current.get(boardKey);
-    if (existing === undefined || !existing.has(threadId)) return current;
-    const next = new Map(current);
-    const board = new Map(existing);
-    board.delete(threadId);
-    if (board.size === 0) next.delete(boardKey);
-    else next.set(boardKey, board);
-    return next;
-  });
+  registry.update(sessionStoppedSupervisorsAtom, (current) =>
+    withSessionStop(current, boardKey, threadId, runId),
+  );
 }
 
 const targetKeysAtom = Atom.family((key: string) =>
@@ -192,7 +172,9 @@ export const supervisorStatusesStateAtom = Atom.family((key: string) =>
       mounted = false;
       leave();
     });
-    return Option.getOrElse(get.self<SupervisorStatusesState>(), () => EMPTY_LOADING);
+    const prev = Option.getOrElse(get.self<SupervisorStatusesState>(), () => EMPTY_LOADING);
+    // Any new target set stays unloading until its initial read finishes, avoiding false Stuck alerts.
+    return { loaded: false, records: prev.records };
   }).pipe(Atom.withLabel(`supervisor-statuses-state:${key}`)),
 );
 

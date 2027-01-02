@@ -1,12 +1,15 @@
+import { supervisorStopNote } from "@agent-board/app/board/ticketStatus";
 import { timelineSource } from "@agent-board/app/chat/projectionSource";
 import { isBrief, timelineRows } from "@agent-board/app/chat/timeline";
+import { stopResultKey } from "@agent-board/app/domain/supervisorStatus";
+import type { TicketView } from "@agent-board/app/state/boardModel";
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { LegendList } from "@legendapp/list/react-native";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Option from "effect/Option";
 import { AsyncResult } from "effect/reactivity";
-import { useContext } from "react";
+import { useContext, useState } from "react";
 import { Modal, Pressable, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 
@@ -20,11 +23,18 @@ import { useOnScreen } from "../notifications/routing";
 import { environmentThreads, loadEarlier } from "../state/threads";
 import { AppText } from "../AppText";
 import { styles } from "../styles";
+import type { ShownBoard } from "./BoardFrame";
+import {
+  findSupervisorTicketForThread,
+  phoneStopResultByTicketAtom,
+  stopSupervisorOnPhone,
+} from "./supervisorActions";
 
 export function ThreadActivity({
   environmentId,
   threadId,
   title,
+  board,
   onStopSupervisor,
   stopBanner,
   onClose,
@@ -33,11 +43,49 @@ export function ThreadActivity({
   threadId: ThreadId;
   /** A tapped notification knows only the thread, so the title then comes from the thread. */
   title?: string | undefined;
+  /** When opened from a board list or canvas, resolves supervisor Stop controls automatically. */
+  board?:
+    | {
+        readonly choice: ShownBoard;
+        readonly lanes: Readonly<Record<string, ReadonlyArray<TicketView>>> | null;
+      }
+    | undefined;
   onStopSupervisor?: (() => Promise<void>) | undefined;
   stopBanner?: string | null | undefined;
   onClose: () => void;
 }) {
   const registry = useContext(RegistryContext);
+  const stopResults = useAtomValue(phoneStopResultByTicketAtom);
+  const [stopError, setStopError] = useState<string | null>(null);
+  const boardSup =
+    board === undefined || board.lanes === null
+      ? null
+      : findSupervisorTicketForThread(board.lanes, threadId);
+  const boardSupLive =
+    boardSup !== null &&
+    (boardSup.supervisor.runState === "working" || boardSup.supervisor.runState === "waiting");
+  const resolvedStop =
+    onStopSupervisor ??
+    (board !== undefined && boardSup !== null && boardSupLive
+      ? async () => {
+          setStopError(null);
+          const outcome = await stopSupervisorOnPhone(registry, {
+            choice: board.choice,
+            ticketKey: boardSup.view.ticket.key,
+            supervisor: boardSup.supervisor,
+            agents: boardSup.view.agents,
+          });
+          setStopError(outcome.stopSaveError ?? outcome.noticeError);
+        }
+      : undefined);
+  const resolvedBanner =
+    stopBanner ??
+    (board !== undefined && boardSup !== null
+      ? (stopError ??
+        supervisorStopNote(
+          stopResults.get(stopResultKey(board.choice.key, boardSup.view.ticket.key)),
+        ))
+      : null);
   useOnScreen("agent", threadId);
   const state = AsyncResult.getOrElse(
     useAtomValue(environmentThreads.stateAtom(environmentId, threadId)),
@@ -71,22 +119,28 @@ export function ThreadActivity({
                 </AppText>
               )}
             </View>
-            {onStopSupervisor !== undefined && (
+            {resolvedStop !== undefined && (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel="Stop supervisor"
-                onPress={() => void onStopSupervisor()}
+                onPress={() => void resolvedStop()}
               >
                 <AppText style={[styles.error, styles.bold]}>Stop</AppText>
               </Pressable>
             )}
-            <Pressable accessibilityRole="button" onPress={onClose}>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => {
+                setStopError(null);
+                onClose();
+              }}
+            >
               <AppText style={styles.link}>Close</AppText>
             </Pressable>
           </View>
-          {stopBanner != null && (
+          {resolvedBanner != null && (
             <View style={styles.notice}>
-              <AppText style={[styles.small, styles.warn, styles.fill]}>{stopBanner}</AppText>
+              <AppText style={[styles.small, styles.warn, styles.fill]}>{resolvedBanner}</AppText>
             </View>
           )}
           <KeyboardFrame>

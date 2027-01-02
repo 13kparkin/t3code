@@ -152,7 +152,7 @@ describe("supervised card presentation", () => {
       word: "Stuck",
       tone: "bg-amber-400",
     });
-    expect(ticketCardStatus(view, new Map([["sup-1", "2026-11-20T10:10:00.000Z"]]), now)).toEqual({
+    expect(ticketCardStatus(view, new Map([["sup-1", "run-1"]]), now)).toEqual({
       word: "Stopped",
       tone: "bg-faint",
     });
@@ -173,6 +173,16 @@ describe("supervised card presentation", () => {
         noticeError: null,
       }),
     ).toBeNull();
+    expect(
+      supervisorStopNote({
+        ticketKey: "T-288",
+        supervisorThreadId: "sup-1",
+        stoppedLocalCount: 0,
+        unstopped: [{ id: "sup-1", role: "supervisor", kind: "local", reason: "rpc offline" }],
+        stopSaveError: null,
+        noticeError: null,
+      }),
+    ).toBe("Could not stop supervisor: rpc offline.");
     expect(
       supervisorStopNote({
         ticketKey: "T-288",

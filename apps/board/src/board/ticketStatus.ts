@@ -154,9 +154,13 @@ export function supervisorStepLine(status: Pick<SupervisorStatus, "step" | "fixR
   return status.fixRound > 0 ? `${status.step} · r${status.fixRound}` : status.step;
 }
 
-/** The note shown after Stop when one or more workers could not be stopped. */
+/** The note shown after Stop when the supervisor or any worker could not be stopped. */
 export function supervisorStopNote(result: StopSupervisorResult | undefined): string | null {
   if (result === undefined || result.unstopped.length === 0) return null;
+  const supFailed = result.unstopped.find((worker) => worker.id === result.supervisorThreadId);
+  if (supFailed !== undefined) {
+    return `Could not stop supervisor: ${supFailed.reason}.`;
+  }
   const local =
     result.stoppedLocalCount > 0
       ? ` & ${result.stoppedLocalCount} local worker${result.stoppedLocalCount === 1 ? "" : "s"}`

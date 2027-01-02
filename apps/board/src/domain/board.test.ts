@@ -337,23 +337,30 @@ describe("isArchivedBoard", () => {
 });
 
 describe("stoppedSupervisors in board.json", () => {
-  it("persists user-stopped supervisor timestamps in board.json so desktop and phone share the same store", () => {
-    const t0 = "2027-01-02T10:00:00.000Z";
+  it("persists user-stopped supervisor run ids in board.json, supports removal, and caps at 100 entries", () => {
     const loaded = parseBoardForLoad(
-      JSON.stringify({ ...valid, stoppedSupervisors: { "sup-1": t0 } }),
+      JSON.stringify({ ...valid, stoppedSupervisors: { "sup-1": "run-1", "sup-2": "" } }),
     );
     expect(loaded.ok).toBe(true);
     if (!loaded.ok) return;
-    expect(loaded.board.stoppedSupervisors).toEqual({ "sup-1": t0 });
-    expect(stoppedSupervisorsMap(loaded.board).get("sup-1")).toBe(t0);
+    expect(loaded.board.stoppedSupervisors).toEqual({ "sup-1": "run-1", "sup-2": "" });
+    expect(stoppedSupervisorsMap(loaded.board).get("sup-1")).toBe("run-1");
 
-    let next = withStoppedSupervisor(loaded.board, "sup-1", t0);
-    expect(next).toBe(loaded.board);
+    expect(withStoppedSupervisor(loaded.board, "sup-1", "run-1")).toBe(loaded.board);
+    const cleared = withStoppedSupervisor(
+      withStoppedSupervisor(loaded.board, "sup-1", null),
+      "sup-2",
+      null,
+    );
+    expect(cleared.stoppedSupervisors).toBeUndefined();
+
+    let next = loaded.board;
     for (let i = 0; i < MAX_STOPPED_SUPERVISORS + 5; i += 1) {
-      const iso = new Date(Date.parse(t0) + (i + 1) * 1000).toISOString();
-      next = withStoppedSupervisor(next, `sup-${i}`, iso);
+      next = withStoppedSupervisor(next, `sup-${i}`, `run-${i}`);
     }
     expect(Object.keys(next.stoppedSupervisors ?? {})).toHaveLength(MAX_STOPPED_SUPERVISORS);
-    expect(next.stoppedSupervisors?.[`sup-${MAX_STOPPED_SUPERVISORS + 4}`]).toBeDefined();
+    expect(next.stoppedSupervisors?.[`sup-${MAX_STOPPED_SUPERVISORS + 4}`]).toBe(
+      `run-${MAX_STOPPED_SUPERVISORS + 4}`,
+    );
   });
 });

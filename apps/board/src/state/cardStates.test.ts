@@ -321,8 +321,8 @@ describe("the Running lane's items", () => {
         split,
         Date.parse("2026-11-20T10:30:00.000Z"),
         new Map([
-          ["sup-1", "2026-11-20T10:00:00.000Z"],
-          ["sup-2", "2026-11-20T10:00:00.000Z"],
+          ["sup-1", "run-1"],
+          ["sup-2", "run-2"],
         ]),
       ),
     ).toEqual([]);

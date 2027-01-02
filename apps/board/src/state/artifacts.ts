@@ -34,6 +34,7 @@ import {
   SMOKE_FILE,
   smokeState,
 } from "../domain/readiness";
+import { type FilesRoot, locate } from "../files/target";
 import { BLIND_FILE, parseBlind, parseQuality, QUALITY_FILE } from "../domain/quality";
 import {
   type Artifact,
@@ -344,55 +345,95 @@ export const blindAtom = evidenceFileAtom(
   (blind) => blind?.kind === "read",
 );
 
+export interface ReviewEvidenceEntry {
+  readonly path: string;
+  readonly lane: string;
+  readonly round: number;
+}
+
+/**
+ * Resolves board-relative `review-<lane>-r<n>.md` artifacts to project-relative read paths while
+ * preserving the parsed lane and round from the board-relative path.
+ */
+export function locateReviewEvidenceEntries(
+  artifacts: ReadonlyArray<Pick<Artifact, "path" | "absolutePath">>,
+  roots: ReadonlyArray<FilesRoot>,
+): { readonly cwd: string; readonly entries: ReadonlyArray<ReviewEvidenceEntry> } | null {
+  let cwd: string | null = null;
+  const entries: ReviewEvidenceEntry[] = [];
+  for (const artifact of artifacts) {
+    const info = reviewEvidenceFileInfo(artifact.path);
+    if (info === null) continue;
+    const at = locate(roots, artifact.absolutePath);
+    if (at === null) continue;
+    cwd ??= at.root.cwd;
+    entries.push({ path: at.path, lane: info.lane, round: info.round });
+  }
+  return cwd === null ? null : { cwd, entries };
+}
+
+const ReviewEntry = Schema.Struct({
+  path: Schema.String,
+  lane: Schema.String,
+  round: Schema.Number,
+});
+
 const decodeReviewKey = Schema.decodeUnknownSync(
-  Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.Array(Schema.String)])),
+  Schema.fromJsonString(Schema.Tuple([Schema.String, Schema.String, Schema.Array(ReviewEntry)])),
 );
 
 export const reviewEvidenceKey = (
   environmentId: EnvironmentId,
   cwd: string,
-  paths: ReadonlyArray<string>,
-) => JSON.stringify([environmentId, cwd, [...paths].toSorted()]);
+  entries: ReadonlyArray<ReviewEvidenceEntry>,
+) =>
+  JSON.stringify([
+    environmentId,
+    cwd,
+    [...entries].toSorted((a, b) => a.path.localeCompare(b.path)),
+  ]);
 
 /** Batches and caches `review-<lane>-r<n>.md` reads for a supervised ticket. */
 export const reviewEvidenceAtom = Atom.family((key: string) =>
   Atom.make<ReadonlyArray<ReviewEvidence> | undefined>((get) => {
-    const [environmentId, cwd, paths] = decodeReviewKey(key);
+    const [environmentId, cwd, entries] = decodeReviewKey(key);
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const read = async () => {
-      const next = await inBatches(paths, 6, async (path): Promise<ReviewEvidence> => {
-        const info = reviewEvidenceFileInfo(path);
-        const lane = info?.lane ?? path;
-        try {
-          const contents = await readArtifact(
-            get.registry,
-            EnvironmentId.make(environmentId),
-            cwd,
-            path,
-          );
-          if (contents.kind === "missing") {
-            return { kind: "unreadable", lane, reason: `review-${lane} is missing` };
-          }
-          if (contents.kind === "binary") {
-            return { kind: "unreadable", lane, reason: `review-${lane} is not text` };
-          }
-          if (contents.truncated) {
+      const next = await inBatches(
+        entries,
+        6,
+        async ({ path, lane, round }): Promise<ReviewEvidence> => {
+          try {
+            const contents = await readArtifact(
+              get.registry,
+              EnvironmentId.make(environmentId),
+              cwd,
+              path,
+            );
+            if (contents.kind === "missing") {
+              return { kind: "unreadable", lane, reason: `review-${lane} is missing` };
+            }
+            if (contents.kind === "binary") {
+              return { kind: "unreadable", lane, reason: `review-${lane} is not text` };
+            }
+            if (contents.truncated) {
+              return {
+                kind: "unreadable",
+                lane,
+                reason: `review-${lane} is too large to verify (truncated)`,
+              };
+            }
+            return parseReviewEvidence(lane, contents.contents, round);
+          } catch (error) {
             return {
               kind: "unreadable",
               lane,
-              reason: `review-${lane} is too large to verify (truncated)`,
+              reason: `review-${lane} could not be read: ${error instanceof Error ? error.message : String(error)}`,
             };
           }
-          return parseReviewEvidence(lane, contents.contents, info?.round);
-        } catch (error) {
-          return {
-            kind: "unreadable",
-            lane,
-            reason: `review-${lane} could not be read: ${error instanceof Error ? error.message : String(error)}`,
-          };
-        }
-      });
+        },
+      );
       const before = Option.getOrUndefined(get.self<ReadonlyArray<ReviewEvidence> | undefined>());
       if (!stopped && (before === undefined || JSON.stringify(next) !== JSON.stringify(before))) {
         get.setSelf(next);

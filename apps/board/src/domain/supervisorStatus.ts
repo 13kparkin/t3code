@@ -6,12 +6,17 @@ import * as SchemaIssue from "effect/SchemaIssue";
 import { Instant, Text } from "./board";
 import { CloudRun, UNKNOWN_AFTER_MS } from "./cloudRun";
 import { SUPERVISOR_ROLE } from "./roleRegistry";
-import { safeId, safeTicket } from "./supervisorStop";
+import { safeId, safeTicket, STOP_IN_FLIGHT } from "./supervisorStop";
 import type { Ticket, TicketStage } from "./ticket";
 
 export {
+  mergeStoppedMaps,
   runStopSupervisor,
+  STOP_IN_FLIGHT,
+  stopResultKey,
   supervisorStoppedMessage,
+  withSessionStop,
+  type PostStopFamilyState,
   type StopSupervisorPorts,
   type StopSupervisorResult,
   type StopSupervisorTarget,
@@ -41,7 +46,7 @@ const optional = Schema.optionalKey;
 const SupervisorStatusCore = Schema.Struct({
   version: Schema.Literal(1),
   ticket: Text.check(Schema.isMaxLength(80)),
-  supervisorThreadId: Text.check(Schema.isMaxLength(200)),
+  supervisorThreadId: Text.check(Schema.isMaxLength(250)),
   phase: Schema.Literals(SUPERVISOR_PHASES),
   step: Text.check(Schema.isMaxLength(160)),
   fixRound: Count,
@@ -298,17 +303,19 @@ export const SUPERVISOR_QUIET_MS = UNKNOWN_AFTER_MS;
 /** Grace window after writing `handoff` before flagging that the ticket did not advance. */
 export const SUPERVISOR_HANDOFF_GRACE_MS = 5 * 60_000;
 
-/** Holds across run-id changes during Stop and clears once a later run updates the thread. */
+/** Holds while `recorded` is `"*"` or matches `latestRunId`; a live supervisor is never stopped. */
 export const isUserStoppedSupervisor = (
   stopped: ReadonlyMap<string, string>,
-  supervisor: Pick<SupervisorStuckInput["supervisor"], "threadId" | "runState" | "updatedAt">,
+  supervisor: {
+    readonly threadId: string;
+    readonly runState: SupervisorStuckInput["supervisor"]["runState"];
+    readonly latestRunId: string | null;
+  },
 ): boolean => {
-  const stoppedAt = stopped.get(supervisor.threadId);
-  if (stoppedAt === undefined) return false;
   if (supervisor.runState === "working" || supervisor.runState === "waiting") return false;
-  const updatedMs = Date.parse(supervisor.updatedAt);
-  const stoppedMs = Date.parse(stoppedAt);
-  return Number.isNaN(updatedMs) || Number.isNaN(stoppedMs) || updatedMs <= stoppedMs;
+  const recorded = stopped.get(supervisor.threadId);
+  if (recorded === undefined) return false;
+  return recorded === STOP_IN_FLIGHT || recorded === (supervisor.latestRunId ?? "");
 };
 
 export interface SupervisorStuckInput {

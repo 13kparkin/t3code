@@ -2,14 +2,10 @@ import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { useContext, useState } from "react";
 
 import { chooseTicket } from "../browser/panel";
+import { stopResultKey } from "../domain/supervisorStatus";
 import type { AgentView } from "../state/boardModel";
 import { clockAtom, usePrContext, useStoppedSupervisors } from "../state/prStatus";
-import {
-  resumeSupervisor,
-  stopResultByTicketAtom,
-  stopResultKey,
-  stopSupervisor,
-} from "../state/supervisorWatch";
+import { resumeSupervisor, stopResultByTicketAtom, stopSupervisor } from "../state/supervisorWatch";
 import { groupAgents } from "./activeAgent";
 import { openAgentPanel } from "./agentPanel";
 import { AgentCard } from "./AgentCard";
@@ -81,8 +77,8 @@ export function TicketAgents({ view, agent }: SectionProps) {
     setBusy(true);
     setActionError(null);
     const err = await resumeSupervisor(registry, {
-      environmentId: project.environmentId,
-      boardKey,
+      project,
+      folder,
       orchestratorThreadId: orchestratorThreadId || null,
       ticketKey: view.ticket.key,
       threadId: supervisor.threadId,

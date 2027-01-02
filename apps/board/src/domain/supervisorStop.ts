@@ -1,11 +1,48 @@
 import { type CloudRun, cloudRunDriver, cloudRunLink } from "./cloudRun";
 import { SUPERVISOR_ROLE } from "./roleRegistry";
 
+export const STOP_IN_FLIGHT = "*";
 export const SAFE_TICKET_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
-export const SAFE_ID_PATTERN = /^[A-Za-z0-9:._-]{1,80}$/;
+export const SAFE_ID_PATTERN = /^[A-Za-z0-9:._%-]{1,250}$/;
 
 export const safeTicket = (key: string) => (SAFE_TICKET_PATTERN.test(key) ? key : "ticket");
 export const safeId = (id: string, fallback: string) => (SAFE_ID_PATTERN.test(id) ? id : fallback);
+
+export const stopResultKey = (boardKey: string, ticketKey: string) => `${boardKey}/${ticketKey}`;
+
+/** Updates a board-keyed session-stopped map (`runId === null` removes the entry). */
+export function withSessionStop(
+  current: ReadonlyMap<string, ReadonlyMap<string, string>>,
+  boardKey: string,
+  threadId: string,
+  runId: string | null,
+): ReadonlyMap<string, ReadonlyMap<string, string>> {
+  const existing = current.get(boardKey);
+  if (runId === null) {
+    if (existing === undefined || !existing.has(threadId)) return current;
+    const next = new Map(current);
+    const board = new Map(existing);
+    board.delete(threadId);
+    if (board.size === 0) next.delete(boardKey);
+    else next.set(boardKey, board);
+    return next;
+  }
+  if (existing?.get(threadId) === runId) return current;
+  const next = new Map(current);
+  const board = new Map(existing ?? []);
+  board.set(threadId, runId);
+  next.set(boardKey, board);
+  return next;
+}
+
+/** Merges persisted `board.json` stopped supervisors with in-flight or unsaved session entries. */
+export function mergeStoppedMaps(
+  fromDisk: ReadonlyMap<string, string>,
+  session: ReadonlyMap<string, string> | undefined,
+): ReadonlyMap<string, string> {
+  if (session === undefined || session.size === 0) return fromDisk;
+  return new Map([...fromDisk, ...session]);
+}
 
 export interface UnstoppedWorker {
   readonly id: string;
@@ -39,19 +76,21 @@ export const supervisorStoppedMessage = (params: {
   return `Supervisor stopped: [${ticket}] supervisor (${thread}) was stopped by the user. Do not auto-resume.${extra}`;
 };
 
+export interface PostStopFamilyState {
+  readonly children: ReadonlyArray<{ readonly threadId: string; readonly role: string }>;
+  readonly supervisorLatestRunId: string | null;
+}
+
 export interface StopSupervisorPorts {
   readonly stopThread: (threadId: string) => Promise<void>;
-  readonly listLiveChildren: (
-    supervisorThreadId: string,
-  ) => Promise<ReadonlyArray<{ readonly threadId: string; readonly role: string }>>;
+  readonly listLiveChildren: (supervisorThreadId: string) => Promise<PostStopFamilyState>;
   readonly listScheduledTasks?: (threadIds: ReadonlySet<string>) => Promise<ReadonlyArray<string>>;
   readonly deleteScheduledTask?: (taskId: string) => Promise<void>;
   readonly markUserStopped: (
     threadId: string,
-    stoppedAt: string,
+    runId: string | null,
   ) => Promise<string | null> | string | null | Promise<void> | void;
   readonly notifyOrchestrator?: (message: string) => Promise<string | null>;
-  readonly now?: () => number;
 }
 
 export interface StopSupervisorTarget {
@@ -64,38 +103,52 @@ export interface StopSupervisorTarget {
   readonly liveCloudRuns: ReadonlyArray<CloudRun>;
 }
 
+async function persistStop(
+  ports: Pick<StopSupervisorPorts, "markUserStopped">,
+  threadId: string,
+  runId: string | null,
+): Promise<string | null> {
+  try {
+    const saved = await ports.markUserStopped(threadId, runId);
+    return saved != null && saved !== "" ? saved : null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
 /** Stops a supervisor, its local workers, and bound schedules, naming anything it could not stop. */
 export async function runStopSupervisor(
   ports: StopSupervisorPorts,
   target: StopSupervisorTarget,
 ): Promise<StopSupervisorResult> {
-  const clock = ports.now ?? Date.now;
   const unstopped: UnstoppedWorker[] = [];
   let stoppedLocalCount = 0;
   const initialChildren = new Map(
     target.initialLocalChildren.map((child) => [child.threadId, child]),
   );
 
+  // Mark "*" before stopping so a watcher tick cannot race while stopThread is in flight.
+  let stopSaveError = await persistStop(ports, target.supervisorThreadId, STOP_IN_FLIGHT);
+
   try {
     await ports.stopThread(target.supervisorThreadId);
   } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
     unstopped.push({
       id: target.supervisorThreadId,
       role: SUPERVISOR_ROLE,
       kind: "local",
-      reason: error instanceof Error ? error.message : String(error),
+      reason,
     });
-  }
-
-  let stopSaveError: string | null = null;
-  try {
-    const saved = await ports.markUserStopped(
-      target.supervisorThreadId,
-      new Date(clock()).toISOString(),
-    );
-    if (saved != null && saved !== "") stopSaveError = saved;
-  } catch (error) {
-    stopSaveError = error instanceof Error ? error.message : String(error);
+    const clearError = await persistStop(ports, target.supervisorThreadId, null);
+    return {
+      ticketKey: target.ticketKey,
+      supervisorThreadId: target.supervisorThreadId,
+      stoppedLocalCount: 0,
+      unstopped,
+      stopSaveError: clearError ?? `Could not stop supervisor: ${reason}`,
+      noticeError: null,
+    };
   }
 
   if (ports.listScheduledTasks !== undefined && ports.deleteScheduledTask !== undefined) {
@@ -106,9 +159,9 @@ export async function runStopSupervisor(
     }
   }
 
-  let remaining: ReadonlyArray<{ readonly threadId: string; readonly role: string }> | null = null;
+  let postStop: PostStopFamilyState | null = null;
   try {
-    remaining = await ports.listLiveChildren(target.supervisorThreadId);
+    postStop = await ports.listLiveChildren(target.supervisorThreadId);
   } catch (error) {
     const reason = `Could not verify children stopped: ${error instanceof Error ? error.message : String(error)}`;
     if (initialChildren.size === 0) {
@@ -120,12 +173,18 @@ export async function runStopSupervisor(
     }
   }
 
-  if (remaining !== null) {
-    const remainingIds = new Set(remaining.map((child) => child.threadId));
+  if (postStop !== null) {
+    const finalSaveError = await persistStop(
+      ports,
+      target.supervisorThreadId,
+      postStop.supervisorLatestRunId ?? "",
+    );
+    if (finalSaveError !== null) stopSaveError = finalSaveError;
+    const remainingIds = new Set(postStop.children.map((child) => child.threadId));
     for (const childId of initialChildren.keys()) {
       if (!remainingIds.has(childId)) stoppedLocalCount += 1;
     }
-    for (const straggler of remaining) {
+    for (const straggler of postStop.children) {
       try {
         await ports.stopThread(straggler.threadId);
         stoppedLocalCount += 1;
