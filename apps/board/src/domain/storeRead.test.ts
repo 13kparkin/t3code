@@ -25,15 +25,24 @@ describe("fileText", () => {
 });
 
 describe("oversizeNotice", () => {
-  it("warns under the cap and says whether the board still shows a file past it", () => {
+  it("omits the file's own byte count so two sizes in the same band match, and says whether the board still shows a file past the cap", () => {
     expect(oversizeNotice({ name: "decisions.tsv", byteLength: 790_000 }, true)).toBe(
-      "decisions.tsv is 790,000 bytes of the engine's 1,048,576-byte read limit. Ask the orchestrator to compact the store.",
+      "decisions.tsv is close to the engine's 1,048,576-byte read limit. Ask the orchestrator to compact the store.",
+    );
+    expect(oversizeNotice({ name: "decisions.tsv", byteLength: 850_000 }, true)).toBe(
+      oversizeNotice({ name: "decisions.tsv", byteLength: 790_000 }, true),
     );
     expect(oversizeNotice({ name: "decisions.tsv", byteLength: 1_100_000 }, true)).toBe(
-      "decisions.tsv is 1,100,000 bytes, past the engine's 1,048,576-byte read limit. The board shows its last full read. Ask the orchestrator to compact the store.",
+      "decisions.tsv is past the engine's 1,048,576-byte read limit. The board shows its last full read. Ask the orchestrator to compact the store.",
+    );
+    expect(oversizeNotice({ name: "decisions.tsv", byteLength: 1_200_000 }, true)).toBe(
+      oversizeNotice({ name: "decisions.tsv", byteLength: 1_100_000 }, true),
     );
     expect(oversizeNotice({ name: "decisions.tsv", byteLength: 1_100_000 }, false)).toBe(
-      "decisions.tsv is 1,100,000 bytes, past the engine's 1,048,576-byte read limit. The board cannot show it until the orchestrator compacts the store.",
+      "decisions.tsv is past the engine's 1,048,576-byte read limit. The board cannot show it until the orchestrator compacts the store.",
+    );
+    expect(oversizeNotice({ name: "decisions.tsv", byteLength: 1_200_000 }, false)).toBe(
+      oversizeNotice({ name: "decisions.tsv", byteLength: 1_100_000 }, false),
     );
   });
 });

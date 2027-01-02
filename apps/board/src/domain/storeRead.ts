@@ -37,11 +37,11 @@ export interface OversizeFile {
 
 export function oversizeNotice(file: OversizeFile, hasEarlierRead: boolean): string {
   if (file.byteLength <= STORE_FILE_CAP_BYTES) {
-    return `${file.name} is ${bytes(file.byteLength)} of ${LIMIT}. Ask the orchestrator to compact the store.`;
+    return `${file.name} is close to ${LIMIT}. Ask the orchestrator to compact the store.`;
   }
   return hasEarlierRead
-    ? `${file.name} is ${bytes(file.byteLength)}, past ${LIMIT}. The board shows its last full read. Ask the orchestrator to compact the store.`
-    : `${file.name} is ${bytes(file.byteLength)}, past ${LIMIT}. The board cannot show it until the orchestrator compacts the store.`;
+    ? `${file.name} is past ${LIMIT}. The board shows its last full read. Ask the orchestrator to compact the store.`
+    : `${file.name} is past ${LIMIT}. The board cannot show it until the orchestrator compacts the store.`;
 }
 
 type StoreField =
